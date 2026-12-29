@@ -95,6 +95,28 @@ test('variant와 조건부 문자열에서도 모션 utility와 JSX inline style
   }
 })
 
+test('숫자로 직접 지정한 delay는 variant와 important가 있어도 차단한다', () => {
+  for (const token of [
+    'delay-150',
+    'motion-safe:delay-150',
+    'md:hover:delay-300!',
+    '!delay-75',
+    'delay-[150ms]'
+  ]) {
+    const issues = check('test.tsx', `<span className="${token}" />`)
+    assert.equal(issues.length, 1, token)
+    assert.ok(issues[0].includes('모션 토큰과 전환 속성 지정'), token)
+  }
+
+  assert.deepEqual(
+    check(
+      'test.tsx',
+      '<span className="motion-safe:delay-(--duration-hover) delay-[var(--duration-state)] duration-state" />'
+    ),
+    []
+  )
+})
+
 test('정적 보드에 남은 숫자 duration도 첫 번째부터 모두 검사한다', () => {
   const path = 'apps/storybook/src/boards/tooltip1919/Touch1919Heatmap.html'
   const issues = check(path, '<div class="duration-450 duration-450 duration-300" />')
@@ -184,6 +206,51 @@ test('중첩된 가상 요소는 부모 selector와 동작 줄이기의 화면 �
     check('test.css', `@media ${width} { ${loop} } @media ${reduce} { ${stop} }`),
     []
   )
+})
+
+test('CSS 반복과 동작 줄이기의 우선순위가 같으면 뒤에 쓴 선언이 적용된다', () => {
+  for (const suffix of ['', ' !important']) {
+    const loop = `.spin { animation: var(--animate-spin)${suffix}; }`
+    const stop = `@media (prefers-reduced-motion: reduce) { .spin { animation: none${suffix}; } }`
+    assert.deepEqual(check('test.css', loop + stop), [])
+    const issues = check('test.css', stop + loop)
+    assert.equal(issues.length, 1)
+    assert.ok(issues[0].includes('--animate-spin'))
+  }
+})
+
+test('important 반복은 뒤의 일반 선언으로 멈추지 않는다', () => {
+  const loop = '.spin { animation: var(--animate-spin) !important; }'
+  const stop = '@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }'
+  const issues = check('test.css', loop + stop)
+  assert.equal(issues.length, 1)
+  assert.ok(issues[0].includes('--animate-spin'))
+})
+
+test('반복 횟수와 이름을 따로 쓰면 이름의 우선순위로 정지 여부를 판단한다', () => {
+  const stop = '@media (prefers-reduced-motion: reduce) { .spin { animation-name: none; } }'
+  const repeated = '.spin { animation-name: spin; animation-iteration-count: infinite !important; }'
+  assert.deepEqual(check('test.css', repeated + stop), [])
+
+  for (const loop of [
+    'animation-iteration-count: infinite',
+    'animation: spin var(--beat) infinite'
+  ]) {
+    const named = `.spin { ${loop}; } .spin { animation-name: spin !important; }`
+    const issues = check('test.css', named + stop)
+    assert.equal(issues.length, 1, loop)
+    assert.ok(issues[0].includes(loop))
+  }
+})
+
+test('앞에 쓴 important 정지는 같은 대상과 화면 조건에서만 일반 반복보다 우선한다', () => {
+  const loop = '.spin { animation: var(--animate-spin); }'
+  const other = '.other { animation: var(--animate-spin); }'
+  const width = '(width < 600px)'
+  const stop = `@media (prefers-reduced-motion: reduce) and ${width} { .spin { animation: none !important; } }`
+  assert.deepEqual(check('test.css', `${stop} @media ${width} { ${loop} }`), [])
+  assert.equal(check('test.css', stop + loop).length, 1)
+  assert.equal(check('test.css', `${stop} @media ${width} { ${other} }`).length, 1)
 })
 
 test('Tailwind variant 안의 조합자와 따옴표를 유지하고 HTML의 실제 위반 줄을 표시한다', () => {
