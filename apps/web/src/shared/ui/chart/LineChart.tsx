@@ -57,6 +57,7 @@ const TICK_LABEL_OFFSET = 4
 const X_LABEL_BASELINE = 4
 const Y_TICK_SPACING = 30
 const HOVER_MARK_SIZE = 9
+const POINT_MARK_SIZE = 5
 const ZOOM_CLIP_PAD = 6
 
 type LineChartProps = LineXAxis &
@@ -67,6 +68,7 @@ type LineChartProps = LineXAxis &
     formatValue: (value: number) => string
     height?: number
     selectedKey?: string
+    onSelect?: (key: string) => void
     fitValues?: boolean
   }>
 
@@ -88,6 +90,7 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
     height = DEFAULT_HEIGHT,
     timeAxis,
     selectedKey,
+    onSelect,
     fitValues = false
   } = props
   const times = timesOf(props)
@@ -131,7 +134,17 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
   const left = axisWidth(scale.ticks.map(formatTick))
   const right = size.width - RIGHT
   const step = x.length > 1 ? (right - left) / (x.length - 1) : right - left
-  const timedXs = times?.map(xAt)
+  const positions = times?.map(xAt)
+  // 시간 간격이 짧아 점까지 겹치면 기록 순서로 간격을 맞추고 각 기록의 눈금을 쓴다.
+  const useRecordOrder =
+    onSelect !== undefined &&
+    positions?.some((position, index) => {
+      const previous = positions[index - 1]
+
+      return previous !== undefined && position - previous < HOVER_MARK_SIZE
+    })
+
+  const timedXs = useRecordOrder ? undefined : positions
 
   function xOf(index: number): number {
     const timed = timedXs?.[index]
@@ -160,7 +173,7 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
   }
 
   function xMap(): AxisMap {
-    if (timeAxis !== undefined) {
+    if (timeAxis !== undefined && !useRecordOrder) {
       const timeSpan = timeAxis.max - timeAxis.min
       const slope = timeSpan === 0 ? 0 : (right - left) / timeSpan
       const offset = left - timeAxis.min * slope
@@ -226,10 +239,11 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
     })
   )
 
+  const edgePadding = onSelect === undefined ? 0 : RIGHT
   const places = x.map((_, index) => {
     const center = xOf(index)
-    const start = index > 0 ? (xOf(index - 1) + center) / 2 : left
-    const end = index < x.length - 1 ? (center + xOf(index + 1)) / 2 : right
+    const start = index > 0 ? (xOf(index - 1) + center) / 2 : left - edgePadding
+    const end = index < x.length - 1 ? (center + xOf(index + 1)) / 2 : right + edgePadding
 
     return { left: start, width: end - start }
   })
@@ -279,17 +293,18 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
               </text>
             </g>
           ))}
-          {timeAxis?.ticks.map(({ at, label }) => (
-            <text
-              key={at}
-              x={xAt(at)}
-              y={size.height - X_LABEL_BASELINE}
-              textAnchor="middle"
-              className={AXIS_TEXT_CLASS}
-            >
-              {label}
-            </text>
-          ))}
+          {!useRecordOrder &&
+            timeAxis?.ticks.map(({ at, label }) => (
+              <text
+                key={at}
+                x={xAt(at)}
+                y={size.height - X_LABEL_BASELINE}
+                textAnchor="middle"
+                className={AXIS_TEXT_CLASS}
+              >
+                {label}
+              </text>
+            ))}
           {crosshairIndex >= 0 && (
             <line
               x1={xOf(crosshairIndex)}
@@ -310,7 +325,7 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
             </clipPath>
           </defs>
           <g clipPath={`url(#${clipId})`}>
-            {timeAxis === undefined &&
+            {timedXs === undefined &&
               x.map(
                 ({ key, tick }, index) =>
                   tick != null &&
@@ -343,6 +358,20 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
               </g>
             </g>
             {drawn.map(({ key, color, values }) => {
+              if (onSelect !== undefined) {
+                return values.map((value, index) =>
+                  value !== null ? (
+                    <SquareMark
+                      key={`${key}-${x[index]?.key}`}
+                      x={xOf(index)}
+                      y={yOf(value)}
+                      size={POINT_MARK_SIZE}
+                      style={{ fill: color }}
+                    />
+                  ) : null
+                )
+              }
+
               const end = lastDefined(values)
 
               if (end == null) {
@@ -385,6 +414,8 @@ function LinePlot(props: LineChartProps): React.JSX.Element {
         <HitList
           x={x}
           places={places}
+          onSelect={onSelect}
+          selectedKey={selectedKey}
           onHover={show}
           areaProps={areaProps}
           register={registerHit}

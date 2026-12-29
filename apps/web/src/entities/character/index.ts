@@ -86,11 +86,8 @@ export type { CharacterFaceWindow } from './model/character-face'
 export { characterDetailViewSchema } from './model/character-detail-view'
 export type { CharacterDetailView } from './model/character-detail-view'
 export {
-  ARTIFACT_PART,
   characterHistorySchema,
-  SET_PART,
-  toHistoryPoints,
-  toHistorySnapshotSummary
+  toHistoryPoints
 } from './model/character-history'
 export type {
   CharacterHistory,

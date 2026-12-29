@@ -158,6 +158,8 @@ test('history는 기본 정보, 점수, 섹션별 변경 시각을 주고 타임
 
   const { status, body } = await getJson(origin, historyPath)
 
+  const firstTime = firstAt.toISOString()
+
   assert.equal(status, 200)
   assert.deepEqual(body, {
     lastSeenAt: '2026-11-20T01:00:00.000Z',
@@ -187,7 +189,7 @@ test('history는 기본 정보, 점수, 섹션별 변경 시각을 주고 타임
         after: '합성모험단'
       }
     ],
-    changes: [{ observedAt: firstAt.toISOString(), first: true, items: [] }]
+    changes: [{ observedAt: firstTime, first: true, setPoint: null, mistLevel: null, items: [] }]
   })
 })
 
@@ -428,6 +430,12 @@ test('history의 변경점은 저장한 장비 섹션끼리 비교한 시점만 
 
         return [
           { section: 'equipment', observedAt: firstAt, data: bodies.equipment },
+          { section: 'mist_assimilation', observedAt: firstAt, data: bodies.mist_assimilation },
+          {
+            section: 'mist_assimilation',
+            observedAt: sectionChangedAt,
+            data: { mistAssimilation: { level: 101 } }
+          },
           { section: 'equipment', observedAt: secondAt, data: refined }
         ]
       }
@@ -437,20 +445,34 @@ test('history의 변경점은 저장한 장비 섹션끼리 비교한 시점만 
 
   const { body } = await getJson(origin, historyPath)
 
+  const firstTime = firstAt.toISOString()
+  const secondTime = secondAt.toISOString()
+
   assert.equal(requestedSections.length, 1)
-  assert.deepEqual(new Set(requestedSections[0]), new Set(['equipment', 'creature']))
   assert.deepEqual(
-    body.changes.map(({ observedAt, first }: { observedAt: string; first: boolean }) => ({
-      observedAt,
-      first
-    })),
-    [
-      { observedAt: firstAt.toISOString(), first: true },
-      { observedAt: secondAt.toISOString(), first: false }
-    ]
+    new Set(requestedSections[0]),
+    new Set(['equipment', 'creature', 'mist_assimilation'])
   )
-  assert.deepEqual(body.changes[1].items[0].fields, [
-    { field: 'refine', name: null, before: 0, after: 8 }
+  assert.deepEqual(body.changes, [
+    { observedAt: firstTime, first: true, setPoint: 2615, mistLevel: 100, items: [] },
+    {
+      observedAt: secondTime,
+      first: false,
+      setPoint: 2615,
+      mistLevel: 101,
+      items: [
+        {
+          kind: 'equipment',
+          slotId: 'WEAPON',
+          slotName: '무기',
+          itemId: '89c42c1d02e6749244ce518e9b34e1c7',
+          itemName: '재앙의 송곳니',
+          itemRarity: '태초',
+          replaced: null,
+          fields: [{ field: 'refine', name: null, before: 0, after: 8 }]
+        }
+      ]
+    }
   ])
 })
 

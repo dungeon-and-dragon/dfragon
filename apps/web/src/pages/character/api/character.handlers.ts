@@ -26,7 +26,6 @@ export function characterDetailHandlers(
   return [
     http.get(characterUrl(identity), () => HttpResponse.json(detail)),
     http.get(characterUrl(identity, '/history'), () => HttpResponse.json(history)),
-    http.get(characterUrl(identity, '/history/snapshot'), () => HttpResponse.json(detail)),
     http.get(SKILL_STATS_URL, loadingResponse),
     ...skillWindowHandlers([storySkillWindowCatalog, storyBuffSkillWindowCatalog])
   ]

@@ -57,6 +57,8 @@ export function ChartTooltip({
 export function HitList({
   x,
   places,
+  onSelect,
+  selectedKey,
   onHover,
   areaProps,
   register
@@ -64,15 +66,20 @@ export function HitList({
   x: readonly ChartX[]
   places: readonly Readonly<{ left: number; width: number }>[]
   onHover: (key: string) => void
+  onSelect?: (key: string) => void
+  selectedKey?: string
   areaProps: ChartHoverAreaProps
   register: (key: string, element: HTMLLIElement) => () => void
 }): React.JSX.Element {
   return (
     <ul {...areaProps} className="absolute inset-0 m-0 list-none p-0">
-      {x.map(({ key }, index) => (
+      {x.map(({ key, title }, index) => (
         <HitArea
           key={key}
           hitKey={key}
+          title={title}
+          onSelect={onSelect}
+          selected={selectedKey === key}
           place={places[index] ?? { left: 0, width: 0 }}
           onHover={onHover}
           register={register}
@@ -84,17 +91,27 @@ export function HitList({
 
 function HitArea({
   hitKey,
+  title,
+  onSelect,
+  selected,
   place: { left, width },
   onHover,
   register
 }: {
   hitKey: string
+  title: string
+  onSelect?: (key: string) => void
+  selected: boolean
   place: Readonly<{ left: number; width: number }>
   onHover: (key: string) => void
   register: (key: string, element: HTMLLIElement) => () => void
 }): React.JSX.Element {
   function handleMouseEnter(): void {
     onHover(hitKey)
+  }
+
+  function handleClick(): void {
+    onSelect?.(hitKey)
   }
 
   function hitRef(element: HTMLLIElement): () => void {
@@ -107,6 +124,16 @@ function HitArea({
       onMouseEnter={handleMouseEnter}
       className="absolute top-0 bottom-0"
       style={{ left, width }}
-    />
+    >
+      {onSelect !== undefined && (
+        <button
+          type="button"
+          className="block h-full w-full cursor-pointer p-0 focus-ring-inset"
+          aria-label={title}
+          aria-pressed={selected}
+          onClick={handleClick}
+        />
+      )}
+    </li>
   )
 }

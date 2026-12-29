@@ -48,7 +48,17 @@ function creatureWith(change: (artifact: Item) => Item): Body {
   return { creature: { ...creature, artifact } }
 }
 
-const first = { observedAt: firstAt.toISOString(), first: true, items: [] }
+const firstTime = firstAt.toISOString()
+const secondTime = secondAt.toISOString()
+const thirdTime = thirdAt.toISOString()
+
+const first = {
+  observedAt: firstTime,
+  first: true,
+  setPoint: 2615,
+  mistLevel: null,
+  items: []
+}
 
 test('장비 하나의 재련만 바뀐 두 저장 사이에서 그 부위와 재련 이전, 이후가 한 줄 나온다', () => {
   const refined = equipmentWith((slotId, item) =>
@@ -63,13 +73,16 @@ test('장비 하나의 재련만 바뀐 두 저장 사이에서 그 부위와 �
   assert.deepEqual(changes, [
     first,
     {
-      observedAt: secondAt.toISOString(),
+      observedAt: secondTime,
       first: false,
+      setPoint: 2615,
+      mistLevel: null,
       items: [
         {
           kind: 'equipment',
           slotId: 'WEAPON',
           slotName: '무기',
+          itemId: '89c42c1d02e6749244ce518e9b34e1c7',
           itemName: '재앙의 송곳니',
           itemRarity: '태초',
           replaced: null,
@@ -144,11 +157,13 @@ test('강화, 증폭, 조율, 마법부여, 칭호 교체, 세트 등급과 포�
   ])
 
   assert.equal(changes.length, 2)
+  assert.equal(changes[1]?.setPoint, 2495)
   assert.deepEqual(changes[1]?.items, [
     {
       kind: 'equipment',
       slotId: 'WEAPON',
       slotName: '무기',
+      itemId: '89c42c1d02e6749244ce518e9b34e1c7',
       itemName: '재앙의 송곳니',
       itemRarity: '태초',
       replaced: null,
@@ -158,15 +173,21 @@ test('강화, 증폭, 조율, 마법부여, 칭호 교체, 세트 등급과 포�
       kind: 'equipment',
       slotId: 'TITLE',
       slotName: '칭호',
+      itemId: 'synthetic-title',
       itemName: '순백의 눈꽃 결정[30Lv]',
       itemRarity: '레어',
-      replaced: { itemName: '프로스트의 전설 플래티넘[35Lv]', itemRarity: '레어' },
+      replaced: {
+        itemId: '6f008c0c92c0346b114d2ffdafb92292',
+        itemName: '프로스트의 전설 플래티넘[35Lv]',
+        itemRarity: '레어'
+      },
       fields: []
     },
     {
       kind: 'equipment',
       slotId: 'JACKET',
       slotName: '상의',
+      itemId: '11f55a9437e514d46ee55c8a8ae82b7e',
       itemName: '긍휼 속 자비의 상의',
       itemRarity: '에픽',
       replaced: null,
@@ -179,6 +200,7 @@ test('강화, 증폭, 조율, 마법부여, 칭호 교체, 세트 등급과 포�
       kind: 'equipment',
       slotId: 'EARRING',
       slotName: '귀걸이',
+      itemId: earring?.itemId,
       itemName: earringName,
       itemRarity: earringRarity,
       replaced: null,
@@ -196,9 +218,14 @@ test('강화, 증폭, 조율, 마법부여, 칭호 교체, 세트 등급과 포�
     {
       kind: 'artifact',
       slotColor: 'BLUE',
+      itemId: 'synthetic-artifact',
       itemName: '눈부신 영원의 달빛',
       itemRarity: '유니크',
-      replaced: { itemName: '기민한 적룡의 날개', itemRarity: '레어' }
+      replaced: {
+        itemId: 'fb865a74ed0f7d8b9d43f46bfe68d552',
+        itemName: '기민한 적룡의 날개',
+        itemRarity: '레어'
+      }
     }
   ])
 })
@@ -234,7 +261,7 @@ test('부위에 장비가 새로 생기거나 빠지면 그 부위의 교체로 
   const support = equipment.find((item) => item.slotId === 'SUPPORT')
   const supportName = String(support?.itemName)
   const supportRarity = String(support?.itemRarity)
-  const supportItem = { itemName: supportName, itemRarity: supportRarity }
+  const supportItem = { itemId: support?.itemId, itemName: supportName, itemRarity: supportRarity }
 
   assert.deepEqual(
     changes.slice(1).map(({ items }) => items),
@@ -244,6 +271,7 @@ test('부위에 장비가 새로 생기거나 빠지면 그 부위의 교체로 
           kind: 'equipment',
           slotId: 'SUPPORT',
           slotName: '보조장비',
+          itemId: null,
           itemName: null,
           itemRarity: null,
           replaced: supportItem,
@@ -288,5 +316,75 @@ test('첫 기록 시각에 생긴 변경점은 그 시점을 첫 기록으로만
     row('equipment', secondAt, refined)
   ])
 
-  assert.deepEqual(changes, [{ observedAt: secondAt.toISOString(), first: true, items: [] }])
+  assert.deepEqual(changes, [
+    { observedAt: secondTime, first: true, setPoint: 2615, mistLevel: null, items: [] }
+  ])
+})
+
+test('아티팩트를 장착하고 해제하면 그 시각까지의 세트 포인트와 안개 융화 레벨을 준다', () => {
+  const item = { itemId: 'red', itemName: '붉은 날개', itemRarity: '레어' }
+  const empty = { creature: { artifact: [] } }
+  const equipped = { creature: { artifact: [{ slotColor: 'RED', ...item }] } }
+  const equipment = {
+    setItemInfo: [
+      { setItemId: 'a', setItemName: '세트 A', active: { setPoint: { current: null } } },
+      { setItemId: 'b', setItemName: '세트 B', active: { setPoint: { current: 0 } } },
+      { setItemId: 'c', setItemName: '세트 C', active: { setPoint: { current: 200 } } }
+    ]
+  }
+
+  const changes = projectCharacterChanges(firstAt, [
+    row('creature', thirdAt, empty),
+    row('equipment', firstAt, equipment),
+    row('creature', firstAt, empty),
+    row('creature', secondAt, equipped),
+    row('mist_assimilation', secondAt, { mistAssimilation: { level: 0 } }),
+    row('mist_assimilation', thirdAt, { mistAssimilation: null })
+  ])
+
+  assert.deepEqual(changes, [
+    { ...first, setPoint: 0 },
+    {
+      observedAt: secondTime,
+      first: false,
+      setPoint: 0,
+      mistLevel: 0,
+      items: [{ kind: 'artifact', slotColor: 'RED', ...item, replaced: null }]
+    },
+    {
+      observedAt: thirdTime,
+      first: false,
+      setPoint: 0,
+      mistLevel: null,
+      items: [
+        {
+          kind: 'artifact',
+          slotColor: 'RED',
+          itemId: null,
+          itemName: null,
+          itemRarity: null,
+          replaced: item
+        }
+      ]
+    }
+  ])
+})
+
+test('첫 기록과 같은 시각에 섹션이 없으면 이전 값만 쓰고 안개 융화만 바뀐 시각은 건너뛴다', () => {
+  const changes = projectCharacterChanges(secondAt, [
+    row('equipment', firstAt, bodies.equipment),
+    row('mist_assimilation', firstAt, { mistAssimilation: { level: 12 } }),
+    row('mist_assimilation', thirdAt, { mistAssimilation: { level: 13 } })
+  ])
+
+  assert.deepEqual(changes, [{ ...first, observedAt: secondTime, mistLevel: 12 }])
+})
+
+test('최신 장비에서 세트가 사라지면 이전 포인트를 남기지 않는다', () => {
+  const changes = projectCharacterChanges(firstAt, [
+    row('equipment', firstAt, bodies.equipment),
+    row('equipment', secondAt, { ...bodies.equipment, setItemInfo: [] })
+  ])
+
+  assert.equal(changes[1]?.setPoint, null)
 })

@@ -43,7 +43,9 @@ function tickStepOf(span: number): number {
   return step
 }
 
-export function historyTimeAxis(times: readonly number[]): LineTimeAxis {
+export function historyTimeAxis(
+  times: readonly number[]
+): LineTimeAxis & { formatTick: (at: number) => string } {
   const first = times[0] ?? 0
   const last = times.at(-1) ?? first
   const step = tickStepOf(last - first)
@@ -58,5 +60,5 @@ export function historyTimeAxis(times: readonly number[]): LineTimeAxis {
     ticks.push({ at, label: text })
   }
 
-  return { min, max, ticks }
+  return { min, max, ticks, formatTick: label }
 }

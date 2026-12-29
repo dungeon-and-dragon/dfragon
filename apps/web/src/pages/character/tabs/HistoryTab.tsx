@@ -1,47 +1,35 @@
-import { StateMessage } from '#shared/ui/StateMessage'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   type CharacterHistory,
-  type CharacterIdentity,
   formatPoint,
   type HistoryPoint,
   type ScoreCalculator,
   toHistoryPoints,
-  toHistorySnapshotSummary,
   SCORE_TONES,
   toScoreView
 } from '#entities/character'
 import { formatSeoulDateTime } from '#shared/lib/time-format'
+import { RelativeTime } from '#shared/ui/RelativeTime'
+import { StateMessage } from '#shared/ui/StateMessage'
 import { LineChart } from '#shared/ui/chart/LineChart'
-import { useCharacterHistory, useHistorySnapshot } from '#pages/character/api/useCharacterHistory'
+import { useCharacterHistory } from '#pages/character/api/useCharacterHistory'
 import type { CharacterTabProps } from './character-tab-props'
 import { historyTimeAxis } from './history/history-chart'
 import { type Delta, deltaOf, formatOptional, integer, MISSING } from './history/history-format'
 import { Heading, HistoryChanges, NameChanges } from './history/HistorySections'
 
-const CHART_HEIGHT = 226
+const CHART_HEIGHT = 136
+const RECENT_LIMIT = 10
 const POINT_SKELETON_COUNT = 4
-const TILE_COUNT = 4
-const CHANGE_SKELETON_HEIGHTS = ['h-[32px]', 'h-[38px]', 'h-[38px]', 'h-[38px]']
+const APPROXIMATE_CLASS = 'border-b border-dotted border-fg-subtle'
+const DELTA_TONES = { up: 'text-game-increase', down: 'text-game-decrease' } as const
+const BADGE = 'badge border border-line bg-canvas text-fg-muted'
 
 type ScoreLabel = ReturnType<typeof toScoreView>['label']
 
-const LINE = 'border-b border-line'
-const POINT_COLUMNS = 'grid grid-cols-[400px_minmax(0,1fr)] gap-4 max-md:grid-cols-1'
-const FAME = 'text-game-fame'
-const APPROXIMATE_CLASS = 'border-0 border-b border-dotted border-fg-subtle'
-const STRIP = `box-border flex min-h-12 items-center px-4 py-2 ${LINE}`
-const DELTA_TONES = { up: 'text-game-increase', down: 'text-game-decrease' } as const
-const POINT =
-  'relative box-border flex min-h-[56px] w-full cursor-pointer items-center gap-3 rounded-none px-4 py-2 text-left text-sm text-fg focus-ring-inset'
-const POINT_IDLE = 'hover:bg-surface'
-const POINT_SELECTED =
-  'bg-surface before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-signal'
-
 export function HistoryTab({ detail }: CharacterTabProps): React.JSX.Element {
   const { serverId, characterId } = detail.character
-  const identity = { serverId, characterId }
-  const result = useCharacterHistory(identity)
+  const result = useCharacterHistory({ serverId, characterId })
   const { label } = toScoreView(detail.card)
   const calculator = detail.card?.role === 'buffer' ? 'buff' : 'equipment'
 
@@ -54,7 +42,6 @@ export function HistoryTab({ detail }: CharacterTabProps): React.JSX.Element {
       return (
         <HistoryContent
           key={`${serverId}/${characterId}`}
-          identity={identity}
           history={result.value}
           calculator={calculator}
           scoreLabel={label}
@@ -64,279 +51,176 @@ export function HistoryTab({ detail }: CharacterTabProps): React.JSX.Element {
 }
 
 function HistoryContent({
-  identity,
   history,
   calculator,
   scoreLabel
 }: {
-  identity: CharacterIdentity
   history: CharacterHistory
   calculator: ScoreCalculator
   scoreLabel: ScoreLabel
 }): React.JSX.Element {
-  const [now] = useState(Date.now)
   const [selectedAt, setSelectedAt] = useState<string | null>(null)
-  const points = toHistoryPoints(history, calculator)
+  const records = useRef(new Map<string, HTMLElement>())
+  const points = toHistoryPoints(history, calculator, RECENT_LIMIT + 1)
+  const recent = points.slice(0, RECENT_LIMIT)
   const selectedIndex = Math.max(
     0,
-    points.findIndex(({ observedAt }) => observedAt === selectedAt)
+    recent.findIndex(({ observedAt }) => observedAt === selectedAt)
   )
-  const selected = points[selectedIndex]
-  const scoreTone = calculator === 'buff' ? SCORE_TONES.buffer : SCORE_TONES.dealer
 
-  if (selected === undefined) {
-    return (
-      <div>
-        <p className={`state ${LINE}`}>저장된 이력이 없습니다.</p>
-        <NameChanges changes={history.nameChanges} />
-      </div>
-    )
+  const selected = recent[selectedIndex]
+  const buffer = calculator === 'buff'
+
+  function selectFromChart(at: string): void {
+    setSelectedAt(at)
+    records.current.get(at)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
 
-  function formatTime(at: string): string {
-    return formatSeoulDateTime(at, now)
+  function register(at: string, element: HTMLElement): () => void {
+    records.current.set(at, element)
+
+    return () => {
+      records.current.delete(at)
+    }
   }
 
   return (
     <div>
-      <HistoryCharts
-        points={points}
-        selected={selected}
-        scoreLabel={scoreLabel}
-        formatTime={formatTime}
-      />
-      <Heading title="시점" count={points.length} />
-      <div className={`${POINT_COLUMNS} ${LINE}`}>
-        <ul className="m-0 flex list-none flex-col p-0">
-          {points.map((point) => (
-            <PointButton
+      {selected !== undefined ? (
+        <>
+          <HistoryCharts
+            points={recent}
+            selected={selected}
+            previous={points[selectedIndex + 1]}
+            scoreLabel={scoreLabel}
+            scoreColor={buffer ? 'var(--color-score-buffer)' : 'var(--color-chart-1)'}
+            onSelect={selectFromChart}
+          />
+          <Heading title="히스토리" count={recent.length} />
+          {recent.map((point, index) => (
+            <HistoryRecord
               key={point.observedAt}
               point={point}
+              previous={points[index + 1]}
               selected={point === selected}
-              time={formatTime(point.observedAt)}
-              scoreTone={scoreTone}
+              scoreLabel={scoreLabel}
+              scoreTone={buffer ? SCORE_TONES.buffer : SCORE_TONES.dealer}
+              register={register}
               onSelect={setSelectedAt}
             />
           ))}
-        </ul>
-        <PointSummary
-          identity={identity}
-          point={selected}
-          previous={points[selectedIndex + 1]}
-          scoreLabel={scoreLabel}
-          scoreTone={scoreTone}
-          time={formatTime(selected.observedAt)}
-        />
-      </div>
+        </>
+      ) : (
+        <p className="state">저장된 이력이 없습니다.</p>
+      )}
       <NameChanges changes={history.nameChanges} />
     </div>
   )
 }
 
-function PointButton({
+function HistoryRecord({
   point,
+  previous,
   selected,
-  time,
+  scoreLabel,
   scoreTone,
+  register,
   onSelect
 }: {
   point: HistoryPoint
+  previous: HistoryPoint | undefined
   selected: boolean
-  time: string
+  scoreLabel: ScoreLabel
   scoreTone: string
-  onSelect: (observedAt: string) => void
+  register: (at: string, element: HTMLElement) => () => void
+  onSelect: (at: string) => void
 }): React.JSX.Element {
-  const approximate = point.score !== null && point.approximate
+  function handleRef(element: HTMLElement): () => void {
+    return register(point.observedAt, element)
+  }
 
   function handleClick(): void {
     onSelect(point.observedAt)
   }
 
   return (
-    <li className={LINE}>
+    <article
+      ref={handleRef}
+      className={`relative border-b border-line last:border-b-0 ${selected ? 'before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-signal' : ''}`}
+    >
       <button
         type="button"
         aria-pressed={selected}
         onClick={handleClick}
-        className={`${POINT} ${selected ? POINT_SELECTED : POINT_IDLE}`}
+        className={`flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left transition-colors focus-ring-inset max-md:flex-col max-md:items-stretch max-md:gap-2 ${selected ? 'bg-inset' : 'bg-surface hover:bg-inset'}`}
       >
-        <span
-          className={`w-[96px] shrink-0 num ${selected ? 'font-semibold text-fg' : 'font-medium text-fg-muted'}`}
-        >
-          {time}
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <RelativeTime
+            at={point.observedAt}
+            className="text-sm font-semibold whitespace-nowrap tabular-nums text-fg"
+          />
+          {point.first && <span className={BADGE}>첫 저장</span>}
+          {point.changedSections.map((section) => (
+            <span key={section} className={BADGE}>{`${section} 변경`}</span>
+          ))}
         </span>
-        <span className="min-w-0 truncate text-xs text-fg-muted">{partsText(point)}</span>
-        <span className="ms-auto flex flex-col items-end num text-xs">
-          <span className={FAME}>{formatOptional(point.fame)}</span>
-          <span
-            className={`${scoreTone} ${approximate ? APPROXIMATE_CLASS : ''}`}
-            title={approximate ? '근사값' : undefined}
-          >
-            {formatOptional(point.score)}
-          </span>
+        <span className="grid shrink-0 grid-cols-[120px_156px_112px_88px] gap-x-4 max-md:grid-cols-[1fr_1.35fr_1fr_0.75fr] max-md:gap-x-2">
+          <Metric
+            label="명성"
+            value={formatOptional(point.fame)}
+            tone="text-game-fame"
+            delta={deltaOf(point.fame, previous?.fame)}
+          />
+          <Metric
+            label={scoreLabel}
+            value={formatOptional(point.score)}
+            tone={scoreTone}
+            delta={deltaOf(point.score, previous?.score)}
+            approximate={point.approximate}
+            approximateDelta={point.approximate || previous?.approximate === true}
+          />
+          <Metric
+            label="세트"
+            value={point.setPoint !== null ? formatPoint(point.setPoint) : MISSING}
+            delta={deltaOf(point.setPoint, previous?.setPoint, formatPoint)}
+          />
+          <Metric
+            label="안개"
+            value={point.mistLevel !== null ? `Lv ${point.mistLevel}` : MISSING}
+            delta={deltaOf(point.mistLevel, previous?.mistLevel)}
+          />
         </span>
       </button>
-    </li>
+      <HistoryChanges items={point.items} />
+    </article>
   )
 }
 
-function partsText(point: HistoryPoint): string {
-  if (point.first) {
-    return '첫 기록'
+function MetricDelta({
+  delta,
+  approximate
+}: {
+  delta: Delta
+  approximate?: boolean
+}): React.JSX.Element | null {
+  if (delta.direction === null) {
+    return null
   }
 
-  return point.parts.join(', ')
-}
-
-function HistoryCharts({
-  points,
-  selected,
-  scoreLabel,
-  formatTime
-}: {
-  points: readonly HistoryPoint[]
-  selected: HistoryPoint
-  scoreLabel: ScoreLabel
-  formatTime: (at: string) => string
-}): React.JSX.Element {
-  const ordered = points.toReversed()
-  const x = ordered.map(({ observedAt }) => {
-    const title = formatTime(observedAt)
-    const at = Date.parse(observedAt)
-
-    return { key: observedAt, title, tick: null, at }
-  })
-  const timeAxis = historyTimeAxis(x.map(({ at }) => at))
-  const fames = ordered.map(({ fame }) => fame)
-  const scores = ordered.map(({ score }) => score)
-  const charts = [
-    { key: 'fame', name: '명성', color: 'var(--color-game-fame)', values: fames },
-    { key: 'score', name: scoreLabel, color: 'var(--color-chart-1)', values: scores }
-  ]
-
   return (
-    <div className={`grid grid-cols-2 gap-4 max-sm:grid-cols-1 ${LINE}`}>
-      {charts.map((series) => (
-        <section
-          key={series.key}
-          aria-label={`${series.name} 추이`}
-          className="flex min-w-0 flex-col"
-        >
-          <h3 className="section-title">{series.name}</h3>
-          <LineChart
-            label={`${series.name} 추이`}
-            x={x}
-            series={[series]}
-            formatTick={integer.format}
-            formatValue={integer.format}
-            height={CHART_HEIGHT}
-            timeAxis={timeAxis}
-            selectedKey={selected.observedAt}
-            fitValues
-          />
-        </section>
-      ))}
-    </div>
+    <span
+      className={`num text-xs font-medium ${DELTA_TONES[delta.direction]} ${approximate ? APPROXIMATE_CLASS : ''}`}
+      title={approximate ? '근사값' : undefined}
+    >
+      {delta.text}
+    </span>
   )
 }
 
-function PointSummary({
-  identity,
-  point,
-  previous,
-  scoreLabel,
-  scoreTone,
-  time
-}: {
-  identity: CharacterIdentity
-  point: HistoryPoint
-  previous: HistoryPoint | undefined
-  scoreLabel: ScoreLabel
-  scoreTone: string
-  time: string
-}): React.JSX.Element {
-  return (
-    <div className="min-w-0">
-      <div className={STRIP}>
-        <b className="num text-sm font-semibold">{time}</b>
-      </div>
-      <SummaryBody
-        identity={identity}
-        point={point}
-        previous={previous}
-        scoreLabel={scoreLabel}
-        scoreTone={scoreTone}
-      />
-    </div>
-  )
-}
-
-function SummaryBody({
-  identity,
-  point,
-  previous,
-  scoreLabel,
-  scoreTone
-}: {
-  identity: CharacterIdentity
-  point: HistoryPoint
-  previous: HistoryPoint | undefined
-  scoreLabel: ScoreLabel
-  scoreTone: string
-}): React.JSX.Element {
-  const current = useHistorySnapshot(identity, point.observedAt)
-  const before = useHistorySnapshot(identity, previous?.observedAt ?? null)
-
-  if (current.status === 'error' || before.status === 'error') {
-    return <StateMessage kind="error">시점 요약을 받지 못했습니다.</StateMessage>
-  }
-
-  if (current.status === 'loading' || before.status === 'loading' || current.value === null) {
-    return <SummarySkeleton />
-  }
-
-  const summary = toHistorySnapshotSummary(current.value)
-  const previousSummary = before.value !== null ? toHistorySnapshotSummary(before.value) : null
-  const setPoint = summary.setPoint !== null ? formatPoint(summary.setPoint) : MISSING
-  const mistLevel = summary.mistLevel !== null ? `Lv ${summary.mistLevel}` : MISSING
-
-  return (
-    <>
-      <dl className={`grid grid-cols-4 max-sm:grid-cols-2 ${LINE}`}>
-        <Tile
-          label="명성"
-          value={formatOptional(point.fame)}
-          tone={FAME}
-          delta={deltaOf(point.fame, previous?.fame)}
-        />
-        <Tile
-          label={scoreLabel}
-          value={formatOptional(point.score)}
-          tone={scoreTone}
-          delta={deltaOf(point.score, previous?.score)}
-          approximate={point.score !== null && point.approximate}
-          approximateDelta={point.approximate || previous?.approximate === true}
-        />
-        <Tile
-          label="세트 포인트"
-          value={setPoint}
-          delta={deltaOf(summary.setPoint, previousSummary?.setPoint, formatPoint)}
-        />
-        <Tile
-          label="안개 융화"
-          value={mistLevel}
-          delta={deltaOf(summary.mistLevel, previousSummary?.mistLevel)}
-        />
-      </dl>
-      <HistoryChanges point={point} />
-    </>
-  )
-}
-
-function Tile({
+function Metric({
   label,
   value,
-  tone,
+  tone = 'text-fg',
   delta,
   approximate,
   approximateDelta
@@ -348,28 +232,105 @@ function Tile({
   approximate?: boolean
   approximateDelta?: boolean
 }): React.JSX.Element {
-  const deltaTone = delta.direction !== null ? DELTA_TONES[delta.direction] : 'text-fg-subtle'
-  const underlineDelta = delta.direction !== null && approximateDelta
+  return (
+    <span className="flex min-w-0 flex-col items-start justify-end whitespace-nowrap">
+      <span className="flex flex-wrap items-baseline gap-x-1">
+        <span className="text-2xs text-fg-subtle">{label}</span>
+        <MetricDelta delta={delta} approximate={approximateDelta} />
+      </span>
+      <span
+        className={`num text-sm font-semibold ${tone} ${approximate ? APPROXIMATE_CLASS : ''}`}
+        title={approximate ? '근사값' : undefined}
+      >
+        {value}
+      </span>
+    </span>
+  )
+}
+
+function HistoryCharts({
+  points,
+  selected,
+  previous,
+  scoreLabel,
+  scoreColor,
+  onSelect
+}: {
+  points: readonly HistoryPoint[]
+  selected: HistoryPoint
+  previous: HistoryPoint | undefined
+  scoreLabel: ScoreLabel
+  scoreColor: string
+  onSelect: (at: string) => void
+}): React.JSX.Element {
+  const [now] = useState(Date.now)
+  const ordered = points.toReversed()
+  const entries = ordered.map(({ observedAt }) => {
+    const title = formatSeoulDateTime(observedAt, now)
+    const at = Date.parse(observedAt)
+
+    return { key: observedAt, title, at }
+  })
+
+  const timeAxis = historyTimeAxis(entries.map(({ at }) => at))
+  const x = entries.map((entry) => {
+    const tick = timeAxis.formatTick(entry.at)
+
+    return { ...entry, tick }
+  })
+
+  const charts = [
+    { key: 'fame', name: '명성', color: 'var(--color-game-fame)' },
+    { key: 'score', name: scoreLabel, color: scoreColor }
+  ] as const
 
   return (
-    <div className="stat p-4">
-      <dt className="stat-label">{label}</dt>
-      <dd className={`stat-value ${tone ?? ''}`}>
-        <span
-          className={approximate ? APPROXIMATE_CLASS : undefined}
-          title={approximate ? '근사값' : undefined}
-        >
-          {value}
-        </span>
-      </dd>
-      <dd className={`mt-1 text-right num text-2xs ${deltaTone}`}>
-        <span
-          className={underlineDelta ? APPROXIMATE_CLASS : undefined}
-          title={underlineDelta ? '근사값' : undefined}
-        >
-          {delta.text}
-        </span>
-      </dd>
+    <div className="grid grid-cols-2 divide-x divide-line border-b border-line max-sm:grid-cols-1 max-sm:divide-x-0 max-sm:divide-y">
+      {charts.map(({ key, name, color }) => {
+        const values = ordered.map((point) => point[key])
+        const approximate = key === 'score' && selected.approximate
+        const approximateDelta =
+          key === 'score' && (selected.approximate || previous?.approximate === true)
+
+        return (
+          <section key={key} aria-label={`${name} 추이`} className="flex min-w-0 flex-col">
+            <div className="flex items-baseline justify-between gap-2 px-4 pt-3">
+              <div className="flex items-baseline gap-2">
+                <h3 className="m-0 text-sm font-semibold text-fg">{name}</h3>
+                <RelativeTime
+                  at={selected.observedAt}
+                  className="text-xs tabular-nums text-fg-subtle"
+                />
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span
+                  className={`num text-sm font-semibold ${approximate ? APPROXIMATE_CLASS : ''}`}
+                  style={{ color }}
+                  title={approximate ? '근사값' : undefined}
+                >
+                  {formatOptional(selected[key])}
+                </span>
+                <MetricDelta
+                  delta={deltaOf(selected[key], previous?.[key])}
+                  approximate={approximateDelta}
+                />
+              </div>
+            </div>
+            <LineChart
+              label={`${name} 추이`}
+              x={x}
+              series={[{ key, name, color, values }]}
+              formatTick={integer.format}
+              formatValue={integer.format}
+              height={CHART_HEIGHT}
+              timeAxis={timeAxis}
+              selectedKey={selected.observedAt}
+              onSelect={onSelect}
+              fitValues
+            />
+          </section>
+        )
+      })}
     </div>
   )
 }
@@ -377,33 +338,16 @@ function Tile({
 function HistorySkeleton(): React.JSX.Element {
   return (
     <div aria-busy="true">
-      <div aria-hidden="true" className={`grid grid-cols-2 gap-4 p-4 ${LINE}`}>
-        <span className="skeleton h-[296px]" />
-        <span className="skeleton h-[296px]" />
-      </div>
-      <div aria-hidden="true" className={`${POINT_COLUMNS} gap-4 p-4`}>
-        <div className="flex flex-col gap-2">
-          {Array.from({ length: POINT_SKELETON_COUNT }, (_, index) => (
-            <span key={index} className="skeleton h-12" />
-          ))}
-        </div>
-        <span className="skeleton h-[216px]" />
-      </div>
-    </div>
-  )
-}
-
-function SummarySkeleton(): React.JSX.Element {
-  return (
-    <div aria-busy="true">
-      <div aria-hidden="true" className={`grid grid-cols-4 gap-2 p-4 ${LINE}`}>
-        {Array.from({ length: TILE_COUNT }, (_, index) => (
-          <span key={index} className="skeleton h-16" />
-        ))}
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-2 gap-4 border-b border-line p-4 max-sm:grid-cols-1"
+      >
+        <span className="skeleton h-[136px]" />
+        <span className="skeleton h-[136px]" />
       </div>
       <div aria-hidden="true" className="flex flex-col gap-2 p-4">
-        {CHANGE_SKELETON_HEIGHTS.map((height, index) => (
-          <span key={index} className={`skeleton ${height}`} />
+        {Array.from({ length: POINT_SKELETON_COUNT }, (_, index) => (
+          <span key={index} className="skeleton h-16" />
         ))}
       </div>
     </div>
