@@ -32,6 +32,7 @@ import {
   useState
 } from 'react'
 import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
+import { isMultisearchPath, NEW_TAB_LINK } from '#shared/lib/navigation'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
 import { CharacterSearchBox } from './CharacterSearchBox'
 import { SiteAccount, SiteAccountBar } from './SiteAccount'
@@ -127,7 +128,13 @@ function currentItem(path: string): MenuItem | undefined {
   })
 }
 
-function Brand({ onClick }: { onClick?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+function Brand({
+  openInNewTab = false,
+  onClick
+}: {
+  openInNewTab?: boolean
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
+}) {
   return (
     <Link
       to="/"
@@ -135,6 +142,7 @@ function Brand({ onClick }: { onClick?: (event: MouseEvent<HTMLAnchorElement>) =
       aria-label={`${PRODUCT_NAME} 첫 화면`}
       className="site-brand focus-ring"
       onClick={onClick}
+      {...(openInNewTab ? NEW_TAB_LINK : undefined)}
     >
       <img src="/icons/dfragon-logo.svg" alt="" width={136} height={32} />
     </Link>
@@ -301,6 +309,7 @@ export function SiteNavigation({
   const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
   const current = currentItem(path)
   const showSearch = path !== '/' && path !== '/simulator'
+  const openInNewTab = isMultisearchPath(pathname)
   const desktopGroups = useNavigationGroups(pathname, current)
   const mobileGroups = useNavigationGroups(pathname, current)
   const menuId = useId()
@@ -459,8 +468,8 @@ export function SiteNavigation({
     <>
       <SiteAccountBar>
         <div className="site-brand-group">
-          <Brand />
-          {showSearch && <CharacterSearchBox size="header" />}
+          <Brand openInNewTab={openInNewTab} />
+          {showSearch && <CharacterSearchBox size="header" openInNewTab={openInNewTab} />}
         </div>
       </SiteAccountBar>
 
@@ -487,7 +496,7 @@ export function SiteNavigation({
               {menu}
             </Drawer.Popup>
           </Drawer.Root>
-          <Brand />
+          <Brand openInNewTab={openInNewTab} />
         </div>
         <SiteAccount />
       </header>

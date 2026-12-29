@@ -1,22 +1,26 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
 import { ExternalLinkIcon } from '@dfragon/ui'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import neopleOpenApiColorLogo from '#shared/assets/neople-open-api-color.png'
 import { CONTACT_EMAIL, NEOPLE_COPYRIGHT_NOTICE } from '#shared/config/site-information'
+import { isMultisearchPath, NEW_TAB_LINK } from '#shared/lib/navigation'
 
 const NEOPLE_API_URL = 'https://developers.neople.co.kr'
 const KAKAOTALK_URL = 'https://open.kakao.com/o/s4DACAZi'
 
 export function SiteFooter({ children }: { children?: ReactNode }): React.JSX.Element {
+  const multisearch = useLocation({ select: (location) => isMultisearchPath(location.pathname) })
+  const linkProps = multisearch ? NEW_TAB_LINK : undefined
+
   return (
     <footer className="site-footer" aria-label="사이트 정보">
       <div className="site-footer-inner">
         <nav className="site-footer-policy" aria-label="약관">
-          <Link to="/terms" className="focus-ring">
+          <Link to="/terms" className="focus-ring" {...linkProps}>
             이용약관
           </Link>
-          <Link to="/privacy" className="site-footer-privacy focus-ring">
+          <Link to="/privacy" className="site-footer-privacy focus-ring" {...linkProps}>
             개인정보처리방침
           </Link>
           <a href={KAKAOTALK_URL} target="_blank" rel="noopener noreferrer" className="focus-ring">
@@ -48,6 +52,7 @@ export function SiteFooter({ children }: { children?: ReactNode }): React.JSX.El
             to="/"
             activeOptions={{ exact: true, includeSearch: false }}
             aria-label={PRODUCT_NAME + ' 첫 화면'}
+            {...linkProps}
             className="focus-ring"
           >
             <img src="/icons/dfragon-logo.svg" alt="" width={136} height={32} />
