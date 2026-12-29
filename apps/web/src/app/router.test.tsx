@@ -2888,9 +2888,9 @@ it.each(['/clears/astaroth', '/clears/engraved-nightmare-2'])(
   }
 )
 
-it('캐릭터 주소의 tab이 모르는 값이면 장비 탭을 연다', async () => {
+it.each(['unknown', 'buff'])('캐릭터 주소의 tab=%s는 장비 탭을 연다', async (tab) => {
   serveDetail()
-  window.history.replaceState(null, '', `${DETAIL_PATH}?tab=unknown`)
+  window.history.replaceState(null, '', `${DETAIL_PATH}?tab=${tab}`)
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => expect(selectedTab()).toBe('장비'))

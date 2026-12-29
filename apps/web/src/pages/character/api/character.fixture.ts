@@ -74,7 +74,8 @@ export const storySkillWindowCatalog: SkillWindowCatalog = {
           { skillId: 2, col: 3, row: 1, nextSkills: [] },
           { skillId: 3, col: 1, row: 7, nextSkills: [] },
           { skillId: 4, col: 2, row: 9, nextSkills: [] },
-          { skillId: 5, col: 3, row: 6, nextSkills: [] }
+          { skillId: 5, col: 3, row: 6, nextSkills: [] },
+          { skillId: 6, col: 0, row: 5, nextSkills: [] }
         ]
       }
     ],
@@ -130,6 +131,14 @@ export const storySkillWindowCatalog: SkillWindowCatalog = {
           1: { explain: gameText('데미지 증가') },
           2: { explain: gameText('데미지 증가, 쿨타임 감소') }
         }
+      },
+      6: {
+        name: '광적인 믿음',
+        kind: 'active',
+        requiredLevel: 25,
+        maxLevel: 20,
+        icon: { x: 224, y: 56 },
+        stage: false
       },
       5: {
         name: '성화',
