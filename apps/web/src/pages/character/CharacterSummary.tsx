@@ -40,8 +40,6 @@ export function CharacterSummary({
   onCharacterChange: (character: CharacterIdentity) => void
 }): React.JSX.Element {
   const { character } = detail
-  const mistLevel = detail.mistAssimilation?.level
-  const mistLevelLabel = `안개 융화 Lv. ${mistLevel}`
   const favorite = characterDisplayOf(detail)
   const job = displayJobName(character, detail.card?.role ?? null)
   const { refresh, refreshing } = useRefreshCharacterDetail()
@@ -87,19 +85,9 @@ export function CharacterSummary({
       </div>
       <div className={IDENTITY}>
         <div className="flex items-start gap-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-            <h1 className="screen-title min-w-0">{character.characterName ?? MISSING_VALUE}</h1>
-            {mistLevel != null && (
-              <span
-                role="img"
-                aria-label={mistLevelLabel}
-                title={mistLevelLabel}
-                className="num inline-grid size-[40px] shrink-0 place-items-center bg-[url('/icons/mist-assimilation.png')] bg-contain bg-center bg-no-repeat text-sm font-bold text-(color:--gray-0) [text-shadow:0_1px_3px_#000]"
-              >
-                {mistLevel}
-              </span>
-            )}
-          </div>
+          <h1 className="screen-title min-w-0 flex-1">
+            {character.characterName ?? MISSING_VALUE}
+          </h1>
           {favorite != null && <FavoriteToggle character={favorite} />}
         </div>
         <div className={LINE}>
@@ -122,7 +110,7 @@ export function CharacterSummary({
       </div>
       <div className={STATS}>
         <FameStat fame={character.fame} />
-        <ScoreStat card={detail.card} />
+        <ScoreStat card={detail.card} mistLevel={detail.mistAssimilation?.level} />
       </div>
       {/* 상대 시각은 서버와 브라우저가 그리는 시점이 달라 브라우저에서만 표시한다. */}
       <ClientOnly>
@@ -213,13 +201,22 @@ function FameStat({ fame }: { fame: number | null }): React.JSX.Element {
   )
 }
 
-function ScoreStat({ card }: { card: CharacterDetailView['card'] }): React.JSX.Element {
+function ScoreStat({
+  card,
+  mistLevel
+}: {
+  card: CharacterDetailView['card']
+  mistLevel: number | null | undefined
+}): React.JSX.Element {
   const { label, tone, value, approximate, description } = toScoreView(card)
   const toneClass = tone !== null ? SCORE_TONES[tone] : ''
   const approximateClass = approximate ? 'border-0 border-b border-dotted border-fg-subtle' : ''
+  const mistLevelLabel = `안개 융화 Lv. ${mistLevel}`
+  const mistLayout =
+    mistLevel != null ? 'grid grid-cols-[max-content_max-content] justify-items-start gap-x-2' : ''
 
   return (
-    <div className={STAT}>
+    <div className={`${STAT} ${mistLayout}`}>
       <span className="stat-label">{label}</span>
       {value != null ? (
         <span title={description} className={`stat-value ${toneClass} ${approximateClass}`}>
@@ -228,6 +225,16 @@ function ScoreStat({ card }: { card: CharacterDetailView['card'] }): React.JSX.E
       ) : (
         <span title={description} className="stat-value text-fg-subtle">
           {MISSING_VALUE}
+        </span>
+      )}
+      {mistLevel != null && (
+        <span
+          role="img"
+          aria-label={mistLevelLabel}
+          title={mistLevelLabel}
+          className="num col-start-2 row-span-2 row-start-1 inline-grid size-[40px] shrink-0 place-items-center self-center bg-[url('/icons/mist-assimilation.png')] bg-contain bg-center bg-no-repeat text-sm font-bold text-(color:--gray-0) [text-shadow:0_1px_3px_#000]"
+        >
+          {mistLevel}
         </span>
       )}
     </div>
