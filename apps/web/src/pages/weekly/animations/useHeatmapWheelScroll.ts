@@ -2,8 +2,7 @@ import gsap from 'gsap'
 import { type RefObject, useEffect } from 'react'
 import { wheelAction } from '#pages/weekly/heatmap-wheel'
 import { MOTION_QUERY } from '#shared/lib/animations/gsap-motion'
-
-const WHEEL_SCROLL_SECONDS = 0.35
+import { WHEEL_SCROLL } from '#shared/lib/animations/motion-tokens'
 
 export function useHeatmapWheelScroll(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
@@ -13,14 +12,16 @@ export function useHeatmapWheelScroll(ref: RefObject<HTMLElement | null>): void 
     }
 
     let duration = 0
+    let scroll: gsap.core.Tween | undefined
     let target: number | undefined
     let lastHeldAt: number | undefined
     const media = gsap.matchMedia()
     media.add(MOTION_QUERY, () => {
-      duration = WHEEL_SCROLL_SECONDS
+      duration = WHEEL_SCROLL.duration
 
       return () => {
         duration = 0
+        scroll?.progress(1).kill()
       }
     })
 
@@ -52,10 +53,10 @@ export function useHeatmapWheelScroll(ref: RefObject<HTMLElement | null>): void 
       }
 
       target = action.target
-      gsap.to(element, {
+      scroll = gsap.to(element, {
         scrollLeft: action.target,
         duration,
-        ease: 'power2.out',
+        ease: WHEEL_SCROLL.ease,
         overwrite: true,
         onComplete: handleComplete
       })
@@ -65,7 +66,8 @@ export function useHeatmapWheelScroll(ref: RefObject<HTMLElement | null>): void 
 
     return () => {
       element.removeEventListener('wheel', handleWheel)
-      gsap.killTweensOf(element)
+      scroll?.kill()
+      scroll = undefined
       media.revert()
     }
   }, [ref])

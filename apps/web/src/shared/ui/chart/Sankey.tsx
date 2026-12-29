@@ -10,7 +10,8 @@ import {
   sankeyLayout
 } from './sankey-layout'
 import { useChartHover } from './useChartHover'
-import { SPLIT_BAR_REVEAL, useChartReveal } from './useChartReveal'
+import { SPLIT_BAR_REVEAL } from '#shared/lib/animations/motion-tokens'
+import { useChartReveal } from './useChartReveal'
 import { useChartSize } from './useChartSize'
 import { type TooltipPlace, useChartTooltipSlide } from './useChartTooltipSlide'
 
