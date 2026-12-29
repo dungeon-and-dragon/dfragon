@@ -63,10 +63,9 @@ psql -X -d dfragon_neople_budget -f packages/database/test/neople-budget.test.sq
 NEOPLE_BUDGET_TEST_PORT=5432 pnpm --filter @dfragon/database test
 ```
 
-키 인증 거절을 복구할 때는 세 서비스의 송신을 멈추고 보류한 중단 신호를 모두 반영합니다.
-키와 권한을 확인한 뒤 같은 유효한 키로 설정을 맞춥니다.
-남은 요청이 종료되거나 lease가 만료되면 운영자 계정으로 실행하고 세 서비스를 재개합니다.
-제한 응답으로 시작한 60초 대기는 그대로 유지됩니다.
+키 인증 거절 복구 전후의 서비스 조치는 [인프라의 Neople 조정 DB 안내](https://github.com/dungeon-and-dragon/dfragon-infra/blob/main/fleet/README.md#neople-조정-db)를 따릅니다.
+보류한 중단 신호를 모두 반영하고 유효한 lease가 없을 때 운영자 계정으로 아래 SQL을 실행합니다.
+`recover_key()`는 유효한 lease가 있으면 실패합니다. 성공하면 `key_rejected`만 해제하고 제한 응답으로 시작한 60초 대기는 유지합니다.
 
 ```sh
 psql -X -v ON_ERROR_STOP=1 -U neople_budget_operator -d dfragon_neople_budget -c 'SELECT neople_budget.recover_key()'
