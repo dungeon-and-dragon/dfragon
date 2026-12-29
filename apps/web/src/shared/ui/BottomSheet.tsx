@@ -30,7 +30,7 @@ export function BottomSheet({
   return (
     <Drawer.Root open={open} onOpenChange={changeOpen}>
       <Drawer.Portal>
-        <Drawer.Backdrop className="fixed inset-0 z-popover bg-overlay" />
+        <Drawer.Backdrop className="drawer-backdrop" />
         <Drawer.Viewport className="fixed inset-0 z-popover flex items-end">
           <Drawer.Popup ref={popupRef} className={POPUP} finalFocus={finalFocus}>
             {titleActions ? (

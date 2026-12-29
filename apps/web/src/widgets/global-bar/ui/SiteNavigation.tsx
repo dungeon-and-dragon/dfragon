@@ -6,6 +6,7 @@ import {
   Collapsible,
   MotionChevron,
   CloseIcon,
+  Drawer,
   EnchantIcon,
   EnchantStatusIcon,
   EpicSoulIcon,
@@ -20,7 +21,7 @@ import {
   ViewfinderIcon
 } from '@dfragon/ui'
 import { Link, type LinkProps, useLinkProps, useLocation } from '@tanstack/react-router'
-import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
+import { type MouseEvent, type RefObject, useEffect, useRef, useState } from 'react'
 import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
 import { CharacterSearchBox } from './CharacterSearchBox'
@@ -155,30 +156,50 @@ function NavigationLink({
   )
 }
 
-function NavigationGroup({
-  group,
-  current,
-  pathname,
-  onClick
-}: {
-  group: MenuGroup
-  current: MenuItem | undefined
-  pathname: string
-  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
-}) {
-  const [open, setOpen] = useState(true)
+function useNavigationGroups(pathname: string, current: MenuItem | undefined) {
+  const [closed, setClosed] = useState<readonly MenuGroup[]>([])
   const [previousPath, setPreviousPath] = useState(pathname)
 
   if (previousPath !== pathname) {
     setPreviousPath(pathname)
 
-    if (current !== undefined && groupLinks(group).includes(current)) {
-      setOpen(true)
+    if (current !== undefined) {
+      setClosed(closed.filter((group) => !groupLinks(group).includes(current)))
     }
   }
 
+  function change(group: MenuGroup, open: boolean): void {
+    if (open) {
+      setClosed((groups) => groups.filter((item) => item !== group))
+    } else {
+      setClosed((groups) => [...groups, group])
+    }
+  }
+
+  return { closed, change }
+}
+
+type NavigationGroups = ReturnType<typeof useNavigationGroups>
+
+function NavigationGroup({
+  group,
+  current,
+  groups,
+  onClick
+}: {
+  group: MenuGroup
+  current: MenuItem | undefined
+  groups: NavigationGroups
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
+}) {
+  const open = !groups.closed.includes(group)
+
+  function changeOpen(next: boolean) {
+    groups.change(group, next)
+  }
+
   return (
-    <Collapsible.Root className="site-nav-group" open={open} onOpenChange={setOpen}>
+    <Collapsible.Root className="site-nav-group" open={open} onOpenChange={changeOpen}>
       <Collapsible.Trigger className="site-nav-heading focus-ring-inset">
         <MotionChevron variant="tree" className="site-nav-chevron" />
         {group.label}
@@ -207,13 +228,13 @@ function NavigationGroup({
 
 function Navigation({
   blogPosts,
-  pathname,
+  groups,
   current,
   grade,
   onClick
 }: {
   blogPosts: readonly BlogPostSummary[]
-  pathname: string
+  groups: NavigationGroups
   current: MenuItem | undefined
   grade: number | null
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
@@ -225,7 +246,7 @@ function Navigation({
           key={group.label}
           group={group}
           current={current}
-          pathname={pathname}
+          groups={groups}
           onClick={onClick}
         />
       ))}
@@ -259,11 +280,6 @@ function Navigation({
   )
 }
 
-function setDrawerAutofocus(button: HTMLButtonElement | null): void {
-  // React는 클라이언트 렌더에서 autofocus 속성을 설정하지 않는다.
-  button?.setAttribute('autofocus', '')
-}
-
 export function SiteNavigation({
   main,
   blogPosts = publishedBlogPosts
@@ -276,69 +292,34 @@ export function SiteNavigation({
   const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
   const current = currentItem(path)
   const showSearch = path !== '/' && path !== '/simulator'
-  const drawerId = useId()
-  const drawer = useRef<HTMLDialogElement>(null)
-  const menuButton = useRef<HTMLButtonElement>(null)
-  const openedAt = useRef(href)
+  const desktopGroups = useNavigationGroups(pathname, current)
+  const mobileGroups = useNavigationGroups(pathname, current)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const [openedAt, setOpenedAt] = useState(href)
   const [open, setOpen] = useState(false)
-  const openCommand = { commandfor: drawerId, command: 'show-modal' }
-  const closeCommand = { commandfor: drawerId, command: 'close' }
 
-  function openDrawer(event: MouseEvent<HTMLButtonElement>): void {
-    const dialog = drawer.current
-
-    if (dialog === null || dialog.open) {
-      return
-    }
-
-    openedAt.current = href
-
-    if (event.currentTarget.commandForElement !== dialog) {
-      dialog.showModal()
-      setOpen(dialog.open)
-    }
-  }
-
-  function dismissDrawer(event: MouseEvent<HTMLButtonElement>): void {
-    if (event.currentTarget.commandForElement !== drawer.current) {
-      drawer.current?.close()
-    }
-  }
-
-  function syncClosedDrawer(): void {
-    if (drawer.current?.open) {
-      return
-    }
-
+  if (open && openedAt !== href) {
     setOpen(false)
-    const mobile = window.matchMedia(MOBILE_QUERY).matches
-    const target = openedAt.current === href && mobile ? menuButton.current : main.current
-    target?.focus({ preventScroll: true })
   }
 
-  useEffect(() => {
-    const dialog = drawer.current
-
-    if (dialog === null) {
-      return
+  function changeOpen(next: boolean): void {
+    if (next) {
+      setOpenedAt(href)
     }
 
-    const syncOpenDrawer = (): void => {
-      setOpen(dialog.open)
+    setOpen(next)
+  }
+
+  function returnFocus() {
+    if (openedAt === href && window.matchMedia(MOBILE_QUERY).matches) {
+      return true
     }
 
-    // React는 SSR로 렌더한 dialog를 hydration할 때 toggle 리스너를 연결하지 않는다.
-    dialog.addEventListener('toggle', syncOpenDrawer)
-    syncOpenDrawer()
+    // Base UI는 tabIndex가 음수인 요소 안의 첫 링크로 이동하므로 본문에 직접 포커스한다.
+    queueMicrotask(() => main.current?.focus({ preventScroll: true }))
 
-    return () => dialog.removeEventListener('toggle', syncOpenDrawer)
-  }, [])
-
-  useEffect(() => {
-    if (drawer.current?.open && openedAt.current !== href) {
-      drawer.current.close()
-    }
-  }, [href])
+    return false
+  }
 
   useEffect(() => {
     if (!open) {
@@ -348,7 +329,7 @@ export function SiteNavigation({
     const mobile = window.matchMedia(MOBILE_QUERY)
     function onWidthChange(): void {
       if (!mobile.matches) {
-        drawer.current?.close()
+        setOpen(false)
       }
     }
 
@@ -372,22 +353,7 @@ export function SiteNavigation({
 
     if (event.currentTarget.href === window.location.href) {
       event.preventDefault()
-      drawer.current?.close()
-    }
-  }
-
-  function dismissFromBackdrop(event: MouseEvent<HTMLDialogElement>): void {
-    const dialog = event.currentTarget
-
-    if (dialog.closedBy === 'any' || event.target !== dialog) {
-      return
-    }
-
-    const { left, right, top, bottom } = dialog.getBoundingClientRect()
-    const { clientX, clientY } = event
-
-    if (clientX < left || clientX >= right || clientY < top || clientY >= bottom) {
-      dialog.close()
+      setOpen(false)
     }
   }
 
@@ -402,18 +368,46 @@ export function SiteNavigation({
 
       <header className="site-mobile-header">
         <div className="site-brand-group">
-          <IconButton
-            ref={menuButton}
-            type="button"
-            size="sm"
-            aria-label="사이트 메뉴 열기"
-            aria-haspopup="dialog"
-            aria-controls={drawerId}
-            aria-expanded={open}
-            {...openCommand}
-            icon={<span className="site-menu-icon" />}
-            onClick={openDrawer}
-          />
+          <Drawer.Root open={open} onOpenChange={changeOpen}>
+            <Drawer.Trigger
+              render={
+                <IconButton
+                  size="sm"
+                  aria-label="사이트 메뉴 열기"
+                  icon={<span className="site-menu-icon" />}
+                />
+              }
+            />
+            <Drawer.Popup
+              render={<div className="site-drawer" />}
+              aria-label="사이트 메뉴"
+              initialFocus={closeButton}
+              finalFocus={returnFocus}
+            >
+              <div className="site-sidebar-inner">
+                <header className="site-sidebar-header">
+                  <Brand onClick={selectFromDrawer} />
+                  <Drawer.Close
+                    render={
+                      <IconButton
+                        ref={closeButton}
+                        size="sm"
+                        aria-label="사이트 메뉴 닫기"
+                        icon={<CloseIcon className="size-icon-sm" />}
+                      />
+                    }
+                  />
+                </header>
+                <Navigation
+                  blogPosts={blogPosts}
+                  groups={mobileGroups}
+                  current={current}
+                  grade={grade}
+                  onClick={selectFromDrawer}
+                />
+              </div>
+            </Drawer.Popup>
+          </Drawer.Root>
           <Brand />
         </div>
         <SiteAccount />
@@ -421,42 +415,14 @@ export function SiteNavigation({
 
       <aside className="site-sidebar">
         <div className="site-sidebar-inner">
-          <Navigation blogPosts={blogPosts} pathname={pathname} current={current} grade={grade} />
-        </div>
-      </aside>
-
-      <dialog
-        id={drawerId}
-        ref={drawer}
-        className="site-drawer"
-        aria-label="사이트 메뉴"
-        closedby="any"
-        onClose={syncClosedDrawer}
-        onClick={dismissFromBackdrop}
-      >
-        <div className="site-sidebar-inner">
-          <header className="site-sidebar-header">
-            <Brand onClick={selectFromDrawer} />
-            <IconButton
-              autoFocus
-              ref={setDrawerAutofocus}
-              {...closeCommand}
-              size="sm"
-              type="button"
-              aria-label="사이트 메뉴 닫기"
-              icon={<CloseIcon className="size-icon-sm" />}
-              onClick={dismissDrawer}
-            />
-          </header>
           <Navigation
             blogPosts={blogPosts}
-            pathname={pathname}
+            groups={desktopGroups}
             current={current}
             grade={grade}
-            onClick={selectFromDrawer}
           />
         </div>
-      </dialog>
+      </aside>
     </>
   )
 }
