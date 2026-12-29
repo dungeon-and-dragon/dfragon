@@ -76,16 +76,41 @@ function learnedCrit(name: unknown, level: unknown): Crit | null {
   }
 }
 
-function skillBonus(input: ScoreEngineInput) {
-  const skill = input.buff_equip_equipment.skill
-  const info = isRecord(skill) && isRecord(skill.buff) ? skill.buff.skillInfo : null
-  const registered = isRecord(info) ? info : null
-  const option = registered?.option
-  const bonus = optionCrit(option) ??
-    learnedCrit(registered?.name, isRecord(option) ? option.level : null) ?? {
-      physical: 0,
-      magical: 0
+// 버프 강화 장비, 아바타, 크리쳐에 같은 스킬이 반복된다. 명시된 효과 하나를 레벨 추산보다 우선한다.
+function registeredCrit(input: ScoreEngineInput) {
+  const sections = [input.buff_equip_equipment, input.buff_equip_avatar, input.buff_equip_creature]
+  const infos = sections
+    .map(({ skill }) => {
+      if (!isRecord(skill) || !isRecord(skill.buff)) {
+        return null
+      }
+
+      return skill.buff.skillInfo
+    })
+    .filter(isRecord)
+
+  for (const info of infos) {
+    const bonus = optionCrit(info.option)
+    if (bonus) {
+      return { info, bonus }
     }
+  }
+
+  for (const info of infos) {
+    const level = isRecord(info.option) ? info.option.level : null
+    const bonus = learnedCrit(info.name, level)
+    if (bonus) {
+      return { info, bonus }
+    }
+  }
+
+  return null
+}
+
+function skillBonus(input: ScoreEngineInput) {
+  const enhancement = registeredCrit(input)
+  const registered = enhancement?.info
+  const bonus = enhancement?.bonus ?? { physical: 0, magical: 0 }
   const tree = input.skill_style.skill
 
   if (!isRecord(tree) || !isRecord(tree.style)) {
