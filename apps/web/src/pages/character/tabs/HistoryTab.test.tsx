@@ -200,6 +200,21 @@ it('같은 장비의 수치 변경은 아이콘 하나와 변경 항목별 화�
   }
 })
 
+it('동작을 허용하면 차트에서 고른 기록까지 부드럽게 스크롤한다', async () => {
+  const matchMedia = window.matchMedia.bind(window)
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(matchMedia(query), {
+      matches: query === '(prefers-reduced-motion: no-preference)'
+    })
+  )
+  await renderLoaded(storyHistory)
+  const oldest = records().at(-1)!
+  oldest.scrollIntoView = vi.fn()
+  await act(async () => chartButtons('장비 점수')[0]!.click())
+
+  expect(oldest.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' })
+})
+
 it('차트와 목록 선택을 동기화하고 차트에서 고른 기록으로 스크롤하며 상세를 추가 요청하지 않는다', async () => {
   const snapshot = vi.fn(() => HttpResponse.json(DEALER))
   server.use(http.get(SNAPSHOT_URL, snapshot))
@@ -211,6 +226,7 @@ it('차트와 목록 선택을 동기화하고 차트에서 고른 기록으로 
   await act(async () => chartButtons('장비 점수')[0]!.click())
 
   expect(oldest.scrollIntoView).toHaveBeenCalledOnce()
+  expect(oldest.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'nearest' })
   expect(oldest.querySelector('button')?.ariaPressed).toBe('true')
   expect(chartButtons('명성')[0]?.ariaPressed).toBe('true')
   expect(text('section time').slice(0, 2)).toEqual(['11-17', '11-17'])
