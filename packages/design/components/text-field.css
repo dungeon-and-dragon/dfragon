@@ -123,7 +123,7 @@
 }
 
 :root[data-theme='public-web'] :is(.field-box, .number-field, .field-inline) {
-  border-color: var(--color-line-input);
+  border-color: var(--gray-200);
   background-color: var(--color-web-pale);
   transition-property: border-color, background-color, box-shadow;
   transition-duration: var(--duration-hover);
