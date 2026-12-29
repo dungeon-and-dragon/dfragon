@@ -11,13 +11,25 @@ import { useRaidSlotCards } from './hooks/useRaidSlotCards'
 import { filledSlotCount, useScreenCaptureContext } from '#features/capture-search'
 import { RaidScreen } from './RaidScreen'
 
-export function RaidPage({ captureSource }: { captureSource: ReactNode }): React.JSX.Element {
-  const { raidCapture: capture, clearAll } = useScreenCaptureContext()
+export function RaidPage({
+  captureSource,
+  emptyStage
+}: {
+  captureSource: ReactNode
+  emptyStage?: ReactNode
+}): React.JSX.Element {
+  const { partyCapture, raidCapture: capture, clearAll } = useScreenCaptureContext()
   const { cards, snapshot, clipboardText } = useRaidSlotCards(capture)
   const notice = capture.search.connectionFailed
     ? '검색 연결을 확인하지 못했습니다. 앱 화면을 다시 열어 주세요.'
     : ''
   const { renderBoardHeader } = useBoardHeaderPortal()
+  const showEmptyStage =
+    emptyStage !== undefined &&
+    !partyCapture.source.sourceReady &&
+    capture.phase === 'idle' &&
+    filledSlotCount(cards) === 0 &&
+    !cards.some((card) => card.loading === true || (card.nickname ?? '') !== '')
 
   return (
     <>
@@ -56,16 +68,20 @@ export function RaidPage({ captureSource }: { captureSource: ReactNode }): React
           }
         />
       )}
-      <RaidScreen
-        resetKey={String(capture.round)}
-        slots={cards}
-        seats={capture.seats}
-        actions={{
-          lookupSlot: capture.search.lookupSlot,
-          pickCandidate: capture.search.pickCandidate,
-          changeSnapshotAdventure: snapshot.changeAdventure
-        }}
-      />
+      {showEmptyStage ? (
+        emptyStage
+      ) : (
+        <RaidScreen
+          resetKey={String(capture.round)}
+          slots={cards}
+          seats={capture.seats}
+          actions={{
+            lookupSlot: capture.search.lookupSlot,
+            pickCandidate: capture.search.pickCandidate,
+            changeSnapshotAdventure: snapshot.changeAdventure
+          }}
+        />
+      )}
     </>
   )
 }

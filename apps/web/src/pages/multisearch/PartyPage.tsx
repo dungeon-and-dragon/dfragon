@@ -10,10 +10,22 @@ import { usePartySlotCards } from './hooks/usePartySlotCards'
 import { filledSlotCount, useScreenCaptureContext } from '#features/capture-search'
 import { PartyScreen } from './PartyScreen'
 
-export function PartyPage({ captureSource }: { captureSource: ReactNode }): React.JSX.Element {
+export function PartyPage({
+  captureSource,
+  emptyStage
+}: {
+  captureSource: ReactNode
+  emptyStage?: ReactNode
+}): React.JSX.Element {
   const { partyCapture: capture, clearAll } = useScreenCaptureContext()
   const { cards, snapshot, clipboardText } = usePartySlotCards(capture)
   const { renderBoardHeader } = useBoardHeaderPortal()
+  const showEmptyStage =
+    emptyStage !== undefined &&
+    !capture.source.sourceReady &&
+    capture.phase === 'idle' &&
+    filledSlotCount(cards) === 0 &&
+    !cards.some((card) => card.loading === true || (card.nickname ?? '') !== '')
 
   return (
     <div className="flex flex-col gap-4">
@@ -51,16 +63,20 @@ export function PartyPage({ captureSource }: { captureSource: ReactNode }): Reac
           }
         />
       )}
-      <PartyScreen
-        resetKey={String(capture.round)}
-        slots={cards}
-        seats={capture.seats}
-        actions={{
-          lookupSlot: capture.search.lookupSlot,
-          pickCandidate: capture.search.pickCandidate,
-          changeSnapshotAdventure: snapshot.changeAdventure
-        }}
-      />
+      {showEmptyStage ? (
+        emptyStage
+      ) : (
+        <PartyScreen
+          resetKey={String(capture.round)}
+          slots={cards}
+          seats={capture.seats}
+          actions={{
+            lookupSlot: capture.search.lookupSlot,
+            pickCandidate: capture.search.pickCandidate,
+            changeSnapshotAdventure: snapshot.changeAdventure
+          }}
+        />
+      )}
     </div>
   )
 }
