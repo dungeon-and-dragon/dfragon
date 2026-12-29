@@ -5,7 +5,6 @@ import {
   type FameRankingSetFilter,
   type IsFilterChoicePublic,
   type ItemStats,
-  type ScoreSort,
   type SetStats,
   type SkillEvolutionChoice,
   useItemStats
@@ -24,8 +23,8 @@ import {
   itemIdsInStats,
   setChoicesOf
 } from '#widgets/ranking-filter'
-import { SearchCriterionFilter } from './SearchCriterionFilter'
-import { criterionFilterOf, rangeOfFilter, searchRangeOf } from './search-range'
+import { type SearchCriterion, SearchCriterionFilter } from './SearchCriterionFilter'
+import { criterionFilterOf, rangeOfFilter, scoreSortOf, searchRangeOf } from './search-range'
 
 function loadedValue<Value>(result: LoadedResult<Value>): Value | null {
   if (result.status !== 'success') {
@@ -81,9 +80,17 @@ export function RankingSearchForm({
     setChosen({ ...rest, ...sets })
   }
 
+  function changeJob(next: FameRankingFilter): void {
+    const nextSort = next.sort !== undefined ? scoreSortOf(next) : undefined
+
+    setChosen({ ...next, sort: nextSort })
+  }
+
   // 기준을 바꾸면 넣어 둔 범위는 다른 기준의 값이라 비운다.
-  function changeSort(next: ScoreSort | undefined): void {
-    const criterionFilter = criterionFilterOf(next, {})
+  function changeCriterion(next: SearchCriterion): void {
+    const nextSort = next === 'score' ? scoreSortOf(draft) : undefined
+    const criterionFilter = criterionFilterOf(nextSort, {})
+
     setChosen({ ...draft, ...criterionFilter })
     setFromText('')
     setToText('')
@@ -135,11 +142,11 @@ export function RankingSearchForm({
     label: '검색 기준',
     content: (
       <SearchCriterionFilter
-        sort={sort}
+        criterion={sort === undefined ? 'fame' : 'score'}
         fromText={fromText}
         toText={toText}
         invalid={range === null}
-        onSortChange={changeSort}
+        onCriterionChange={changeCriterion}
         onFromTextChange={setFromText}
         onToTextChange={setToText}
         onSubmit={search}
@@ -150,7 +157,7 @@ export function RankingSearchForm({
   return (
     <RankingFilterBox
       filter={pending}
-      onChange={setChosen}
+      onChange={changeJob}
       onReset={resetFilter}
       resetDisabled={!searched && !hasRankingFilter(pending)}
       onConfirm={search}

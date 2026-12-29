@@ -1,19 +1,16 @@
 import { ChipGroup, TextField, TextFieldInput } from '@dfragon/ui'
 import type { ChangeEvent, KeyboardEvent } from 'react'
-import type { ScoreSort } from '#entities/ranking'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { MAX_RANGE_DIGITS } from './search-range'
 
-const RANGE_INPUT = 'w-[112px] min-w-[88px]'
-const FAME = 'fame'
-const LABEL = '검색 기준'
+const RANGE_INPUT =
+  'w-[112px] min-w-0 max-[600px]:flex-1 max-[600px]:[&_.field-box]:px-1 max-[600px]:[&_.field-box]:text-xs'
 const CRITERIA = [
-  { value: FAME, label: '명성' },
-  { value: 'equipmentScore', label: '장비 점수' },
-  { value: 'buffScore', label: '버프 점수' }
+  { value: 'fame', label: '명성' },
+  { value: 'score', label: '점수' }
 ] as const
 
-type CriterionValue = (typeof CRITERIA)[number]['value']
+export type SearchCriterion = (typeof CRITERIA)[number]['value']
 
 const GROUPED = new Intl.NumberFormat('en-US')
 const NON_DIGIT_PATTERN = /\D/g
@@ -34,41 +31,31 @@ function groupedOf(digits: string): string {
   return GROUPED.format(Number(digits))
 }
 
-function sortOf(value: CriterionValue): ScoreSort | undefined {
-  if (value === FAME) {
-    return undefined
-  }
-
-  return value
-}
-
 export function SearchCriterionFilter({
-  sort,
+  criterion,
   fromText,
   toText,
   invalid,
-  onSortChange,
+  onCriterionChange,
   onFromTextChange,
   onToTextChange,
   onSubmit
 }: {
-  sort: ScoreSort | undefined
+  criterion: SearchCriterion
   fromText: string
   toText: string
   invalid: boolean
-  onSortChange: (sort: ScoreSort | undefined) => void
+  onCriterionChange: (criterion: SearchCriterion) => void
   onFromTextChange: (text: string) => void
   onToTextChange: (text: string) => void
   onSubmit: () => void
 }): React.JSX.Element {
-  const criterion = CRITERIA.find(({ value }) => value === (sort ?? FAME)) ?? CRITERIA[0]
+  const label = criterion === 'fame' ? '명성' : '점수'
 
-  function handleCriterionChange(value: CriterionValue): void {
-    if (value === criterion.value) {
-      return
+  function handleCriterionChange(value: SearchCriterion): void {
+    if (value !== criterion) {
+      onCriterionChange(value)
     }
-
-    onSortChange(sortOf(value))
   }
 
   function handleFromChange(event: ChangeEvent<HTMLInputElement>): void {
@@ -86,20 +73,20 @@ export function SearchCriterionFilter({
   }
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 max-[600px]:flex-col max-[600px]:items-start max-[600px]:self-stretch">
+    <div className="flex min-w-0 items-center gap-2 max-[600px]:self-stretch max-[600px]:[&_.chip-segmented]:shrink-0 max-[600px]:[&_.chip]:px-2">
       <SegmentedChips variant="underline">
         <ChipGroup
-          aria-label={LABEL}
+          aria-label="검색 기준"
           items={CRITERIA}
-          value={criterion.value}
+          value={criterion}
           onValueChange={handleCriterionChange}
         />
       </SegmentedChips>
-      <div className="flex max-w-full items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 max-[600px]:flex-1 max-[600px]:gap-1">
         <div className={RANGE_INPUT}>
           <TextField size="sm" invalid={invalid}>
             <TextFieldInput
-              aria-label={`최저 ${criterion.label}`}
+              aria-label={`최저 ${label}`}
               inputMode="numeric"
               autoComplete="off"
               value={groupedOf(fromText)}
@@ -108,11 +95,13 @@ export function SearchCriterionFilter({
             />
           </TextField>
         </div>
-        <span className="text-fg-muted">~</span>
+        <span aria-hidden="true" className="text-fg-muted">
+          ~
+        </span>
         <div className={RANGE_INPUT}>
           <TextField size="sm" invalid={invalid}>
             <TextFieldInput
-              aria-label={`최대 ${criterion.label}`}
+              aria-label={`최대 ${label}`}
               inputMode="numeric"
               autoComplete="off"
               value={groupedOf(toText)}
