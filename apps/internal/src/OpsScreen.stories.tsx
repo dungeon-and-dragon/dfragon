@@ -569,3 +569,26 @@ function searchFiltersApi() {
 export const 검색필터: Story = {
   render: () => <Screen fetch={searchFiltersApi().fetch} page="search-filters" />
 }
+
+export const 모바일메뉴: Story = {
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  render: 전체.render,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: '운영 메뉴 열기' }))
+  }
+}
+
+export const 가격이력: Story = {
+  render: 실험실후보.render,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: '합성 칭호 가격 이력' }))
+    await canvas.findByRole('img', { name: '최저가 추이' })
+  }
+}
+
+export const 운영탭전환: Story = {
+  render: 전체.render,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('tab', { name: '타임라인 queue' }))
+  }
+}

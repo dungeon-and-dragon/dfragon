@@ -1,6 +1,6 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
-import { CloseIcon, ExternalLinkIcon, IconButton } from '@dfragon/ui'
-import { useEffect, useId, useRef, useState, type MouseEvent } from 'react'
+import { CloseIcon, Drawer, ExternalLinkIcon, IconButton } from '@dfragon/ui'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { OPS_PAGES, type OpsPageId } from '#ops-app/pages'
 
 const MOBILE_QUERY = '(width < 768px)'
@@ -65,27 +65,21 @@ export function OpsSidebar({ page }: { page: OpsPageId }): React.JSX.Element {
 }
 
 export function OpsMobileMenu({ page }: { page: OpsPageId }): React.JSX.Element {
-  const drawerId = useId()
-  const drawer = useRef<HTMLDialogElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
 
-  function openDrawer(): void {
-    drawer.current?.showModal()
-    setOpen(true)
-  }
-
-  function closeDrawer(): void {
-    drawer.current?.close()
-  }
-
-  function syncClosedDrawer(): void {
-    setOpen(false)
-  }
-
-  function dismissFromBackdrop(event: MouseEvent<HTMLDialogElement>): void {
-    if (event.target === event.currentTarget) {
-      closeDrawer()
+  function closeOnLink(event: MouseEvent<HTMLElement>): void {
+    if (event.target instanceof Element && event.target.closest('a')) {
+      setOpen(false)
     }
+  }
+
+  function returnFocus() {
+    if (window.matchMedia(MOBILE_QUERY).matches) {
+      return true
+    }
+
+    return document.querySelector<HTMLElement>('.ops-sidebar [aria-current="page"]')
   }
 
   useEffect(() => {
@@ -96,7 +90,7 @@ export function OpsMobileMenu({ page }: { page: OpsPageId }): React.JSX.Element 
     const mobile = window.matchMedia(MOBILE_QUERY)
     function closeOnDesktop(): void {
       if (!mobile.matches) {
-        drawer.current?.close()
+        setOpen(false)
       }
     }
 
@@ -108,41 +102,42 @@ export function OpsMobileMenu({ page }: { page: OpsPageId }): React.JSX.Element 
 
   return (
     <div className="ops-mobile-menu">
-      <IconButton
-        type="button"
-        size="sm"
-        aria-label="운영 메뉴 열기"
-        aria-controls={drawerId}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        icon={<span className="ops-menu-icon" />}
-        onClick={openDrawer}
-      />
-      <Brand />
-      <dialog
-        id={drawerId}
-        ref={drawer}
-        aria-label="운영 메뉴"
-        closedby="any"
-        className="ops-drawer"
-        onClose={syncClosedDrawer}
-        onClick={dismissFromBackdrop}
-      >
-        <div className="ops-sidebar-inner">
-          <header className="ops-sidebar-header">
-            <Brand />
+      <Drawer.Root open={open} onOpenChange={setOpen}>
+        <Drawer.Trigger
+          render={
             <IconButton
-              autoFocus
-              type="button"
               size="sm"
-              aria-label="운영 메뉴 닫기"
-              icon={<CloseIcon className="size-icon-sm" />}
-              onClick={closeDrawer}
+              aria-label="운영 메뉴 열기"
+              icon={<span className="ops-menu-icon" />}
             />
-          </header>
-          <Navigation page={page} />
-        </div>
-      </dialog>
+          }
+        />
+        <Drawer.Popup
+          render={<div className="ops-drawer" />}
+          aria-label="운영 메뉴"
+          initialFocus={closeButton}
+          finalFocus={returnFocus}
+          onClick={closeOnLink}
+        >
+          <div className="ops-sidebar-inner">
+            <header className="ops-sidebar-header">
+              <Brand />
+              <Drawer.Close
+                render={
+                  <IconButton
+                    ref={closeButton}
+                    size="sm"
+                    aria-label="운영 메뉴 닫기"
+                    icon={<CloseIcon className="size-icon-sm" />}
+                  />
+                }
+              />
+            </header>
+            <Navigation page={page} />
+          </div>
+        </Drawer.Popup>
+      </Drawer.Root>
+      <Brand />
     </div>
   )
 }
