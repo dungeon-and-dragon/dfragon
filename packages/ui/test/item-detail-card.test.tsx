@@ -1,0 +1,219 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, expect, it, vi } from 'vitest'
+import {
+  type ItemDetail,
+  ItemDetailCard,
+  type ItemDetailCardOptions,
+  type ItemDetailStatus
+} from '../src/item-detail-card'
+
+let root: Root | undefined
+let container: HTMLDivElement | undefined
+
+afterEach(async () => {
+  await act(async () => root?.unmount())
+  container?.remove()
+  root = undefined
+  container = undefined
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function buildItem(status: readonly ItemDetailStatus[]): ItemDetail {
+  return {
+    name: '합성 장비',
+    rarity: '태초',
+    availableLevel: 115,
+    typeDetail: '광검',
+    fame: 8500,
+    status,
+    explain: null,
+    flavorText: null
+  }
+}
+
+async function renderCard(
+  status: readonly ItemDetailStatus[],
+  card: ItemDetailCardOptions | null = null
+) {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root!.render(<ItemDetailCard item={buildItem(status)} card={card} />)
+  })
+
+  return [...container.querySelectorAll('.item-card-status > .tooltip-card-row')].map((row) => [
+    row.children[0]?.textContent ?? '',
+    row.children[1]?.textContent ?? ''
+  ])
+}
+
+it('같은 값의 공격력 3종과 힘, 지능 2종을 압축하고 불필요한 스탯은 숨긴다', async () => {
+  const rows = await renderCard([
+    { name: '모험가 명성', value: '8500' },
+    { name: '내구도', value: '48' },
+    { name: '물리 방어력', value: '3000' },
+    { name: '마법 방어력', value: '3000' },
+    { name: '물리 공격력', value: '1757' },
+    { name: '마법 공격력', value: '1757' },
+    { name: '독립 공격력', value: '1757' },
+    { name: '힘', value: '167' },
+    { name: '지능', value: '167' },
+    { name: '공격력 증가', value: '21981%' },
+    { name: '적중률', value: '15%' },
+    { name: '회피율', value: '5%' },
+    { name: 'HP 1분당 회복', value: '51' },
+    { name: 'MP 1분당 회복', value: '51' },
+    { name: '인벤토리 무게 한도', value: '3kg' },
+    { name: '무게', value: '2.5kg' },
+    { name: '항마력', value: '100' }
+  ])
+
+  expect(rows).toEqual([
+    ['공격력', '1757'],
+    ['스탯', '167'],
+    ['공격력 증가', '21981%']
+  ])
+})
+
+it('4스탯, 크리티컬, 속도, HP/MP MAX, 피해 감소를 첫 항목 위치에서 압축한다', async () => {
+  const rows = await renderCard([
+    { name: '힘', value: '100' },
+    { name: '지능', value: '100' },
+    { name: '체력', value: '100' },
+    { name: '정신력', value: '100' },
+    { name: 'HP MAX', value: '200' },
+    { name: 'MP MAX', value: '200' },
+    { name: '공격속도', value: '5%' },
+    { name: '이동속도', value: '5%' },
+    { name: '캐스트속도', value: '5%' },
+    { name: '물리 크리티컬 히트', value: '3%' },
+    { name: '모든 속성 강화', value: '15' },
+    { name: '마법 크리티컬 히트', value: '3%' },
+    { name: '물리 피해 감소', value: '10%' },
+    { name: '마법 피해 감소', value: '10%' }
+  ])
+
+  expect(rows).toEqual([
+    ['스탯', '100'],
+    ['HP, MP MAX', '200'],
+    ['모든 속도', '5%'],
+    ['크리티컬', '3%'],
+    ['모든 속성 강화', '15'],
+    ['물리, 마법 피해 감소', '10%']
+  ])
+})
+
+it.each<{
+  caseName: string
+  status: readonly ItemDetailStatus[]
+  expected: readonly (readonly [string, string])[]
+}>([
+  {
+    caseName: '공격력 값이 다르고 힘과 공격속도만 있는 무기',
+    status: [
+      { name: '물리 공격력', value: '1757' },
+      { name: '마법 공격력', value: '1318' },
+      { name: '독립 공격력', value: '1610' },
+      { name: '힘', value: '96' },
+      { name: '공격속도', value: '-8%' }
+    ],
+    expected: [
+      ['물리 공격력', '1757'],
+      ['마법 공격력', '1318'],
+      ['독립 공격력', '1610'],
+      ['힘', '96'],
+      ['공격속도', '-8%']
+    ]
+  },
+  {
+    caseName: '4스탯 중 힘, 지능과 체력, 정신력 값이 다른 장비',
+    status: [
+      { name: '힘', value: '179' },
+      { name: '지능', value: '179' },
+      { name: '체력', value: '100' },
+      { name: '정신력', value: '100' }
+    ],
+    expected: [
+      ['힘', '179'],
+      ['지능', '179'],
+      ['체력', '100'],
+      ['정신력', '100']
+    ]
+  },
+  {
+    caseName: '힘, 지능, 정신력 3개만 있는 무기',
+    status: [
+      { name: '힘', value: '144' },
+      { name: '지능', value: '144' },
+      { name: '정신력', value: '161' }
+    ],
+    expected: [
+      ['힘', '144'],
+      ['지능', '144'],
+      ['정신력', '161']
+    ]
+  }
+])('값이 다르거나 일부만 있는 그룹은 원문을 유지한다: $caseName', async ({ status, expected }) => {
+  const rows = await renderCard(status)
+
+  expect(rows).toEqual(expected)
+})
+
+it('단위가 다르거나 같은 이름이 중복된 행을 보존하고 key 경고를 내지 않는다', async () => {
+  const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const rows = await renderCard([
+    { name: '물리 크리티컬 히트', value: '3%' },
+    { name: '마법 크리티컬 히트', value: '3' },
+    { name: '모든 상태 이상 내성', value: '127' },
+    { name: '모든 상태 이상 내성', value: '24%' },
+    { name: '힘', value: '100' },
+    { name: '힘', value: '100' }
+  ])
+
+  expect(rows).toEqual([
+    ['물리 크리티컬 히트', '3%'],
+    ['마법 크리티컬 히트', '3'],
+    ['모든 상태 이상 내성', '127'],
+    ['모든 상태 이상 내성', '24%'],
+    ['힘', '100'],
+    ['힘', '100']
+  ])
+  expect(errorSpy).not.toHaveBeenCalled()
+})
+
+it.each<{ caseName: string; status: readonly ItemDetailStatus[] }>([
+  { caseName: '빈 배열', status: [] },
+  {
+    caseName: '숨겨지는 스탯만 있는 배열',
+    status: [
+      { name: '모험가 명성', value: '210' },
+      { name: '물리 방어력', value: '1500' }
+    ]
+  }
+])(
+  '표시할 스탯이 없으면 스탯 구역을 그리지 않고 카드 옵션은 기존 규칙을 유지한다: $caseName',
+  async ({ status }) => {
+    const rows = await renderCard(status, {
+      slots: ['무기'],
+      rows: [
+        { name: '모든 속성 강화', value: '15', emphasized: true },
+        { name: '적중률', value: '5%', emphasized: false },
+        { name: '모험가 명성', value: '210', emphasized: false },
+        { name: '내구도', value: '10', emphasized: false }
+      ]
+    })
+
+    expect(rows).toEqual([])
+    expect(container?.querySelector('.item-card-status')).toBeNull()
+
+    const cardOptionNames = [...container!.querySelectorAll('.item-card-option-name')].map(
+      (node) => node.textContent
+    )
+
+    expect(cardOptionNames).toEqual(['모든 속성 강화', '적중률'])
+  }
+)
