@@ -21,12 +21,12 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-function buildItem(status: readonly ItemDetailStatus[]): ItemDetail {
+function buildItem(status: readonly ItemDetailStatus[], typeDetail: string): ItemDetail {
   return {
     name: '합성 장비',
     rarity: '태초',
     availableLevel: 115,
-    typeDetail: '광검',
+    typeDetail,
     fame: 8500,
     status,
     explain: null,
@@ -37,14 +37,15 @@ function buildItem(status: readonly ItemDetailStatus[]): ItemDetail {
 async function renderCard(
   status: readonly ItemDetailStatus[],
   card: ItemDetailCardOptions | null = null,
-  role?: ItemDetailCardProps['role']
+  role?: ItemDetailCardProps['role'],
+  typeDetail = '광검'
 ) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root!.render(<ItemDetailCard item={buildItem(status)} card={card} role={role} />)
+    root!.render(<ItemDetailCard item={buildItem(status, typeDetail)} card={card} role={role} />)
   })
 
   return [...container.querySelectorAll('.item-card-status > .tooltip-card-row')].map((row) => [
@@ -253,3 +254,58 @@ it.each([
     [...container!.querySelectorAll('.item-card-option-name')].map((node) => node.textContent)
   ).toEqual(['공격력 증가', '최종 데미지 증가', '버프력'])
 })
+
+const ALL_STATUS_NAMES = [
+  '공격력',
+  '스탯',
+  '모든 속성 강화',
+  '공격력 증폭',
+  '버프력 증폭',
+  '크리티컬'
+]
+const DEALER_STATUS_NAMES = ['공격력', '스탯', '모든 속성 강화', '공격력 증폭', '크리티컬']
+const BUFFER_STATUS_NAMES = ['공격력', '스탯', '버프력 증폭']
+
+it.each([
+  { typeDetail: '오라', role: 'buffer', names: BUFFER_STATUS_NAMES },
+  { typeDetail: '크리쳐', role: 'buffer', names: BUFFER_STATUS_NAMES },
+  { typeDetail: '오라', role: 'dealer', names: DEALER_STATUS_NAMES },
+  { typeDetail: '크리쳐', role: 'dealer', names: DEALER_STATUS_NAMES },
+  { typeDetail: '오라', role: undefined, names: ALL_STATUS_NAMES },
+  { typeDetail: '크리쳐', role: undefined, names: ALL_STATUS_NAMES },
+  { typeDetail: '광검', role: 'buffer', names: ALL_STATUS_NAMES },
+  { typeDetail: '광검', role: 'dealer', names: ALL_STATUS_NAMES }
+] as const)(
+  '장비 종류 $typeDetail, 역할 $role 조건에 맞는 스탯을 표시한다',
+  async ({ typeDetail, role, names }) => {
+    const rows = await renderCard(
+      [
+        { name: '물리 공격력', value: '50' },
+        { name: '마법 공격력', value: '50' },
+        { name: '독립 공격력', value: '50' },
+        { name: '힘', value: '100' },
+        { name: '지능', value: '100' },
+        { name: '모든 속성 강화', value: '20' },
+        { name: '공격력 증폭', value: '7%' },
+        { name: '버프력 증폭', value: '3%' },
+        { name: '물리 크리티컬 히트', value: '5%' },
+        { name: '마법 크리티컬 히트', value: '5%' }
+      ],
+      { slots: ['오라'], rows: [{ name: '공격력 증폭', value: '1%', emphasized: false }] },
+      role,
+      typeDetail
+    )
+
+    expect(rows.map(([name]) => name)).toEqual(names)
+    expect(container?.querySelector('.item-card-option-name')?.textContent).toBe('공격력 증폭')
+  }
+)
+
+it.each(['물리 크리티컬 히트', '마법 크리티컬 히트', '크리티컬'])(
+  '버퍼 오라에서 %s 행이 하나만 있으면 숨긴다',
+  async (name) => {
+    const rows = await renderCard([{ name, value: '5%' }], null, 'buffer', '오라')
+
+    expect(rows).toEqual([])
+  }
+)

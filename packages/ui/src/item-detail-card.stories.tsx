@@ -121,6 +121,33 @@ export const Buffer: Story = {
   args: { item: roleEquipment, role: 'buffer' }
 }
 
+const aura: ItemDetail = {
+  name: '합성 오라',
+  rarity: '레어',
+  typeDetail: '오라',
+  availableLevel: 1,
+  fame: null,
+  status: [
+    { name: '힘', value: '100' },
+    { name: '지능', value: '100' },
+    { name: '물리 크리티컬 히트', value: '5%' },
+    { name: '마법 크리티컬 히트', value: '5%' },
+    { name: '모든 속성 강화', value: '70' },
+    { name: '공격력 증폭', value: '9%' },
+    { name: '버프력 증폭', value: '6%' }
+  ],
+  explain: null,
+  flavorText: null
+}
+
+export const DealerAura: Story = {
+  args: { item: aura, role: 'dealer' }
+}
+
+export const BufferAura: Story = {
+  args: { item: aura, role: 'buffer' }
+}
+
 export const UnevenStats: Story = {
   args: { item: unevenEquipment }
 }
