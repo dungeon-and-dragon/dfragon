@@ -57,7 +57,7 @@ export {
   OATH_SET_POINT_BONUS
 } from './lib/set-point-bonus'
 export type { SetPointBonusRule } from './lib/set-point-bonus'
-export { toStatusLayout } from './lib/status-layout'
+export { elementGainPercent, toStatusLayout } from './lib/status-layout'
 export {
   acquisitionRoute,
   ENHANCEMENT_KIND_LABELS,

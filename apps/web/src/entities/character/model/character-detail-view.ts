@@ -31,6 +31,9 @@ const equipmentItem = z.object({
   slotName: text,
   ...itemShape,
   itemTypeDetail: text,
+  itemDetail: section({
+    data: section({ itemExplainDetail: text, itemExplain: text })
+  }).optional(),
   setItemId: text,
   itemAvailableLevel: count,
   reinforce: count,
@@ -50,7 +53,12 @@ const setItem = z.object({
   setItemId: text,
   setItemName: text,
   setItemRarityName: text,
-  active: section({ setPoint, status: list(namedStat) })
+  active: section({
+    setPoint,
+    status: list(namedStat),
+    explain: text.optional(),
+    explainDetail: text.optional()
+  })
 })
 
 const avatarItem = z.object({
