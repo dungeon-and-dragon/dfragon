@@ -50,7 +50,12 @@ const setItem = z.object({
   setItemId: text,
   setItemName: text,
   setItemRarityName: text,
-  active: section({ setPoint, status: list(namedStat) })
+  active: section({
+    setPoint,
+    status: list(namedStat),
+    explain: text.optional(),
+    explainDetail: text.optional()
+  })
 })
 
 const avatarItem = z.object({

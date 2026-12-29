@@ -14,6 +14,11 @@ const allStats: Omit<JobStatus, 'role'> = {
   attackType: ['physical', 'magical', 'independent'],
   critType: ['physical', 'magical']
 }
+const PURIFY_SET_ID = '11f7d203a05ea6f13300c0facb39f11e'
+const PURIFY_SECTION_PATTERN = /\[정화\]([\s\S]*?)(?=\n\[|$)/
+const CORRUPT_SECTION_PATTERN = /\[타락\]([\s\S]*?)(?=\n\[|$)/
+const SKILL_COOLDOWN_REDUCE_PATTERN = /스킬\s*쿨타임\s*(\d+(?:\.\d+)?)%\s*감소/
+const COOLDOWN_CAP = 70
 
 type Stats = ReadonlyMap<string, number>
 type Line = { label: string; value: string }
@@ -23,10 +28,11 @@ type HeroStat = Line & {
   dungeonElement?: number | null
 }
 type Gauge = { label: string; value: number; cap: number }
+type CooldownMode = Readonly<{ label: '정화' | '타락'; value: number }>
 export type StatusLayout = {
   hero: HeroStat[]
   crits: Gauge[]
-  cooldown: (Gauge & { detail?: string }) | null
+  cooldown: (Gauge & { detail?: string; modes?: readonly CooldownMode[] }) | null
   speeds: Gauge[]
   detailsTitle: string
   details: Line[]
@@ -86,7 +92,73 @@ function strongestElement(stats: Stats) {
   }
 }
 
-function cooldownGauge(stats: Stats): StatusLayout['cooldown'] {
+function extractCooldownReduction(explain: string, sectionPattern: RegExp): number | null {
+  const section = sectionPattern.exec(explain)
+
+  if (section == null) {
+    return null
+  }
+
+  const match = SKILL_COOLDOWN_REDUCE_PATTERN.exec(section[1])
+
+  if (match == null) {
+    return null
+  }
+
+  const rate = Number(match[1])
+
+  if (!Number.isFinite(rate) || rate <= 0 || rate >= 100) {
+    return null
+  }
+
+  return rate
+}
+
+function applyCooldownReduction(remainingCooldown: number, extraReduction: number): number {
+  const remaining = remainingCooldown * (1 - extraReduction / 100)
+  const clamped = Math.min(COOLDOWN_CAP, Math.max(0, (1 - remaining) * 100))
+
+  return Math.round(clamped * 10) / 10
+}
+
+function purifyCooldownModes(
+  equipment: CharacterDetailView['equipment'],
+  remainingCooldown: number
+): readonly CooldownMode[] | undefined {
+  const purifySet = equipment.setItemInfo.find(
+    (set) => set.setItemId === PURIFY_SET_ID || set.setItemName?.startsWith('칠흑의 정화') === true
+  )
+  const explain = purifySet?.active?.explainDetail?.trim() || purifySet?.active?.explain
+
+  if (explain == null) {
+    return undefined
+  }
+
+  const purifyRate = extractCooldownReduction(explain, PURIFY_SECTION_PATTERN)
+  const corruptRate = extractCooldownReduction(explain, CORRUPT_SECTION_PATTERN)
+  const modes: CooldownMode[] = []
+
+  if (purifyRate != null) {
+    const value = applyCooldownReduction(remainingCooldown, purifyRate)
+    modes.push({ label: '정화', value })
+  }
+
+  if (corruptRate != null) {
+    const value = applyCooldownReduction(remainingCooldown, corruptRate)
+    modes.push({ label: '타락', value })
+  }
+
+  if (modes.length === 0) {
+    return undefined
+  }
+
+  return modes
+}
+
+function cooldownGauge(
+  stats: Stats,
+  equipment: CharacterDetailView['equipment']
+): StatusLayout['cooldown'] {
   const label = '최종 쿨타임 감소율'
   const value = stats.get(label)
 
@@ -108,8 +180,17 @@ function cooldownGauge(stats: Stats): StatusLayout['cooldown'] {
   }
 
   const detail = showDetail ? parts.join(', ') : undefined
+  const remainingCooldown =
+    reduction != null && recovery != null
+      ? (1 - reduction / 100) / (1 + recovery / 100)
+      : 1 - value / 100
+  const modes = purifyCooldownModes(equipment, remainingCooldown)
 
-  return { label, value, cap: 70, detail }
+  if (modes === undefined) {
+    return { label, value, cap: COOLDOWN_CAP, detail }
+  }
+
+  return { label, value, cap: COOLDOWN_CAP, detail, modes }
 }
 
 function numericStats(rows: CharacterDetailView['status']['status']): Stats {
@@ -133,6 +214,7 @@ function numericStats(rows: CharacterDetailView['status']['status']): Stats {
 export function toStatusLayout({
   character,
   card,
+  equipment,
   status,
   statusAnalysis
 }: CharacterDetailView): StatusLayout {
@@ -205,7 +287,7 @@ export function toStatusLayout({
     return [{ label, value, cap }]
   })
 
-  const cooldown = cooldownGauge(stats)
+  const cooldown = cooldownGauge(stats, equipment)
 
   return {
     hero,

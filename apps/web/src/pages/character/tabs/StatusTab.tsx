@@ -5,6 +5,7 @@ import { detailTabClasses as layout } from './detail-tab-classes'
 
 type HeroStat = StatusLayout['hero'][number]
 type Gauge = StatusLayout['speeds'][number]
+type CooldownModes = NonNullable<NonNullable<StatusLayout['cooldown']>['modes']>
 
 const BUFFER_NORMAL_SPEED_BONUS = 14.2
 const BUFFER_AWAKENING_SPEED_EXTRA = 23.4
@@ -140,23 +141,32 @@ function fill(value: number, cap: number): number {
 function GaugeRow({
   item,
   kind,
-  detail
+  detail,
+  modes
 }: {
   item: Gauge
   kind: 'crit' | 'speed' | 'cooldown'
   detail?: string
+  modes?: CooldownModes
 }): React.JSX.Element {
   const speed = kind === 'speed'
+  const hasCooldownModes = kind === 'cooldown' && modes != null && modes.length > 0
   const belowCritCap = kind === 'crit' && item.value < item.cap
   const critTone = belowCritCap ? 'text-fg-danger' : 'text-chart-label-1'
   const textTone = kind === 'crit' ? critTone : 'text-fg'
   const gaugeTone = belowCritCap ? 'bg-chart-8' : 'bg-chart-1'
-  const barTone = speed ? 'bg-chart-base' : gaugeTone
+  const barTone = speed || hasCooldownModes ? 'bg-chart-base' : gaugeTone
   const normalTotal = item.value + BUFFER_NORMAL_SPEED_BONUS
   const awakeningTotal = normalTotal + BUFFER_AWAKENING_SPEED_EXTRA
   const basePercent = fill(item.value, item.cap)
   const normalEndPercent = fill(normalTotal, item.cap)
   const awakeningEndPercent = fill(awakeningTotal, item.cap)
+  const purifyMode = modes?.find((mode) => mode.label === '정화')
+  const corruptMode = modes?.find((mode) => mode.label === '타락')
+  const purifyEndPercent = purifyMode != null ? fill(purifyMode.value, item.cap) : basePercent
+  const corruptStartPercent = Math.max(basePercent, purifyEndPercent)
+  const corruptEndPercent =
+    corruptMode != null ? fill(corruptMode.value, item.cap) : corruptStartPercent
 
   return (
     <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0">
@@ -179,6 +189,22 @@ function GaugeRow({
               />
             </>
           )}
+          {hasCooldownModes && (
+            <>
+              {purifyMode != null && purifyEndPercent > basePercent && (
+                <span
+                  className="block h-full bg-chart-1"
+                  style={{ width: `${purifyEndPercent - basePercent}%` }}
+                />
+              )}
+              {corruptMode != null && corruptEndPercent > corruptStartPercent && (
+                <span
+                  className="block h-full bg-chart-4"
+                  style={{ width: `${corruptEndPercent - corruptStartPercent}%` }}
+                />
+              )}
+            </>
+          )}
         </span>
         <span className={`num shrink-0 text-right text-sm font-semibold ${textTone}`}>
           {formatPercent(item.value)}
@@ -186,6 +212,17 @@ function GaugeRow({
         </span>
       </div>
       {detail && <span className="num text-right text-xs text-fg-subtle">{detail}</span>}
+      {hasCooldownModes && (
+        <div className="num flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs">
+          <span className="text-fg-subtle">각성기 제외</span>
+          {purifyMode != null && (
+            <span className="text-chart-label-1">{`정화 ${formatPercent(purifyMode.value)}`}</span>
+          )}
+          {corruptMode != null && (
+            <span className="text-fg-warning">{`타락 ${formatPercent(corruptMode.value)}`}</span>
+          )}
+        </div>
+      )}
       {speed && (
         <div className="num flex items-center justify-end gap-3 text-xs">
           <span className="text-fg-success">{`평상시 ${formatPercent(normalTotal)}`}</span>
@@ -234,7 +271,14 @@ export function StatusTab({ detail }: CharacterTabProps): React.JSX.Element {
               {crits.map((crit) => (
                 <GaugeRow kind="crit" key={crit.label} item={crit} />
               ))}
-              {cooldown && <GaugeRow kind="cooldown" item={cooldown} detail={cooldown.detail} />}
+              {cooldown && (
+                <GaugeRow
+                  kind="cooldown"
+                  item={cooldown}
+                  detail={cooldown.detail}
+                  modes={cooldown.modes}
+                />
+              )}
               {speeds.map((speed) => (
                 <GaugeRow kind="speed" key={speed.label} item={speed} />
               ))}
