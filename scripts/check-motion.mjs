@@ -32,12 +32,6 @@ const arbitraryProperty = /(?:^|:)!?\[((?:transition|animation)[\w-]*):(.+)\]!?$
 const importantUtility = /^:?!|!$/u
 const forbidden = /^(?:duration-(?:\d|\[)|ease-\[|transition-all$)/u
 
-// 해당 선언이나 클래스 한 번만 허용해 같은 파일에 새로 추가한 위반도 검사한다.
-const exceptions = {
-  // 정적 HTML 시안 기록
-  'apps/storybook/src/boards/tooltip1919/Touch1919Heatmap.html': ['duration-450']
-}
-
 function motionScope(decl) {
   const selectors = []
   const media = new Set()
@@ -338,17 +332,8 @@ export async function motionChecker() {
 
   return function check(path, source) {
     const issues = []
-    const remaining = [...(exceptions[path] ?? [])]
 
     function report(line, reason, value) {
-      const index = remaining.indexOf(value)
-
-      if (index >= 0) {
-        remaining.splice(index, 1)
-
-        return
-      }
-
       issues.push(`${path}:${line} ${reason} — ${value}`)
     }
 
