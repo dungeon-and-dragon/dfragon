@@ -2189,6 +2189,45 @@ it('좁은 표에서 다른 열의 너비를 바꿔도 넓은 화면에서 저�
   expect(characterWidth()).toBe('600px')
 })
 
+it('좁은 표에서는 캐릭터 열의 저장된 너비를 수치 표시 폭까지 늘리고 넓은 표에서는 복원한다', async () => {
+  const setWidth = observeRosterWidth()
+  const columns = { columnSizing: { character: 168 } }
+  const saved = JSON.stringify({ version: 1, ownedRoster: { columns } })
+  localStorage.setItem(tableKey, saved)
+  await openWeeklyRoster()
+  const characterWidth = () => main().querySelector('col')?.style.width
+
+  await setWidth(320)
+  expect(characterWidth()).toBe('212px')
+  expect(rosterHeadings()).not.toContain('명성')
+  expect(rosterHeadings()).not.toContain('점수')
+
+  await setWidth(1280)
+  expect(characterWidth()).toBe('168px')
+  expect(rosterHeadings().slice(1, 3)).toEqual(['명성', '점수'])
+  expect(localStorage.getItem(tableKey)).toBe(saved)
+})
+
+it.each([
+  { id: 'fame', label: '명성', width: 320 },
+  { id: 'score', label: '점수', width: 324 }
+])('좁은 표에서 캐릭터 열 너비를 줄여 $label 열을 고정한다', async ({ id, label, width }) => {
+  const setWidth = observeRosterWidth()
+  await openWeeklyRoster()
+
+  await setWidth(width)
+  const characterWidth = () => main().querySelector('col')?.style.width
+  expect(characterWidth()).toBe('212px')
+  await clickText('main button', '열 설정')
+  const pin = document.querySelector<HTMLButtonElement>(`[aria-label="${label} 열 고정"]`)!
+  expect(pin.disabled).toBe(false)
+  await act(async () => pin.click())
+
+  expect(characterWidth()).toBe('168px')
+  expect(main().querySelector('th[data-pinned-edge]')?.textContent).toBe(label)
+  expect(JSON.parse(localStorage.getItem(tableKey)!).ownedRoster.columns.pinned).toEqual([id])
+})
+
 it('고정할 공간이 부족한 열은 이동할 수 있고 표가 다시 넓어지면 저장한 고정을 복원한다', async () => {
   const setWidth = observeRosterWidth()
   await openWeeklyRoster()
