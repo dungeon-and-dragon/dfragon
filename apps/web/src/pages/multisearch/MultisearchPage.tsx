@@ -1,4 +1,6 @@
+import { useBlocker } from '@tanstack/react-router'
 import { useEffect, useEffectEvent, type KeyboardEvent } from 'react'
+import { isMultisearchPath } from '#shared/lib/navigation'
 import { GameBar } from './components/GameBar'
 import { ScreenShareChip } from './components/ScreenShareChip'
 import {
@@ -62,6 +64,21 @@ function AutoRounds({ host }: { host: BrowserHost }): null {
 // 자동 인식 회차는 이 화면이 그려진 동안에만 구독한다.
 export function MultisearchPage(): React.JSX.Element {
   const host = useBrowserHost()
+  const { partyCapture, raidCapture } = useScreenCaptureContext()
+  const capturing =
+    partyCapture.source.sourceReady || partyCapture.recognizing || raidCapture.recognizing
+
+  useBlocker({
+    disabled: !capturing,
+    enableBeforeUnload: true,
+    shouldBlockFn: ({ action, next }) => {
+      if (action === 'PUSH' || action === 'REPLACE' || isMultisearchPath(next.pathname)) {
+        return false
+      }
+
+      return !window.confirm('멀티서치를 벗어나시겠습니까?')
+    }
+  })
 
   return <MultisearchBoard host={host} />
 }

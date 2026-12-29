@@ -1,7 +1,7 @@
 import { Select as BaseSelect } from '@base-ui/react/select'
 import { MotionChevron, CloseIcon, SearchIcon, Select } from '@dfragon/ui'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { type NavigateOptions, type RegisteredRouter, useRouter } from '@tanstack/react-router'
 import { type ChangeEvent, type FormEvent, useLayoutEffect, useRef, useState } from 'react'
 import {
   type CharacterPage,
@@ -63,18 +63,20 @@ export function CharacterSearchBox({
   size = 'medium',
   characterPage = 'detail',
   initialQuery,
-  adventureDraft
+  adventureDraft,
+  openInNewTab = false
 }: {
   adventureDraft?: string | undefined
   size?: keyof typeof SIZE_CLASSES
   characterPage?: CharacterPage
   initialQuery?: CharacterSearchQuery | { adventureName: string } | undefined
+  openInNewTab?: boolean
 }): React.JSX.Element {
   const sizeClasses = SIZE_CLASSES[size]
   const historySize = size === 'large' ? 'large' : 'medium'
   const supportsAdventures = characterPage === 'detail'
   const scopeOptions = supportsAdventures ? searchScopeOptions : characterSearchServerOptions
-  const navigate = useNavigate()
+  const router = useRouter()
   const queryClient = useQueryClient()
   const initialAdventureName =
     initialQuery !== undefined && 'adventureName' in initialQuery
@@ -114,6 +116,19 @@ export function CharacterSearchBox({
     }
   }, [adventureDraft])
 
+  async function openSearch(
+    options: NavigateOptions<RegisteredRouter, string, (typeof SEARCH_PATHS)[CharacterPage]>
+  ): Promise<void> {
+    if (openInNewTab) {
+      const location = router.buildLocation(options)
+      window.open(location.publicHref, '_blank', 'noopener,noreferrer')
+
+      return
+    }
+
+    await router.navigate(options)
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     const searchName = name.trim()
@@ -128,7 +143,7 @@ export function CharacterSearchBox({
     }
 
     if (isSearchableCharacterName(searchName)) {
-      await navigate({
+      await openSearch({
         to: SEARCH_PATHS[characterPage],
         search: { characterName: searchName, serverId: scope }
       })
@@ -141,7 +156,7 @@ export function CharacterSearchBox({
 
   async function searchAdventure(searchName: string): Promise<void> {
     setName(searchName)
-    if (searchName === initialAdventureName) {
+    if (!openInNewTab && searchName === initialAdventureName) {
       const queryKey = publicAdventureByNameKey(searchName)
       const previousUpdateCount = queryClient.getQueryState(queryKey)?.dataUpdateCount
       await queryClient.invalidateQueries({ queryKey, exact: true })
@@ -150,7 +165,7 @@ export function CharacterSearchBox({
         useRecentAdventureStore.getState().addRecentAdventure(searchName)
       }
     } else {
-      await navigate({ to: SEARCH_PATHS.detail, search: { adventureName: searchName } })
+      await openSearch({ to: SEARCH_PATHS.detail, search: { adventureName: searchName } })
     }
   }
 
@@ -238,6 +253,7 @@ export function CharacterSearchBox({
           open={recent.open && name === ''}
           size={historySize}
           characterPage={characterPage}
+          openInNewTab={openInNewTab}
           anchor={boxRef}
           input={inputRef}
           popup={popupRef}

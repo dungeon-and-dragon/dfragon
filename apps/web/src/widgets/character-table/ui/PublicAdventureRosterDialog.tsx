@@ -8,10 +8,12 @@ import { AdventureRosterDialog, type RosterState } from './AdventureRosterDialog
 
 export function PublicAdventureRosterDialog({
   adventure,
-  close
+  close,
+  openInNewTab
 }: {
   adventure: AdventureAffiliation
   close: () => void
+  openInNewTab?: boolean | undefined
 }): React.JSX.Element {
   const { adventureId, adventureName } = adventure
   const navigate = useNavigate()
@@ -64,6 +66,7 @@ export function PublicAdventureRosterDialog({
       retry={retry}
       close={close}
       select={select}
+      openInNewTab={openInNewTab}
     />
   )
 }

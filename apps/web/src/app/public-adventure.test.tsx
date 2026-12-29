@@ -415,6 +415,7 @@ it('동명이인 모험단 링크는 캐릭터에서 확인한 ID를 사용하�
     ).toBe('/adventures')
   )
   expect(first.querySelector('a')?.getAttribute('href')).toContain('31')
+  expect(first.querySelector('a')?.hasAttribute('target')).toBe(false)
 
   identity = { ...account, id: '2' }
   secondVisible = false
@@ -432,4 +433,43 @@ it('동명이인 모험단 링크는 캐릭터에서 확인한 ID를 사용하�
   )
   expect(ownerReads).toContain('2')
   expect(first.querySelector('a, button')).toBeNull()
+})
+
+it('새 탭 옵션을 지정한 소유 모험단 링크는 관리 화면을 새 탭에 연다', async () => {
+  identity = account
+  server.use(
+    http.get(`${API_BASE_URL}/public/adventures/by-character/cain/first`, () =>
+      HttpResponse.json({
+        adventureId: ownerRecord.adventureId,
+        adventureName: ownerRecord.adventureName,
+        hasVisibleCharacters: true
+      })
+    ),
+    http.get(`${API_BASE_URL}/account/adventures`, () =>
+      HttpResponse.json({ adventures: [ownerRecord] })
+    )
+  )
+  await act(async () =>
+    root.render(
+      <TestQueryClient>
+        <TestRouter>
+          <AccountSessionProvider>
+            <AdventureLink
+              name="같은 이름"
+              serverId="cain"
+              characterId="first"
+              eager
+              openInNewTab
+            />
+          </AccountSessionProvider>
+        </TestRouter>
+      </TestQueryClient>
+    )
+  )
+
+  const link = () => container.querySelector<HTMLAnchorElement>('a[href^="/adventures?"]')
+  await vi.waitFor(() => expect(link()?.target).toBe('_blank'))
+  expect(new URL(link()!.href).searchParams.get('adventureId')).toBe(JSON.stringify('31'))
+  expect(link()?.relList.contains('noopener')).toBe(true)
+  expect(link()?.relList.contains('noreferrer')).toBe(true)
 })

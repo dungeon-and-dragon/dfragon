@@ -235,6 +235,19 @@ async function openHome(): Promise<void> {
   await waitForPath('/')
 }
 
+async function openSearchFromMenu(): Promise<void> {
+  const link = siteMenu().querySelector<HTMLAnchorElement>('a[href="/"]')!
+  await act(async () => link.click())
+  await waitForPath('/')
+}
+
+function beforeUnloadIsBlocked(): boolean {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+
+  return event.defaultPrevented
+}
+
 async function waitForPath(pathname: string): Promise<void> {
   await vi.waitFor(() => expect(window.location.pathname).toBe(pathname))
 }
@@ -593,7 +606,8 @@ it('본문 뒤 푸터에 약관, 문의 채널, DFragon과 Neople 로고를 표�
   expect(footerLink('카카오톡 문의').target).toBe('_blank')
 })
 
-it('푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면의 링크만 현재 위치로 알린다', async () => {
+it('첫 화면에서 푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면의 링크만 현재 위치로 알린다', async () => {
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
   await act(async () => footerLink('이용약관').click())
@@ -2975,6 +2989,56 @@ it('멀티서치 전체 비우기는 파티와 공대의 검색 결과, 입력 �
   expectEmpty(4)
 })
 
+it('멀티서치에서 로고, 로그인과 푸터 링크는 새 탭을 열고 사이트 메뉴는 현재 탭에서 이동한다', async () => {
+  await act(async () => root.render(<WebApp host={host} />))
+  const selectors = [
+    'header.site-account-bar a[aria-label="DFragon 첫 화면"]',
+    'header.site-account-bar a[href^="/api/auth/discord/start"]',
+    'footer a[href="/terms"]',
+    'footer a[href="/privacy"]',
+    'footer a[href="/"]'
+  ]
+  for (const selector of selectors) {
+    const link = container.querySelector<HTMLAnchorElement>(selector)!
+    expect(link.target).toBe('_blank')
+    expect(link.relList.contains('noopener')).toBe(true)
+  }
+  expect(beforeUnloadIsBlocked()).toBe(false)
+  await openSearchFromMenu()
+  for (const selector of selectors) {
+    expect(container.querySelector<HTMLAnchorElement>(selector)?.target).toBe('')
+  }
+})
+
+it.each(['party', 'raid'] as const)(
+  '화면 공유 없이 %s 인식 중에도 뒤로 가기를 취소할 수 있고 전체 비우기 뒤에는 바로 이동한다',
+  async (mode) => {
+    window.history.replaceState(null, '', '/')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const readFrame = vi
+      .spyOn(host[mode], 'readCaptureFrame')
+      .mockReturnValue(new Promise<never>(() => {}))
+    useSearchModeStore.setState({ searchMode: mode })
+    await act(async () => root.render(<WebApp host={host} />))
+    await openLabMultisearch()
+    expect(beforeUnloadIsBlocked()).toBe(false)
+    await act(async () => pasteImage())
+    await vi.waitFor(() => expect(readFrame).toHaveBeenCalledOnce())
+    expect(beforeUnloadIsBlocked()).toBe(true)
+
+    await act(async () => window.history.back())
+    await vi.waitFor(() =>
+      expect(confirm).toHaveBeenCalledExactlyOnceWith('멀티서치를 벗어나시겠습니까?')
+    )
+    await waitForPath('/lab/multisearch')
+    await clickText('button', '전체 비우기')
+    expect(beforeUnloadIsBlocked()).toBe(false)
+    await act(async () => window.history.back())
+    await waitForPath('/')
+    expect(confirm).toHaveBeenCalledOnce()
+  }
+)
+
 it('멀티서치에서 고친 이름과 맞바꾼 자리는 메인 화면에 다녀와도 남는다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
   await typeSeatName(seats()[0], '남는이름')
@@ -2987,7 +3051,7 @@ it('멀티서치에서 고친 이름과 맞바꾼 자리는 메인 화면에 다
   expect(before).not.toEqual(['남는이름', '', '', ''])
   expect(before).toContain('남는이름')
 
-  await openHome()
+  await openSearchFromMenu()
   expect(seats()).toHaveLength(0)
   await act(async () => window.history.back())
   await waitForPath('/lab/multisearch')
@@ -2996,6 +3060,7 @@ it('멀티서치에서 고친 이름과 맞바꾼 자리는 메인 화면에 다
 })
 
 it('화면 공유는 메인 화면에 다녀와도 연결된 채 남고, 다른 화면에서 공유를 멈추면 돌아왔을 때 연결 전이다', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   // jsdom에는 화면 공유와 video 재생이 없어 getDisplayMedia가 돌려주는 track과 stream만 흉내 낸다.
   const track = Object.assign(new EventTarget(), { label: 'Dungeon & Fighter', stop: vi.fn() })
   vi.stubGlobal('navigator', {
@@ -3010,7 +3075,10 @@ it('화면 공유는 메인 화면에 다녀와도 연결된 채 남고, 다른 
     expect(chip().getAttribute('aria-label')).toBe('화면 공유 중지, 게임 연결됨')
   )
 
-  await openHome()
+  expect(beforeUnloadIsBlocked()).toBe(true)
+  await openSearchFromMenu()
+  expect(confirm).not.toHaveBeenCalled()
+  expect(beforeUnloadIsBlocked()).toBe(false)
   await act(async () => window.history.back())
   await waitForPath('/lab/multisearch')
   await vi.waitFor(() =>
@@ -3019,11 +3087,13 @@ it('화면 공유는 메인 화면에 다녀와도 연결된 채 남고, 다른 
 
   await act(async () => window.history.forward())
   await waitForPath('/')
+  expect(confirm).toHaveBeenCalledExactlyOnceWith('멀티서치를 벗어나시겠습니까?')
   await act(async () => track.dispatchEvent(new Event('ended')))
   await act(async () => window.history.back())
   await waitForPath('/lab/multisearch')
 
   await vi.waitFor(() => expect(chip().getAttribute('aria-label')).toBe('화면 공유, 게임 연결'))
+  expect(beforeUnloadIsBlocked()).toBe(false)
   expect(await captureStatus()).toBe(WEB_CAPTURE_TEXTS.noSource)
 })
 

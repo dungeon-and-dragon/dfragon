@@ -67,7 +67,7 @@ type RenderProps = Partial<SlotCard> &
   Partial<
     Pick<
       ComponentProps<typeof CharacterRow>,
-      'onLookup' | 'onPickCandidate' | 'onChangeSnapshotAdventure'
+      'screen' | 'onLookup' | 'onPickCandidate' | 'onChangeSnapshotAdventure'
     >
   > & {
     resetKey?: string
@@ -75,6 +75,7 @@ type RenderProps = Partial<SlotCard> &
 
 async function render({
   state = 'idle',
+  screen = 'party',
   onLookup = vi.fn(),
   onPickCandidate = vi.fn(),
   onChangeSnapshotAdventure = vi.fn(),
@@ -94,7 +95,7 @@ async function render({
                   card={{ state, ...card }}
                   slot={1}
                   seat="1"
-                  screen="party"
+                  screen={screen}
                   onLookup={onLookup}
                   onPickCandidate={onPickCandidate}
                   onChangeSnapshotAdventure={onChangeSnapshotAdventure}
@@ -180,14 +181,28 @@ it('한 행은 자리부터 스냅샷까지 아홉 열을 채운다', async () =
   expect(cell('스냅샷')?.textContent).toBe('1')
 })
 
-it('찾은 행은 초상화가 그 캐릭터의 상세 링크이고 이름 칸은 링크가 아니다', async () => {
-  await render({ state: 'success', character: { ...found, characterId: 'found-id' } })
+it.each(['party', 'raid'] as const)(
+  '%s 결과의 초상화와 길드는 새 탭에서 열리고 이름은 편집할 수 있다',
+  async (screen) => {
+    await render({
+      screen,
+      state: 'success',
+      character: { ...found, characterId: 'found-id', guildId: 'guild-id' }
+    })
 
-  const link = cell('캐릭터')!.querySelector('a')!
-  expect(link.getAttribute('href')).toBe('/c/cain/found-id')
-  expect(link.getAttribute('aria-label')).toBe('찾은이름 상세')
-  expect(nameInput().closest('a')).toBeNull()
-})
+    const portrait = cell('캐릭터')!.querySelector('a')!
+    const guild = cell('길드')!.querySelector('a')!
+    expect(portrait.getAttribute('aria-label')).toBe('찾은이름 상세')
+    expect(portrait.getAttribute('href')).toBe('/c/cain/found-id')
+    expect(guild.getAttribute('href')).toBe('/guilds/guild-id')
+    for (const link of [portrait, guild]) {
+      expect(link.target).toBe('_blank')
+      expect(link.relList.contains('noopener')).toBe(true)
+      expect(link.relList.contains('noreferrer')).toBe(true)
+    }
+    expect(nameInput().closest('a')).toBeNull()
+  }
+)
 
 it('초상화와 길드 링크, 모험단 버튼은 자체 드래그를 시작하지 않는다', async () => {
   exposeAdventureLinks()
@@ -213,6 +228,48 @@ it('초상화와 길드 링크, 모험단 버튼은 자체 드래그를 시작�
   for (const column of ['캐릭터', '길드']) {
     expect(cell(column)!.querySelector('a')?.getAttribute('draggable')).toBe('false')
   }
+})
+
+it('공개 모험단은 현재 화면에서 열고 목록의 캐릭터는 새 탭에서 연다', async () => {
+  exposeAdventureLinks()
+  const adventure = { adventureId: '31', adventureName: found.adventure }
+  server.use(
+    http.get('*/api/public/adventures/by-character/cain/found-id', () =>
+      HttpResponse.json({ ...adventure, hasVisibleCharacters: true })
+    ),
+    http.get('*/api/public/adventures/31/characters', () =>
+      HttpResponse.json({
+        ...adventure,
+        characters: [
+          {
+            serverId: 'cain',
+            characterId: 'public-id',
+            characterName: '공개캐릭터',
+            level: 115,
+            jobId: 'job',
+            jobGrowId: 'job-grow',
+            jobName: '귀검사',
+            jobGrowName: '眞 웨펀마스터',
+            fame: 125850,
+            role: 'dealer',
+            score: null
+          }
+        ]
+      })
+    )
+  )
+  await render({ state: 'success', character: { ...found, characterId: 'found-id' } })
+
+  const trigger = () =>
+    cell('모험단')?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
+  await vi.waitFor(() => expect(trigger()).toBeTruthy())
+  await act(async () => trigger()!.click())
+  const character = () =>
+    document.querySelector<HTMLAnchorElement>('[role="dialog"] a[href="/c/cain/public-id"]')
+  await vi.waitFor(() => expect(character()?.textContent ?? '').toContain('공개캐릭터'))
+  expect(character()?.target).toBe('_blank')
+  expect(character()?.relList.contains('noopener')).toBe(true)
+  expect(character()?.relList.contains('noreferrer')).toBe(true)
 })
 
 it('캐릭터 ID를 모르는 행은 초상화를 링크로 만들지 않는다', async () => {

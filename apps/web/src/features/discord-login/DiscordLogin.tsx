@@ -1,5 +1,6 @@
 import { useLocation } from '@tanstack/react-router'
 import { type AccountProfile, discordLoginHref } from '#entities/account'
+import { isMultisearchPath, NEW_TAB_LINK } from '#shared/lib/navigation'
 
 import { profileName } from './profile-name'
 
@@ -37,13 +38,14 @@ export function DiscordLogin({
   compact?: boolean
   size?: 'sm' | 'md'
 }): React.JSX.Element {
-  const href = useLocation({ select: (location) => location.href })
+  const { href, pathname } = useLocation()
   const returnTo = href.startsWith('/account/consent') ? '/' : href
 
   return (
     <a
       className={`btn btn-primary btn-${size}${compact ? ' px-2' : ''}`}
       href={discordLoginHref(returnTo)}
+      {...(isMultisearchPath(pathname) ? NEW_TAB_LINK : undefined)}
       aria-label={compact ? LOGIN_LABEL : undefined}
       title={compact ? LOGIN_LABEL : undefined}
     >

@@ -7,6 +7,7 @@ import {
   adventureAffiliationKey,
   requestAdventureAffiliation
 } from '#entities/adventure-guild'
+import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import { useRefetchOnRestore } from '#shared/lib/useRefetchOnRestore'
 import { PublicAdventureRosterDialog } from './PublicAdventureRosterDialog'
 
@@ -16,6 +17,7 @@ type AdventureLinkProps = {
   characterId: string
   className?: string
   eager?: boolean
+  openInNewTab?: boolean | undefined
 }
 
 export function AdventureLink(props: AdventureLinkProps): React.JSX.Element {
@@ -33,7 +35,8 @@ function LiveAdventureLink({
   serverId,
   characterId,
   className,
-  eager = false
+  eager = false,
+  openInNewTab
 }: AdventureLinkProps): React.JSX.Element {
   const anchor = useRef<HTMLSpanElement>(null)
   const restoreFocus = useRef(false)
@@ -75,12 +78,15 @@ function LiveAdventureLink({
           name={name}
           serverId={serverId}
           characterId={characterId}
+          openInNewTab={openInNewTab}
           onOpen={setOpen}
         />
       ) : (
         name
       )}
-      {open !== undefined && <PublicAdventureRosterDialog adventure={open} close={close} />}
+      {open !== undefined && (
+        <PublicAdventureRosterDialog adventure={open} close={close} openInNewTab={openInNewTab} />
+      )}
     </span>
   )
 }
@@ -89,6 +95,7 @@ function ResolvedAdventureLink({
   name,
   serverId,
   characterId,
+  openInNewTab,
   onOpen
 }: AdventureLinkProps & { onOpen: (adventure: AdventureAffiliation) => void }): React.JSX.Element {
   const { account, handleError } = useAccountSession()
@@ -142,6 +149,7 @@ function ResolvedAdventureLink({
         search={{ adventureId: link.adventureId }}
         draggable={false}
         className="link"
+        {...(openInNewTab ? NEW_TAB_LINK : undefined)}
       >
         {link.adventureName}
       </Link>

@@ -13,6 +13,7 @@ import {
 import { Link } from '@tanstack/react-router'
 import { type KeyboardEvent, type RefObject, useId } from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import { useFavoriteCharacterStore, FavoriteToggle } from '#features/favorite-character'
 import { useRecentCharacterStore } from '#features/recent-characters'
 import { moveItemFocus } from '#shared/ui/move-item-focus'
@@ -29,6 +30,7 @@ export function RecentCharacterList({
   open,
   size = 'medium',
   characterPage,
+  openInNewTab = false,
   anchor,
   input,
   popup,
@@ -37,6 +39,7 @@ export function RecentCharacterList({
   open: boolean
   size?: 'medium' | 'large'
   characterPage: CharacterPage
+  openInNewTab?: boolean
   anchor: RefObject<HTMLElement | null>
   input: RefObject<HTMLInputElement | null>
   popup: RefObject<HTMLDivElement | null>
@@ -93,6 +96,7 @@ export function RecentCharacterList({
           <div className="max-h-[calc(var(--available-height)-2px)] w-[calc(var(--anchor-width)-2px)] overflow-y-auto rounded-[calc(var(--radius-panel)-1px)]">
             <SavedCharacterSections
               characterPage={characterPage}
+              openInNewTab={openInNewTab}
               onPick={onClose}
               onFavoriteToggle={focusInput}
               onRemove={remove}
@@ -109,6 +113,7 @@ export function RecentCharacterList({
                       <RecentItem
                         character={character}
                         characterPage={characterPage}
+                        openInNewTab={openInNewTab}
                         onPick={onClose}
                       />
                       <RemoveButton character={character} onRemove={remove} />
@@ -126,6 +131,7 @@ export function RecentCharacterList({
                       <RecentItem
                         character={character}
                         characterPage={characterPage}
+                        openInNewTab={openInNewTab}
                         onPick={onClose}
                       />
                       <span className="absolute end-3 top-1/2 -translate-y-1/2">
@@ -145,11 +151,13 @@ export function RecentCharacterList({
 
 function SavedCharacterSections({
   characterPage,
+  openInNewTab,
   onPick,
   onFavoriteToggle,
   onRemove
 }: {
   characterPage: CharacterPage
+  openInNewTab: boolean
   onPick: () => void
   onFavoriteToggle: () => void
   onRemove: (character: CharacterDisplay) => void
@@ -164,6 +172,7 @@ function SavedCharacterSections({
         emptyMessage="최근 본 캐릭터가 없습니다."
         characters={recentCharacters}
         characterPage={characterPage}
+        openInNewTab={openInNewTab}
         onPick={onPick}
         onRemove={onRemove}
       />
@@ -172,6 +181,7 @@ function SavedCharacterSections({
         emptyMessage="즐겨찾기한 캐릭터가 없습니다."
         characters={favoriteCharacters.slice(0, FAVORITE_ROW_LIMIT)}
         characterPage={characterPage}
+        openInNewTab={openInNewTab}
         onPick={onPick}
         onFavoriteToggle={onFavoriteToggle}
       />
@@ -184,6 +194,7 @@ function SavedCharacterSection({
   emptyMessage,
   characters,
   characterPage,
+  openInNewTab,
   onPick,
   onFavoriteToggle,
   onRemove
@@ -192,6 +203,7 @@ function SavedCharacterSection({
   emptyMessage: string
   characters: CharacterDisplay[]
   characterPage: CharacterPage
+  openInNewTab: boolean
   onPick: () => void
   onFavoriteToggle?: () => void
   onRemove?: (character: CharacterDisplay) => void
@@ -216,6 +228,7 @@ function SavedCharacterSection({
               <RecentItem
                 character={character}
                 characterPage={characterPage}
+                openInNewTab={openInNewTab}
                 large
                 onPick={onPick}
               />
@@ -234,11 +247,13 @@ function SavedCharacterSection({
 function RecentItem({
   character,
   characterPage,
+  openInNewTab,
   large = false,
   onPick
 }: {
   character: CharacterDisplay
   characterPage: CharacterPage
+  openInNewTab: boolean
   large?: boolean
   onPick: () => void
 }): React.JSX.Element {
@@ -251,6 +266,7 @@ function RecentItem({
       to={CHARACTER_PAGE_PATHS[characterPage]}
       params={{ serverId: character.serverId, characterId: character.characterId }}
       onClick={onPick}
+      {...(openInNewTab ? NEW_TAB_LINK : undefined)}
       className={`flex items-center pl-4 text-fg no-underline transition-colors focus-ring-inset hover:bg-inset focus-visible:bg-inset ${large ? 'box-border h-12 min-w-0 grow gap-3' : 'gap-3 py-2 pr-12'}`}
     >
       <span className="portrait portrait-sm">
