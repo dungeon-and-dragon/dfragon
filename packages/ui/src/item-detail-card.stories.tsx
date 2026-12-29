@@ -5,6 +5,26 @@ import { Tooltip } from './tooltip'
 
 // 합성 아이템이다.
 const equipment: ItemDetail = {
+  name: '합성 광검',
+  rarity: '태초',
+  availableLevel: 115,
+  typeDetail: '광검',
+  fame: 8500,
+  status: [
+    { name: '모험가 명성', value: '8500' },
+    { name: '물리 공격력', value: '1757' },
+    { name: '마법 공격력', value: '1757' },
+    { name: '독립 공격력', value: '1757' },
+    { name: '힘', value: '167' },
+    { name: '지능', value: '167' },
+    { name: '공격력 증가', value: '21981%' },
+    { name: '적중률', value: '15%' }
+  ],
+  explain: '[합성 옵션]\n공격 시 합성 효과가 발동합니다.',
+  flavorText: '합성 문구'
+}
+
+const unevenEquipment: ItemDetail = {
   name: '합성 대검',
   rarity: '에픽',
   availableLevel: 115,
@@ -12,8 +32,11 @@ const equipment: ItemDetail = {
   fame: 8500,
   status: [
     { name: '모험가 명성', value: '8500' },
-    { name: '물리 공격력', value: '1683' },
-    { name: '힘', value: '138' }
+    { name: '물리 공격력', value: '1757' },
+    { name: '마법 공격력', value: '1318' },
+    { name: '독립 공격력', value: '1610' },
+    { name: '힘', value: '96' },
+    { name: '공격속도', value: '-8%' }
   ],
   explain: '[합성 옵션]\n공격 시 합성 효과가 발동합니다.',
   flavorText: '합성 문구'
@@ -78,6 +101,10 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Equipment: Story = {}
+
+export const UnevenStats: Story = {
+  args: { item: unevenEquipment }
+}
 
 export const EnchantCard: Story = {
   args: { item: card, card: cardOptions }

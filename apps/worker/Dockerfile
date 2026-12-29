@@ -1,4 +1,4 @@
-FROM docker.io/library/node:26-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567 AS build
+FROM docker.io/library/node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /workspace
 # Prisma picks the engine build from the OpenSSL it detects at install time.
 RUN apt-get update \
@@ -35,7 +35,7 @@ RUN pnpm --filter @dfragon/worker test \
 # Prisma's remeda dependency ships without its license text.
 COPY packages/licenses/notices/upstream/remeda-2.53.0-LICENSE.txt apps/worker/dist/notices/remeda-2.53.0-LICENSE.txt
 
-FROM docker.io/library/node:26-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567 AS runtime
+FROM docker.io/library/node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS runtime
 ARG SOURCE_COMMIT=""
 ENV NODE_ENV=production
 WORKDIR /app

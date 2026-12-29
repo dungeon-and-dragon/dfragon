@@ -27,14 +27,16 @@ const integer = new Intl.NumberFormat('ko-KR')
 const REFRESH_INTERVAL_MS = 60_000
 
 const SUMMARY =
-  'site-panel section grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 md:grid-cols-[auto_minmax(0,320px)_1fr_auto] md:gap-6 md:px-3'
+  'site-panel section grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 md:grid-cols-[auto_minmax(0,260px)_1fr_auto] md:gap-6 md:px-3 xl:grid-cols-[auto_minmax(0,320px)_1fr_auto]'
 const IDENTITY = 'flex min-w-0 flex-col gap-2 max-md:col-span-2'
-const STATS = 'flex flex-wrap items-center gap-x-2 gap-y-3 max-md:col-span-2'
-const SCORES = 'flex flex-wrap gap-6 max-md:gap-3'
-const STAT =
-  'stat min-w-[104px] items-start whitespace-nowrap max-md:min-w-0 max-md:[&_.stat-value]:text-sm'
+const STATS =
+  'grid grid-cols-[auto_auto] items-start justify-items-start gap-x-8 gap-y-3 max-md:col-span-2 md:flex md:flex-wrap md:gap-x-4 xl:gap-x-6'
+const STAT = 'stat items-start whitespace-nowrap xl:min-w-[104px] max-md:[&_.stat-value]:text-sm'
 const REFRESH = 'flex flex-col items-center gap-1 justify-self-end'
 const LINE = 'flex min-w-0 flex-wrap items-center gap-2'
+const MIST_VALUE = 'flex items-center md:h-(--text-xl--line-height)'
+const MIST_LEVEL = 'num flex items-baseline gap-1 text-sm font-semibold text-fg'
+const MIST_LEVEL_PREFIX = 'font-sans text-xs font-normal text-fg-subtle'
 
 export function CharacterSummary({
   detail,
@@ -114,10 +116,8 @@ export function CharacterSummary({
         )}
       </div>
       <div className={STATS}>
-        <div className={SCORES}>
-          <FameStat fame={character.fame} />
-          <ScoreStat card={detail.card} />
-        </div>
+        <FameStat fame={character.fame} />
+        <ScoreStat card={detail.card} />
         <CharacterSummaryEnhancements mistLevel={detail.mistAssimilation?.level}>
           {buff !== null && <BuffStrip view={buff} character={character} />}
         </CharacterSummaryEnhancements>
@@ -183,14 +183,27 @@ export function CharacterSummarySkeleton(): React.JSX.Element {
         <span className="skeleton-text max-w-full w-[140px]" />
       </div>
       <div className={STATS}>
-        <div className={SCORES}>
-          {[0, 1].map((stat) => (
-            <div key={stat} className={STAT}>
+        {[0, 1].map((stat) => (
+          <div key={stat} className={STAT}>
+            <span className="flex h-(--text-xs--line-height) items-center">
               <span className="skeleton-text skeleton-text-xs w-[40px]" />
+            </span>
+            <span className="flex h-(--text-sm--line-height) items-center md:h-(--text-xl--line-height)">
               <span className="skeleton-text w-[96px] max-md:w-16" />
-            </div>
-          ))}
-        </div>
+            </span>
+          </div>
+        ))}
+        <span aria-hidden="true" className="my-auto h-8 w-px shrink-0 bg-line max-md:hidden" />
+        {['w-[48px]', 'w-[72px]'].map((widthClass) => (
+          <div key={widthClass} className="stat items-start whitespace-nowrap">
+            <span className="flex h-(--text-xs--line-height) items-center">
+              <span className="skeleton-text skeleton-text-xs w-[40px]" />
+            </span>
+            <span className="flex h-(--text-sm--line-height) items-center md:h-(--text-xl--line-height)">
+              <span className={`skeleton-text ${widthClass}`} />
+            </span>
+          </div>
+        ))}
       </div>
       <div className={REFRESH}>
         <span className="skeleton h-control-sm w-[76px]" />
@@ -239,27 +252,27 @@ export function CharacterSummaryEnhancements({
   children
 }: {
   mistLevel: number | null | undefined
-  children: ReactNode
+  children?: ReactNode
 }): React.JSX.Element | null {
   if (mistLevel == null && !children) {
     return null
   }
 
-  const mistLevelLabel = `안개 융화 Lv. ${mistLevel}`
-
   return (
-    <div className="inline-flex shrink-0 items-center gap-2">
+    <>
+      <span aria-hidden="true" className="my-auto h-8 w-px shrink-0 bg-line max-md:hidden" />
       {mistLevel != null && (
-        <span
-          role="img"
-          aria-label={mistLevelLabel}
-          title={mistLevelLabel}
-          className="num inline-grid size-[40px] shrink-0 place-items-center bg-[url('/icons/mist-assimilation.png')] bg-contain bg-center bg-no-repeat text-sm font-bold text-(color:--gray-0) [text-shadow:0_1px_3px_#000]"
-        >
-          {mistLevel}
-        </span>
+        <div className="stat items-start whitespace-nowrap">
+          <span className="stat-label">안개 융화</span>
+          <span className={MIST_VALUE}>
+            <span className={MIST_LEVEL}>
+              <span className={MIST_LEVEL_PREFIX}>Lv.</span>
+              {mistLevel}
+            </span>
+          </span>
+        </div>
       )}
       {children}
-    </div>
+    </>
   )
 }
