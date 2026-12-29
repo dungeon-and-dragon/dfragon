@@ -264,7 +264,7 @@ function CombatSection({
   solo?: CombatStats
 }): React.JSX.Element {
   const { crits, speeds, cooldown } = solo ?? stats
-  const heading = crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
+  const heading = crits.length > 0 ? '기본 스텟' : '속도, 쿨타임'
   const title = solo ? '솔플 기준' : heading
   const speedKind = solo ? 'soloSpeed' : 'partySpeed'
 
@@ -317,9 +317,9 @@ export function StatusTabContent({ stats }: { stats: StatusLayout }): React.JSX.
         {hasCombat && solo && <CombatSection stats={stats} solo={solo} />}
 
         {details.length > 0 && (
-          <section aria-label="공격 지표" className={layout.section}>
+          <section aria-label="상세 스텟" className={layout.section}>
             <h2 className="m-0 border-b border-line-strong pb-2 text-sm font-semibold text-fg">
-              공격 지표
+              상세 스텟
             </h2>
             <dl className="m-0 flex flex-col">
               {details.map((row) => (

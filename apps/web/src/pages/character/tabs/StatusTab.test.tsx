@@ -39,7 +39,7 @@ function rows(section: string) {
   ].map((row) => [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent])
 }
 
-it('물리 퍼센트 딜러는 핵심 능력치와 공격 지표만 남기고 미사용 스탯 50개와 버프를 숨긴다', async () => {
+it('물리 퍼센트 딜러는 기본 스텟과 상세 스텟을 표시하고 미사용 스탯 50개와 버프를 숨긴다', async () => {
   const detail = characterDetailFixture('dealer')
   await render(detail)
 
@@ -49,7 +49,11 @@ it('물리 퍼센트 딜러는 핵심 능력치와 공격 지표만 남기고 �
     ['물리 공격', '3,318'],
     ['화, 명속성 강화', '306']
   ])
-  expect(rows('공격 지표')).toEqual([
+  expect([...container.querySelectorAll('h2')].map((heading) => heading.textContent)).toEqual([
+    '기본 스텟',
+    '상세 스텟'
+  ])
+  expect(rows('상세 스텟')).toEqual([
     ['공격력 증가', '71,104.5%'],
     ['공격력 증폭', '73%'],
     ['화, 명속성 피해', '142.7%'],
@@ -180,7 +184,7 @@ it.each([
     }
     await render(detail)
 
-    expect(rows('공격 지표')).toEqual([['암속성 피해', damage]])
+    expect(rows('상세 스텟')).toEqual([['암속성 피해', damage]])
 
     const input = container.querySelector<HTMLInputElement>('input[aria-label="속성 강화 증가량"]')
 
@@ -272,10 +276,10 @@ it('뮤즈는 파티와 솔플의 전투 항목을 나란히 표시하고 버프
   expect(rows('핵심 능력치')).toEqual([['정신력', '7,692']])
   expect(container.textContent).not.toContain('버프력')
   expect(container.textContent).not.toContain('버프점수')
-  expect(container.querySelector('section[aria-label="공격 지표"]')).toBeNull()
+  expect(container.querySelector('section[aria-label="상세 스텟"]')).toBeNull()
   expect(container.textContent).not.toContain('독립 공격')
   expect(container.textContent).not.toContain('최종 데미지 증가')
-  const party = container.querySelector('section[aria-label="전투, 속도"]')
+  const party = container.querySelector('section[aria-label="기본 스텟"]')
   const solo = container.querySelector('section[aria-label="솔플 기준"]')
   expect([...party!.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '마법 크리티컬125.5%/ 100%',
