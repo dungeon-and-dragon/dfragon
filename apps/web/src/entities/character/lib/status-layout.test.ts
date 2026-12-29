@@ -1,36 +1,116 @@
+import { MALE_CRUSADER_JOB } from '@dfragon/lib'
 import { expect, it } from 'vitest'
+import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { toStatusLayout } from './status-layout'
 
-it('값이 같은 최고 스탯은 모두 굵게 두고, 값이 글자인 스탯은 비교하지 않는다', () => {
-  const { main } = toStatusLayout([
-    { name: '힘', value: 4000 },
-    { name: '지능', value: 4000 },
-    { name: '체력', value: 3000 },
-    { name: '물리 크리티컬', value: '-' },
-    { name: '마법 크리티컬', value: 50 },
-    { name: '모험가 명성', value: 100 }
-  ])
+it.each([
+  {
+    job: '블레이드',
+    jobId: '1645c45aabb008c98406b3a16447040d',
+    jobGrowId: '92da05ec93fb43406e193ffb9a2a629b',
+    main: '힘',
+    attack: '독립 공격',
+    crits: ['물리 크리티컬']
+  },
+  {
+    job: '배틀메이지',
+    jobId: '3909d0b188e9c95311399f776e331da5',
+    jobGrowId: '6d459bc74ba73ee4fe5cdc4655400193',
+    main: '힘 / 지능',
+    attack: '물리 / 마법 공격',
+    crits: ['물리 크리티컬', '마법 크리티컬']
+  },
+  {
+    job: '스핏파이어(여)',
+    jobId: '944b9aab492c15a8474f96947ceeb9e4',
+    jobGrowId: 'c9b492038ee3ca8d27d7004cf58d59f3',
+    main: '힘 / 지능',
+    attack: '독립 공격',
+    crits: ['물리 크리티컬', '마법 크리티컬']
+  },
+  {
+    job: '크루세이더(남, 딜러)',
+    ...MALE_CRUSADER_JOB,
+    main: '지능',
+    attack: '독립 공격',
+    crits: ['마법 크리티컬']
+  }
+])(
+  '$job 전직과 역할에 맞는 주 스탯, 공격, 크리티컬만 남긴다',
+  ({ jobId, jobGrowId, main, attack, crits }) => {
+    const detail = characterDetailFixture('dealer')
+    const layout = toStatusLayout({
+      ...detail,
+      character: { ...detail.character, jobId, jobGrowId }
+    })
 
-  expect(main.filter(({ emphasized }) => emphasized).map(({ name }) => name)).toEqual([
-    '힘',
-    '지능',
-    '마법 크리티컬'
+    expect(layout.hero.map((row) => row.label)).toEqual([main, attack, '화, 명속성 강화'])
+    expect(layout.crits.map((row) => row.label)).toEqual(crits)
+  }
+)
+
+it('미전직은 기본 스탯 4개와 세 공격, 두 크리티컬을 모두 남긴다', () => {
+  const detail = characterDetailFixture('dealer')
+  detail.character.jobGrowId = '00000000000000000000000000000000'
+  const layout = toStatusLayout(detail)
+
+  expect(layout.hero.map((row) => row.label)).toEqual(['힘', '지능', '체력', '정신력'])
+  expect(layout.details.map((row) => row.label)).toEqual([
+    '물리 공격',
+    '마법 공격',
+    '독립 공격',
+    '화, 명속성 강화',
+    '공격력 증가',
+    '공격력 증폭',
+    '화, 명속성 피해',
+    '특수 오브젝트 데미지',
+    '최종 데미지 증가'
   ])
+  expect(layout.crits.map((row) => row.label)).toEqual(['물리 크리티컬', '마법 크리티컬'])
 })
 
-it('모험가 명성이 없으면 응답 순서 그대로 한 묶음으로 둔다', () => {
-  const stats = [
-    { name: '화속성 강화', value: 300 },
-    { name: 'HP', value: 1 },
-    { name: '적중률', value: 2 }
+it('속성 피해도 강화가 가장 높은 속성만 표시하고 누락된 수치와 숫자가 아닌 값은 생략한다', () => {
+  const detail = characterDetailFixture('dealer')
+  detail.status.status = [
+    { name: '화속성 강화', value: null },
+    { name: '수속성 강화', value: '350' },
+    { name: '수속성 피해', value: 142.75 },
+    { name: '명속성 강화', value: 330 },
+    { name: '명속성 피해', value: 150 },
+    { name: '힘', value: '-' },
+    { name: '캐스팅 속도', value: '' },
+    { name: '물리 크리티컬', value: 0 }
   ]
 
-  expect(toStatusLayout(stats)).toEqual({
-    main: [
-      { name: '화속성 강화', value: 300, emphasized: true },
-      { name: 'HP', value: 1, emphasized: false },
-      { name: '적중률', value: 2, emphasized: false }
-    ],
-    rest: []
-  })
+  const layout = toStatusLayout(detail)
+
+  expect(layout.hero).toEqual([{ label: '수속성 강화', value: '350' }])
+  expect(layout.details).toEqual([{ label: '수속성 피해', value: '142.75%' }])
+  expect(layout.crits).toEqual([{ label: '물리 크리티컬', value: 0, cap: 100 }])
+  expect(layout.speeds).toEqual([])
+  expect(layout.cooldown).toBeNull()
 })
+
+it.each([
+  [70, 0, undefined],
+  [66, 0, '쿨타임 감소 66%, 회복속도 0%'],
+  [70, 15, '쿨타임 감소 70%, 회복속도 15%'],
+  [66, 15, '쿨타임 감소 66%, 회복속도 15%']
+] as const)(
+  '최종 70%%에서 쿨타임 감소 %i%%, 회복속도 %i%%에 따라 세부값을 표시한다',
+  (reduction, recovery, expected) => {
+    const detail = characterDetailFixture('dealer')
+    detail.status.status = [
+      { name: '쿨타임 감소', value: reduction },
+      { name: '쿨타임 회복속도', value: recovery },
+      { name: '최종 쿨타임 감소율', value: 70 }
+    ]
+
+    expect(toStatusLayout(detail).cooldown).toEqual({
+      label: '최종 쿨타임 감소율',
+      value: 70,
+      cap: 70,
+      detail: expected
+    })
+  }
+)
