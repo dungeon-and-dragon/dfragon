@@ -57,6 +57,7 @@ export {
   OATH_SET_POINT_BONUS
 } from './lib/set-point-bonus'
 export type { SetPointBonusRule } from './lib/set-point-bonus'
+export { partySpeedBonus } from './lib/buffer-solo'
 export { elementGainPercent, toStatusLayout } from './lib/status-layout'
 export {
   acquisitionRoute,

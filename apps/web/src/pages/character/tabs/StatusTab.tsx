@@ -4,6 +4,7 @@ import { useState } from 'react'
 import {
   elementGainPercent,
   formatStatValue,
+  partySpeedBonus,
   type StatusLayout,
   toStatusLayout
 } from '#entities/character'
@@ -14,8 +15,7 @@ type HeroStat = StatusLayout['hero'][number]
 type Gauge = StatusLayout['crits'][number]
 type CooldownModes = NonNullable<NonNullable<StatusLayout['cooldown']>['modes']>
 
-const BUFFER_NORMAL_SPEED_BONUS = 14.2
-const BUFFER_AWAKENING_SPEED_EXTRA = 23.4
+type SpeedBonus = NonNullable<StatusLayout['solo']>['speedBonus']
 
 function formatPercent(value: number): string {
   return `${formatStatValue(value)}%`
@@ -101,7 +101,7 @@ function EfficiencyFooter({ label, gain, buffScoreDelta }: HeroStat): React.JSX.
   )
 }
 
-export function StatusHeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element {
+function HeroStrip({ items }: { items: readonly HeroStat[] }): React.JSX.Element {
   const columns =
     items.length === 3 ? 'grid-cols-3 max-md:grid-cols-1' : 'grid-cols-4 max-md:grid-cols-2'
 
@@ -145,12 +145,14 @@ function GaugeRow({
   item,
   kind,
   detail,
-  modes
+  modes,
+  speedBonus
 }: {
   item: Gauge
   kind: 'crit' | 'speed' | 'cooldown'
   detail?: string
   modes?: CooldownModes
+  speedBonus?: SpeedBonus
 }): React.JSX.Element {
   const speed = kind === 'speed'
   const hasCooldownModes = kind === 'cooldown' && modes != null && modes.length > 0
@@ -159,11 +161,13 @@ function GaugeRow({
   const textTone = kind === 'crit' ? critTone : 'text-fg'
   const gaugeTone = belowCritCap ? 'bg-chart-8' : 'bg-chart-1'
   const barTone = speed || hasCooldownModes ? 'bg-chart-base' : gaugeTone
-  const normalTotal = item.value + BUFFER_NORMAL_SPEED_BONUS
-  const awakeningTotal = normalTotal + BUFFER_AWAKENING_SPEED_EXTRA
+  const normalTotal = speedBonus?.normal != null ? item.value + speedBonus.normal : null
+  const awakeningTotal =
+    normalTotal != null && speedBonus?.awakening != null ? normalTotal + speedBonus.awakening : null
   const basePercent = fill(item.value, item.cap)
-  const normalEndPercent = fill(normalTotal, item.cap)
-  const awakeningEndPercent = fill(awakeningTotal, item.cap)
+  const normalEndPercent = normalTotal != null ? fill(normalTotal, item.cap) : basePercent
+  const awakeningEndPercent =
+    awakeningTotal != null ? fill(awakeningTotal, item.cap) : normalEndPercent
   const purifyMode = modes?.find((mode) => mode.label === '정화')
   const corruptMode = modes?.find((mode) => mode.label === '타락')
   const purifyEndPercent = purifyMode != null ? fill(purifyMode.value, item.cap) : basePercent
@@ -228,15 +232,21 @@ function GaugeRow({
       )}
       {speed && (
         <div className="num flex items-center justify-end gap-3 text-xs">
-          <span className="text-fg-success">{`평상시 ${formatPercent(normalTotal)}`}</span>
-          <span className="text-fg-warning">{`아포 ${formatPercent(awakeningTotal)}`}</span>
+          <span className="text-fg-success">{`평상시 ${normalTotal != null ? formatPercent(normalTotal) : '—'}`}</span>
+          <span className="text-fg-warning">{`아포 ${awakeningTotal != null ? formatPercent(awakeningTotal) : '—'}`}</span>
         </div>
       )}
     </li>
   )
 }
 
-function SpeedLegend({ adjusted }: { adjusted: boolean }): React.JSX.Element {
+function SpeedLegend({
+  adjusted,
+  bonus
+}: {
+  adjusted: boolean
+  bonus: SpeedBonus
+}): React.JSX.Element {
   return (
     <div className="flex flex-wrap items-center gap-3 text-xs text-fg-subtle">
       <span className="inline-flex items-center gap-1">
@@ -245,58 +255,90 @@ function SpeedLegend({ adjusted }: { adjusted: boolean }): React.JSX.Element {
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden="true" className="inline-block size-[8px] bg-chart-3" />
-        <span>평상시 +{formatNumber(BUFFER_NORMAL_SPEED_BONUS)}%p</span>
+        <span>평상시 {bonus.normal != null ? `+${formatNumber(bonus.normal)}%p` : '—'}</span>
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden="true" className="inline-block size-[8px] bg-chart-4" />
-        <span>아포 추가 +{formatNumber(BUFFER_AWAKENING_SPEED_EXTRA)}%p</span>
+        <span>
+          아포 추가 {bonus.awakening != null ? `+${formatNumber(bonus.awakening)}%p` : '—'}
+        </span>
       </span>
     </div>
   )
 }
 
+type CombatStats = Pick<StatusLayout, 'crits' | 'cooldown' | 'speeds' | 'hasSpeedBonus'>
+
+function CombatSection({
+  stats,
+  solo
+}: {
+  stats: CombatStats
+  solo?: NonNullable<StatusLayout['solo']>
+}): React.JSX.Element {
+  const { crits, speeds, hasSpeedBonus } = stats
+  const cooldown = solo ? solo.cooldown : stats.cooldown
+  const speedBonus = solo ? solo.speedBonus : partySpeedBonus
+  const heading = crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
+  const title = solo ? '솔플 공격 지표' : heading
+
+  return (
+    <section aria-label={title} className={layout.section}>
+      <div className="flex items-center justify-between gap-2 border-b border-line-strong pb-2">
+        <h2 className="m-0 text-sm font-semibold text-fg">{title}</h2>
+        {solo && <span className="text-xs text-fg-subtle">본인 습득 레벨 기준</span>}
+      </div>
+      {(crits.length > 0 || stats.cooldown) && (
+        <ul className="m-0 list-none p-0">
+          {crits.map((crit) => (
+            <GaugeRow kind="crit" key={crit.label} item={crit} />
+          ))}
+          {cooldown && (
+            <GaugeRow
+              kind="cooldown"
+              item={cooldown}
+              detail={cooldown.detail}
+              modes={cooldown.modes}
+            />
+          )}
+          {!cooldown && stats.cooldown && (
+            <li className="flex justify-between py-3 text-sm text-fg-muted">
+              <span>{stats.cooldown.label}</span>
+              <span>—</span>
+            </li>
+          )}
+        </ul>
+      )}
+      {speeds.length > 0 && (
+        <>
+          <SpeedLegend adjusted={hasSpeedBonus} bonus={speedBonus} />
+          <ul className="m-0 list-none p-0">
+            {speeds.map((speed) => (
+              <GaugeRow kind="speed" key={speed.label} item={speed} speedBonus={speedBonus} />
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
+
 export function StatusTab({ detail }: CharacterTabProps): React.JSX.Element {
-  const { hero, crits, cooldown, speeds, hasSpeedBonus, details } = toStatusLayout(detail)
-  const columns = details.length > 0 ? 'grid-cols-2 max-md:grid-cols-1' : 'grid-cols-1'
-  const gaugeHeading = crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
+  return <StatusTabContent stats={toStatusLayout(detail)} />
+}
+
+export function StatusTabContent({ stats }: { stats: StatusLayout }): React.JSX.Element {
+  const { hero, crits, cooldown, speeds, solo, details } = stats
+  const hasCombat = crits.length > 0 || cooldown != null || speeds.length > 0
+  const columns = details.length > 0 || solo ? 'grid-cols-2 max-md:grid-cols-1' : 'grid-cols-1'
 
   return (
     <div className={`${layout.tab} max-sm:gap-4 max-sm:p-3`}>
-      {hero.length > 0 && <StatusHeroStrip items={hero} />}
+      {hero.length > 0 && <HeroStrip items={hero} />}
 
       <div className={`grid gap-8 max-md:gap-6 ${columns}`}>
-        {(crits.length > 0 || cooldown || speeds.length > 0) && (
-          <section aria-label={gaugeHeading} className={layout.section}>
-            <h2 className="m-0 border-b border-line-strong pb-2 text-sm font-semibold text-fg">
-              {gaugeHeading}
-            </h2>
-            {(crits.length > 0 || cooldown) && (
-              <ul className="m-0 list-none p-0">
-                {crits.map((crit) => (
-                  <GaugeRow kind="crit" key={crit.label} item={crit} />
-                ))}
-                {cooldown && (
-                  <GaugeRow
-                    kind="cooldown"
-                    item={cooldown}
-                    detail={cooldown.detail}
-                    modes={cooldown.modes}
-                  />
-                )}
-              </ul>
-            )}
-            {speeds.length > 0 && (
-              <>
-                <SpeedLegend adjusted={hasSpeedBonus} />
-                <ul className="m-0 list-none p-0">
-                  {speeds.map((speed) => (
-                    <GaugeRow kind="speed" key={speed.label} item={speed} />
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-        )}
+        {hasCombat && <CombatSection stats={stats} />}
+        {hasCombat && solo && <CombatSection stats={stats} solo={solo} />}
 
         {details.length > 0 && (
           <section aria-label="공격 지표" className={layout.section}>

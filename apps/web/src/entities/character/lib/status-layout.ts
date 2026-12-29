@@ -1,6 +1,11 @@
 import { type JobStatus, jobStatusOf } from '@dfragon/lib/job-status'
 import { numberFormatter } from '@dfragon/lib/number-format'
 import type { CharacterDetailView } from '#entities/character/model/character-detail-view'
+import {
+  isMaleCrusaderJob,
+  MALE_CRUSADER_DEALER_SKILL
+} from '#entities/character/model/male-crusader'
+import { bufferSoloEffects } from './buffer-solo'
 import { formatStatValue } from './character-detail-display'
 
 const attackNames = { physical: '물리', magical: '마법', independent: '독립' }
@@ -24,6 +29,7 @@ const PURIFY_SECTION_PATTERN = /\[정화\]([\s\S]*?)(?=\n\[|$)/
 const CORRUPT_SECTION_PATTERN = /\[타락\]([\s\S]*?)(?=\n\[|$)/
 const SKILL_COOLDOWN_REDUCE_PATTERN = /스킬\s*쿨타임\s*(\d+(?:\.\d+)?)%\s*감소/
 const COOLDOWN_CAP = 70
+const SOLO_COOLDOWN_REDUCTION = 20
 const ELEMENT_DAMAGE_BASE = 5
 const ELEMENT_DAMAGE_PER_POINT = 0.45
 const ELEMENT_BASE_DIVISOR = (100 + ELEMENT_DAMAGE_BASE) / ELEMENT_DAMAGE_PER_POINT
@@ -43,10 +49,15 @@ type HeroStat = Line & {
 type Gauge = { label: string; value: number; cap: number }
 type SpeedName = (typeof speeds)[number]['label']
 type CooldownMode = Readonly<{ label: '정화' | '타락'; value: number }>
+type CooldownGauge = Gauge & { detail?: string; modes?: readonly CooldownMode[] }
 export type StatusLayout = {
   hero: HeroStat[]
   crits: Gauge[]
-  cooldown: (Gauge & { detail?: string; modes?: readonly CooldownMode[] }) | null
+  cooldown: CooldownGauge | null
+  solo: {
+    cooldown: CooldownGauge | null
+    speedBonus: { normal: number | null; awakening: number | null }
+  } | null
   speeds: Gauge[]
   hasSpeedBonus: boolean
   details: DetailLine[]
@@ -194,22 +205,33 @@ function purifyCooldownModes(
 
 function cooldownGauge(
   stats: Stats,
-  equipment: CharacterDetailView['equipment']
-): StatusLayout['cooldown'] {
+  equipment: CharacterDetailView['equipment'],
+  extraReduction = 0
+): CooldownGauge | null {
   const label = '최종 쿨타임 감소율'
-  const value = stats.get(label)
+  const finalRate = stats.get(label)
 
-  if (value == null) {
+  if (finalRate == null) {
     return null
   }
 
   const reduction = stats.get('쿨타임 감소')
   const recovery = stats.get('쿨타임 회복속도')
-  const showDetail = (reduction != null && reduction !== value) || (recovery ?? 0) > 0
+  const remaining =
+    reduction != null && recovery != null
+      ? (1 - reduction / 100) / (1 + recovery / 100)
+      : 1 - finalRate / 100
+  const value = extraReduction > 0 ? applyCooldownReduction(remaining, extraReduction) : finalRate
+  const adjustedReduction =
+    reduction != null && extraReduction > 0
+      ? applyCooldownReduction(1 - reduction / 100, extraReduction)
+      : reduction
+  const showDetail =
+    (adjustedReduction != null && adjustedReduction !== value) || (recovery ?? 0) > 0
   const parts = []
 
-  if (reduction != null) {
-    parts.push(`쿨타임 감소 ${formatStatValue(reduction)}%`)
+  if (adjustedReduction != null) {
+    parts.push(`쿨타임 감소 ${formatStatValue(adjustedReduction)}%`)
   }
 
   if (recovery != null) {
@@ -217,11 +239,7 @@ function cooldownGauge(
   }
 
   const detail = showDetail ? parts.join(', ') : undefined
-  const remainingCooldown =
-    reduction != null && recovery != null
-      ? (1 - reduction / 100) / (1 + recovery / 100)
-      : 1 - value / 100
-  const modes = purifyCooldownModes(equipment, remainingCooldown)
+  const modes = purifyCooldownModes(equipment, remaining * (1 - extraReduction / 100))
 
   if (modes === undefined) {
     return { label, value, cap: COOLDOWN_CAP, detail }
@@ -310,21 +328,29 @@ export function toStatusLayout({
   character,
   card,
   equipment,
+  skillStyle,
   status,
   statusAnalysis
 }: CharacterDetailView): StatusLayout {
   const stats = numericStats(status.status)
   const efficiency = statusAnalysis?.efficiency
-  const role = card?.role === 'synergy' ? null : card?.role
-  const job = jobStatusOf(
-    character.jobId ?? '',
-    character.jobGrowId ?? '',
-    role ?? efficiency?.role
-  )
+  const cardRole = card?.role === 'synergy' ? null : card?.role
+  const role = cardRole ?? efficiency?.role
+  const jobId = character.jobId ?? ''
+  const jobGrowId = character.jobGrowId ?? ''
+  const style = skillStyle?.style
+  const isBattleCrusader =
+    role == null &&
+    isMaleCrusaderJob({ jobId, jobGrowId }) &&
+    style != null &&
+    [style.active, style.passive].some((skills) =>
+      skills.some((skill) => skill.name === MALE_CRUSADER_DEALER_SKILL)
+    )
+  const job = jobStatusOf(jobId, jobGrowId, isBattleCrusader ? 'dealer' : role)
 
   const profile = job ?? allStats
   const main = lines(stats, profile.mainStat)
-  const isBuffer = (job?.role ?? role ?? efficiency?.role) === 'buffer'
+  const isBuffer = (job?.role ?? role) === 'buffer'
   const hero: HeroStat[] = []
   const details: DetailLine[] = []
 
@@ -391,12 +417,20 @@ export function toStatusLayout({
   })
 
   const cooldown = cooldownGauge(stats, equipment)
+  const effects = isBuffer ? bufferSoloEffects(character.jobId, skillStyle) : null
+  const solo = effects && {
+    cooldown: effects.hasCooldownReduction
+      ? cooldownGauge(stats, equipment, SOLO_COOLDOWN_REDUCTION)
+      : null,
+    speedBonus: effects.speedBonus
+  }
   const hasSpeedBonus = speedGauges.some(({ label }) => bonus[label] > 0)
 
   return {
     hero,
     crits,
     cooldown,
+    solo,
     speeds: speedGauges,
     hasSpeedBonus,
     details
