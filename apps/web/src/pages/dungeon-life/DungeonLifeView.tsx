@@ -386,7 +386,12 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
     setGroup(target?.kind === 'offer' ? target.offer.seller : '')
     setSource('')
     setClosedGroups(new Set())
-    setPicked(target)
+
+    // 작물 효율로 이동하면 재료 목록이 사라져도 시트가 닫히는 동안 선택한 재료를 표시한다.
+    if (next !== CROPS_TAB || !narrow || !sheetOpen) {
+      setPicked(target)
+    }
+
     setSheetOpen(target !== undefined && narrow)
     listScroll.current?.scrollTo?.({ top: 0 })
     detailScroll.current?.scrollTo?.({ top: 0 })
@@ -498,9 +503,10 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
   }
 
   const position = selected ? visibleEntries.indexOf(selected) : 0
-  const details = selected && (
+  const detailEntry = narrow && tab === CROPS_TAB ? picked : selected
+  const details = detailEntry && (
     <EntryDetails
-      entry={selected}
+      entry={detailEntry}
       details={{ catalog, entries, openEntry, openCrops }}
       gallery={{
         index: position,
@@ -625,7 +631,7 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
       {narrow && (
         <BottomSheet
           open={sheetOpen && selected !== undefined}
-          title={TAB_LABELS[tab] ?? '아이템 상세'}
+          title={TAB_LABELS[detailEntry?.tab ?? tab] ?? '아이템 상세'}
           onOpenChange={setSheetOpen}
           finalFocus={restoreSheetFocus}
           popupRef={sheetScroll}
