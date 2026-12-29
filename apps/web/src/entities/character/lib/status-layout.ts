@@ -19,9 +19,17 @@ const PURIFY_SECTION_PATTERN = /\[정화\]([\s\S]*?)(?=\n\[|$)/
 const CORRUPT_SECTION_PATTERN = /\[타락\]([\s\S]*?)(?=\n\[|$)/
 const SKILL_COOLDOWN_REDUCE_PATTERN = /스킬\s*쿨타임\s*(\d+(?:\.\d+)?)%\s*감소/
 const COOLDOWN_CAP = 70
+const ELEMENT_DAMAGE_BASE = 5
+const ELEMENT_DAMAGE_PER_POINT = 0.45
+const ELEMENT_BASE_DIVISOR = (100 + ELEMENT_DAMAGE_BASE) / ELEMENT_DAMAGE_PER_POINT
+const elementDamageNumber = new Intl.NumberFormat('ko-KR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+})
 
 type Stats = ReadonlyMap<string, number>
 type Line = { label: string; value: string }
+type DetailLine = Line & { dungeon?: boolean }
 type HeroStat = Line & {
   gain?: { solo: number | null; party: number | null } | null
   buffScoreGain?: number | null
@@ -35,7 +43,7 @@ export type StatusLayout = {
   cooldown: (Gauge & { detail?: string; modes?: readonly CooldownMode[] }) | null
   speeds: Gauge[]
   detailsTitle: string
-  details: Line[]
+  details: DetailLine[]
 }
 
 function lines(stats: Stats, names: readonly string[], unit = ''): Line[] {
@@ -63,7 +71,15 @@ function combined(rows: Line[], gain: HeroStat['gain'], suffix = ''): HeroStat[]
   return [{ label, value, gain }]
 }
 
-function strongestElement(stats: Stats) {
+export function elementGainPercent(dungeonElement: number, delta: number): number {
+  if (!Number.isFinite(delta) || delta <= 0) {
+    return 0
+  }
+
+  return (100 * delta) / (dungeonElement + ELEMENT_BASE_DIVISOR)
+}
+
+function strongestElement(stats: Stats, dungeonElement: number | null | undefined) {
   const values = elements.map((element) => stats.get(`${element}속성 강화`))
   const highest = Math.max(...values.filter((value) => value != null))
   const strongest = elements.filter((_, index) => values[index] === highest)
@@ -73,6 +89,20 @@ function strongestElement(stats: Stats) {
   }
 
   const name = strongest.length === elements.length ? '모든 속성' : `${strongest.join(', ')}속성`
+  const enhancementValue = formatStatValue(highest)
+  const enhancement = [{ label: `${name} 강화`, value: enhancementValue }]
+
+  if (dungeonElement != null) {
+    const percent = ELEMENT_DAMAGE_BASE + dungeonElement * ELEMENT_DAMAGE_PER_POINT
+    const value = `${elementDamageNumber.format(percent)}%`
+    const label = `${name} 피해`
+
+    return {
+      enhancement,
+      damage: [{ label, value, dungeon: true }]
+    }
+  }
+
   const damage = lines(
     stats,
     strongest.map((element) => `${element}속성 피해`),
@@ -84,10 +114,8 @@ function strongestElement(stats: Stats) {
 
   const damageRows = sameDamage ? [{ label: `${name} 피해`, value: damage[0].value }] : damage
 
-  const value = formatStatValue(highest)
-
   return {
-    enhancement: [{ label: `${name} 강화`, value }],
+    enhancement,
     damage: damageRows
   }
 }
@@ -237,11 +265,12 @@ export function toStatusLayout({
     profile.attackType.map((type) => `${attackNames[type]} 공격`)
   )
 
-  const { enhancement, damage } = strongestElement(stats)
+  const isBuffer = (job?.role ?? role ?? efficiency?.role) === 'buffer'
+  const dealer = !isBuffer && efficiency?.role === 'dealer' ? efficiency : null
+  const { enhancement, damage } = strongestElement(stats, dealer?.dungeonElement)
   const increases = lines(stats, ['공격력 증가', '공격력 증폭'], '%')
   const hero: HeroStat[] = []
-  const details: Line[] = []
-  const isBuffer = (job?.role ?? role ?? efficiency?.role) === 'buffer'
+  const details: DetailLine[] = []
   const detailsTitle = isBuffer ? '솔플 공격 지표' : '공격 지표'
 
   if (isBuffer) {
@@ -254,8 +283,6 @@ export function toStatusLayout({
     hero.push(...lines(stats, ['버프력']), ...lines(stats, ['버프력 증폭'], '%'))
     details.push(...attacks, ...enhancement, ...damage, ...increases)
   } else if (job) {
-    const dealer = efficiency?.role === 'dealer' ? efficiency : null
-
     hero.push(
       ...combined(main, dealer?.mainStatGain),
       ...combined(attacks, dealer?.attackGain, ' 공격')

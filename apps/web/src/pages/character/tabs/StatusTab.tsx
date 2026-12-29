@@ -1,5 +1,10 @@
 import { useState } from 'react'
-import { formatStatValue, type StatusLayout, toStatusLayout } from '#entities/character'
+import {
+  elementGainPercent,
+  formatStatValue,
+  type StatusLayout,
+  toStatusLayout
+} from '#entities/character'
 import type { CharacterTabProps } from './character-tab-props'
 import { detailTabClasses as layout } from './detail-tab-classes'
 
@@ -9,7 +14,6 @@ type CooldownModes = NonNullable<NonNullable<StatusLayout['cooldown']>['modes']>
 
 const BUFFER_NORMAL_SPEED_BONUS = 14.2
 const BUFFER_AWAKENING_SPEED_EXTRA = 23.4
-const ELEMENT_BASE_DIVISOR = 105 / 0.45
 
 function formatPercent(value: number): string {
   return `${formatStatValue(value)}%`
@@ -23,14 +27,6 @@ function formatGainPercent(value: number): string {
   }).format(value)
 
   return `+${formatted}%`
-}
-
-function elementGainPercent(dungeonElement: number, delta: number): number {
-  if (!Number.isFinite(delta) || delta <= 0) {
-    return 0
-  }
-
-  return (100 * delta) / (dungeonElement + ELEMENT_BASE_DIVISOR)
 }
 
 function ElementGainInline({ dungeonElement }: { dungeonElement: number }): React.JSX.Element {
@@ -298,7 +294,12 @@ export function StatusTab({ detail }: CharacterTabProps): React.JSX.Element {
                   className="flex min-w-0 items-center justify-between gap-4 border-b border-line py-3 last:border-b-0"
                 >
                   <dt className="truncate text-fg-muted">{row.label}</dt>
-                  <dd className="num m-0 shrink-0 font-semibold text-fg">{row.value}</dd>
+                  <dd className="num m-0 inline-flex shrink-0 items-baseline gap-2 font-semibold text-fg">
+                    {row.dungeon && (
+                      <span className="text-xs font-normal text-fg-subtle">{'던전 '}</span>
+                    )}
+                    {row.value}
+                  </dd>
                 </div>
               ))}
             </dl>
