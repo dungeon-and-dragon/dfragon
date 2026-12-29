@@ -41,6 +41,7 @@ export function CharacterSummary({
 }): React.JSX.Element {
   const { character } = detail
   const mistLevel = detail.mistAssimilation?.level
+  const mistLevelLabel = `안개 융화 Lv. ${mistLevel}`
   const favorite = characterDisplayOf(detail)
   const job = displayJobName(character, detail.card?.role ?? null)
   const { refresh, refreshing } = useRefreshCharacterDetail()
@@ -89,8 +90,13 @@ export function CharacterSummary({
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="screen-title min-w-0">{character.characterName ?? MISSING_VALUE}</h1>
             {mistLevel != null && (
-              <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-fg-muted">
-                안개 융화 <b className="num text-fg">{`Lv. ${mistLevel}`}</b>
+              <span
+                role="img"
+                aria-label={mistLevelLabel}
+                title={mistLevelLabel}
+                className="num inline-grid size-[40px] shrink-0 place-items-center bg-[url('/icons/mist-assimilation.png')] bg-contain bg-center bg-no-repeat text-sm font-bold text-(color:--gray-0) [text-shadow:0_1px_3px_#000]"
+              >
+                {mistLevel}
               </span>
             )}
           </div>
