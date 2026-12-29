@@ -175,6 +175,16 @@ function statusStory(
     }
   }
 
+  if (job.jobId === MALE_CRUSADER_JOB.jobId && detail.skillStyle?.style) {
+    detail.skillStyle.style.passive = [
+      { name: '수호의 은총', level: 36, requiredLevel: 15, skillId: null },
+      { name: '신념의 오라', level: 25, requiredLevel: 48, skillId: null }
+    ]
+    detail.skillStyle.style.active = [
+      { name: '아포칼립스', level: 14, requiredLevel: 50, skillId: null }
+    ]
+  }
+
   const status = detail.status.status.map(({ name, value }) => {
     const statValue = name != null ? (values[name] ?? value) : value
 

@@ -12,7 +12,7 @@ import {
   type StatusLayout,
   ServerBadge
 } from '#entities/character'
-import { CharacterSummaryEnhancements, StatusHeroStrip } from '#pages/character'
+import { CharacterSummaryEnhancements, StatusTabContent } from '#pages/character'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 
@@ -25,32 +25,6 @@ const CHARACTER_TAB_LABELS = [
   { id: 'simulator', label: '장비 시뮬레이터' }
 ] as const
 
-const BUFFER_NORMAL_SPEED_BONUS = 14.2
-const BUFFER_AWAKENING_SPEED_EXTRA = 23.4
-
-export type CritGauge = Readonly<{
-  label: string
-  value: number
-}>
-
-export type CooldownGauge = Readonly<{
-  label: string
-  value: number
-  cap: number
-  detail?: string
-}>
-
-export type SpeedGauge = Readonly<{
-  label: string
-  value: number
-  cap: number
-}>
-
-export type KeyValueStat = Readonly<{
-  label: string
-  value: string
-}>
-
 export type StatusRemakeScenario = Readonly<{
   role: 'dealer' | 'buffer'
   characterName: string
@@ -60,20 +34,14 @@ export type StatusRemakeScenario = Readonly<{
   scoreLabel: string
   scoreValue: string
   mistLevel: number
-  hero: Readonly<StatusLayout['hero']>
-  crits: readonly CritGauge[]
-  cooldown: CooldownGauge
-  speeds: readonly SpeedGauge[]
-  details: readonly KeyValueStat[]
-}>
-
-function formatPercent(value: number): string {
-  return `${formatNumber(value, { maximumFractionDigits: 3 })}%`
-}
+}> &
+  StatusLayout
 
 export const STATUS_REMAKE_SCENARIOS = {
   dealerPhysicalPercent: {
     role: 'dealer',
+    hasSpeedBonus: false,
+    solo: null,
     characterName: '캐릭터1',
     serverId: 'cain',
     jobLabel: '이단심판관',
@@ -98,7 +66,7 @@ export const STATUS_REMAKE_SCENARIOS = {
         dungeonElement: 436
       }
     ],
-    crits: [{ label: '물리 크리티컬', value: 105.5 }],
+    crits: [{ label: '물리 크리티컬', value: 105.5, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 46.1, cap: 70 },
     speeds: [
       { label: '공격 속도', value: 122, cap: 200 },
@@ -108,13 +76,15 @@ export const STATUS_REMAKE_SCENARIOS = {
     details: [
       { label: '공격력 증가', value: '71,104.5%' },
       { label: '공격력 증폭', value: '73%' },
-      { label: '화, 명속성 피해', value: '던전 201.20%' },
+      { label: '화, 명속성 피해', value: '201.20%', dungeon: true },
       { label: '특수 오브젝트 데미지', value: '12%' },
       { label: '최종 데미지 증가', value: '122,134,200%' }
     ]
   },
   dealerPhysicalFixed: {
     role: 'dealer',
+    hasSpeedBonus: false,
+    solo: null,
     characterName: '캐릭터2',
     serverId: 'diregie',
     jobLabel: '블레이드',
@@ -139,7 +109,7 @@ export const STATUS_REMAKE_SCENARIOS = {
         dungeonElement: 302
       }
     ],
-    crits: [{ label: '물리 크리티컬', value: 95.3 }],
+    crits: [{ label: '물리 크리티컬', value: 95.3, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 15, cap: 70 },
     speeds: [
       { label: '공격 속도', value: 95.8, cap: 200 },
@@ -149,13 +119,15 @@ export const STATUS_REMAKE_SCENARIOS = {
     details: [
       { label: '공격력 증가', value: '63,790.5%' },
       { label: '공격력 증폭', value: '31%' },
-      { label: '암속성 피해', value: '던전 140.90%' },
+      { label: '암속성 피해', value: '140.90%', dungeon: true },
       { label: '특수 오브젝트 데미지', value: '15%' },
       { label: '최종 데미지 증가', value: '1,912,304.1%' }
     ]
   },
   dealerConversion: {
     role: 'dealer',
+    hasSpeedBonus: false,
+    solo: null,
     characterName: '캐릭터3',
     serverId: 'cain',
     jobLabel: '배틀메이지',
@@ -181,8 +153,8 @@ export const STATUS_REMAKE_SCENARIOS = {
       }
     ],
     crits: [
-      { label: '물리 크리티컬', value: 102.5 },
-      { label: '마법 크리티컬', value: 96.5 }
+      { label: '물리 크리티컬', value: 102.5, cap: 100 },
+      { label: '마법 크리티컬', value: 96.5, cap: 100 }
     ],
     cooldown: {
       label: '최종 쿨타임 감소율',
@@ -198,12 +170,24 @@ export const STATUS_REMAKE_SCENARIOS = {
     details: [
       { label: '공격력 증가', value: '71,644.5%' },
       { label: '공격력 증폭', value: '71%' },
-      { label: '수속성 피해', value: '던전 203.90%' },
+      { label: '수속성 피해', value: '203.90%', dungeon: true },
       { label: '특수 오브젝트 데미지', value: '18%' },
       { label: '최종 데미지 증가', value: '148,920,000%' }
     ]
   },
   bufferMaleCrusader: {
+    hasSpeedBonus: false,
+    solo: {
+      crits: [{ label: '마법 크리티컬', value: 105.5, cap: 100 }],
+      speeds: [
+        { label: '공격 속도', value: 105, cap: 200 },
+        { label: '캐스팅 속도', value: 104.5, cap: 300 },
+        { label: '이동 속도', value: 108, cap: 300 }
+      ],
+      hasSpeedBonus: true,
+      cooldown: { label: '최종 쿨타임 감소율', value: 70, cap: 70 },
+      speedBonus: { normal: 14.2, awakening: 22.1 }
+    },
     role: 'buffer',
     characterName: '캐릭터4',
     serverId: 'siroco',
@@ -222,7 +206,7 @@ export const STATUS_REMAKE_SCENARIOS = {
       { label: '버프력', value: '310,763' },
       { label: '버프력 증폭', value: '18%' }
     ],
-    crits: [{ label: '마법 크리티컬', value: 98.5 }],
+    crits: [{ label: '마법 크리티컬', value: 98.5, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 65, cap: 70 },
     speeds: [
       { label: '공격 속도', value: 105, cap: 200 },
@@ -232,6 +216,18 @@ export const STATUS_REMAKE_SCENARIOS = {
     details: []
   },
   bufferMuse: {
+    hasSpeedBonus: false,
+    solo: {
+      crits: [{ label: '마법 크리티컬', value: 130.5, cap: 100 }],
+      speeds: [
+        { label: '공격 속도', value: 111, cap: 200 },
+        { label: '캐스팅 속도', value: 119.3, cap: 300 },
+        { label: '이동 속도', value: 108, cap: 300 }
+      ],
+      hasSpeedBonus: true,
+      cooldown: { label: '최종 쿨타임 감소율', value: 32, cap: 70 },
+      speedBonus: { normal: 14.2, awakening: 22.1 }
+    },
     role: 'buffer',
     characterName: '캐릭터5',
     serverId: 'cain',
@@ -249,7 +245,7 @@ export const STATUS_REMAKE_SCENARIOS = {
       { label: '버프력', value: '273,839' },
       { label: '버프력 증폭', value: '5%' }
     ],
-    crits: [{ label: '마법 크리티컬', value: 125.5 }],
+    crits: [{ label: '마법 크리티컬', value: 125.5, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 15, cap: 70 },
     speeds: [
       { label: '공격 속도', value: 111, cap: 200 },
@@ -258,7 +254,7 @@ export const STATUS_REMAKE_SCENARIOS = {
     ],
     details: []
   }
-} as const satisfies Record<string, StatusRemakeScenario>
+} satisfies Record<string, StatusRemakeScenario>
 
 function CharacterSummaryHeader({
   detail,
@@ -314,171 +310,6 @@ function CharacterSummaryHeader({
   )
 }
 
-function CritGaugeRow({ item }: { item: CritGauge }): React.JSX.Element {
-  const capped = item.value >= 100
-  const fillPercent = Math.max(0, Math.min(100, item.value))
-  const barTone = capped ? 'bg-chart-1' : 'bg-chart-8'
-  const textTone = capped ? 'text-chart-label-1' : 'text-fg-danger'
-
-  return (
-    <li className="border-b border-line py-3">
-      <div className="grid grid-cols-[120px_minmax(0,1fr)_120px] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2">
-        <span className="truncate text-sm text-fg-muted">{item.label}</span>
-        <span
-          aria-hidden="true"
-          className="relative block h-[10px] overflow-hidden bg-inset max-sm:order-3 max-sm:col-span-2"
-        >
-          <span
-            className={`absolute inset-y-0 left-0 block ${barTone}`}
-            style={{ width: `${fillPercent}%` }}
-          />
-        </span>
-        <span className={`num shrink-0 text-right text-sm font-semibold ${textTone}`}>
-          {formatPercent(item.value)}
-          <span className="ml-1 text-xs font-normal text-fg-subtle">/ 100%</span>
-        </span>
-      </div>
-    </li>
-  )
-}
-
-function CooldownGaugeRow({ item }: { item: CooldownGauge }): React.JSX.Element {
-  const fillPercent = Math.max(0, Math.min(100, (item.value / item.cap) * 100))
-
-  return (
-    <li className="flex flex-col gap-1 border-b border-line py-3">
-      <div className="grid grid-cols-[120px_minmax(0,1fr)_120px] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2">
-        <span className="truncate text-sm text-fg-muted">{item.label}</span>
-        <span
-          aria-hidden="true"
-          className="relative block h-[10px] overflow-hidden bg-inset max-sm:order-3 max-sm:col-span-2"
-        >
-          <span
-            className="absolute inset-y-0 left-0 block bg-chart-1"
-            style={{ width: `${fillPercent}%` }}
-          />
-        </span>
-        <span className="num shrink-0 text-right text-sm font-semibold text-fg">
-          {formatPercent(item.value)}
-          <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${item.cap}%`}</span>
-        </span>
-      </div>
-      {item.detail != null && (
-        <span className="num text-right text-xs text-fg-subtle">{item.detail}</span>
-      )}
-    </li>
-  )
-}
-
-function SpeedGaugeRow({ item }: { item: SpeedGauge }): React.JSX.Element {
-  const normalTotal = item.value + BUFFER_NORMAL_SPEED_BONUS
-  const awakeningTotal = normalTotal + BUFFER_AWAKENING_SPEED_EXTRA
-
-  const basePercent = Math.max(0, Math.min(100, (item.value / item.cap) * 100))
-  const normalEndPercent = Math.max(basePercent, Math.min(100, (normalTotal / item.cap) * 100))
-  const awakeningEndPercent = Math.max(
-    normalEndPercent,
-    Math.min(100, (awakeningTotal / item.cap) * 100)
-  )
-
-  return (
-    <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0">
-      <div className="grid grid-cols-[120px_minmax(0,1fr)_120px] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2">
-        <span className="truncate text-sm text-fg-muted">{item.label}</span>
-        <span
-          aria-hidden="true"
-          className="relative flex h-[10px] overflow-hidden bg-inset max-sm:order-3 max-sm:col-span-2"
-        >
-          <span className="block h-full bg-chart-base" style={{ width: `${basePercent}%` }} />
-          <span
-            className="block h-full bg-chart-3"
-            style={{ width: `${normalEndPercent - basePercent}%` }}
-          />
-          <span
-            className="block h-full bg-chart-4"
-            style={{ width: `${awakeningEndPercent - normalEndPercent}%` }}
-          />
-        </span>
-        <span className="num shrink-0 text-right text-sm font-semibold text-fg">
-          {formatPercent(item.value)}
-          <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${item.cap}%`}</span>
-        </span>
-      </div>
-      <div className="num flex items-center justify-end gap-3 text-xs">
-        <span className="text-fg-success">{`평상시 ${formatPercent(normalTotal)}`}</span>
-        <span className="text-fg-warning">{`아포 ${formatPercent(awakeningTotal)}`}</span>
-      </div>
-    </li>
-  )
-}
-
-function SpeedLegend(): React.JSX.Element {
-  return (
-    <div className="flex flex-wrap items-center gap-3 text-xs text-fg-subtle">
-      <span className="inline-flex items-center gap-1">
-        <span aria-hidden="true" className="inline-block size-[8px] bg-chart-base" />
-        <span>현재</span>
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <span aria-hidden="true" className="inline-block size-[8px] bg-chart-3" />
-        <span>평상시 +{formatNumber(BUFFER_NORMAL_SPEED_BONUS)}%p</span>
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <span aria-hidden="true" className="inline-block size-[8px] bg-chart-4" />
-        <span>아포 추가 +{formatNumber(BUFFER_AWAKENING_SPEED_EXTRA)}%p</span>
-      </span>
-    </div>
-  )
-}
-
-function StatusTabPreview({ scenario }: { scenario: StatusRemakeScenario }): React.JSX.Element {
-  const columns = scenario.details.length > 0 ? 'grid-cols-2 max-md:grid-cols-1' : 'grid-cols-1'
-  const gaugeHeading = scenario.crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
-
-  return (
-    <div className="flex flex-col gap-6 p-4 text-sm max-sm:gap-4 max-sm:p-3">
-      <StatusHeroStrip items={scenario.hero} />
-
-      <div className={`grid gap-8 max-md:gap-6 ${columns}`}>
-        <section aria-label={gaugeHeading} className="flex min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-strong pb-2">
-            <h2 className="m-0 text-sm font-semibold text-fg">{gaugeHeading}</h2>
-            <SpeedLegend />
-          </div>
-          <ul className="m-0 list-none p-0">
-            {scenario.crits.map((crit) => (
-              <CritGaugeRow key={crit.label} item={crit} />
-            ))}
-            <CooldownGaugeRow item={scenario.cooldown} />
-            {scenario.speeds.map((speed) => (
-              <SpeedGaugeRow key={speed.label} item={speed} />
-            ))}
-          </ul>
-        </section>
-
-        {scenario.details.length > 0 && (
-          <section aria-label="공격 지표" className="flex min-w-0 flex-col gap-2">
-            <h2 className="m-0 border-b border-line-strong pb-2 text-sm font-semibold text-fg">
-              공격 지표
-            </h2>
-            <dl className="m-0 flex flex-col">
-              {scenario.details.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex min-w-0 items-center justify-between gap-4 border-b border-line py-3 last:border-b-0"
-                >
-                  <dt className="truncate text-fg-muted">{row.label}</dt>
-                  <dd className="num m-0 shrink-0 font-semibold text-fg">{row.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-      </div>
-    </div>
-  )
-}
-
 export function StatusRemakeBoard({
   scenario
 }: {
@@ -503,7 +334,7 @@ export function StatusRemakeBoard({
               </Tabs.List>
 
               <Tabs.Panel value="status" className="min-h-[360px] text-sm">
-                <StatusTabPreview scenario={scenario} />
+                <StatusTabContent stats={scenario} />
               </Tabs.Panel>
             </Tabs.Root>
           </div>

@@ -66,14 +66,14 @@ it('분석이 없는 구버전 응답은 마을 크리티컬과 쿨타임, 세 �
 
   expect(container.querySelector('input')).toBeNull()
   expect(container.textContent).not.toContain('100 증가하면')
-  expect(container.textContent).toContain('평상시 +14.2%p')
-  expect(container.textContent).toContain('아포 추가 +23.4%p')
+  expect(container.textContent).toContain('평상시 +15.4%p')
+  expect(container.textContent).toContain('아포 추가 +52.4%p')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '물리 크리티컬89.5%/ 100%',
     '최종 쿨타임 감소율46.1%/ 70%',
-    '공격 속도122%/ 200%평상시 136.2%아포 159.6%',
-    '캐스팅 속도105.5%/ 300%평상시 119.7%아포 143.1%',
-    '이동 속도137%/ 300%평상시 151.2%아포 174.6%'
+    '공격 속도122%/ 200%평상시 137.4%아포 189.8%',
+    '캐스팅 속도105.5%/ 300%평상시 120.9%아포 173.3%',
+    '이동 속도137%/ 300%평상시 152.4%아포 204.8%'
   ])
 
   for (const tone of ['bg-chart-base', 'bg-chart-3', 'bg-chart-4']) {
@@ -225,7 +225,7 @@ it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점
   expect(container.textContent).not.toContain('파티')
 })
 
-it('뮤즈는 솔플 공격 지표를 숨기고 기준 점수가 없으면 버프점수 증가량을 생략한다', async () => {
+it('뮤즈는 파티와 솔플의 전투 항목을 나란히 표시하고 기준 점수가 없으면 버프점수 증가량을 생략한다', async () => {
   const detail = characterDetailFixture('buffer')
   await render({
     ...detail,
@@ -241,12 +241,39 @@ it('뮤즈는 솔플 공격 지표를 숨기고 기준 점수가 없으면 버�
     ['버프력 증폭', '5%']
   ])
   expect(container.textContent).not.toContain('버프점수')
-  expect(container.textContent).not.toContain('공격 지표')
+  expect(container.querySelector('section[aria-label="공격 지표"]')).toBeNull()
   expect(container.textContent).not.toContain('독립 공격')
   expect(container.textContent).not.toContain('최종 데미지 증가')
-  expect(container.querySelector('section[aria-label="솔플 공격 지표"]')).toBeNull()
-  expect(container.querySelector('li')?.textContent).toBe('마법 크리티컬125.5%/ 100%')
+  const party = container.querySelector('section[aria-label="전투, 속도"]')
+  const solo = container.querySelector('section[aria-label="솔플 공격 지표"]')
+  expect([...party!.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
+    '마법 크리티컬125.5%/ 100%',
+    '최종 쿨타임 감소율15%/ 70%',
+    '공격 속도111%/ 200%평상시 126.4%아포 178.8%',
+    '캐스팅 속도126.3%/ 300%평상시 141.7%아포 194.1%',
+    '이동 속도108%/ 300%평상시 123.4%아포 175.8%'
+  ])
+  expect([...solo!.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
+    '마법 크리티컬130.5%/ 100%',
+    '최종 쿨타임 감소율32%/ 70%',
+    '공격 속도111%/ 200%평상시 125.2%아포 147.3%',
+    '캐스팅 속도119.3%/ 300%평상시 133.5%아포 155.6%',
+    '이동 속도108%/ 300%평상시 122.2%아포 144.3%'
+  ])
+  expect(solo?.textContent).toContain('평상시 +14.2%p')
+  expect(solo?.textContent).toContain('아포 추가 +22.1%p')
+  expect(solo?.textContent).not.toContain('+52.4%p')
   expect(container.querySelector('input')).toBeNull()
+})
+
+it('버퍼 스킬을 읽지 못하면 솔플에 파티 속도나 쿨타임을 대신 쓰지 않는다', async () => {
+  const detail = characterDetailFixture('buffer')
+  await render({ ...detail, skillStyle: null })
+  const solo = container.querySelector('section[aria-label="솔플 공격 지표"]')
+  expect(solo?.textContent).toContain('공격 속도111%')
+  expect(solo?.textContent).toContain('최종 쿨타임 감소율—')
+  expect(solo?.textContent).not.toContain('15.4%p')
+  expect(solo?.textContent).not.toContain('52.4%p')
 })
 
 const balmungExplain = [
@@ -294,9 +321,9 @@ it('발뭉 속도는 버튼 없이 항상 적용하고 PC방 버닝과 해방의
   expect(container.textContent).not.toContain('퀵슬롯')
   expect(container.textContent).toContain('던전 예상')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
-    '공격 속도145.5%/ 200%평상시 159.7%아포 183.1%',
-    '캐스팅 속도146.5%/ 300%평상시 160.7%아포 184.1%',
-    '이동 속도135%/ 300%평상시 149.2%아포 172.6%'
+    '공격 속도145.5%/ 200%평상시 160.9%아포 213.3%',
+    '캐스팅 속도146.5%/ 300%평상시 161.9%아포 214.3%',
+    '이동 속도135%/ 300%평상시 150.4%아포 202.8%'
   ])
   expect(container.querySelector<HTMLElement>('li .bg-chart-base')?.style.width).toBe('72.75%')
 })
@@ -400,7 +427,7 @@ it('속도 막대는 상한에서 잘라도 평상시와 아포 수치는 누적
   )
 
   expect(widths).toEqual(['95%', '5%', '0%'])
-  expect(container.textContent).toContain('평상시 204.2%아포 227.6%')
+  expect(container.textContent).toContain('평상시 205.4%아포 257.8%')
 })
 
 it('컨버전은 물리와 마법 수치를 같은 순서로 묶고 크리티컬은 각각 던전 값을 확인한다', async () => {
