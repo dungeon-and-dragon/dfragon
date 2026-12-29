@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { useRef } from 'react'
 import { SPLIT_BAR_REVEAL } from '#shared/lib/animations/motion-tokens'
 import { useChartReveal } from './useChartReveal'
@@ -19,7 +20,7 @@ const TOOLTIP_GAP = 6
 const SEGMENT_CLASS = 'relative flex min-w-[2px] items-center overflow-hidden transition-opacity'
 const PLOT_CLASS = 'm-0 flex h-[28px] list-none gap-px p-0'
 const THIN_PLOT_CLASS = 'm-0 flex h-2 list-none gap-px p-0'
-const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 })
+const percent = numberFormatter({ style: 'percent', maximumFractionDigits: 1 })
 
 function belowTooltipPlaceOf(
   anchor: HTMLElement,

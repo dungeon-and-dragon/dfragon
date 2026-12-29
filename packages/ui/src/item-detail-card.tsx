@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { ReactNode } from 'react'
 
 export type ItemDetailStatus = Readonly<{ name: string; value: string }>
@@ -60,8 +61,151 @@ function Field({ name, children }: { name: string; children: ReactNode }): React
   )
 }
 
-function isVisibleOption({ name }: ItemDetailStatus): boolean {
-  return name !== '모험가 명성' && name !== '내구도'
+const HIDDEN_CARD_OPTION_NAMES = new Set(['모험가 명성', '내구도'])
+
+const HIDDEN_STATUS_NAMES = new Set([
+  '모험가 명성',
+  '내구도',
+  '물리 방어력',
+  '마법 방어력',
+  '적중률',
+  '회피율',
+  '마을 이동 속도 증가',
+  'HP MAX',
+  'MP MAX',
+  'HP 1분당 회복',
+  'MP 1분당 회복',
+  '인벤토리 무게 한도',
+  '무게',
+  '항마력'
+])
+
+type StatusGroup = Readonly<{
+  label: string
+  scope: readonly string[]
+  memberSets: readonly (readonly string[])[]
+}>
+
+const STATUS_GROUPS: readonly StatusGroup[] = [
+  {
+    label: '공격력',
+    scope: ['물리 공격력', '마법 공격력', '독립 공격력'],
+    memberSets: [['물리 공격력', '마법 공격력', '독립 공격력']]
+  },
+  {
+    label: '스탯',
+    scope: ['힘', '지능', '체력', '정신력'],
+    memberSets: [
+      ['힘', '지능', '체력', '정신력'],
+      ['힘', '지능']
+    ]
+  },
+  {
+    label: '크리티컬',
+    scope: ['물리 크리티컬 히트', '마법 크리티컬 히트'],
+    memberSets: [['물리 크리티컬 히트', '마법 크리티컬 히트']]
+  },
+  {
+    label: '모든 속도',
+    scope: ['공격속도', '이동속도', '캐스트속도'],
+    memberSets: [['공격속도', '이동속도', '캐스트속도']]
+  },
+  {
+    label: '물리, 마법 피해 감소',
+    scope: ['물리 피해 감소', '마법 피해 감소'],
+    memberSets: [['물리 피해 감소', '마법 피해 감소']]
+  }
+]
+
+function isVisibleCardOption({ name }: ItemDetailStatus): boolean {
+  return !HIDDEN_CARD_OPTION_NAMES.has(name)
+}
+
+function isVisibleStatus({ name }: ItemDetailStatus): boolean {
+  return !HIDDEN_STATUS_NAMES.has(name)
+}
+
+function matchesGroup(
+  rows: readonly ItemDetailStatus[],
+  matchedIndices: readonly number[],
+  memberSets: readonly (readonly string[])[]
+): boolean {
+  if (matchedIndices.length === 0) {
+    return false
+  }
+
+  const firstValue = rows[matchedIndices[0]].value
+
+  if (!matchedIndices.every((index) => rows[index].value === firstValue)) {
+    return false
+  }
+
+  const matchedNames = new Set(matchedIndices.map((index) => rows[index].name))
+
+  return memberSets.some(
+    (members) =>
+      matchedIndices.length === members.length &&
+      matchedNames.size === members.length &&
+      members.every((member) => matchedNames.has(member))
+  )
+}
+
+function compactItemDetailStatus(rows: readonly ItemDetailStatus[]): readonly ItemDetailStatus[] {
+  const visible = rows.filter(isVisibleStatus)
+  const replacementByIndex = new Map<number, ItemDetailStatus>()
+  const omittedIndices = new Set<number>()
+
+  for (const group of STATUS_GROUPS) {
+    const scopeNames = new Set(group.scope)
+    const matchedIndices: number[] = []
+
+    for (const [index, row] of visible.entries()) {
+      if (scopeNames.has(row.name)) {
+        matchedIndices.push(index)
+      }
+    }
+
+    if (!matchesGroup(visible, matchedIndices, group.memberSets)) {
+      continue
+    }
+
+    const [firstIndex, ...restIndices] = matchedIndices
+    replacementByIndex.set(firstIndex, { name: group.label, value: visible[firstIndex].value })
+
+    for (const index of restIndices) {
+      omittedIndices.add(index)
+    }
+  }
+
+  const compacted: ItemDetailStatus[] = []
+
+  for (const [index, row] of visible.entries()) {
+    if (omittedIndices.has(index)) {
+      continue
+    }
+
+    compacted.push(replacementByIndex.get(index) ?? row)
+  }
+
+  return compacted
+}
+
+function buildStatusRows(
+  rows: readonly ItemDetailStatus[]
+): readonly (ItemDetailStatus & Readonly<{ key: string }>)[] {
+  const seenKeys = new Map<string, number>()
+
+  return compactItemDetailStatus(rows).map((entry) => {
+    const baseKey = `${entry.name}\0${entry.value}`
+    const occurrence = seenKeys.get(baseKey) ?? 0
+    seenKeys.set(baseKey, occurrence + 1)
+    const key = occurrence === 0 ? baseKey : `${baseKey}\0${occurrence}`
+
+    return {
+      ...entry,
+      key
+    }
+  })
 }
 
 function CardOptions({ card }: { card: ItemDetailCardOptions }): React.JSX.Element {
@@ -71,13 +215,13 @@ function CardOptions({ card }: { card: ItemDetailCardOptions }): React.JSX.Eleme
         {card.slots.join(', ')}
       </p>
       <div className="item-card-options">
-        {card.rows.filter(isVisibleOption).map(({ name, value, emphasized }) => (
+        {card.rows.filter(isVisibleCardOption).map(({ name, value, emphasized }) => (
           <div key={name} data-card-option="" className="item-card-option">
             <span data-emphasized={emphasis(emphasized)} className="item-card-option-name">
               {name}
             </span>
             <span data-emphasized={emphasis(emphasized)} className="item-card-option-value num">
-              {value}
+              {formatNumber(value)}
             </span>
           </div>
         ))}
@@ -92,7 +236,7 @@ export function ItemDetailCard({
   card,
   buffs = []
 }: ItemDetailCardProps): React.JSX.Element {
-  const status = item.status.filter(isVisibleOption)
+  const status = buildStatusRows(item.status)
   const rarity = item.rarity !== null ? RARITY_BY_NAME[item.rarity] : undefined
 
   return (
@@ -114,16 +258,16 @@ export function ItemDetailCard({
         {item.typeDetail !== null && <Field name="종류">{item.typeDetail}</Field>}
         {item.availableLevel !== null && (
           <Field name="레벨제한">
-            <span className="num">{item.availableLevel}</span>
+            <span className="num">{formatNumber(item.availableLevel)}</span>
           </Field>
         )}
       </dl>
       {status.length > 0 && (
         <ul className="tooltip-card-section item-card-status">
-          {status.map(({ name, value }) => (
-            <li key={name} className="tooltip-card-row">
+          {status.map(({ key, name, value }) => (
+            <li key={key} className="tooltip-card-row">
               <span>{name}</span>
-              <span className="num shrink-0">{value}</span>
+              <span className="num shrink-0">{formatNumber(value)}</span>
             </li>
           ))}
         </ul>

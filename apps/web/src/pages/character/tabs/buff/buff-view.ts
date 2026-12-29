@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { BUFFER_MAIN_BUFF_SKILLS } from '@dfragon/lib/buff-switching'
 import { UNIQUE_SWITCHING_EQUIPMENT_PREFIXES } from '@dfragon/lib/equipment-variants'
 import type { CharacterDetailView } from '#entities/character'
@@ -160,7 +161,10 @@ function itemLevel(slot: string, target: number, item: BuffItem | undefined, ski
 
   const base = skillGain(item?.itemDetail?.data?.itemReinforceSkill, skill)
   const enchant = skillGain(item?.enchant?.reinforceSkill, skill)
-  const detail = enchant > 0 ? `옵션 +${base}, 마법부여 +${enchant}` : `${skill.name} +${base}`
+  const detail =
+    enchant > 0
+      ? `옵션 +${formatNumber(base)}, 마법부여 +${formatNumber(enchant)}`
+      : `${skill.name} +${formatNumber(base)}`
   const gain = base + enchant
 
   return { slot, target, gain, itemName, detail }
@@ -179,12 +183,12 @@ function avatarLevel(slotId: 'JACKET' | 'PANTS', avatars: Avatar[], skill: Skill
   )
     ? 1
     : 0
-  const emblem = `플래티넘 +${platinum}`
+  const emblem = `플래티넘 +${formatNumber(platinum)}`
 
   const slot = jacket ? '아바타 상의' : '아바타 하의'
   const target = jacket ? AVATAR_JACKET_LEVEL_TARGET : AVATAR_PANTS_LEVEL_TARGET
   const itemName = item?.itemName ?? '미장착'
-  const detail = jacket ? `옵션 +${ability}, ${emblem}` : emblem
+  const detail = jacket ? `옵션 +${formatNumber(ability)}, ${emblem}` : emblem
   const gain = ability + platinum
 
   return { slot, target, gain, itemName, detail }

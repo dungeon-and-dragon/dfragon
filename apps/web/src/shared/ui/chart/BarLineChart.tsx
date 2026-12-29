@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { useRef } from 'react'
 import { LINE_REVEAL } from '#shared/lib/animations/motion-tokens'
 import { useChartReveal } from './useChartReveal'
@@ -443,7 +444,7 @@ function reorder<T>(values: readonly T[], order: readonly number[], missing: T):
   return order.map((index) => values[index] ?? missing)
 }
 
-const percent = new Intl.NumberFormat('ko-KR', {
+const percent = numberFormatter({
   style: 'percent',
   minimumFractionDigits: 1,
   maximumFractionDigits: 1

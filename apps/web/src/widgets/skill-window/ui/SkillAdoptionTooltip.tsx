@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { Tooltip, type TooltipPopupProps } from '@dfragon/ui'
 import { Fragment } from 'react'
 import { formatSeoulDateTime } from '#shared/lib/time-format'
@@ -27,7 +28,7 @@ import { ENHANCEMENT_LABELS } from '#widgets/skill-window/lib/upgrade-labels'
 
 const UPGRADE_TYPES = [1, 2] as const satisfies readonly UpgradeType[]
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 const ROWS = 'grid grid-cols-[auto_auto] items-center gap-x-6'
 const LABEL = 'text-fg-muted'
@@ -35,7 +36,7 @@ const VALUE = 'text-right num'
 const SECTION = 'tooltip-card-section flex flex-col gap-1'
 
 function formatRate(rate: number): string {
-  return `${(rate * 100).toFixed(1)}%`
+  return `${formatNumber((rate * 100).toFixed(1))}%`
 }
 
 const UPGRADE_LABELS: Readonly<Record<keyof SkillMarks, string>> = {
@@ -116,15 +117,17 @@ function LevelDistribution({ levels }: { levels: SkillLevelDistribution }): Reac
         })}
       </span>
       <span className="flex justify-between text-2xs text-fg-subtle num">
-        <span>1</span>
-        {lastLevel > 1 && <span>{lastLevel}</span>}
+        <span>{formatNumber(1)}</span>
+        {lastLevel > 1 && <span>{formatNumber(lastLevel)}</span>}
       </span>
       <span className={ROWS}>
         {levels.top.map(({ level, rate }) => (
           <Fragment key={level}>
             <span className={LABEL}>
               <span className="text-2xs text-fg-subtle">Lv</span>
-              <span className="ml-1 inline-block min-w-[2ch] text-right num">{level}</span>
+              <span className="ml-1 inline-block min-w-[2ch] text-right num">
+                {formatNumber(level)}
+              </span>
             </span>
             <span className={VALUE}>{formatRate(rate)}</span>
           </Fragment>

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { MotionChevron } from '@dfragon/ui'
 
 export type SortDirection = 'ascending' | 'descending'
@@ -36,7 +37,7 @@ function buttonLabelOf(
 
   const directionLabel = direction === 'ascending' ? '오름차순' : '내림차순'
 
-  return `${label} 정렬, ${priority + 1}순위 ${directionLabel}`
+  return `${label} 정렬, ${formatNumber(priority + 1)}순위 ${directionLabel}`
 }
 
 export function SortableHeading({
@@ -97,7 +98,7 @@ function HeadingLabel({
     <span className={labelClass}>
       {label}
       <MotionChevron variant="flip" open={direction === 'ascending'} className="size-icon-sm" />
-      {isMulti && <span className="num">{priority + 1}</span>}
+      {isMulti && <span className="num">{formatNumber(priority + 1)}</span>}
     </span>
   )
 }

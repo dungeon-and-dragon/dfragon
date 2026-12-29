@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
   Checkbox,
@@ -143,7 +144,7 @@ function AccountGuildRow({
       <div className="flex min-w-0 items-center gap-2">
         <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
         <span className="truncate font-semibold text-fg">{guild.name}</span>
-        <span className="section-title-count">{count}</span>
+        <span className="section-title-count">{formatNumber(count)}</span>
       </div>
       <Button size="sm" variant="ghost" onClick={handleManage}>
         관리
@@ -181,7 +182,9 @@ function AccountView({
                 <span className="font-semibold text-fg">{ACCOUNT_PROFILE.name}</span>
                 <StatusChip tone="success">Discord 연결됨</StatusChip>
               </div>
-              <span className="text-xs text-fg-subtle">마지막 활동 기준 30일 유지</span>
+              <span className="text-xs text-fg-subtle">
+                마지막 활동 기준 {formatNumber(30)}일 유지
+              </span>
             </div>
           </div>
           <Button size="sm" variant="secondary" onClick={onLogout}>
@@ -194,7 +197,7 @@ function AccountView({
         <div className="section-title">
           <h2>연동한 모험단</h2>
           <span className="section-title-count">
-            {guilds.length} / {ACCOUNT_PROFILE.maxGuilds}
+            {formatNumber(guilds.length)} / {formatNumber(ACCOUNT_PROFILE.maxGuilds)}
           </span>
           <div className="section-title-actions">
             <Button size="sm" variant="secondary" onClick={onAddGuild}>
@@ -242,7 +245,7 @@ function UnlinkedView({
       <div className="section-title">
         <h1>모험단 연동</h1>
         <span className="section-title-count ml-auto">
-          {linkedCount} / {ACCOUNT_PROFILE.maxGuilds}
+          {formatNumber(linkedCount)} / {formatNumber(ACCOUNT_PROFILE.maxGuilds)}
         </span>
       </div>
       <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -260,16 +263,20 @@ function UnlinkedView({
 
         <dl className="grid gap-3 rounded-panel border border-line bg-surface p-4 text-xs sm:grid-cols-3">
           <div className="flex flex-col gap-1">
-            <dt className="font-semibold text-fg">1. 대상 추첨</dt>
-            <dd className="text-fg-muted">12부위 착용, 명성 상위 5명</dd>
+            <dt className="font-semibold text-fg">{formatNumber(1)}. 대상 추첨</dt>
+            <dd className="text-fg-muted">
+              {formatNumber(12)}부위 착용, 명성 상위 {formatNumber(5)}명
+            </dd>
           </div>
           <div className="flex flex-col gap-1">
-            <dt className="font-semibold text-fg">2. 장비 해제</dt>
-            <dd className="text-fg-muted">지정 부위 1곳 해제</dd>
+            <dt className="font-semibold text-fg">{formatNumber(2)}. 장비 해제</dt>
+            <dd className="text-fg-muted">지정 부위 {formatNumber(1)}곳 해제</dd>
           </div>
           <div className="flex flex-col gap-1">
-            <dt className="font-semibold text-fg">3. 수동 확인</dt>
-            <dd className="text-fg-muted">10분 유효, 최대 10회</dd>
+            <dt className="font-semibold text-fg">{formatNumber(3)}. 수동 확인</dt>
+            <dd className="text-fg-muted">
+              {formatNumber(10)}분 유효, 최대 {formatNumber(10)}회
+            </dd>
           </div>
         </dl>
       </div>
@@ -345,7 +352,7 @@ function VerificationView({
             className="flex items-center gap-2 rounded-control bg-danger-weak px-3 py-2 text-xs text-fg-danger"
           >
             <WarningIcon className="size-icon-sm shrink-0" />
-            <span>캐릭터명 불일치, 재확인 대기 8초</span>
+            <span>캐릭터명 불일치, 재확인 대기 {formatNumber(8)}초</span>
           </div>
         )}
 
@@ -360,7 +367,8 @@ function VerificationView({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <span className={`num text-xs ${isError ? 'text-fg-danger' : 'text-fg-muted'}`}>
-            남은 확인 {remainingAttempts} / {VERIFICATION_CHALLENGE.maxAttempts}회
+            남은 확인 {formatNumber(remainingAttempts)} /{' '}
+            {formatNumber(VERIFICATION_CHALLENGE.maxAttempts)}회
           </span>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" onClick={onCancel}>
@@ -452,8 +460,10 @@ function GroupedGuildSection({
             <MotionChevron variant="tree" aria-hidden="true" className="adv2876-group-chevron" />
             <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
             <span className="truncate font-semibold text-fg">{guild.name}</span>
-            <span className="section-title-count">{rows.length}</span>
-            <span className="badge bg-inset text-fg-muted max-sm:hidden">숙제 {weeklyCount}</span>
+            <span className="section-title-count">{formatNumber(rows.length)}</span>
+            <span className="badge bg-inset text-fg-muted max-sm:hidden">
+              숙제 {formatNumber(weeklyCount)}
+            </span>
           </Collapsible.Trigger>
           <Button size="sm" variant="ghost" onClick={handleOpenManage}>
             관리
@@ -760,7 +770,7 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
               <div className="flex items-center gap-2">
                 <h1 className="screen-title">내 모험단</h1>
                 <span className="section-title-count">
-                  {guilds.length} / {ACCOUNT_PROFILE.maxGuilds}
+                  {formatNumber(guilds.length)} / {formatNumber(ACCOUNT_PROFILE.maxGuilds)}
                 </span>
               </div>
               <Button size="sm" variant="secondary" onClick={handleAddGuild}>
@@ -786,7 +796,7 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
             <section className="site-panel">
               <div className="section-title">
                 <h2>전체 캐릭터</h2>
-                <span className="section-title-count">{members.length}</span>
+                <span className="section-title-count">{formatNumber(members.length)}</span>
                 <div className="section-title-actions">
                   <SegmentedChips>
                     <ChipGroup
@@ -812,7 +822,7 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
               <section className="site-panel">
                 <div className="section-title">
                   <h2>모험단별 그룹</h2>
-                  <span className="section-title-count">{guilds.length}</span>
+                  <span className="section-title-count">{formatNumber(guilds.length)}</span>
                   <div className="section-title-actions">
                     <SegmentedChips>
                       <ChipGroup
@@ -859,20 +869,20 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
                 <dl className="flex flex-wrap gap-6 border-t border-line bg-surface px-4 py-3 md:px-3">
                   <div className="stat">
                     <dt className="stat-label">캐릭터</dt>
-                    <dd className="stat-value">{activeGuildMembers.length}</dd>
+                    <dd className="stat-value">{formatNumber(activeGuildMembers.length)}</dd>
                   </div>
                   <div className="stat">
                     <dt className="stat-label">공개</dt>
-                    <dd className="stat-value">{visibleCount}</dd>
+                    <dd className="stat-value">{formatNumber(visibleCount)}</dd>
                   </div>
                   <div className="stat">
                     <dt className="stat-label">숙제 포함</dt>
-                    <dd className="stat-value">{weeklyMembers.length}</dd>
+                    <dd className="stat-value">{formatNumber(weeklyMembers.length)}</dd>
                   </div>
                   <div className="stat">
                     <dt className="stat-label">주간 클리어</dt>
                     <dd className="stat-value">
-                      {weeklyClearDone} / {weeklyClearTotal}
+                      {formatNumber(weeklyClearDone)} / {formatNumber(weeklyClearTotal)}
                     </dd>
                   </div>
                 </dl>
@@ -881,7 +891,9 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
               <section className="site-panel">
                 <div className="section-title">
                   <h3>주간 현황</h3>
-                  <span className="section-title-count">{activeGuildMembers.length}</span>
+                  <span className="section-title-count">
+                    {formatNumber(activeGuildMembers.length)}
+                  </span>
                 </div>
                 <OwnerWeeklyTable
                   rows={activeGuildMembers}
@@ -953,12 +965,14 @@ export function AdventureBoard({ initialPage }: { initialPage: Page }): React.JS
               <section className="site-panel">
                 <div className="section-title">
                   <h3>공개 및 숙제 설정</h3>
-                  <span className="section-title-count">{activeGuildMembers.length}</span>
+                  <span className="section-title-count">
+                    {formatNumber(activeGuildMembers.length)}
+                  </span>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2 md:px-3">
                   <span className="num text-xs font-semibold text-fg">
-                    {selected.length}명 선택
+                    {formatNumber(selected.length)}명 선택
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button

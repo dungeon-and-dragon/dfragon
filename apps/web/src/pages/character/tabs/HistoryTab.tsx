@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { formatNumber } from '@dfragon/lib/number-format'
+import { useState } from 'react'
 import {
   type CharacterHistory,
   formatPoint,
@@ -60,7 +61,6 @@ function HistoryContent({
   scoreLabel: ScoreLabel
 }): React.JSX.Element {
   const [selectedAt, setSelectedAt] = useState<string | null>(null)
-  const records = useRef(new Map<string, HTMLElement>())
   const points = toHistoryPoints(history, calculator, RECENT_LIMIT + 1)
   const recent = points.slice(0, RECENT_LIMIT)
   const selectedIndex = Math.max(
@@ -70,23 +70,6 @@ function HistoryContent({
 
   const selected = recent[selectedIndex]
   const buffer = calculator === 'buff'
-
-  function selectFromChart(at: string): void {
-    const allowsMotion = window.matchMedia('(prefers-reduced-motion: no-preference)').matches
-
-    setSelectedAt(at)
-    records.current
-      .get(at)
-      ?.scrollIntoView({ behavior: allowsMotion ? 'smooth' : 'instant', block: 'nearest' })
-  }
-
-  function register(at: string, element: HTMLElement): () => void {
-    records.current.set(at, element)
-
-    return () => {
-      records.current.delete(at)
-    }
-  }
 
   return (
     <div>
@@ -98,7 +81,7 @@ function HistoryContent({
             previous={points[selectedIndex + 1]}
             scoreLabel={scoreLabel}
             scoreColor={buffer ? 'var(--color-score-buffer)' : 'var(--color-chart-1)'}
-            onSelect={selectFromChart}
+            onSelect={setSelectedAt}
           />
           <Heading title="히스토리" count={recent.length} />
           {recent.map((point, index) => (
@@ -109,7 +92,6 @@ function HistoryContent({
               selected={point === selected}
               scoreLabel={scoreLabel}
               scoreTone={buffer ? SCORE_TONES.buffer : SCORE_TONES.dealer}
-              register={register}
               onSelect={setSelectedAt}
             />
           ))}
@@ -128,7 +110,6 @@ function HistoryRecord({
   selected,
   scoreLabel,
   scoreTone,
-  register,
   onSelect
 }: {
   point: HistoryPoint
@@ -136,20 +117,14 @@ function HistoryRecord({
   selected: boolean
   scoreLabel: ScoreLabel
   scoreTone: string
-  register: (at: string, element: HTMLElement) => () => void
   onSelect: (at: string) => void
 }): React.JSX.Element {
-  function handleRef(element: HTMLElement): () => void {
-    return register(point.observedAt, element)
-  }
-
   function handleClick(): void {
     onSelect(point.observedAt)
   }
 
   return (
     <article
-      ref={handleRef}
       className={`relative border-b border-line last:border-b-0 ${selected ? 'before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-signal' : ''}`}
     >
       <button
@@ -190,7 +165,7 @@ function HistoryRecord({
           />
           <Metric
             label="안개"
-            value={point.mistLevel !== null ? `Lv ${point.mistLevel}` : MISSING}
+            value={point.mistLevel !== null ? `Lv ${formatNumber(point.mistLevel)}` : MISSING}
             delta={deltaOf(point.mistLevel, previous?.mistLevel)}
           />
         </span>

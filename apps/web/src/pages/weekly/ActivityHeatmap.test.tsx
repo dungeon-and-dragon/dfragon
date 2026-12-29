@@ -372,6 +372,16 @@ it('가로 탭은 전체를 고른 채 시작하고, 다른 탭을 누르면 패
   ])
 })
 
+it('히트맵 칸의 접근성 라벨에는 날짜와 쉼표를 넣은 활동 횟수를 표시한다', async () => {
+  const days = [{ ...activity.days[0]!, item: 1_234 }, activity.days[1]!]
+  serve({ activity: () => ({ ...activity, days }) })
+  await renderLoaded()
+  expect(cellLabels()).toEqual(['4월 2일 활동 1,236', '4월 3일 활동 3'])
+
+  await act(async () => tab('아이템').click())
+  expect(cellLabels()).toEqual(['4월 2일 아이템 1,234, 태초', '4월 3일 아이템 0'])
+})
+
 it('처음 그릴 때와 탭을 바꿀 때 칸 영역을 가장 최근 주가 보이는 오른쪽 끝으로 스크롤한다', async () => {
   vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(640)
   serve({})

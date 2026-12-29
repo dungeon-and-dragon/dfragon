@@ -1,5 +1,5 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { Run } from '#ops-api/ops-schemas'
-import { formatCount } from '#ops-app/format'
 
 type Progress = NonNullable<Run['progress']>
 
@@ -15,8 +15,8 @@ export function RunProgress({ progress }: { progress: Progress }): React.JSX.Ele
   const percent = progressPercent(progress)
   const countText =
     progress.total !== null
-      ? `${formatCount(progress.done)} / ${formatCount(progress.total)}`
-      : formatCount(progress.done)
+      ? `${formatNumber(progress.done)} / ${formatNumber(progress.total)}`
+      : formatNumber(progress.done)
 
   return (
     <span className="inline-flex items-center gap-2">

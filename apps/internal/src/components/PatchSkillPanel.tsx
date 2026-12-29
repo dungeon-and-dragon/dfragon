@@ -1,8 +1,16 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { RANKING_JOBS, type RankingGrow, type RankingJob } from '@dfragon/lib/ranking-jobs'
-import { Button, DataTable, Select, Switch, TableScroll, useDataTable } from '@dfragon/ui'
-import { type ChangeEvent, type FormEvent, useState } from 'react'
+import {
+  Button,
+  DataTable,
+  NumericInput,
+  Select,
+  Switch,
+  TableScroll,
+  useDataTable
+} from '@dfragon/ui'
+import { type FormEvent, useState } from 'react'
 import type { PatchSkillQuery } from '#ops-api/ops-client'
-import { formatCount } from '#ops-app/format'
 import {
   usePatchSkills,
   useSetPatchSkillLevelCap,
@@ -68,12 +76,12 @@ function queryOf(job: RankingJob, grow: RankingGrow): PatchSkillQuery {
 }
 
 function formatRate(rate: number): string {
-  return `${rate.toFixed(1)}%`
+  return `${formatNumber(rate, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
 }
 
 function formatChange(before: number, after: number): string {
   const tenths = changeTenthsOf({ before, after })
-  const points = (tenths / 10).toFixed(1)
+  const points = formatNumber(tenths / 10, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
   if (tenths > 0) {
     return `+${points}%p`
@@ -100,7 +108,9 @@ function SkillIcon({ name, art }: { name: string; art: SkillArt | null }): React
           backgroundPosition: `${-icon.x}px ${-icon.y}px`
         }}
       />
-      {requiredLevel !== null && <span className={REQUIRED_LEVEL}>{requiredLevel}</span>}
+      {requiredLevel !== null && (
+        <span className={REQUIRED_LEVEL}>{formatNumber(requiredLevel)}</span>
+      )}
     </span>
   )
 }
@@ -119,10 +129,6 @@ function LevelCapForm({
 }): React.JSX.Element {
   const [value, setValue] = useState(levelCap !== null ? String(levelCap) : '')
 
-  function handleChange(event: ChangeEvent<HTMLInputElement>): void {
-    setValue(event.currentTarget.value)
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     const maxLevel = value === '' ? null : Number(value)
 
@@ -133,15 +139,14 @@ function LevelCapForm({
   return (
     <form onSubmit={handleSubmit} className="m-0 flex items-center gap-2">
       <div className="w-16 shrink-0">
-        <input
-          type="number"
+        <NumericInput
           min={1}
           step={1}
           placeholder="최대"
           aria-label={`${name} 차트 끝 레벨`}
           value={value}
-          onChange={handleChange}
-          className={`${FIELD_INPUT} field-box-sm`}
+          onValueChange={setValue}
+          render={<input className={`${FIELD_INPUT} field-box-sm`} />}
         />
       </div>
       <Button type="submit" size="sm" disabled={locked} aria-label={`${name} 차트 끝 레벨 저장`}>
@@ -268,7 +273,7 @@ function PatchSkillTable({
             표본 최고 레벨
           </th>
         ),
-        cell: ({ highestLevel }) => <td className="table-num">{highestLevel}</td>
+        cell: ({ highestLevel }) => <td className="table-num">{formatNumber(highestLevel)}</td>
       },
       {
         id: 'levelCap',
@@ -458,7 +463,7 @@ export function PatchSkillPanel(): React.JSX.Element {
         {table('보이는 스킬', shownRows, '보이는 스킬이 없습니다.')}
         <h3 className="section-title border-t border-line">
           숨긴 스킬
-          <span className="section-title-count">{hiddenRows.length}</span>
+          <span className="section-title-count">{formatNumber(hiddenRows.length)}</span>
         </h3>
         {table('숨긴 스킬', hiddenRows, '숨긴 스킬이 없습니다.')}
       </>
@@ -473,8 +478,8 @@ export function PatchSkillPanel(): React.JSX.Element {
         <span className="grow" />
         {skills.data !== undefined && (
           <span className="text-xs text-fg-subtle">
-            표본 패치 전 <b className="num">{formatCount(skills.data.sampleSizes.before)}</b>명,
-            패치 후 <b className="num">{formatCount(skills.data.sampleSizes.after)}</b>명
+            표본 패치 전 <b className="num">{formatNumber(skills.data.sampleSizes.before)}</b>명,
+            패치 후 <b className="num">{formatNumber(skills.data.sampleSizes.after)}</b>명
           </span>
         )}
       </div>

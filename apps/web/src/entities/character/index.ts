@@ -57,13 +57,14 @@ export {
   OATH_SET_POINT_BONUS
 } from './lib/set-point-bonus'
 export type { SetPointBonusRule } from './lib/set-point-bonus'
-export { toStatusLayout } from './lib/status-layout'
+export { partySpeedBonus } from './lib/buffer-solo'
+export { elementGainPercent, toStatusLayout } from './lib/status-layout'
 export {
   acquisitionRoute,
   ENHANCEMENT_KIND_LABELS,
   formatEnhancementValue
 } from './lib/timeline-format'
-export type { StatusLine } from './lib/status-layout'
+export type { StatusLayout } from './lib/status-layout'
 export type {
   CharacterCandidate,
   CharacterCard,

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { PinIcon } from '@dfragon/ui'
 import { RAID_PARTY_SIZE, type SearchMode, type SnapshotMark } from '#features/capture-search'
 
@@ -5,11 +6,11 @@ const badgeClass = 'badge badge-sm gap-1 border font-semibold'
 
 function seatOrderLabel(seat: number, screen: SearchMode): string {
   if (screen === 'party') {
-    return String(seat)
+    return formatNumber(seat)
   }
   const index = seat - 1
 
-  return `${Math.floor(index / RAID_PARTY_SIZE) + 1}-${(index % RAID_PARTY_SIZE) + 1}`
+  return `${formatNumber(Math.floor(index / RAID_PARTY_SIZE) + 1)}-${formatNumber((index % RAID_PARTY_SIZE) + 1)}`
 }
 
 export function SnapshotBadge({

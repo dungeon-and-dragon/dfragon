@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { ChipGroup } from '@dfragon/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
@@ -29,9 +30,9 @@ function Preview() {
   const [category, setCategory] = useState<Category>('recommended')
   const orb = orbs.find((item) => item.id === selected)!
   const filters = [
-    { value: 'recommended', label: `추천 ${countOf(orb)}` },
-    { value: 'same', label: '동일 이상 1' },
-    { value: 'unknown', label: '확인 필요 1' }
+    { value: 'recommended', label: `추천 ${formatNumber(countOf(orb))}` },
+    { value: 'same', label: `동일 이상 ${formatNumber(1)}` },
+    { value: 'unknown', label: `확인 필요 ${formatNumber(1)}` }
   ] as const
   function select(id: number) {
     setSelected(id)

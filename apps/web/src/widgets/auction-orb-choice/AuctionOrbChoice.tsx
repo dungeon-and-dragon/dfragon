@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { cardOptionRows } from '@dfragon/lib/enchant-options'
 import { ItemDetailCard, Tooltip } from '@dfragon/ui'
 import { type ComponentProps, type ReactNode, useId } from 'react'
@@ -105,7 +106,8 @@ function AuctionOrbCard({ orb, selected, onSelect, count, pending }: CardProps) 
           <AuctionCardPrice unitPrice={orb.unitPrice} />
           {labels && count !== undefined && (
             <span className="whitespace-nowrap text-xs text-fg-muted">
-              추천 <strong className={`text-base ${countTone}`}>{count}</strong>명{pending && ' …'}
+              추천 <strong className={`text-base ${countTone}`}>{formatNumber(count)}</strong>명
+              {pending && ' …'}
             </span>
           )}
         </div>

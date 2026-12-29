@@ -56,10 +56,14 @@ const seoulTime = new Intl.DateTimeFormat('ko-KR', {
   hourCycle: 'h23'
 })
 
+export function formatMonth(month: number): string {
+  return `${month}월`
+}
+
 export function formatMonthDay(date: string): string {
   const day = new Date(`${date}T00:00:00Z`)
 
-  return `${day.getUTCMonth() + 1}월 ${day.getUTCDate()}일`
+  return `${formatMonth(day.getUTCMonth() + 1)} ${day.getUTCDate()}일`
 }
 
 export function formatActivityDate(date: string): string {

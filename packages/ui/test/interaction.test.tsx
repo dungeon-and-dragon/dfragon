@@ -13,6 +13,7 @@ import {
   IconButton,
   MotionChevron,
   NumberField,
+  NumericInput,
   Pagination,
   Popover,
   Select,
@@ -24,6 +25,7 @@ import {
   TextFieldError,
   TextFieldInput,
   TextFieldLabel,
+  TextFieldNumericInput,
   ToggleChipGroup,
   Tooltip,
   type ButtonProps,
@@ -75,6 +77,7 @@ function accessibleName(element: Element) {
 
 const IMPLICIT_ROLES: Record<string, string> = {
   button: 'button, [role="button"]',
+  spinbutton: '[role="spinbutton"]',
   textbox: 'input:not([type]), input[type="text"], [role="textbox"]',
   combobox: '[role="combobox"]',
   listbox: '[role="listbox"]',
@@ -132,14 +135,20 @@ async function press(target: HTMLElement, key: string) {
 }
 
 // jsdom에 텍스트 입력의 기본 동작이 없어 native setter와 input 이벤트를 함께 사용한다.
-async function editInput(input: HTMLInputElement, value: string) {
+async function editInput(
+  input: HTMLInputElement,
+  value: string,
+  caret = value.length,
+  inputType = 'insertText'
+) {
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
   if (valueSetter == null) {
     throw new Error('테스트 준비: native input value setter가 없습니다.')
   }
   await act(async () => {
     valueSetter.call(input, value)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.setSelectionRange(caret, caret)
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }))
   })
 }
 
@@ -208,6 +217,15 @@ describe('Pagination의 페이지 번호와 이전, 다음', () => {
     expect(onPageChange.mock.calls).toEqual([[8], [7], [5]])
   })
 
+  it('네 자리 페이지 번호에 쉼표를 표시하고 클릭한 페이지를 숫자로 전달한다', async () => {
+    const onPageChange = vi.fn()
+    await render(<Pagination page={1_000} pageCount={1_500} onPageChange={onPageChange} />)
+
+    expect(container.querySelector('[aria-current="page"]')?.textContent).toBe('1,000')
+    await click(getByRole('button', '1,002'))
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(1_002)
+  })
+
   it.each([
     { name: '첫 페이지', page: 1, pageCount: 12, text: '이전12345다음' },
     { name: '마지막 페이지', page: 12, pageCount: 12, text: '이전89101112다음' },
@@ -265,6 +283,164 @@ describe('Pagination의 페이지 번호와 이전, 다음', () => {
   })
 })
 
+function NumericForm() {
+  const [value, setValue] = useState('1234')
+
+  return (
+    <form>
+      <TextField name="price">
+        <TextFieldLabel>가격</TextFieldLabel>
+        <TextFieldNumericInput
+          value={value}
+          min={-2000}
+          max={2000}
+          step={0.01}
+          decimal
+          required
+          onValueChange={setValue}
+        />
+      </TextField>
+    </form>
+  )
+}
+
+describe('공용 숫자 입력', () => {
+  it('소수점 입력 중에도 천 단위를 표시하고 유효한 원래 값을 폼에 담는다', async () => {
+    await render(<NumericForm />)
+    const input = getByRole('spinbutton', '가격') as HTMLInputElement
+    const form = input.form!
+    expect(input.value).toBe('1,234')
+
+    await editInput(input, '-1,234.')
+    expect(input.value).toBe('-1,234.')
+    await editInput(input, '-1,234.50')
+    expect(input.value).toBe('-1,234.50')
+    expect(form.checkValidity()).toBe(true)
+    expect(new FormData(form).getAll('price')).toEqual(['-1234.50'])
+
+    for (const invalid of ['', '-', '2001', '-2001', '1000.001']) {
+      await editInput(input, invalid)
+      expect(form.checkValidity()).toBe(false)
+    }
+
+    await editInput(input, '1,999.99', 8, 'insertFromPaste')
+    expect(form.checkValidity()).toBe(true)
+    await press(input, 'ArrowUp')
+    expect(input.value).toBe('2,000')
+    expect(new FormData(form).get('price')).toBe('2000')
+  })
+
+  it('입력 중 부호와 소수점을 남기고 폼과 값 변경의 유효성 판단을 맞춘다', async () => {
+    const onValueChange = vi.fn()
+
+    function IntegerForm() {
+      const [value, setValue] = useState('1')
+
+      function change(next: string, valid: boolean) {
+        setValue(next)
+        onValueChange(next, valid)
+      }
+
+      return (
+        <form>
+          <NumericInput
+            aria-label="최소 인원"
+            value={value}
+            min={0}
+            step={1}
+            allowInvalidDraft
+            required
+            onValueChange={change}
+          />
+        </form>
+      )
+    }
+
+    await render(<IntegerForm />)
+    const input = getByRole('spinbutton', '최소 인원') as HTMLInputElement
+
+    for (const [raw, shown, valid] of [
+      ['1.', '1.', false],
+      ['1.5', '1.5', false],
+      ['-', '-', false],
+      ['-12', '-12', false],
+      ['1e3', '1e3', true],
+      ['1000.0', '1,000.0', true]
+    ] as const) {
+      await editInput(input, raw)
+      expect(input.value).toBe(shown)
+      expect(input.form?.checkValidity()).toBe(valid)
+      expect(onValueChange).toHaveBeenLastCalledWith(raw, valid)
+    }
+
+    await act(async () => input.focus())
+    await editInput(input, '1e3')
+    await act(async () => input.blur())
+    expect(input.value).toBe('1,000')
+    expect(onValueChange).toHaveBeenLastCalledWith('1000', true)
+  })
+
+  it('아홉 자리 상한에서 중간에 넣은 숫자 다음에 커서를 유지한다', async () => {
+    function RangeInput() {
+      const [value, setValue] = useState('123456789')
+
+      return (
+        <NumericInput
+          aria-label="최저 점수"
+          value={value}
+          filterNonDigits
+          maxDigits={9}
+          onValueChange={setValue}
+        />
+      )
+    }
+
+    await render(<RangeInput />)
+    const input = getByRole('textbox', '최저 점수') as HTMLInputElement
+    expect(input.value).toBe('123,456,789')
+    await editInput(input, '123,9456,789', 5)
+    expect(input.value).toBe('123,945,678')
+    expect(input.selectionStart).toBe(5)
+  })
+
+  it('쉼표를 지울 때 커서를 이동하고 붙여넣은 숫자의 쉼표는 다시 묶는다', async () => {
+    const onValueChange = vi.fn()
+    function Inline() {
+      const [value, setValue] = useState('1234')
+
+      return (
+        <NumericInput
+          aria-label="단가"
+          min={0}
+          value={value}
+          onValueChange={(raw) => {
+            setValue(raw)
+            onValueChange(raw)
+          }}
+        />
+      )
+    }
+
+    await render(<Inline />)
+    const input = getByRole('textbox', '단가') as HTMLInputElement
+    input.focus()
+    await editInput(input, '1234', 1, 'deleteContentBackward')
+    expect(input.value).toBe('1,234')
+    expect(input.selectionStart).toBe(1)
+    await editInput(input, '1234', 1, 'deleteContentForward')
+    expect(input.value).toBe('1,234')
+    expect(input.selectionStart).toBe(2)
+    expect(onValueChange).not.toHaveBeenCalled()
+
+    await editInput(input, '12,3456', 3, 'insertFromPaste')
+    expect(input.value).toBe('123,456')
+    expect(onValueChange).toHaveBeenLastCalledWith('123456')
+    await editInput(input, '')
+    expect(input.value).toBe('')
+    expect(onValueChange).toHaveBeenLastCalledWith('')
+  })
+})
+
 function StepField({
   initial,
   disabled = false,
@@ -312,6 +488,49 @@ describe('NumberField의 한 칸씩 바꾸기와 범위 끝', () => {
     await click(getByRole('button', '무기 수치 내리기'))
     expect(onValueChange).toHaveBeenLastCalledWith(0)
     expect(stepInput().value).toBe('+0')
+  })
+
+  it('증감 버튼이 달린 입력도 편집하는 동안 천 단위와 부호를 표시한다', async () => {
+    const onValueChange = vi.fn()
+    await render(
+      <NumberField
+        aria-label="수치"
+        value={1234}
+        min={0}
+        max={100000}
+        format={{ signDisplay: 'always' }}
+        onValueChange={onValueChange}
+      />
+    )
+    const input = getByRole('textbox', '수치') as HTMLInputElement
+    expect(input.value).toBe('+1,234')
+    await editInput(input, '+1,2345')
+    expect(input.value).toBe('+12,345')
+    expect(onValueChange).toHaveBeenLastCalledWith(12345)
+  })
+
+  it('정수부가 없는 소수점을 그대로 두고 올바른 소숫값을 전달한다', async () => {
+    const onValueChange = vi.fn()
+    await render(
+      <NumberField
+        aria-label="수치"
+        value={0}
+        min={-1000}
+        max={1000}
+        format={{ signDisplay: 'always', maximumFractionDigits: 4 }}
+        onValueChange={onValueChange}
+      />
+    )
+    const input = getByRole('textbox', '수치') as HTMLInputElement
+    expect(input.value).toBe('+0')
+
+    await editInput(input, '.1234')
+    expect(input.value).toBe('.1234')
+    expect(onValueChange).toHaveBeenLastCalledWith(0.1234)
+
+    await editInput(input, '-.1234')
+    expect(input.value).toBe('-.1234')
+    expect(onValueChange).toHaveBeenLastCalledWith(-0.1234)
   })
 
   it('범위 끝에 닿은 쪽 버튼만 막고 그 버튼은 값을 바꾸지 않는다', async () => {

@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { formatStatValue, type ItemRarity, itemRarityOf } from './character-detail-display'
 
 const ITEM_ICON_ORIGIN = 'https://img-api.neople.co.kr'
@@ -5,7 +6,7 @@ const ITEM_ICON_ORIGIN = 'https://img-api.neople.co.kr'
 const TUNE_NUMERALS = ['I', 'II', 'III', 'IV', 'V']
 const WHITESPACE_PATTERN = /\s+/
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 export type ItemView = Readonly<{
   itemId: string | null

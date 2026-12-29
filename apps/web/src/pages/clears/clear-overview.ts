@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { displayJobName } from '#entities/character'
 import type { BoxPlotRow } from '#shared/ui/chart/BoxPlot'
 import type { ColumnBar } from '#shared/ui/chart/Columns'
@@ -29,13 +30,11 @@ import {
   placeOf
 } from './clear-groups'
 
-const percent = new Intl.NumberFormat('ko-KR', {
+const percent = numberFormatter({
   style: 'percent',
   minimumFractionDigits: 1,
   maximumFractionDigits: 1
 })
-const integer = new Intl.NumberFormat('ko-KR')
-
 export function rateOf({ cleared, population }: ClearWeek): number | null {
   if (population <= 0) {
     return null
@@ -178,7 +177,7 @@ export function contentCards(contents: readonly ClearContent[], weekStart: strin
 
       const rateText = percent.format(rate)
       const change = closed ? null : weekChangeOf(content, week.weekStart, rate)
-      const cleared = integer.format(week.cleared)
+      const cleared = formatNumber(week.cleared)
 
       return [{ contentId: content.id, stage: place.stage, rate: rateText, change, cleared }]
     })
@@ -461,8 +460,8 @@ export function adventureColumns(
   })
   const topCounts = top.map(({ characters, adventures: cleared }) => {
     const key = `top-${characters}`
-    const label = String(characters)
-    const range = `${characters}명`
+    const label = formatNumber(characters)
+    const range = `${label}명`
 
     return { key, label, range, cleared }
   })
@@ -474,22 +473,23 @@ export function adventureColumns(
       .filter(({ characters }) => characters >= from && (to === undefined || characters <= to))
       .reduce((sum, { adventures: count }) => sum + count, 0)
     const key = String(from)
+    const lower = formatNumber(from)
 
     if (to === undefined) {
-      const label = `${from}+`
-      const range = `${from}명 이상`
+      const label = `${lower}+`
+      const range = `${lower}명 이상`
 
       return { key, label, range, cleared }
     }
 
     if (to === from) {
-      const range = `${from}명`
+      const range = `${lower}명`
 
-      return { key, label: key, range, cleared }
+      return { key, label: lower, range, cleared }
     }
 
-    const label = `${from}~${to}`
-    const range = `${from}~${to}명`
+    const label = `${lower}~${formatNumber(to)}`
+    const range = `${label}명`
 
     return { key, label, range, cleared }
   })

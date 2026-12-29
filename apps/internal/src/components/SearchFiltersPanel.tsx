@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   DataTable,
   type DataTableOptions,
@@ -70,8 +71,9 @@ function filterItems(rows: ChoiceRow[], kind: Kind) {
     .sort((a, b) => b - a)
     .map((level) => {
       const value = String(level)
+      const label = formatNumber(level)
 
-      return { value, label: value }
+      return { value, label }
     })
   const oathSetItems = [...oathSets].map(([value, name]) => {
     const label = `${name} (${value})`
@@ -134,7 +136,11 @@ function columnsOf(
           </th>
         ),
         filterFn: (row, value) => row.level === Number(value),
-        cell: (row) => <td className="table-num">{row.level ?? EMPTY_VALUE}</td>
+        cell: (row) => (
+          <td className="table-num">
+            {row.level !== null ? formatNumber(row.level) : EMPTY_VALUE}
+          </td>
+        )
       }
     )
   }
@@ -152,7 +158,7 @@ function columnsOf(
           캐릭터 수
         </th>
       ),
-      cell: (row) => <td className="table-num">{row.count.toLocaleString('ko-KR')}</td>
+      cell: (row) => <td className="table-num">{formatNumber(row.count)}</td>
     },
     {
       id: 'status',

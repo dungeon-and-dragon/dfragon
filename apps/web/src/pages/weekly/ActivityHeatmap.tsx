@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Tabs, Tooltip } from '@dfragon/ui'
 import { type ComponentProps, type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import type { ActivitySummary, AdventureActivity } from '#entities/adventure-guild'
@@ -30,7 +31,7 @@ import { ActivityDayDetail } from './ActivityDayDetail'
 import { useHeatmapRingSpin } from './animations/useHeatmapRingSpin'
 import { useHeatmapTooltipSlide } from './animations/useHeatmapTooltipSlide'
 import { useHeatmapWheelScroll } from './animations/useHeatmapWheelScroll'
-import { formatMonthDay } from './season-format'
+import { formatMonth, formatMonthDay } from './season-format'
 import { seasonHasLegion } from './season-legion'
 import { seasonHasOaths } from './season-oath'
 import { type RarityCounts, rarityTotal } from './rarity-counts'
@@ -82,8 +83,6 @@ const RING_FILLS: Readonly<Record<RingHighlight, string>> = {
 
 const RING_LABELS = { primeval: '태초', mythic: '신화' } as const
 
-const numberFormat = new Intl.NumberFormat('ko-KR')
-
 type CellPayload = Readonly<{ date: string }>
 type CellTooltip = ReturnType<typeof Tooltip.createHandle<CellPayload>>
 type CellTooltipOpenChange = NonNullable<
@@ -112,13 +111,10 @@ function cellLabel(
   highlight: RingHighlight | undefined
 ): string {
   const { cellLabel: name } = KINDS.find((entry) => entry.kind === kind)!
-  if (day === undefined) {
-    return `${formatMonthDay(date)} ${name} 0`
-  }
+  const count = day !== undefined ? dayCount(day, kind) : 0
+  const label = `${formatMonthDay(date)} ${name} ${formatNumber(count)}`
 
-  const label = `${formatMonthDay(date)} ${name} ${dayCount(day, kind)}`
-
-  if (highlight === undefined) {
+  if (day === undefined || highlight === undefined) {
     return label
   }
 
@@ -147,7 +143,7 @@ function Legend({
       {LEVEL_FILLS.map((fill, index) => (
         <span key={index} className={`size-3 rounded-badge ${KIND_TONES[kind]} ${fill}`} />
       ))}
-      {numberFormat.format(top)}
+      {formatNumber(top)}
       {unitOf(kind)} 이상
     </div>
   )
@@ -173,25 +169,25 @@ function RarityTags({
     <span className={wrap ? 'flex flex-wrap gap-2 tabular-nums' : 'flex gap-2 tabular-nums'}>
       {legendary > 0 && (
         <RarityBadge rarity="legendary">
-          {prefix}레전더리 {numberFormat.format(legendary)}
+          {prefix}레전더리 {formatNumber(legendary)}
         </RarityBadge>
       )}
       {epic > 0 && (
         <RarityBadge rarity="epic">
-          {prefix}에픽 {numberFormat.format(epic)}
+          {prefix}에픽 {formatNumber(epic)}
         </RarityBadge>
       )}
       {primeval > 0 && (
         <RarityBadge rarity="primordial">
           <span className={rarityTextClasses.primordial}>
-            {prefix}태초 {numberFormat.format(primeval)}
+            {prefix}태초 {formatNumber(primeval)}
           </span>
         </RarityBadge>
       )}
       {mythic > 0 && (
         <RarityBadge rarity="mythic">
           <span className={rarityTextClasses.mythic}>
-            {prefix}신화 {numberFormat.format(mythic)}
+            {prefix}신화 {formatNumber(mythic)}
           </span>
         </RarityBadge>
       )}
@@ -309,7 +305,7 @@ function HeatmapGrid({
     >
       {weeks.flatMap((week, weekIndex) => [
         <span key={`month-${weekIndex}`} aria-hidden="true" className={LABEL}>
-          {week.month !== undefined && `${week.month}월`}
+          {week.month !== undefined && formatMonth(week.month)}
         </span>,
         ...week.days.map((cell, dayIndex) => {
           const day = cell.state === 'day' ? days.get(cell.date) : undefined
@@ -368,7 +364,7 @@ function CountTooltipPopup({
         <div className="tooltip-card-row gap-4">
           <span>{formatMonthDay(date)}</span>
           <b className="num">
-            {numberFormat.format(count)}
+            {formatNumber(count)}
             {unitOf(kind)}
           </b>
         </div>

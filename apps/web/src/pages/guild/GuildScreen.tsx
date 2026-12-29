@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import type { Guild } from '#entities/adventure-guild'
 import type { StoredCharacter } from '#entities/ranking'
 import { CharacterListBox } from './components/CharacterListBox'
@@ -6,7 +7,7 @@ import { useGuild } from './api/useGuild'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 
 const DEFAULT_TITLE = '길드'
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 export function GuildScreen({ guildId }: { guildId: string }): React.JSX.Element {
   const result = useGuild(guildId)

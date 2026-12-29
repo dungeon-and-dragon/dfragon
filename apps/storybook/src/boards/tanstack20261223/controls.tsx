@@ -9,11 +9,10 @@ import {
   Popover,
   Select,
   TextField,
-  TextFieldInput,
+  TextFieldNumericInput,
   TextFieldLabel
 } from '@dfragon/ui'
 import type { Table } from '@tanstack/react-table'
-import type { ChangeEvent } from 'react'
 import { CLEAR_NAMES, INITIAL_CHARACTERS, ROLE_NAMES, type BoardCharacter } from './characters'
 
 type Option = Readonly<{ value: string; label: string }>
@@ -98,8 +97,8 @@ export function ColumnFilters({ table }: { table: Table<BoardCharacter> }) {
   const fame = table.getColumn('fame')
   const minimum = fame?.getFilterValue()
 
-  function changeMinimum(event: ChangeEvent<HTMLInputElement>) {
-    const next = event.currentTarget.valueAsNumber
+  function changeMinimum(raw: string) {
+    const next = raw === '' ? NaN : Number(raw)
     fame?.setFilterValue(Number.isFinite(next) && next > 0 ? next : undefined)
     table.setPageIndex(0)
   }
@@ -126,11 +125,11 @@ export function ColumnFilters({ table }: { table: Table<BoardCharacter> }) {
           </div>
           <TextField size="sm">
             <TextFieldLabel>최소 명성</TextFieldLabel>
-            <TextFieldInput
-              type="number"
+            <TextFieldNumericInput
               min={0}
+              step={1}
               value={typeof minimum === 'number' ? String(minimum) : ''}
-              onChange={changeMinimum}
+              onValueChange={changeMinimum}
             />
           </TextField>
           <div className="tanstack-filter-row">

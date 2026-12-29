@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { ItemIcon, itemRarityOfGrade, rarityTextClasses } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -12,7 +13,7 @@ const MERGED_ROW_CELL = 'pl-3'
 const LAST_ROW_CELL = 'border-b-0'
 const WIDE_ONLY = 'max-sm:hidden'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 function integerText(value: number | null): string {
   if (value === null) {

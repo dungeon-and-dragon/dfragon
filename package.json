@@ -18,7 +18,8 @@
     "check:motion": "node scripts/check-motion.mjs",
     "check:writing": "node scripts/check-writing.mjs",
     "check:docs": "node scripts/check-docs.mjs",
-    "check:static": "pnpm lint && pnpm format:check && pnpm check:writing && pnpm check:docs && pnpm check:motion",
+    "check:ui-numbers": "node scripts/check-ui-numbers.mjs",
+    "check:static": "pnpm lint && pnpm format:check && pnpm check:writing && pnpm check:docs && pnpm check:motion && pnpm check:ui-numbers",
     "prepare": "husky"
   },
   "keywords": [],

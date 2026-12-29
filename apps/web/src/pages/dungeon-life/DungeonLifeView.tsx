@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -126,7 +127,7 @@ function CatalogTools({
           />
         </>
       )}
-      <span className="ml-auto text-xs text-fg-muted max-md:hidden">{count}개</span>
+      <span className="ml-auto text-xs text-fg-muted max-md:hidden">{formatNumber(count)}개</span>
     </div>
   )
 }

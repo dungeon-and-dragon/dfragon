@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -44,7 +45,7 @@ function gainText(gain: number | null): string {
     return MISSING_VALUE
   }
 
-  return `+${gain}`
+  return `+${formatNumber(gain)}`
 }
 
 function levelingStateOf(gain: number | null, target: number): LevelingState {
@@ -140,14 +141,19 @@ export function BuffButton({
       <span className="size-game-icon rounded-icon bg-control" aria-hidden="true" />
     )
 
-  const currentLevel = <span className="num whitespace-nowrap font-semibold text-fg">{level}</span>
+  const levelText = formatNumber(level)
+  const currentLevel = (
+    <span className="num whitespace-nowrap font-semibold text-fg">{levelText}</span>
+  )
 
-  const grades = mainGrades.map((grade) => `${GRADE_LABEL[grade]} ${counts[grade]}`).join(', ')
+  const grades = mainGrades
+    .map((grade) => `${GRADE_LABEL[grade]} ${formatNumber(counts[grade])}`)
+    .join(', ')
 
   return (
     <Popover.Root defaultOpen={defaultOpen}>
       <Popover.Trigger
-        aria-label={`버프 강화 ${skillName} Lv. ${level}`}
+        aria-label={`버프 강화 ${skillName} Lv. ${levelText}`}
         aria-description={grades || undefined}
         className="group stat focus-ring -mx-2 -my-1 cursor-pointer items-start whitespace-nowrap rounded-control px-2 py-1 text-left text-fg transition-colors hover:bg-surface data-[popup-open]:bg-surface"
       >
@@ -155,7 +161,7 @@ export function BuffButton({
         <span className="flex items-center gap-2 whitespace-nowrap md:h-(--text-xl--line-height)">
           <span className="num flex items-baseline gap-1 text-sm font-semibold text-fg">
             <span className="font-sans text-xs font-normal text-fg-subtle">Lv.</span>
-            {level}
+            {levelText}
           </span>
           {switching !== null && mainGrades.length > 0 ? (
             <>
@@ -164,13 +170,13 @@ export function BuffButton({
                 {mainGrades.map((grade) => (
                   <span
                     key={grade}
-                    aria-label={`${GRADE_LABEL[grade]} ${counts[grade]}`}
+                    aria-label={`${GRADE_LABEL[grade]} ${formatNumber(counts[grade])}`}
                     className="inline-flex items-center gap-1"
                   >
                     <span
                       className={`h-[7px] w-[10px] shrink-0 rounded-[2px] ${GRADE_BG[grade]}`}
                     />
-                    <span className="num font-semibold text-fg">{counts[grade]}</span>
+                    <span className="num font-semibold text-fg">{formatNumber(counts[grade])}</span>
                   </span>
                 ))}
               </span>
@@ -217,7 +223,7 @@ export function BuffButton({
                 <span className="text-xs font-semibold text-fg">스킬 레벨</span>
                 <span className="num text-xs text-fg-muted">
                   <strong className="font-semibold text-signal">{gainText(gainSum)}</strong> / +
-                  {targetSum}
+                  {formatNumber(targetSum)}
                 </span>
               </div>
 
@@ -247,7 +253,9 @@ export function BuffButton({
                               <span className={`num text-base font-semibold ${gainColor}`}>
                                 {gainText(item.gain)}
                               </span>
-                              <span className="num text-2xs text-fg-subtle">/ +{item.target}</span>
+                              <span className="num text-2xs text-fg-subtle">
+                                / +{formatNumber(item.target)}
+                              </span>
                             </div>
                           </button>
                         }
@@ -303,7 +311,8 @@ function SwitchingBars({
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-semibold text-fg">짙편린</span>
         <span className="num text-xs text-fg-muted">
-          <strong className="font-semibold text-signal">{filledCount}</strong> / 12부위
+          <strong className="font-semibold text-signal">{formatNumber(filledCount)}</strong> /
+          12부위
         </span>
       </div>
 
@@ -351,7 +360,7 @@ function SwitchingBars({
             <span
               className={`num font-semibold ${grade === 'empty' ? 'text-fg-subtle' : 'text-fg'}`}
             >
-              {counts[grade]}
+              {formatNumber(counts[grade])}
             </span>
           </span>
         ))}

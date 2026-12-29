@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   ENCHANT_GRADE_SLOTS,
   type EnchantGradeRole,
@@ -24,7 +25,7 @@ import type {
   LabCandidateKind,
   LabItemCost
 } from '#ops-api/ops-schemas'
-import { formatCount, formatDateSecond } from '#ops-app/format'
+import { formatDateSecond } from '#ops-app/format'
 import {
   useExcludeLabCandidate,
   useLabCandidateIconUrl,
@@ -218,7 +219,7 @@ function PriceCell({
         <span>
           {candidate.unitPrice !== null ? (
             <span className="block num whitespace-nowrap font-semibold">
-              {formatCount(candidate.unitPrice)}
+              {formatNumber(candidate.unitPrice)}
             </span>
           ) : (
             <span className="text-fg-subtle">{MISSING_VALUE}</span>
@@ -461,7 +462,7 @@ function CandidateTable({
         header: <SortHeader label="명성" sortKey="fame" sort={sort} numeric onSort={onSort} />,
         sortValue: ({ fame }) => fame,
         cell: ({ fame }) => (
-          <td className="table-num">{fame !== null ? formatCount(fame) : MISSING_VALUE}</td>
+          <td className="table-num">{fame !== null ? formatNumber(fame) : MISSING_VALUE}</td>
         )
       },
       {
@@ -521,7 +522,7 @@ function CandidateTable({
         sortValue: ({ wearCount }) => wearCount,
         cell: ({ wearCount }) => (
           <td className="table-num">
-            {wearCount !== null ? formatCount(wearCount) : MISSING_VALUE}
+            {wearCount !== null ? formatNumber(wearCount) : MISSING_VALUE}
           </td>
         )
       },
@@ -803,7 +804,7 @@ export function LabCandidatePanel(): React.JSX.Element {
         <WearCountedAt candidates={candidates.data?.candidates} />
         {pending.length > 0 && (
           <span className="text-xs text-fg-subtle">
-            변경 <b className="num">{pending.length}</b>
+            변경 <b className="num">{formatNumber(pending.length)}</b>
           </span>
         )}
         <Button size="sm" disabled={!ready || saving} onClick={applyRecommendations}>

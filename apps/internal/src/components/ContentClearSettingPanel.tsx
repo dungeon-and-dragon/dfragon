@@ -1,5 +1,5 @@
-import { Button, Switch, TableScroll, useDataTable } from '@dfragon/ui'
-import { type ChangeEvent, type FormEvent, useState } from 'react'
+import { Button, NumericInput, Switch, TableScroll, useDataTable } from '@dfragon/ui'
+import { type FormEvent, useState } from 'react'
 import type { ContentClearSetting } from '#ops-api/ops-schemas'
 import { useChangeContentClearSetting, useContentClearSettings } from '#ops-app/ops-queries'
 import { FIELD_INPUT, panelClasses } from './panel-classes'
@@ -10,10 +10,6 @@ function ContentClearSettingRow({ content }: { content: ContentClearSetting }): 
 
   function handleShownChange(checked: boolean): void {
     change.mutate({ contentId: content.id, shown: checked })
-  }
-
-  function handleMinPopulationChange(event: ChangeEvent<HTMLInputElement>): void {
-    setMinPopulation(event.currentTarget.value)
   }
 
   function handleMinPopulationSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -37,15 +33,14 @@ function ContentClearSettingRow({ content }: { content: ContentClearSetting }): 
       <td>
         <form onSubmit={handleMinPopulationSubmit} className="m-0 flex items-center gap-2">
           <div className="w-16 shrink-0">
-            <input
-              type="number"
+            <NumericInput
               required
               min={0}
               step={1}
               aria-label={`${content.name} 최소 인원`}
               value={minPopulation}
-              onChange={handleMinPopulationChange}
-              className={`${FIELD_INPUT} field-box-sm`}
+              onValueChange={setMinPopulation}
+              render={<input className={`${FIELD_INPUT} field-box-sm`} />}
             />
           </div>
           <Button

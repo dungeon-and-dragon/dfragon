@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
   FilterIcon,
@@ -6,9 +7,10 @@ import {
   Select,
   TextField,
   TextFieldInput,
+  TextFieldNumericInput,
   TextFieldLabel
 } from '@dfragon/ui'
-import type { ChangeEvent, ReactNode } from 'react'
+import { type ChangeEvent, type ReactNode, useState } from 'react'
 import type { AdventureRosterRow } from './AdventureRosterTable'
 import {
   type FilterOption,
@@ -85,10 +87,13 @@ export function RosterFilterBar({
   onClearSorting?: () => void
   onReset: () => void
 }): React.JSX.Element {
+  const [minFameDraft, setMinFameDraft] = useState<string | null>(null)
   const roleOptions = rosterRoleOptions(rows, filter.role)
   const popoverCount = countActiveRosterFilters(filter)
   const hasFilters = hasActiveRosterFilters(filter)
-  const countLabel = hasFilters ? `${filteredCount} / ${totalCount}명` : `${totalCount}명`
+  const countLabel = hasFilters
+    ? `${formatNumber(filteredCount)} / ${formatNumber(totalCount)}명`
+    : `${formatNumber(totalCount)}명`
 
   function handleSearchChange(event: ChangeEvent<HTMLInputElement>): void {
     onChange({ ...filter, search: event.currentTarget.value })
@@ -98,18 +103,19 @@ export function RosterFilterBar({
     onChange({ ...filter, role })
   }
 
-  function handleMinFameChange(event: ChangeEvent<HTMLInputElement>): void {
-    const raw = event.currentTarget.value.trim()
-
-    if (raw === '') {
-      onChange({ ...filter, minFame: null })
-
-      return
-    }
-
-    const parsed = event.currentTarget.valueAsNumber
-    const minFame = Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+  function handleMinFameChange(raw: string, valid: boolean): void {
+    const minFame = valid && raw !== '' ? Number(raw) : null
+    setMinFameDraft(raw)
     onChange({ ...filter, minFame })
+  }
+
+  function clearMinFameDraft(): void {
+    setMinFameDraft(null)
+  }
+
+  function handleReset(): void {
+    clearMinFameDraft()
+    onReset()
   }
 
   function handleClearStatusChange(value: string): void {
@@ -139,7 +145,7 @@ export function RosterFilterBar({
               render={
                 <Button size="sm">
                   <FilterIcon className="size-icon-sm" /> 필터
-                  {popoverCount > 0 && <span className="num">{popoverCount}</span>}
+                  {popoverCount > 0 && <span className="num">{formatNumber(popoverCount)}</span>}
                 </Button>
               }
             />
@@ -154,12 +160,12 @@ export function RosterFilterBar({
                 />
                 <TextField size="sm">
                   <TextFieldLabel>최소 명성</TextFieldLabel>
-                  <TextFieldInput
-                    type="number"
+                  <TextFieldNumericInput
                     min={0}
-                    inputMode="numeric"
-                    value={filter.minFame !== null ? String(filter.minFame) : ''}
-                    onChange={handleMinFameChange}
+                    step={1}
+                    value={minFameDraft ?? filter.minFame ?? ''}
+                    onValueChange={handleMinFameChange}
+                    onBlur={clearMinFameDraft}
                   />
                 </TextField>
                 <FilterSelectRow
@@ -180,7 +186,7 @@ export function RosterFilterBar({
                 정렬 해제
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={onReset}>
+            <Button size="sm" variant="ghost" onClick={handleReset}>
               <RefreshIcon className="size-icon-sm" /> 초기화
             </Button>
           </div>

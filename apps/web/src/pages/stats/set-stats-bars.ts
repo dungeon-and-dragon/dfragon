@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { linkOptions } from '@tanstack/react-router'
 import type { Bar } from '#shared/ui/chart/RowBars'
 import type { RankingSearch } from '#widgets/ranking-filter'
@@ -12,7 +13,7 @@ import {
 const COMBO_LIMIT = 10
 export const FULL_SHARE = 100
 
-const percent = new Intl.NumberFormat('ko-KR', {
+const percent = numberFormatter({
   minimumFractionDigits: 1,
   maximumFractionDigits: 1
 })

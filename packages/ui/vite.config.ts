@@ -6,9 +6,9 @@ function isExternal(id: string) {
   const isBaseUi = id === '@base-ui/react' || id.startsWith('@base-ui/react/')
   const isReact = id === 'react' || id.startsWith('react/')
   const isReactDom = id === 'react-dom' || id.startsWith('react-dom/')
+  const isSharedLib = id === '@dfragon/lib' || id.startsWith('@dfragon/lib/')
   const isReactTable = id === '@tanstack/react-table'
-  const isLib = id === '@dfragon/lib' || id.startsWith('@dfragon/lib/')
-  const isRuntimeDependency = isBaseUi || isReact || isReactDom || isReactTable || isLib
+  const isRuntimeDependency = isBaseUi || isReact || isReactDom || isReactTable || isSharedLib
 
   return isRuntimeDependency
 }

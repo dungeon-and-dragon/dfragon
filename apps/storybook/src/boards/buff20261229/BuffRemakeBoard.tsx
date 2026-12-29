@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { DataTable, Tabs, useDataTable } from '@dfragon/ui'
 import {
   BuffButton,
@@ -289,7 +290,7 @@ function CharacterSummaryHeader({
 }): React.JSX.Element {
   const { character } = detail
   const role = detail.card?.role === 'buffer' ? 'buffer' : 'dealer'
-  const scoreValue = role === 'dealer' ? '1,365,155' : '6,248,910'
+  const scoreValue = role === 'dealer' ? 1_365_155 : 6_248_910
   const scoreLabel = role === 'dealer' ? '장비' : '버프'
   const scoreColor = SCORE_TONES[role]
 
@@ -316,11 +317,11 @@ function CharacterSummaryHeader({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
         <div className="flex items-baseline gap-4">
           <span className="num text-sm font-semibold text-game-fame">
-            {character.fame?.toLocaleString('ko-KR') ?? '136,251'}
+            {formatNumber(character.fame ?? 136_251)}
           </span>
           <span className={`num text-sm font-semibold ${scoreColor}`}>
             <span className="mr-1 font-sans text-xs font-normal text-fg-subtle">{scoreLabel}</span>
-            {scoreValue}
+            {formatNumber(scoreValue)}
           </span>
         </div>
         <CharacterSummaryEnhancements mistLevel={detail.mistAssimilation?.level}>
@@ -357,7 +358,7 @@ function EquipmentPreviewTable({ items }: { items: readonly EquipmentRow[] }): R
                   <span
                     className={`num text-xs font-semibold ${enhancementTextClasses[row.reinforce.kind]}`}
                   >
-                    +{row.reinforce.value}
+                    +{formatNumber(row.reinforce.value)}
                   </span>
                 ) : null}
                 <ItemName name={row.itemName} rarity={row.rarity} />

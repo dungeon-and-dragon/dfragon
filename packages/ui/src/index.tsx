@@ -7,13 +7,15 @@ export {
   TextFieldDescription,
   TextFieldError,
   TextFieldInput,
-  TextFieldLabel
+  TextFieldLabel,
+  TextFieldNumericInput
 } from './text-field'
 export type {
   TextFieldDescriptionProps,
   TextFieldErrorProps,
   TextFieldInputProps,
   TextFieldLabelProps,
+  TextFieldNumericInputProps,
   TextFieldProps
 } from './text-field'
 export { Select } from './select'
@@ -27,6 +29,8 @@ export type {
 } from './select'
 export { Tabs } from './tabs'
 export type { TabsListProps, TabsTabProps } from './tabs'
+export { NumericInput } from './numeric-input'
+export type { NumericInputProps } from './numeric-input'
 export { NumberField } from './number-field'
 export type { NumberFieldProps } from './number-field'
 export { Switch } from './switch'

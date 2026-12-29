@@ -1,10 +1,11 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { CheckIcon, MotionChevron, Popover } from '@dfragon/ui'
 import { type KeyboardEvent, useRef, useState } from 'react'
 import { type CandidatePicker, type CharacterChoice } from '#features/capture-search'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { CardImage, characterImageUrl } from '#entities/character'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 const TILE_STEPS: Readonly<Record<string, number>> = {
   ArrowLeft: -1,
@@ -45,22 +46,22 @@ export function CandidatePopover({
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
       <Popover.Trigger
-        aria-label={`${slot}번 후보 고르기, 후보 ${count}`}
+        aria-label={`${formatNumber(slot)}번 후보 고르기, 후보 ${formatNumber(count)}`}
         className="badge badge-sm cursor-pointer gap-1 border border-current font-semibold text-signal transition-colors hover:bg-inset data-popup-open:bg-inset focus-ring"
       >
-        {`후보 ${count}`}
+        {`후보 ${formatNumber(count)}`}
         <MotionChevron variant="flip" className="size-icon-sm" />
       </Popover.Trigger>
       <Popover.Popup
         side="bottom"
         align="start"
         sideOffset={6}
-        aria-label={`${slot}번 후보 고르기`}
+        aria-label={`${formatNumber(slot)}번 후보 고르기`}
         initialFocus={shownRef}
       >
         <div
           role="group"
-          aria-label={`${slot}번 같은 이름 후보`}
+          aria-label={`${formatNumber(slot)}번 같은 이름 후보`}
           onKeyDown={moveTileFocus}
           className="flex gap-2 p-2"
         >

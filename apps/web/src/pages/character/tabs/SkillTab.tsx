@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { type RefObject, useRef, useState } from 'react'
 import {
@@ -50,14 +51,16 @@ function LearnedSkillRows({ rows }: { rows: readonly LearnedSkillRow[] }): React
       {rows.map(({ requiredLevel, skills }) => (
         <section key={requiredLevel ?? 'none'} className={layout.section}>
           <h3 className={layout.heading}>
-            {requiredLevel !== null ? `${requiredLevel}레벨` : '습득 레벨 없음'}
+            {requiredLevel !== null ? `${formatNumber(requiredLevel)}레벨` : '습득 레벨 없음'}
           </h3>
           <ul className={LIST}>
             {skills.map((skill, index) => (
               <li key={skill.skillId ?? index} className={LIST_ROW}>
                 <span>{skill.name}</span>
                 {skill.level !== null && (
-                  <span className={`${SUBTLE} num select-none`}>{`Lv ${skill.level}`}</span>
+                  <span
+                    className={`${SUBTLE} num select-none`}
+                  >{`Lv ${formatNumber(skill.level)}`}</span>
                 )}
               </li>
             ))}
@@ -86,7 +89,9 @@ function SkillUpgrades({
         {upgrades.map((upgrade, index) => (
           <li key={upgrade.skillId ?? index} className={LIST_ROW}>
             <span>{upgrade.name ?? upgrade.skillId}</span>
-            <span className={`${SUBTLE} num`}>{upgrade.type}</span>
+            <span className={`${SUBTLE} num`}>
+              {upgrade.type !== null ? formatNumber(upgrade.type) : null}
+            </span>
           </li>
         ))}
       </ul>

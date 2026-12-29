@@ -3,6 +3,12 @@ import { relative, resolve, sep } from 'node:path'
 import ts from 'typescript-compiler-api'
 
 const descriptions = {
+  '@dfragon/ui#NumericInput': '숫자 입력에 천 단위 쉼표를 표시한다.',
+  '@dfragon/ui#TextFieldNumericInput': 'TextField에서 천 단위 쉼표가 있는 숫자 입력을 받는다.',
+  '@dfragon/ui#NumberField': '증감 버튼이 있는 숫자 입력에 천 단위 쉼표를 표시한다.',
+  '@dfragon/lib/number-format#formatNumber': '숫자 포맷에 천 단위 쉼표를 넣어 표시한다.',
+  '@dfragon/lib/number-format#numberFormatter':
+    '천 단위 쉼표가 포함된 숫자 포맷을 여러 값에 적용할 때 쓴다.',
   '#widgets/character-table#CharacterCardContent':
     '검색 결과와 모험단 캐릭터 카드에 전신 이미지, 이름, 서버, 직업, 명성, 점수를 함께 보여 준다.',
   '#widgets/character-table#CharacterCell':
@@ -60,15 +66,17 @@ const publicSlice = /^apps\/web\/src\/((?:entities|features|widgets)\/[^/]+)\/in
 const sharedUi = /^apps\/web\/src\/(shared\/ui\/.+)\.tsx$/u
 const componentName = /^[A-Z][a-zA-Z0-9]*$/u
 const whitespace = /\s+/gu
+const publicModules = {
+  'apps/web/src/shared/lib/gold-text.ts': '#shared/lib/gold-text',
+  'packages/lib/src/number-format.ts': '@dfragon/lib/number-format',
+  'packages/ui/src/index.tsx': '@dfragon/ui'
+}
 
 function publicPath(path) {
-  if (path === 'packages/ui/src/index.tsx') {
-    return '@dfragon/ui'
+  if (Object.hasOwn(publicModules, path)) {
+    return publicModules[path]
   }
 
-  if (path === 'apps/web/src/shared/lib/gold-text.ts') {
-    return '#shared/lib/gold-text'
-  }
   const match = publicSlice.exec(path) ?? sharedUi.exec(path)
 
   if (!match) {
@@ -85,8 +93,9 @@ function project(root, stories) {
   const files = ts.sys
     .readDirectory(web + '/src', ['.tsx', '.ts'])
     .filter((file) => !excluded.test(file))
+  const modules = Object.keys(publicModules).map((path) => resolve(root, path))
 
-  return ts.createProgram([...files, resolve(root, 'packages/ui/src/index.tsx'), ...stories], {
+  return ts.createProgram([...files, ...modules, ...stories], {
     ...compilerOptions,
     baseUrl: web,
     module: ts.ModuleKind.ESNext,
@@ -180,11 +189,11 @@ export function buildCatalog(root, entries, links = examples) {
     for (const symbol of exportsOf(file)) {
       const name = symbol.name
       const node = declaration(symbol)
-      if (!node || (!componentName.test(name) && name !== 'goldText')) {
+      const description = descriptions[importPath + '#' + name] ?? ''
+      if (!node || (!componentName.test(name) && !description)) {
         continue
       }
       const source = sourcePath(node.getSourceFile())
-      const description = descriptions[importPath + '#' + name] ?? ''
       const uses = new Set()
       const direct = new Set()
       const indirect = new Set()

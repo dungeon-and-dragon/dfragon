@@ -662,6 +662,7 @@ it('안개 융화와 세트가 없는 딜러도 스탯 탭에서 장비 점수 �
     {
       ...detail.equipment.equipment[0],
       enchant: null,
+      itemDetail: null,
       itemRarity: '유니크',
       itemName: '짙은 심연의 편린 배틀액스 : 광적인 믿음'
     },
@@ -669,6 +670,7 @@ it('안개 융화와 세트가 없는 딜러도 스탯 탭에서 장비 점수 �
       ...detail.equipment.equipment[1],
       slotId: 'RING',
       enchant: null,
+      itemDetail: null,
       itemRarity: '레전더리',
       itemName: '극한의 심연의 편린 반지 : 광적인 믿음'
     }
@@ -829,7 +831,7 @@ it('명성과 점수가 없으면 -를 두고, 길드가 없으면 서버 뒤에
   expect(identityLines()[1].querySelectorAll('[aria-hidden="true"]')).toHaveLength(0)
 })
 
-it('이력 다음에 장비 시뮬레이터 탭을 두고 탭을 바꾸면 다시 조회하지 않고 선택을 알린다', async () => {
+it('히스토리 다음에 장비 시뮬레이터 탭을 두고 탭을 바꾸면 다시 조회하지 않고 선택을 알린다', async () => {
   const onTabChange = vi.fn()
   await renderLoaded(detailOf(), { tab: 'equipment', onTabChange })
 
@@ -838,7 +840,7 @@ it('이력 다음에 장비 시뮬레이터 탭을 두고 탭을 바꾸면 다�
     '스킬',
     '아바타',
     '스탯',
-    '이력',
+    '히스토리',
     '장비 시뮬레이터'
   ])
   for (const tab of tabs()) {

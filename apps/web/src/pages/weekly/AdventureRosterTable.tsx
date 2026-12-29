@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
   CheckIcon,
@@ -85,10 +86,12 @@ export const ROSTER_COMPACT_ONLY = '@min-[980px]/adventure:hidden'
 export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[80px]'
 
 const DEFAULT_ROSTER_PAGE_SIZE = DEFAULT_ROSTER_PREFERENCES.pageSize
-const ROSTER_PAGE_SIZE_ITEMS = ROSTER_PAGE_SIZES.map((size) => ({
-  value: String(size),
-  label: `${size}개씩`
-}))
+const ROSTER_PAGE_SIZE_ITEMS = ROSTER_PAGE_SIZES.map((size) => {
+  const value = String(size)
+  const label = `${formatNumber(size)}개씩`
+
+  return { value, label }
+})
 
 export function AdventureRosterTable({
   rows,
@@ -553,7 +556,10 @@ function RosterHeading({
   const direction = ascending ? 'ascending' : 'descending'
   const priority = column.sortIndex + 1
   const directionLabel = ascending ? '오름차순' : '내림차순'
-  const sortLabel = sorted ? `${label} 정렬, ${priority}순위 ${directionLabel}` : `${label} 정렬`
+  const priorityText = formatNumber(priority)
+  const sortLabel = sorted
+    ? `${label} 정렬, ${priorityText}순위 ${directionLabel}`
+    : `${label} 정렬`
   const textClass =
     column.id === 'adventure'
       ? undefined
@@ -606,7 +612,7 @@ function RosterHeading({
             <span className="inline-flex items-center gap-1 text-signal">
               {label}
               <MotionChevron variant="flip" open={ascending} className="size-icon-sm" />
-              <span className="num">{priority}</span>
+              <span className="num">{priorityText}</span>
             </span>
           ) : (
             label

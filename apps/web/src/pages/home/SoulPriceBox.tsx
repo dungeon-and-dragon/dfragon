@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { TableScroll, useDataTable } from '@dfragon/ui'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { ItemIcon, itemRarityOfGrade, rarityTextOfName } from '#entities/character'
@@ -9,7 +10,7 @@ const NAME = '소울 결정 가격'
 const REVELATIONS_PER_HELL_RUN = 49
 const SKELETON_COUNT = 6
 const LOADING_ROWS = Array.from({ length: SKELETON_COUNT }, () => null)
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 function goldOf(value: number | null): string {
   if (value === null) {
@@ -134,7 +135,7 @@ function SoulPriceTable({ rows }: { rows?: readonly SoulPrice[] }): React.JSX.El
         id: 'hellRun',
         header: (
           <th scope="col" className="table-num">
-            헬 1판당 가격 ({REVELATIONS_PER_HELL_RUN}개)
+            헬 1판당 가격 ({formatNumber(REVELATIONS_PER_HELL_RUN)}개)
           </th>
         ),
         cell: (crystal) => (

@@ -102,11 +102,11 @@ it('크리쳐 오른쪽 두 칸에 아티팩트를 가로로 나열하고 모바
   for (const [index, item] of items.entries()) {
     expect(item.querySelector(`.${dotColors[index]}`)).not.toBeNull()
     expect(item.querySelector('img')?.src).toContain(artifacts[index].itemId)
+    expect(item.querySelector('[tabindex="0"]')).not.toBeNull()
   }
 
   expect(items[0].querySelector('b')?.classList.contains(rarityTextClasses.unique)).toBe(true)
   expect(items[1].querySelector('b')?.classList.contains(rarityTextClasses.rare)).toBe(true)
-  expect(list.querySelector('[tabindex="0"]')).toBeNull()
   expect(artifacts[0].itemName).toBe('[이벤트]타오르는 황혼의 공명')
 })
 
@@ -154,6 +154,7 @@ it('크리쳐 없이 장착한 아티팩트를 슬롯 색 점과 등급 색 이�
     const color = dotColors[index]
     expect(row.querySelector(`td:first-child .${color}`)).not.toBeNull()
     expect(row.querySelector(`td:nth-child(2) .${color}`)).not.toBeNull()
+    expect(row.querySelector('td:nth-child(2) [tabindex="0"]')).not.toBeNull()
   }
   expect(rows[0].querySelector('b')?.classList.contains(rarityTextClasses.unique)).toBe(true)
   expect(rows[1].querySelector('b')?.classList.contains(rarityTextClasses.rare)).toBe(true)
@@ -228,43 +229,52 @@ it('버프 정보만 있는 캐릭터의 장비 탭은 표와 세트 줄을 그�
   expect(container.children[0].children).toHaveLength(0)
 })
 
-it('장비에 마우스를 올리면 그 장비의 itemId로 받은 아이템 정보를 tooltip으로 보인다', async () => {
-  const requestedItemIds: string[] = []
-  const detail = characterDetailFixture('dealer')
+it.each(['무기', '상의', '머리어깨'])(
+  '%s에 마우스를 올리면 해당 아이템 tooltip을 보인다',
+  async (slotName) => {
+    const requestedItemIds: string[] = []
+    const detail = characterDetailFixture('dealer')
 
-  server.use(
-    http.get(ITEM_DETAIL_URL, ({ params }) => {
-      const itemId = String(params.itemId)
-      requestedItemIds.push(itemId)
+    server.use(
+      http.get(ITEM_DETAIL_URL, ({ params }) => {
+        const itemId = String(params.itemId)
+        requestedItemIds.push(itemId)
 
-      return HttpResponse.json(storyItemDetail(itemId))
-    })
-  )
-  await render(detail)
-
-  const weaponCell = container.querySelectorAll('tbody tr')[0].querySelectorAll('td')[1]
-  // Base UI Tooltip은 trigger의 mouseenter를 직접 듣는다.
-  await act(async () => {
-    weaponCell.firstElementChild!.dispatchEvent(new MouseEvent('mouseenter'))
-  })
-
-  await vi.waitFor(() =>
-    expect(document.querySelector('.tooltip-item')?.textContent).toContain(
-      '제2형 - 수식, 방어의 운검'
+        return HttpResponse.json(storyItemDetail(itemId))
+      })
     )
-  )
-  const box = document.querySelector('.tooltip-item')!
-  expect(box.querySelector('img')).toBeNull()
-  const tooltip = box.textContent
-  expect(tooltip).toContain('물리 공격력')
-  expect(tooltip).not.toContain('내구도')
-  expect(tooltip).not.toContain('모험가 명성')
-  expect(requestedItemIds).toEqual([detail.equipment.equipment[0].itemId])
-})
+    await render(detail)
 
-it('무기, 칭호, 유일 장비, 크리쳐, 오라만 Tab으로 focus해 tooltip을 열 수 있고, 다른 장비와 itemId가 없는 칭호는 열 수 없다', async () => {
+    const row = [...container.querySelectorAll<HTMLTableRowElement>('tbody tr')].find(
+      (row) => row.cells[0].textContent === slotName
+    )!
+    const item = detail.equipment.equipment.find((item) => item.slotName === slotName)!
+    // Base UI Tooltip은 trigger의 mouseenter를 직접 듣는다.
+    await act(async () => {
+      row.cells[1].firstElementChild!.dispatchEvent(new MouseEvent('mouseenter'))
+    })
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('.tooltip-item')?.textContent).toContain(
+        '제2형 - 수식, 방어의 운검'
+      )
+    )
+    const box = document.querySelector('.tooltip-item')!
+    expect(box.querySelector('img')).toBeNull()
+    const tooltip = box.textContent
+    expect(tooltip).toContain('공격력1,683')
+    expect(tooltip).toContain('스탯138')
+    expect(tooltip).not.toContain('물리 공격력')
+    expect(tooltip).not.toContain('내구도')
+    expect(tooltip).not.toContain('적중률')
+    expect(tooltip).not.toContain('모험가 명성')
+    expect(requestedItemIds).toEqual([item.itemId])
+  }
+)
+
+it('itemId가 있는 장비, 오라, 크리쳐의 tooltip trigger에 Tab으로 focus할 수 있다', async () => {
   const detail = characterDetailFixture('dealer')
-  Object.assign(detail.equipment.equipment[12], { exaltedInfo: {} })
+  Object.assign(detail.equipment.equipment[1], { itemId: null })
   await render(detail)
 
   const focusable = [...container.querySelectorAll('tbody tr')]
@@ -272,22 +282,28 @@ it('무기, 칭호, 유일 장비, 크리쳐, 오라만 Tab으로 focus해 toolt
       (row) => row.querySelectorAll('td')[1].firstElementChild!.getAttribute('tabindex') === '0'
     )
     .map((row) => row.querySelector('td')!.textContent)
-  expect(focusable).toEqual(['무기', '칭호', '귀걸이', '오라', '크리쳐'])
+  expect(focusable).toEqual([
+    '무기',
+    '상의',
+    '머리어깨',
+    '하의',
+    '신발',
+    '벨트',
+    '목걸이',
+    '팔찌',
+    '반지',
+    '보조장비',
+    '마법석',
+    '귀걸이',
+    '오라',
+    '크리쳐'
+  ])
 
-  Object.assign(detail.equipment.equipment[1], { itemId: null })
-  await render(detail)
-
-  const [titleItem, jacketItem] = [...container.querySelectorAll('tbody tr')]
-    .slice(1, 3)
-    .map((row) => row.querySelectorAll('td')[1].firstElementChild!)
-
-  expect(titleItem.hasAttribute('tabindex')).toBe(false)
-
-  for (const item of [titleItem, jacketItem]) {
-    await act(async () => {
-      item.dispatchEvent(new MouseEvent('mouseenter'))
-    })
-  }
+  const titleItem = container.querySelectorAll('tbody tr')[1].querySelectorAll('td')[1]
+    .firstElementChild!
+  await act(async () => {
+    titleItem.dispatchEvent(new MouseEvent('mouseenter'))
+  })
 
   expect(document.querySelector('.tooltip-item')).toBeNull()
 })

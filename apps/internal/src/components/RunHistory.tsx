@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import type { Job, Run } from '#ops-api/ops-schemas'
 import {
@@ -33,18 +34,28 @@ function notificationStatus(summary: NonNullable<Run['summary']>) {
   return '발송 꺼짐'
 }
 
+function formatNotificationCount(value: NonNullable<Run['summary']>[string]) {
+  if (typeof value === 'number' || typeof value === 'string') {
+    return formatNumber(value)
+  }
+
+  return null
+}
+
 function NotificationSummary({ summary }: { summary: NonNullable<Run['summary']> }) {
   const status = notificationStatus(summary)
 
   return (
     <div className="max-w-[384px] whitespace-pre-line break-all">
-      {summary.dryRun && '미리보기, '}
+      {summary.dryRun ? '미리보기, ' : null}
       {status}
       <div>
-        대기 {summary.pending}, 발송 {summary.sent}, 재시도 {summary.retry}, 실패 {summary.failed},
-        결과 불명 {summary.ambiguous}
+        대기 {formatNotificationCount(summary.pending)}, 발송{' '}
+        {formatNotificationCount(summary.sent)}, 재시도 {formatNotificationCount(summary.retry)},
+        실패 {formatNotificationCount(summary.failed)}, 결과 불명{' '}
+        {formatNotificationCount(summary.ambiguous)}
       </div>
-      {summary.preview}
+      {typeof summary.preview === 'number' ? formatNumber(summary.preview) : summary.preview}
     </div>
   )
 }

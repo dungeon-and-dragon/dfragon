@@ -126,7 +126,11 @@ async function openTab(label: string): Promise<void> {
   await click(tab)
 }
 
-function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+function typeInto(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  value: string,
+  inputType = 'insertText'
+): void {
   const prototype =
     input instanceof HTMLTextAreaElement
       ? HTMLTextAreaElement.prototype
@@ -134,7 +138,7 @@ function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string):
   const setValue = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
   act(() => {
     setValue?.call(input, value)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }))
   })
 }
 
@@ -505,6 +509,7 @@ describe('운영 화면', () => {
           type: 'object',
           properties: {
             limit: { type: 'integer' },
+            ratio: { type: 'number' },
             serverId: { type: 'string', enum: ['cain', 'siroco'] }
           },
           required: ['limit']
@@ -514,17 +519,25 @@ describe('운영 화면', () => {
     await renderScreen(api)
 
     await click(buttonIn(rowOf('스킬 스타일 표본 채우기'), '실행'))
-    const limit = document.body.querySelector<HTMLInputElement>('input[type="number"]')
+    const limit = document.body.querySelector<HTMLInputElement>('input[role="spinbutton"]')
     expect(text()).toContain('limitinteger')
     expect(text()).toContain('serverId선택')
     typeInto(limit as HTMLInputElement, '5000')
+    expect(limit?.value).toBe('5,000')
     const form = limit?.closest('form') as HTMLFormElement
+    const ratioLabel = [...form.querySelectorAll('label')].find(
+      (label) => label.textContent === 'ratio선택'
+    )
+    const ratio = ratioLabel?.control as HTMLInputElement
+    typeInto(ratio, '-5123.5')
+    expect(ratio.value).toBe('-5,123.5')
+    expect(form.checkValidity()).toBe(true)
     await click(buttonIn(form, '실행'))
 
     await waitFor(() => expect(api.writes()).toHaveLength(1))
     expect(api.writes()[0]).toMatchObject({
       path: '/api/jobs/skill-style-sample/runs',
-      body: { args: { limit: 5000 } }
+      body: { args: { limit: 5000, ratio: -5123.5 } }
     })
   })
 })
@@ -602,6 +615,19 @@ describe('클리어 집계 패널', () => {
     ) as HTMLInputElement
 
     expect(input.value).toBe('0')
+
+    for (const value of ['1', '1.', '1.5', '-', '-12']) {
+      typeInto(input, value)
+      expect(input.value).toBe(value)
+      expect(input.form?.checkValidity()).toBe(value === '1')
+    }
+
+    await click(
+      section('클리어 집계').querySelector<HTMLElement>(
+        '[aria-label="베누스 최소 인원 저장"]'
+      ) as HTMLElement
+    )
+    expect(api.writes()).toEqual([])
 
     typeInto(input, '30')
     await click(
@@ -983,12 +1009,29 @@ describe('실험실 재화와 아이템 비용', () => {
 
     selectOption(labelled(group, '합성 칭호 A 재화'), '1')
 
-    for (const count of ['0', '', '1.5']) {
-      typeInto(labelled(group, '합성 칭호 A 개수'), count)
-      expect(buttonIn(section('실험실 아이템'), '저장').disabled, count).toBe(true)
+    const countInput = labelled<HTMLInputElement>(group, '합성 칭호 A 개수')
+    const save = buttonIn(section('실험실 아이템'), '저장')
+    expect(save.disabled).toBe(false)
+    typeInto(countInput, '1.5', 'insertFromPaste')
+    expect(countInput.value).toBe('1.5')
+    expect(save.disabled).toBe(true)
+
+    for (const [count, valid] of [
+      ['잘못된 수량', false],
+      ['-12', false],
+      ['-', false],
+      ['1', true],
+      ['1.', false],
+      ['1.5', false],
+      ['0', false],
+      ['', false]
+    ] as const) {
+      typeInto(countInput, count)
+      expect(countInput.value).toBe(count)
+      expect(save.disabled, count).toBe(!valid)
     }
 
-    typeInto(labelled(group, '합성 칭호 A 개수'), '2')
+    typeInto(countInput, '2')
     expect(buttonIn(section('실험실 아이템'), '저장').disabled).toBe(false)
     expect(api.writes()).toEqual([])
   })

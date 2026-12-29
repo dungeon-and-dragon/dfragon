@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { type BuffSwitching, selectableBuffLevels } from '@dfragon/lib/buff-switching'
 import type { PlatinumCategory } from '@dfragon/lib/platinum-items'
 import { Checkbox, NumberField } from '@dfragon/ui'
@@ -482,8 +483,9 @@ function SwitchingEditor({
 }): React.JSX.Element {
   const options = selectableBuffLevels(switching).map((level) => {
     const id = String(level)
+    const name = `${formatNumber(level)}레벨`
 
-    return { id, name: `${level}레벨` }
+    return { id, name }
   })
 
   function changeLevel(id: string): void {
@@ -621,7 +623,7 @@ function CrystalEditor({
     <Fields>
       <Field label="결정">
         <OathItemControl
-          label={`결정 ${number} 교체`}
+          label={`결정 ${formatNumber(number)} 교체`}
           worn={crystal}
           wornListed={crystal.wornVariantId !== null}
           choices={choices}
@@ -632,7 +634,7 @@ function CrystalEditor({
       {tuneLimit > 0 && (
         <Field label="조율">
           <TuneSelect
-            label={`결정 ${number} 조율`}
+            label={`결정 ${formatNumber(number)} 조율`}
             tune={draft.tune}
             maxTune={tuneLimit}
             onChange={changeTune}

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   NO_PATCH_SKILL_VISIBILITY,
   type PatchSkillVisibility,
@@ -214,7 +215,9 @@ function SkillIcon({
   const content = (
     <>
       <SkillSprite icon={icon} label={name} />
-      {requiredLevel !== null && <span className={REQUIRED_LEVEL}>{requiredLevel}</span>}
+      {requiredLevel !== null && (
+        <span className={REQUIRED_LEVEL}>{formatNumber(requiredLevel)}</span>
+      )}
     </>
   )
 
@@ -288,8 +291,9 @@ function buildLevelOptions(
       .toSorted((left, right) => left - right)
       .map((level) => {
         const value = String(level)
+        const label = `${formatNumber(level)}Lv`
 
-        return { value, label: `${level}Lv` }
+        return { value, label }
       })
   ]
 
@@ -469,7 +473,7 @@ function SkillPatchTable({
             </div>
             {table.hasActiveFilters && (
               <span className="num text-xs text-fg-subtle" aria-live="polite">
-                {table.filteredRowCount} / {table.totalRowCount}
+                {formatNumber(table.filteredRowCount)} / {formatNumber(table.totalRowCount)}
               </span>
             )}
           </div>

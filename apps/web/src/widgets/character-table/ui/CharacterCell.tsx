@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   CHARACTER_PAGE_PATHS,
   type CharacterPage,
@@ -46,7 +47,8 @@ export function CharacterCell({
   compactDetails?: ReactNode
 }): React.JSX.Element {
   const job = displayJobName(character, character.role)
-  const showsLevel = character.level != null && !isMaxLevel(character.level)
+  const { level } = character
+  const showsLevel = level != null && !isMaxLevel(level)
   const image = characterImageUrl(character)
   const hasCompactDetails = compactDetails != null
   const compactPortrait = hasCompactDetails ? 'max-[360px]:hidden' : ''
@@ -124,7 +126,7 @@ export function CharacterCell({
             {showsLevel && (
               <span
                 className={`shrink-0 num text-xs text-fg-subtle ${compactDetailVisibility}`}
-              >{`Lv ${character.level}`}</span>
+              >{`Lv ${formatNumber(level)}`}</span>
             )}
           </span>
         </span>

@@ -227,6 +227,25 @@ it.each([
   }
 )
 
+it('재료 수량, 구매 제한, 사용 효과는 네 자리부터 쉼표로 구분한다', async () => {
+  const recipes: typeof dungeonLifeFixture.recipes = dungeonLifeFixture.recipes.map((recipe) =>
+    recipe.name === '빛나는 실'
+      ? {
+          ...recipe,
+          book: { ...recipe.book, limit: '매일 1234개' },
+          parts: { '달 조각': 12_345 },
+          effect: { values: [['HP 회복', '12345.50%', '5초']] }
+        }
+      : recipe
+  )
+  await mount(false, { ...dungeonLifeFixture, recipes })
+  await click('재료')
+
+  expect(detail().textContent).toContain('× 12,345')
+  expect(detail().textContent).toContain('계정당 매일 1,234개')
+  expect(detail().textContent).toContain('12,345.50%')
+})
+
 it('제작법의 재료, 사용처, 제작서 판매처를 왕복한다', async () => {
   await mount()
 

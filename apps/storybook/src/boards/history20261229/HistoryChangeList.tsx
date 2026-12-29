@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { ArrowRightIcon, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import {
   enhancementKindClasses,
@@ -22,8 +23,6 @@ import {
   type BoardHistoryRecord,
   type BoardItemRef
 } from './history.fixture'
-
-const integer = new Intl.NumberFormat('ko-KR')
 
 const FIELD_LABELS: Readonly<Record<HistoryFieldChange['field'], string>> = {
   reinforce: '강화',
@@ -57,7 +56,7 @@ export function formatRecordTitle(iso: string): string {
 export function formatSignedDelta(
   current: number,
   previous: number | undefined,
-  format: (value: number) => string = integer.format
+  format: (value: number) => string = formatNumber
 ): Readonly<{ text: string; direction: 'up' | 'down' }> | null {
   if (previous === undefined || current === previous) {
     return null
@@ -85,17 +84,17 @@ function formatFieldValue(
       return signedEnchantValue(value)
     }
 
-    return value
+    return formatNumber(value)
   }
 
   switch (field) {
     case 'reinforce':
     case 'amplify': {
       if (value > 0) {
-        return `+${integer.format(value)}`
+        return `+${formatNumber(value)}`
       }
 
-      return integer.format(value)
+      return formatNumber(value)
     }
     case 'enchant':
       return signedEnchantValue(value)
@@ -106,13 +105,13 @@ function formatFieldValue(
         return numeral
       }
 
-      return String(value)
+      return formatNumber(value)
     }
     case 'point':
       return formatPoint(value)
     case 'refine':
     case 'rarity':
-      return integer.format(value)
+      return formatNumber(value)
   }
 }
 
@@ -366,7 +365,7 @@ export function BoardNameChanges({
     <section aria-label="이름 변경" className="border-t border-line">
       <h2 className="section-title">
         이름 변경
-        <span className="section-title-count">{changes.length}</span>
+        <span className="section-title-count">{formatNumber(changes.length)}</span>
       </h2>
       <TableScroll>
         <DataTable table={table} wrap />

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Collapsible, MotionChevron, Tooltip } from '@dfragon/ui'
 import { type ComponentProps, type ReactElement, type ReactNode, useId } from 'react'
 
@@ -12,7 +13,7 @@ export function RecipeGroupHeading({ name, count }: { name: string; count: numbe
     <h2 className="m-0">
       <Collapsible.Trigger className="focus-ring-inset flex h-control-sm w-full cursor-pointer items-center gap-2 rounded-control border-0 bg-surface px-2 text-left font-sans text-sm font-semibold tabular-nums text-fg transition-colors hover:bg-control-hover">
         <span>{name}</span>
-        <span className="text-xs font-normal text-fg-muted">{count}개</span>
+        <span className="text-xs font-normal text-fg-muted">{formatNumber(count)}개</span>
         <MotionChevron variant="tree" className="ml-auto size-icon-sm" />
       </Collapsible.Trigger>
     </h2>

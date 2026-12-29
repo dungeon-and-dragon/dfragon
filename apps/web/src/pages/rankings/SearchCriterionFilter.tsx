@@ -1,5 +1,5 @@
-import { ChipGroup, TextField, TextFieldInput } from '@dfragon/ui'
-import type { ChangeEvent, KeyboardEvent } from 'react'
+import { ChipGroup, TextField, TextFieldNumericInput } from '@dfragon/ui'
+import type { KeyboardEvent } from 'react'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { MAX_RANGE_DIGITS } from './search-range'
 
@@ -11,25 +11,6 @@ const CRITERIA = [
 ] as const
 
 export type SearchCriterion = (typeof CRITERIA)[number]['value']
-
-const GROUPED = new Intl.NumberFormat('en-US')
-const NON_DIGIT_PATTERN = /\D/g
-const LEADING_ZEROS_PATTERN = /^0+(?=\d)/
-
-function digitsOf(text: string): string {
-  return text
-    .replace(NON_DIGIT_PATTERN, '')
-    .replace(LEADING_ZEROS_PATTERN, '')
-    .slice(0, MAX_RANGE_DIGITS)
-}
-
-function groupedOf(digits: string): string {
-  if (digits === '') {
-    return ''
-  }
-
-  return GROUPED.format(Number(digits))
-}
 
 export function SearchCriterionFilter({
   criterion,
@@ -58,14 +39,6 @@ export function SearchCriterionFilter({
     }
   }
 
-  function handleFromChange(event: ChangeEvent<HTMLInputElement>): void {
-    onFromTextChange(digitsOf(event.target.value))
-  }
-
-  function handleToChange(event: ChangeEvent<HTMLInputElement>): void {
-    onToTextChange(digitsOf(event.target.value))
-  }
-
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       onSubmit()
@@ -85,12 +58,14 @@ export function SearchCriterionFilter({
       <div className="flex min-w-0 items-center gap-2 max-[600px]:flex-1 max-[600px]:gap-1">
         <div className={RANGE_INPUT}>
           <TextField size="sm" invalid={invalid}>
-            <TextFieldInput
+            <TextFieldNumericInput
               aria-label={`최저 ${label}`}
-              inputMode="numeric"
+              min={0}
+              filterNonDigits
+              maxDigits={MAX_RANGE_DIGITS}
               autoComplete="off"
-              value={groupedOf(fromText)}
-              onChange={handleFromChange}
+              value={fromText}
+              onValueChange={onFromTextChange}
               onKeyDown={handleKeyDown}
             />
           </TextField>
@@ -100,12 +75,14 @@ export function SearchCriterionFilter({
         </span>
         <div className={RANGE_INPUT}>
           <TextField size="sm" invalid={invalid}>
-            <TextFieldInput
+            <TextFieldNumericInput
               aria-label={`최대 ${label}`}
-              inputMode="numeric"
+              min={0}
+              filterNonDigits
+              maxDigits={MAX_RANGE_DIGITS}
               autoComplete="off"
-              value={groupedOf(toText)}
-              onChange={handleToChange}
+              value={toText}
+              onValueChange={onToTextChange}
               onKeyDown={handleKeyDown}
             />
           </TextField>

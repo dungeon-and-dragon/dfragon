@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Collapsible, MotionChevron } from '@dfragon/ui'
 import type { RecipeCost } from '#entities/profession'
 import { goldText } from '#shared/lib/gold-text'
@@ -87,7 +88,7 @@ export function RecipeCostSummary({
       </dl>
       <Collapsible.Root>
         <Collapsible.Trigger className="focus-ring-inset flex w-full cursor-pointer items-center justify-between gap-2 text-xs text-fg-muted">
-          판매 수수료 {feeRate * 100}% 차감
+          판매 수수료 {formatNumber(feeRate * 100)}% 차감
           <MotionChevron variant="flip" className="size-icon-sm" />
         </Collapsible.Trigger>
         <Collapsible.Panel>

@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { CloseIcon, Popover } from '@dfragon/ui'
 import {
   CHARACTER_PAGE_PATHS,
@@ -16,7 +17,7 @@ import { useFavoriteCharacterStore, FavoriteToggle } from '#features/favorite-ch
 import { useRecentCharacterStore } from '#features/recent-characters'
 import { moveItemFocus } from '#shared/ui/move-item-focus'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 const FAVORITE_ROW_LIMIT = 5
 
 const titleClass = 'm-0 flex h-8 items-center border-b border-line px-4 label'
@@ -242,7 +243,8 @@ function RecentItem({
   onPick: () => void
 }): React.JSX.Element {
   const job = displayJobName(character, character.role)
-  const showsLevel = !large && character.level != null && !isMaxLevel(character.level)
+  const { level } = character
+  const showsLevel = !large && level != null && !isMaxLevel(level)
 
   return (
     <Link
@@ -261,7 +263,7 @@ function RecentItem({
             <span className="shrink-0 text-xs whitespace-nowrap text-fg-muted">{job}</span>
           )}
           {showsLevel && (
-            <span className="shrink-0 num text-xs text-fg-subtle">{`Lv ${character.level}`}</span>
+            <span className="shrink-0 num text-xs text-fg-subtle">{`Lv ${formatNumber(level)}`}</span>
           )}
         </span>
         <span className="flex min-w-0 items-center gap-2">

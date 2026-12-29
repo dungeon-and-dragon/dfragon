@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 const ITEM_RARITY_BY_NAME = {
   커먼: 'common',
   언커먼: 'uncommon',
@@ -22,31 +23,12 @@ export function itemRarityOf(name: string | null): ItemRarity | null {
   return rarity
 }
 
-const ELEMENT_BY_STATUS_NAME = {
-  '화속성 강화': 'fire',
-  '수속성 강화': 'water',
-  '명속성 강화': 'light',
-  '암속성 강화': 'shadow'
-} as const
-
-export type StatusElement = (typeof ELEMENT_BY_STATUS_NAME)[keyof typeof ELEMENT_BY_STATUS_NAME]
-
-export function statusElementOf(name: string | null): StatusElement | null {
-  const elementByName: Readonly<Record<string, StatusElement>> = ELEMENT_BY_STATUS_NAME
-  const element = name != null ? elementByName[name] : undefined
-  if (element == null) {
-    return null
-  }
-
-  return element
-}
-
-const statNumber = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 })
+const statNumber = numberFormatter({ maximumFractionDigits: 3 })
 
 export function formatStatValue(value: number | string): string {
   if (typeof value === 'number') {
     return statNumber.format(value)
   }
 
-  return value
+  return formatNumber(value)
 }

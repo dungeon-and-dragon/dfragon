@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { useState } from 'react'
 import { preload } from 'react-dom'
@@ -58,10 +59,10 @@ function DashboardHero({
       <div className="relative flex flex-wrap items-end justify-between gap-4">
         {season !== undefined && period !== undefined && (
           <div className={CONTENT}>
-            <span className="label">시즌 {season.id}</span>
+            <span className="label">시즌 {formatNumber(season.id)}</span>
             <div className="flex flex-wrap items-baseline gap-x-2">
               <b className="text-base font-semibold">{season.name}</b>
-              <span className={PERIOD}>{period.days}일</span>
+              <span className={PERIOD}>{formatNumber(period.days)}일</span>
             </div>
             <span className={PERIOD}>{period.range}</span>
           </div>

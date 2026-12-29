@@ -1,5 +1,6 @@
 import { Popover } from '@base-ui/react/popover'
-import { Button } from '@dfragon/ui'
+import { formatNumber } from '@dfragon/lib/number-format'
+import { Button, NumericInput } from '@dfragon/ui'
 import { type FormEvent, useState } from 'react'
 import { JOB_ALREADY_RUNNING, OpsRequestFailure } from '#ops-api/ops-client'
 import type { Job } from '#ops-api/ops-schemas'
@@ -62,17 +63,17 @@ function ArgField({
 }): React.JSX.Element {
   const choices = choicesOf(input)
 
-  function handleChange(event: { currentTarget: { value: string } }): void {
-    onChange(input.name, event.currentTarget.value)
+  function handleValueChange(next: string): void {
+    onChange(input.name, next)
   }
 
-  return (
-    <div className="field px-3 pt-3">
-      <label htmlFor={id} className="field-label">
-        {input.name}
-        <em className="ml-2 font-normal not-italic text-fg-subtle">{fieldNote(input)}</em>
-      </label>
-      {choices !== undefined ? (
+  function handleChange(event: { currentTarget: { value: string } }): void {
+    handleValueChange(event.currentTarget.value)
+  }
+
+  function renderControl() {
+    if (choices !== undefined) {
+      return (
         <select
           id={id}
           value={value}
@@ -82,20 +83,45 @@ function ArgField({
           <option value="">{EMPTY_VALUE}</option>
           {choices.map((choice) => (
             <option key={choice} value={choice}>
-              {choice}
+              {isNumberField(input) ? formatNumber(choice) : choice}
             </option>
           ))}
         </select>
-      ) : (
-        <input
+      )
+    }
+
+    if (isNumberField(input)) {
+      const integer = input.field.type === 'integer'
+
+      return (
+        <NumericInput
           id={id}
-          type={isNumberField(input) ? 'number' : 'text'}
-          step={input.field.type === 'integer' ? 1 : undefined}
+          decimal={!integer}
+          step={integer ? 1 : 'any'}
           value={value}
-          onChange={handleChange}
-          className={`${FIELD_INPUT} field-box-sm`}
+          onValueChange={handleValueChange}
+          render={<input className={`${FIELD_INPUT} field-box-sm`} />}
         />
-      )}
+      )
+    }
+
+    return (
+      <input
+        id={id}
+        value={value}
+        onChange={handleChange}
+        className={`${FIELD_INPUT} field-box-sm`}
+      />
+    )
+  }
+
+  return (
+    <div className="field px-3 pt-3">
+      <label htmlFor={id} className="field-label">
+        {input.name}
+        <em className="ml-2 font-normal not-italic text-fg-subtle">{fieldNote(input)}</em>
+      </label>
+      {renderControl()}
     </div>
   )
 }

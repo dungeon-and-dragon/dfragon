@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   AdventureIcon,
   Button,
@@ -203,9 +204,9 @@ function createColumns(sorting: SortingState): ColumnDef<BoardCharacter>[] {
         return (
           <span className="num">
             <span className={count === CLEAR_NAMES.length ? 'text-fg-success' : undefined}>
-              {count}
+              {formatNumber(count)}
             </span>
-            <span className="text-fg-subtle"> / {CLEAR_NAMES.length}</span>
+            <span className="text-fg-subtle"> / {formatNumber(CLEAR_NAMES.length)}</span>
           </span>
         )
       }
@@ -320,14 +321,18 @@ function HeaderCell({
           <button
             type="button"
             className="tanstack-sort"
-            aria-label={sort ? `${label} 정렬, ${priority + 1}순위 ${direction}` : `${label} 정렬`}
+            aria-label={
+              sort
+                ? `${label} 정렬, ${formatNumber(priority + 1)}순위 ${direction}`
+                : `${label} 정렬`
+            }
             onClick={sortColumn}
           >
             {label}
             {sort && (
               <span className="tanstack-sort-order" aria-hidden="true">
                 <MotionChevron variant="flip" open={sort === 'asc'} />
-                {priority + 1}
+                {formatNumber(priority + 1)}
               </span>
             )}
           </button>
@@ -366,7 +371,7 @@ function GroupValue({ row, column }: { row: Row<BoardCharacter>; column: Column<
       <div className="tanstack-character">
         <ExpandButton row={row} />
         <strong>{String(row.groupingValue)}</strong>
-        <span className="text-fg-subtle num text-xs">{row.subRows.length}명</span>
+        <span className="text-fg-subtle num text-xs">{formatNumber(row.subRows.length)}명</span>
       </div>
     )
   }
@@ -615,7 +620,7 @@ function AdventureCharacterTable({
               모험단 캐릭터
             </h1>
             <span className="num text-sm text-fg-subtle" aria-live="polite">
-              {filtered}명
+              {formatNumber(filtered)}명
             </span>
           </div>
           <Button size="sm" variant="ghost" onClick={reset}>
@@ -649,7 +654,7 @@ function AdventureCharacterTable({
         </div>
         {selected > 0 && (
           <div className="tanstack-selection">
-            <span className="num text-sm font-semibold">{selected}명 선택</span>
+            <span className="num text-sm font-semibold">{formatNumber(selected)}명 선택</span>
             <Button size="sm" onClick={publishSelection}>
               선택 공개
             </Button>

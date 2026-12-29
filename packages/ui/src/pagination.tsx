@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Button } from './button'
 import { ChevronLeftIcon, ChevronRightIcon } from './icons'
 
@@ -68,7 +69,7 @@ export function Pagination({
       {visiblePages(currentPage, safePageCount).map((number) =>
         number === currentPage ? (
           <span key={number} aria-current="page" className="pagination-page num">
-            {number}
+            {formatNumber(number)}
           </span>
         ) : (
           <button
@@ -79,7 +80,7 @@ export function Pagination({
             disabled={disabled}
             onClick={showClickedPage}
           >
-            {number}
+            {formatNumber(number)}
           </button>
         )
       )}

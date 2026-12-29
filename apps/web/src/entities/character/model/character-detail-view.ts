@@ -31,6 +31,9 @@ const equipmentItem = z.object({
   slotName: text,
   ...itemShape,
   itemTypeDetail: text,
+  itemDetail: section({
+    data: section({ itemExplainDetail: text, itemExplain: text })
+  }).optional(),
   setItemId: text,
   itemAvailableLevel: count,
   reinforce: count,
@@ -50,7 +53,12 @@ const setItem = z.object({
   setItemId: text,
   setItemName: text,
   setItemRarityName: text,
-  active: section({ setPoint, status: list(namedStat) })
+  active: section({
+    setPoint,
+    status: list(namedStat),
+    explain: text.optional(),
+    explainDetail: text.optional()
+  })
 })
 
 const avatarItem = z.object({
@@ -91,6 +99,18 @@ const buffSkillInfo = section({
   name: text,
   option: section({ level: count, maxLevel: count.optional(), desc: text, values: list(text) })
 })
+
+const damageGain = section({ solo: count, party: count })
+const efficiency = z.discriminatedUnion('role', [
+  z.object({
+    role: z.literal('dealer'),
+    mainStat: text,
+    dungeonElement: count,
+    mainStatGain: damageGain,
+    attackGain: damageGain
+  }),
+  z.object({ role: z.literal('buffer'), mainStat: text, buffScoreGain: count })
+])
 
 export const characterDetailViewSchema = z.object({
   character: characterIdentitySchema.extend({
@@ -157,6 +177,10 @@ export const characterDetailViewSchema = z.object({
       creature: list(z.object({ ...itemShape, ...buffItem }))
     })
   }),
+  statusAnalysis: section({
+    dungeonCrit: section({ physical: count, magical: count }),
+    efficiency: efficiency.nullable().catch(null)
+  }).optional(),
   status: group({
     status: list(namedStat),
     buff: list(z.object({ name: text, level: count, status: list(namedStat) }))

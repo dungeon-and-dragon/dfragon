@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { MotionChevron, Popover } from '@dfragon/ui'
 import { type FocusEvent, useState } from 'react'
 import {
@@ -81,7 +82,9 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
   const [open, setOpen] = useState(false)
   const selectedSteps = steps.filter(({ choice }) => choice !== null).length
   const label = title ?? '묵언의 진의'
-  const progress = `${selectedSteps} / ${steps.length}단계`
+  const selected = formatNumber(selectedSteps)
+  const total = formatNumber(steps.length)
+  const progress = `${selected} / ${total}단계`
   const stepDescription = steps
     .map(
       ({ name, choice }) =>
@@ -117,8 +120,8 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
           <span className="flex h-8 items-center justify-between gap-2 px-4 text-sm font-semibold">
             {label}
             <span className="flex shrink-0 items-center gap-1">
-              <strong className="text-[15px] text-signal tabular-nums">{selectedSteps}</strong>{' '}
-              <span className="text-xs font-medium text-fg-muted">/ {steps.length}단계</span>
+              <strong className="text-[15px] text-signal tabular-nums">{selected}</strong>{' '}
+              <span className="text-xs font-medium text-fg-muted">/ {total}단계</span>
               <MotionChevron variant="flip" open={open} className="size-icon-sm text-fg-subtle" />
             </span>
           </span>

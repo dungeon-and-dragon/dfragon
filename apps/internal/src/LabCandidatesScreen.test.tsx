@@ -387,8 +387,8 @@ describe('실험실 후보 페이지', () => {
         itemName: '합성 칭호 A',
         fame: 1123,
         options: [
-          { name: '공격력 증폭', value: '20%' },
-          { name: '힘', value: '100' }
+          { name: '공격력 증폭', value: '1234.50%' },
+          { name: '힘', value: '1200' }
         ],
         buffLines: ['50레벨 액티브 스킬 Lv +2', '1~95레벨 모든 스킬 Lv +1'],
         unitPrice: 2_150_000_000,
@@ -404,6 +404,11 @@ describe('실험실 후보 페이지', () => {
         unitPrice: 990_000,
         previousPrice: { itemId: 'synthetic-item', unitPrice: 1_000_000, checkedAt: NOW.toJSON() },
         wearCount: 3417
+      }),
+      labCandidate({
+        itemName: '합성 칭호 C',
+        unitPrice: 1_334_500,
+        previousPrice: { itemId: 'synthetic-item', unitPrice: 100_000, checkedAt: NOW.toJSON() }
       }),
       labCandidate({
         itemName: '합성 상의 카드',
@@ -432,7 +437,7 @@ describe('실험실 후보 페이지', () => {
     expect(cellsOf('합성 칭호 A').slice(0, 6)).toEqual([
       '합성 칭호 A레어',
       '1,123',
-      '공격력 증폭 20%, 힘 100',
+      '공격력 증폭 1,234.50%, 힘 1,200',
       '50레벨 액티브 스킬 Lv +2, 1~95레벨 모든 스킬 Lv +1',
       '2,150,000,000▲ 7.5%',
       '-'
@@ -440,6 +445,7 @@ describe('실험실 후보 페이지', () => {
     expect(rowOf('합성 칭호 A').querySelector('.text-fg-danger')?.textContent).toBe('▲ 7.5%')
     expect(cellsOf('합성 칭호 B').slice(4, 6)).toEqual(['990,000▼ 1.0%', '3,417'])
     expect(rowOf('합성 칭호 B').querySelector('.text-fg-success')?.textContent).toBe('▼ 1.0%')
+    expect(cellsOf('합성 칭호 C')[4]).toBe('1,334,500▲ 1,234.5%')
 
     await openTab('마법부여')
     await waitFor(() => expect(rowNames()).toEqual(['합성 상의 카드']))

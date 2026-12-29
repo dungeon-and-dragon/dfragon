@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   BUFF_PASSIVE_SKILL,
   buffSkillLevel,
@@ -173,7 +174,7 @@ function formatPotency(value: StatValue | null): string | null {
     return null
   }
 
-  return `${text}%`
+  return `${formatNumber(text)}%`
 }
 
 function highestTune(item: EquipmentItem): string | null {

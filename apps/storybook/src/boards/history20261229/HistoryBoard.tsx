@@ -1,5 +1,6 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, RefreshIcon, Tabs } from '@dfragon/ui'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   characterImageUrl,
   displayJobName,
@@ -25,8 +26,6 @@ import {
   RecordChangesList
 } from './HistoryChangeList'
 import { HistoryChartsStrip } from './HistoryCharts'
-
-const integer = new Intl.NumberFormat('ko-KR')
 
 const CHARACTER_TABS = [
   { id: 'equipment', label: '장비' },
@@ -92,7 +91,7 @@ function CharacterBoardShell({
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {job !== null && <span className="text-fg-muted">{job}</span>}
               {character.level !== null && (
-                <span className="num text-fg-subtle">{`Lv ${character.level}`}</span>
+                <span className="num text-fg-subtle">{`Lv ${formatNumber(character.level)}`}</span>
               )}
             </div>
           </div>
@@ -100,13 +99,13 @@ function CharacterBoardShell({
             <div className="stat min-w-[104px] items-start whitespace-nowrap max-md:min-w-0">
               <span className="stat-label">명성</span>
               <span className="stat-value text-game-fame">
-                {character.fame !== null ? integer.format(character.fame) : '-'}
+                {character.fame !== null ? formatNumber(character.fame) : '-'}
               </span>
             </div>
             <div className="stat min-w-[104px] items-start whitespace-nowrap max-md:min-w-0">
               <span className="stat-label">{score.label}</span>
               <span className={`stat-value ${scoreTone}`}>
-                {displayScore !== null ? integer.format(displayScore) : '-'}
+                {displayScore !== null ? formatNumber(displayScore) : '-'}
               </span>
             </div>
           </div>
@@ -115,7 +114,7 @@ function CharacterBoardShell({
               <RefreshIcon className="size-icon-sm" />
               갱신
             </Button>
-            <time className="text-2xs text-fg-subtle">54분 전</time>
+            <time className="text-2xs text-fg-subtle">{formatNumber(54)}분 전</time>
           </div>
         </section>
 
@@ -166,7 +165,6 @@ function FeedRecordCard({
   selected,
   scoreLabel,
   scoreTone,
-  registerRef,
   onSelect
 }: {
   record: BoardHistoryRecord
@@ -174,7 +172,6 @@ function FeedRecordCard({
   selected: boolean
   scoreLabel: string
   scoreTone: string
-  registerRef: (observedAt: string, element: HTMLElement | null) => void
   onSelect: (observedAt: string) => void
 }): React.JSX.Element {
   const fameDelta = formatSignedDelta(record.fame, previous?.fame)
@@ -182,17 +179,12 @@ function FeedRecordCard({
   const setDelta = formatSignedDelta(record.setPoint, previous?.setPoint, formatPoint)
   const mistDelta = formatSignedDelta(record.mistLevel, previous?.mistLevel)
 
-  function handleRef(element: HTMLElement | null): void {
-    registerRef(record.observedAt, element)
-  }
-
   function handleClick(): void {
     onSelect(record.observedAt)
   }
 
   return (
     <article
-      ref={handleRef}
       className={`relative border-b border-line last:border-b-0 ${selected ? 'before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-signal' : ''}`}
     >
       <button
@@ -217,18 +209,22 @@ function FeedRecordCard({
         <div className="grid shrink-0 grid-cols-[120px_156px_112px_88px] gap-x-4 gap-y-2 max-md:grid-cols-4 max-sm:grid-cols-[1fr_1.35fr_1fr_0.75fr] max-sm:gap-x-2">
           <FeedMetricCell
             label="명성"
-            value={integer.format(record.fame)}
+            value={formatNumber(record.fame)}
             tone="text-game-fame"
             delta={fameDelta}
           />
           <FeedMetricCell
             label={scoreLabel}
-            value={integer.format(record.score)}
+            value={formatNumber(record.score)}
             tone={scoreTone}
             delta={scoreDelta}
           />
           <FeedMetricCell label="세트" value={formatPoint(record.setPoint)} delta={setDelta} />
-          <FeedMetricCell label="안개" value={`Lv ${record.mistLevel}`} delta={mistDelta} />
+          <FeedMetricCell
+            label="안개"
+            value={`Lv ${formatNumber(record.mistLevel)}`}
+            delta={mistDelta}
+          />
         </div>
       </button>
       <RecordChangesList record={record} showFirstRow={false} />
@@ -245,22 +241,8 @@ export function HistoryFeedBoard({
 }): React.JSX.Element {
   const recentRecords = data.records.slice(0, RECENT_HISTORY_LIMIT)
   const [selectedAt, setSelectedAt] = useState(recentRecords[0]?.observedAt ?? '')
-  const recordRefs = useRef(new Map<string, HTMLElement>())
   const scoreTone = SCORE_TONES[data.role]
   const scoreColor = data.role === 'buffer' ? 'var(--color-score-buffer)' : 'var(--color-chart-1)'
-
-  function selectFromChart(observedAt: string): void {
-    setSelectedAt(observedAt)
-    recordRefs.current.get(observedAt)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }
-
-  function registerCardRef(observedAt: string, element: HTMLElement | null): void {
-    if (element !== null) {
-      recordRefs.current.set(observedAt, element)
-    } else {
-      recordRefs.current.delete(observedAt)
-    }
-  }
 
   return (
     <CharacterBoardShell latestScore={recentRecords[0]?.score ?? null}>
@@ -270,11 +252,11 @@ export function HistoryFeedBoard({
           selectedAt={selectedAt}
           scoreLabel={data.scoreLabel}
           scoreColor={scoreColor}
-          onSelect={selectFromChart}
+          onSelect={setSelectedAt}
         />
         <h2 className="section-title">
           히스토리
-          <span className="section-title-count">{recentRecords.length}</span>
+          <span className="section-title-count">{formatNumber(recentRecords.length)}</span>
         </h2>
         <div>
           {recentRecords.map((record, index) => (
@@ -285,7 +267,6 @@ export function HistoryFeedBoard({
               selected={record.observedAt === selectedAt}
               scoreLabel={data.scoreLabel}
               scoreTone={scoreTone}
-              registerRef={registerCardRef}
               onSelect={setSelectedAt}
             />
           ))}

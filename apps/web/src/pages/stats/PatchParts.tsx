@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { ReactNode } from 'react'
 import { PageNote } from '#shared/ui/PageNote'
 import { formatShare } from './set-stats-bars'
@@ -13,8 +14,6 @@ const RATE_HEADINGS =
   'ml-auto grid grid-cols-[56px_56px_68px] gap-x-3 text-right text-xs font-normal text-fg-subtle'
 const RATE_ROW = 'grid grid-cols-[minmax(0,1fr)_56px_56px_68px] items-center gap-x-3'
 const RAIL = 'relative block h-[6px] bg-inset'
-const integer = new Intl.NumberFormat('ko-KR')
-
 export function ShareBar({ share, fill }: { share: number; fill: string }): React.JSX.Element {
   return (
     <span className={RAIL}>
@@ -65,7 +64,7 @@ export function RateRow({
 
 export function SampleNote({ samples }: { samples: readonly PatchSample[] }): React.JSX.Element {
   const text = samples
-    .map(({ label, sampleSize }) => `${label} 캐릭터 ${integer.format(sampleSize)}`)
+    .map(({ label, sampleSize }) => `${label} 캐릭터 ${formatNumber(sampleSize)}`)
     .join(', ')
 
   return <PageNote>{text}</PageNote>

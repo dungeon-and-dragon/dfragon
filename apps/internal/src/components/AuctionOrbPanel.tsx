@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { Button } from '@dfragon/ui'
 import { type FormEvent, useState } from 'react'
@@ -260,14 +261,14 @@ function OrbEditor({
           </div>
           {max && (
             <div className="flex flex-wrap gap-3 bg-surface p-3">
-              <strong>카드 +{max.upgrade}</strong>
-              {max.status.map(({ name, value }) => `${name} ${value}`).join(', ')}
+              <strong>카드 +{formatNumber(max.upgrade)}</strong>
+              {max.status.map(({ name, value }) => `${name} ${formatNumber(value)}`).join(', ')}
             </div>
           )}
         </section>
         <section className="border-t border-line p-6">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold">획득처 {rows.length}</h2>
+            <h2 className="text-base font-bold">획득처 {formatNumber(rows.length)}</h2>
             <Button type="button" size="sm" onClick={addSource}>
               획득처 추가
             </Button>

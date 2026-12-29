@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { TableScroll, useDataTable } from '@dfragon/ui'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
@@ -15,8 +16,6 @@ const REINFORCE_LABELS = { amplify: '증폭', enhance: '강화' } as const
 
 const { slot, missing } = itemTableClasses
 
-const TOOLTIP_SLOT_IDS: ReadonlySet<string> = new Set(['WEAPON', 'TITLE'])
-
 const ARTIFACT_EVENT_PREFIX_PATTERN = /^\[이벤트\]/
 const ARTIFACT_DOT_CLASSES = new Map([
   ['RED', 'bg-fg-danger'],
@@ -29,10 +28,6 @@ type EquipmentTableRow =
   | { kind: 'aura'; slotName: '오라'; item: ItemView }
   | { kind: 'creature'; slotName: '크리쳐'; item: ItemView }
   | { kind: 'artifact'; slotName: '아티팩트'; item: EquipmentView['artifacts'][number] }
-
-function hasItemTooltip({ slotId, exalted }: EquipmentRow): boolean {
-  return exalted || (slotId !== null && TOOLTIP_SLOT_IDS.has(slotId))
-}
 
 export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Element | null {
   const { items, aura, creature, artifacts } = view
@@ -91,12 +86,7 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
           if (row.kind === 'equipment') {
             return (
               <td>
-                <ItemCell
-                  item={row.item}
-                  tune={row.item.tune}
-                  potency={row.item.potency}
-                  tooltip={hasItemTooltip(row.item)}
-                />
+                <ItemCell item={row.item} tune={row.item.tune} potency={row.item.potency} />
               </td>
             )
           }
@@ -111,7 +101,7 @@ export function EquipmentTable({ view }: { view: EquipmentView }): React.JSX.Ele
 
           return (
             <td>
-              <ItemCell item={row.item} tune={null} tooltip />
+              <ItemCell item={row.item} tune={null} />
             </td>
           )
         }
@@ -255,14 +245,14 @@ function Reinforce({
           title={REINFORCE_LABELS[reinforce.kind]}
           className={`num font-bold! ${enhancementTextClasses[reinforce.kind]}`}
         >
-          {`+${reinforce.value}`}
+          {`+${formatNumber(reinforce.value)}`}
         </span>
       )}
       {refine !== null && (
         <span
           className={`text-xs ${enhancementTextClasses.refine} ${reinforce !== null ? 'ml-2' : ''}`}
         >
-          재련 <span className="num">{refine}</span>
+          재련 <span className="num">{formatNumber(refine)}</span>
         </span>
       )}
     </>
