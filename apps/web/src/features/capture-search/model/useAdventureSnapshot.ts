@@ -32,6 +32,11 @@ const useAdventureSnapshotStore = create<{
     })
 }))
 
+export function clearAdventureSnapshots(): void {
+  const { snapshots } = useAdventureSnapshotStore.getInitialState()
+  useAdventureSnapshotStore.setState({ snapshots })
+}
+
 /**
  * 모험단 순번 스냅샷. 켜면 지금 자리의 모험단명을 저장하고, 켜진 동안 자리마다 스냅샷과 비교한 표시를
  * 돌려준다. 켠 순간이 1번째 회차이고, 그 뒤 `startedRounds`가 오를 때마다 회차 번호도 하나씩 오른다.

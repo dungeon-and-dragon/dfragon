@@ -25,6 +25,7 @@ const READY_STATUS = '캡처 버튼을 눌러 공대를 인식해 주세요.'
 type RaidCaptureInput = {
   texts: CaptureTexts
   beginSearch: (signal: AbortSignal) => Promise<string | null>
+  endSearch: () => void
   readFrame: (captureId: string) => Promise<RaidFrameResult>
   observeOcr: (input: OcrCaptureObservation) => void
   recognizeWithOcr: OcrRecognition
@@ -46,6 +47,7 @@ type RaidCaptureContext = {
 type RaidCaptureEvent =
   | { type: 'START' }
   | { type: 'PASTE' }
+  | { type: 'CLEAR' }
   | { type: 'SOURCE'; sourceId: string | null }
 
 /**
@@ -93,6 +95,7 @@ export const raidCaptureMachine = setup({
       }
     }),
     countStart: assign({ startedRounds: ({ context }) => context.startedRounds + 1 }),
+    resetSearch: ({ context }) => context.effects.endSearch(),
     cancelRound: assign({ status: READY_STATUS, completedAt: null }),
     resetRecognition: assign({
       captureId: null,
@@ -143,6 +146,7 @@ export const raidCaptureMachine = setup({
   }),
   // 등록 변경은 어느 상태에서든 기록한다. 진행 중 상태는 아래에서 회차 취소를 함께 정한다.
   on: {
+    CLEAR: { target: '.idle', actions: ['resetSearch', 'resetRecognition', 'cancelRound'] },
     SOURCE: { actions: 'recordSource' },
     // 붙여 넣은 프레임은 host가 들고 있다가 readFrame으로 돌려주므로 등록된 창 없이 회차를 시작한다.
     PASTE: { target: '.capturing', actions: 'countStart' }

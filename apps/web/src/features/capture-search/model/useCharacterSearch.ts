@@ -30,11 +30,15 @@ export function useCharacterSearch(
     host.notifyOcrCandidatesDetected,
     onInvalidated
   )
-  const { lookupSlot: lookup, manualSlots } = search
+  const { end: endSearch, lookupSlot: lookup, manualSlots } = search
   const [picks, setPicks] = useState<readonly (CandidatePick | null)[]>(() =>
     fillSlots(slotCount, null)
   )
 
+  const end = useCallback(() => {
+    setPicks(fillSlots(slotCount, null))
+    endSearch()
+  }, [endSearch, slotCount])
   const setPick = useCallback((slot: number, pick: CandidatePick | null): void => {
     setPicks((current) => current.map((value, index) => (index === slot ? pick : value)))
   }, [])
@@ -58,5 +62,5 @@ export function useCharacterSearch(
     lookup(slot, choice.characterName, serverId)
   }
 
-  return { ...search, lookupSlot, candidatePickers, pickCandidate }
+  return { ...search, end, lookupSlot, candidatePickers, pickCandidate }
 }
