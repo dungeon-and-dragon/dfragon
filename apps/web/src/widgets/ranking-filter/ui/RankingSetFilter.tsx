@@ -92,7 +92,7 @@ export function RankingSetFilter({
       />
       <SetSelect
         label="서약 세트"
-        allLabel="서약 세트 전체"
+        allLabel="서약 전체"
         choices={choices.oath}
         value={oathValue}
         onChange={changeOath}

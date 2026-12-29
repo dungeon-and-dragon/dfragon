@@ -802,7 +802,7 @@ it('숨긴 장비 세트와 서약 세트, 선택지는 주소의 값으로 표�
   for (const [label, options] of [
     ['장비 세트', ['장비 전체', '페어리']],
     ['서약 선택지', ['선택지 전체']],
-    ['서약 세트', ['서약 세트 전체']]
+    ['서약 세트', ['서약 전체']]
   ] as const) {
     await act(async () => setSelect(label).click())
     await vi.waitFor(() => expect(optionTexts(label)).toEqual(options))
@@ -834,7 +834,7 @@ it('세트를 고르면 직업 필터와 함께 넘기고, 서약 세트를 바�
     oathSetId: DRAGON,
     oathSetOption: '용투 : 용제 강림'
   })
-  await pickOption('서약 세트', '서약 세트 전체')
+  await pickOption('서약 세트', '서약 전체')
   expect(setSelect('서약 세트').dataset.filterActive).toBe('false')
   expect(setSelect('서약 선택지').dataset.filterActive).toBe('false')
   expect(setSelect('서약 선택지').disabled).toBe(true)
@@ -1173,7 +1173,7 @@ it.each([
       ['무기', ['무기 전체']],
       ['유일 장비', ['유일 장비 전체']],
       ['서약 선택지', ['선택지 전체']],
-      ['서약 세트', ['서약 세트 전체']]
+      ['서약 세트', ['서약 전체']]
     ] as const
     async function expectChoicesHidden() {
       for (const [label, options] of dropdowns) {
