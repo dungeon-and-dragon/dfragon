@@ -44,6 +44,7 @@ function textOf(bound: number | undefined): string {
 
 export function RankingSearchForm({
   filter,
+  defaultJobId,
   stats,
   catalog,
   isChoicePublic,
@@ -52,6 +53,7 @@ export function RankingSearchForm({
   onReset
 }: {
   filter: FameRankingFilter
+  defaultJobId: string
   stats: SetStats | null
   catalog: OathCatalog | null
   isChoicePublic: IsFilterChoicePublic
@@ -71,6 +73,8 @@ export function RankingSearchForm({
   const { sort } = draft
   const range = searchRangeOf(fromText, toText)
   const pending = range !== null ? { ...draft, ...criterionFilterOf(sort, range) } : draft
+  const { jobId: _jobId, ...otherFilters } = pending
+  const atDefault = jobId === defaultJobId && range !== null && !hasRankingFilter(otherFilters)
   const choices = setChoicesOf(stats, catalog, draft, isChoicePublic)
   const itemChoices = itemChoicesOf(itemStats, jobId !== undefined, isChoicePublic)
 
@@ -107,7 +111,7 @@ export function RankingSearchForm({
   const evolutionRow = useSkillEvolutionRow(draft, changeEvolutions)
 
   function resetFilter(): void {
-    setChosen({})
+    setChosen({ jobId: defaultJobId })
     setFromText('')
     setToText('')
     onReset()
@@ -159,7 +163,7 @@ export function RankingSearchForm({
       filter={pending}
       onChange={changeJob}
       onReset={resetFilter}
-      resetDisabled={!searched && !hasRankingFilter(pending)}
+      resetDisabled={!searched && atDefault}
       onConfirm={search}
       confirmDisabled={!canSearch}
       rows={rows}

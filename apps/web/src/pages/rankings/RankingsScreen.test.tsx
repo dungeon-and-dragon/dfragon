@@ -221,11 +221,12 @@ async function showPageOf(firstName: string, click: () => Promise<void>): Promis
   await vi.waitFor(() => expect(firstCharacterName()).toBe(firstName))
 }
 
-it('검색 조건 없이 들어오면 목록을 그리지 않고 목록을 받지 않으며 확인을 막는다', async () => {
+it('조건 없는 주소에서는 귀검사(남)를 고른 채 두고 확인을 누르면 목록을 받는다', async () => {
+  const onFilterChange = vi.fn()
   await render(
     async () => rankingOf(1),
     {},
-    () => {},
+    onFilterChange,
     itemResponses(itemStatsOf([['weapon-a', 3]]))
   )
   // 목록 요청은 아이템 통계 요청과 같은 때 나가므로, 아이템 통계 요청이 닿은 뒤에 목록 요청이 없음을 본다.
@@ -234,7 +235,31 @@ it('검색 조건 없이 들어오면 목록을 그리지 않고 목록을 받�
   expect(listSection()).toBeNull()
   expect(container.querySelector('table')).toBeNull()
   expect(queries()).toEqual([])
+  expect(onFilterChange).not.toHaveBeenCalled()
+  expect(chip('귀검사(남)').hasAttribute('data-pressed')).toBe(true)
+  expect(chip('웨펀마스터').hasAttribute('data-pressed')).toBe(false)
+  expect(chip('초기화').disabled).toBe(true)
+  expect(confirmButton().disabled).toBe(false)
+
+  await confirm()
+  expect(onFilterChange).toHaveBeenLastCalledWith({ jobId: WEAPON_MASTER.jobId })
+  await render(async () => rankingOf(1), onFilterChange.mock.lastCall?.[0])
+  expect(queries()).toEqual([{ jobId: WEAPON_MASTER.jobId }])
+})
+
+it('기본 직업을 다시 눌러 해제할 수 있고 초기화하면 귀검사(남)로 돌아간다', async () => {
+  await render(async () => rankingOf(1))
+
+  await act(async () => chip('귀검사(남)').click())
+  expect(chip('귀검사(남)').hasAttribute('data-pressed')).toBe(false)
   expect(confirmButton().disabled).toBe(true)
+  expect(chip('초기화').disabled).toBe(false)
+
+  await act(async () => chip('초기화').click())
+  expect(chip('귀검사(남)').hasAttribute('data-pressed')).toBe(true)
+  expect(confirmButton().disabled).toBe(false)
+  expect(chip('초기화').disabled).toBe(true)
+  expect(queries()).toEqual([])
 })
 
 it('검색 기준만 고른 주소는 목록을 그리지 않고 받지 않으며, 검색 기준만 바꾼 조건으로는 확인을 막는다', async () => {
@@ -609,11 +634,8 @@ it('명성 범위를 query로 보내고, 최고 명성이 있든 없든 순위 �
   expect(headings()).toEqual(['캐릭터', '세트', '명성', '점수', '모험단'])
 })
 
-it('고른 필터가 없으면 초기화를 막고, 필터를 골랐으면 초기화로 개화 선택까지 모든 필터를 지운다', async () => {
+it('검색 후 초기화하면 개화 선택을 지우고 기본 직업을 고른 채 목록을 비운다', async () => {
   const onFilterChange = vi.fn()
-  await render(async () => rankingOf(1), {}, onFilterChange)
-
-  expect(chip('초기화').disabled).toBe(true)
   await render(
     async () => rankingOf(1),
     {
@@ -631,6 +653,11 @@ it('고른 필터가 없으면 초기화를 막고, 필터를 골랐으면 초�
   expect(chip('초기화').disabled).toBe(false)
   await act(async () => chip('초기화').click())
   expect(onFilterChange).toHaveBeenLastCalledWith({})
+  await render(async () => rankingOf(1), onFilterChange.mock.lastCall?.[0])
+  expect(chip('귀검사(남)').hasAttribute('data-pressed')).toBe(true)
+  expect(rowLabels()).not.toContain('스킬 개화')
+  expect(chip('초기화').disabled).toBe(true)
+  expect(listSection()).toBeNull()
 })
 
 it('다른 쪽을 받지 못하면 오류와 함께 이전만 누를 수 있게 두고, 이전을 누르면 앞 쪽을 보인다', async () => {
@@ -1656,6 +1683,7 @@ it.each(['typeDetail', 'rarity', 'level'] as const)(
     const responses = itemResponses(stats)
     await render(response, filter, onFilterChange, responses)
 
+    await act(async () => chip('귀검사(남)').click())
     await act(async () => setSelect('무기').click())
     await vi.waitFor(() =>
       expect(optionTexts('무기')).toEqual(['무기 전체', '도1', '검은 질병의 도1'])
@@ -1727,7 +1755,10 @@ it('접두사가 붙은 무기만 승인하면 미승인 기본형의 ID와 착�
   )
   await pickOption('무기', '도1')
   await confirm()
-  expect(onFilterChange).toHaveBeenLastCalledWith({ itemIds: ['sick-sword-1'] })
+  expect(onFilterChange).toHaveBeenLastCalledWith({
+    jobId: WEAPON_MASTER.jobId,
+    itemIds: ['sick-sword-1']
+  })
 })
 
 const WEAPON_MASTER = RANKING_JOBS[0]
@@ -2191,6 +2222,7 @@ it('범위 입력은 숫자만 남겨 세 자리마다 쉼표를 넣어 보이�
   expect(rangeInputs()[0]!.value).toBe('1,234')
   await confirm()
   expect(onFilterChange).toHaveBeenLastCalledWith({
+    jobId: WEAPON_MASTER.jobId,
     sort: undefined,
     fameFrom: 1234,
     fameTo: undefined,
@@ -2204,10 +2236,10 @@ it('필터 줄은 직업, 고른 직업의 전직, 무기와 유일 장비를 �
 
   const headingTexts = () =>
     [...container.querySelectorAll('h2')].map((heading) => heading.textContent)
-  expect(headingTexts().slice(0, 4)).toEqual(['직업', '장비', '세트', '검색 기준'])
-
-  await render(async () => rankingOf(1), { jobId: RANKING_JOBS[0].jobId })
   expect(headingTexts().slice(0, 5)).toEqual(['직업', '전직', '장비', '세트', '검색 기준'])
+
+  await act(async () => chip('귀검사(남)').click())
+  expect(headingTexts().slice(0, 4)).toEqual(['직업', '장비', '세트', '검색 기준'])
 
   const equipmentRow = [...container.querySelectorAll('[role="group"]')].find(
     (group) => group.querySelector('h2')?.textContent === '장비'

@@ -604,7 +604,7 @@ it('푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면�
   ])
 })
 
-it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없는 검색 주소로 가서 필터를 처음 상태로 돌리고 목록을 치운다', async () => {
+it('검색 주소에서 초기화를 누르면 query와 목록을 지우고 귀검사(남)를 고른 채 둔다', async () => {
   server.use(
     http.get(`${SITE_API_URL}/stats/sets`, failure),
     http.get(`${SITE_API_URL}/stats/items`, failure),
@@ -657,19 +657,14 @@ it('여러 필터가 붙은 검색 주소에서 초기화를 누르면 query 없
       .map((button) => [button.textContent, button.disabled])
   ).toEqual([
     ['초기화', true],
-    ['확인', true]
+    ['확인', false]
   ])
   expect(
     [...container.querySelectorAll('main button[data-pressed]')].map((chip) => chip.textContent)
-  ).toEqual(['명성'])
-  expect(
-    [...container.querySelectorAll('main button[aria-pressed]')].some(
-      (chip) => chip.textContent === RANKING_JOBS[0]!.name
-    )
-  ).toBe(true)
+  ).toEqual(['귀검사(남)', '명성'])
   expect(
     [...container.querySelectorAll('main h2')].map((heading) => heading.textContent)
-  ).not.toContain('전직')
+  ).toContain('전직')
   expect(rangeValues()).toEqual(['', ''])
 })
 
