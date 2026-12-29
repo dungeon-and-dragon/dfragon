@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Tooltip, TableScroll, useDataTable } from '@dfragon/ui'
 import type { Job } from '#ops-api/ops-schemas'
 import {
@@ -210,7 +211,9 @@ export function JobTable({ jobs, now }: JobTableProps): React.JSX.Element {
     <section aria-label="job" className={panelClasses.box}>
       <h2 className="section-title">
         Job
-        {jobs.length > 0 && <span className="section-title-count">{jobs.length}</span>}
+        {jobs.length > 0 && (
+          <span className="section-title-count">{formatNumber(jobs.length)}</span>
+        )}
       </h2>
       {jobs.length > 0 ? (
         <TableScroll>

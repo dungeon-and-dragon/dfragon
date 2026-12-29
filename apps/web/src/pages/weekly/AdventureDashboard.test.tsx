@@ -540,7 +540,15 @@ it('옛 시즌 둘을 받으며 시즌을 오가도 완료된 막대가 다시 �
 })
 
 it('요약 숫자에 키보드 focus를 주면 내역이 열리고, 강화는 높은 단계부터 증폭, 강화 순 성공/시도 뒤에 나머지 횟수를 보인다', async () => {
-  serveActivity(respond(currentSeason))
+  const enhancement = {
+    ...currentSeason.summary.enhancement,
+    attempts: 2_433,
+    amplify: [
+      { target: 10, attempts: 2_400, successes: 1_200 },
+      { target: 12, attempts: 3, successes: 0 }
+    ]
+  }
+  serveActivity(respond({ ...currentSeason, summary: { ...currentSeason.summary, enhancement } }))
   await renderSettled(undefined)
 
   await act(async () => stat('레이드').focus())
@@ -561,7 +569,7 @@ it('요약 숫자에 키보드 focus를 주면 내역이 열리고, 강화는 �
   expect(tooltipRows()).toEqual([
     '증폭',
     '+12(0/3 0%)',
-    '+10(2/7 29%)',
+    '+10(1,200/2,400 50%)',
     '강화',
     '+12(1/4 25%)',
     '',

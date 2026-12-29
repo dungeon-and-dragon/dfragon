@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   type BuffSwitching,
   type BuffSwitchingEquipment,
@@ -18,7 +19,7 @@ export type SwitchingEquipmentChange = number | null
 export const SWITCHING_EQUIPMENT_COPY = {
   label: '짙편린',
   inputLabel: '짙편린 부위 수',
-  count: (count: number) => `짙편린 ${count}부위`
+  count: (count: number) => `짙편린 ${formatNumber(count)}부위`
 } as const
 
 export function toSimulatorSwitching(
@@ -89,7 +90,7 @@ export function switchingTextOf(
   buffLevel: BuffLevelChange,
   switchingEquipment: SwitchingEquipmentChange
 ): string {
-  const level = `${switching.skillName} ${buffLevelOf(switching, buffLevel)}레벨`
+  const level = `${switching.skillName} ${formatNumber(buffLevelOf(switching, buffLevel))}레벨`
 
   if (switching.equipment === null) {
     return level

@@ -1,6 +1,7 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 
-const signed = new Intl.NumberFormat('ko-KR', { signDisplay: 'exceptZero' })
+const signed = numberFormatter({ signDisplay: 'exceptZero' })
 
 export type Comparison = {
   baseline: number | null

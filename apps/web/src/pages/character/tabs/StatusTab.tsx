@@ -1,4 +1,5 @@
-import { Chip } from '@dfragon/ui'
+import { formatNumber } from '@dfragon/lib/number-format'
+import { Chip, NumericInput } from '@dfragon/ui'
 import { useState } from 'react'
 import {
   elementGainPercent,
@@ -22,10 +23,10 @@ function formatPercent(value: number): string {
 
 function formatGainPercent(value: number): string {
   const digits = Math.abs(value) < 0.1 ? 3 : 2
-  const formatted = new Intl.NumberFormat('ko-KR', {
+  const formatted = formatNumber(value, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits
-  }).format(value)
+  })
 
   return `+${formatted}%`
 }
@@ -35,24 +36,20 @@ function ElementGainInline({ dungeonElement }: { dungeonElement: number }): Reac
   const parsed = Number(rawDelta)
   const gain = elementGainPercent(dungeonElement, parsed)
 
-  function handleDeltaChange(event: React.ChangeEvent<HTMLInputElement>): void {
-    setRawDelta(event.target.value)
-  }
-
   return (
     <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
       <label className="inline-flex items-center gap-1 text-fg-subtle">
         <span>+</span>
-        <input
-          type="number"
-          inputMode="numeric"
+        <NumericInput
           min={0}
           max={999}
           step={1}
           aria-label="속성 강화 증가량"
           value={rawDelta}
-          onChange={handleDeltaChange}
-          className="num h-control-xs w-[52px] rounded-badge border border-line-input bg-canvas px-2 text-right text-xs text-fg focus-ring"
+          onValueChange={setRawDelta}
+          render={
+            <input className="num h-control-xs w-[52px] rounded-badge border border-line-input bg-canvas px-2 text-right text-xs text-fg focus-ring" />
+          }
         />
       </label>
       <span className="num font-semibold text-chart-label-1">{formatGainPercent(gain)}</span>
@@ -205,7 +202,7 @@ function GaugeRow({
         </span>
         <span className={`num shrink-0 text-right text-sm font-semibold ${textTone}`}>
           {formatPercent(item.value)}
-          <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${item.cap}%`}</span>
+          <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${formatNumber(item.cap)}%`}</span>
         </span>
       </div>
       {detail && <span className="num text-right text-xs text-fg-subtle">{detail}</span>}
@@ -239,11 +236,11 @@ function SpeedLegend({ adjusted }: { adjusted: boolean }): React.JSX.Element {
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden="true" className="inline-block size-[8px] bg-chart-3" />
-        <span>평상시 +{BUFFER_NORMAL_SPEED_BONUS}%p</span>
+        <span>평상시 +{formatNumber(BUFFER_NORMAL_SPEED_BONUS)}%p</span>
       </span>
       <span className="inline-flex items-center gap-1">
         <span aria-hidden="true" className="inline-block size-[8px] bg-chart-4" />
-        <span>아포 추가 +{BUFFER_AWAKENING_SPEED_EXTRA}%p</span>
+        <span>아포 추가 +{formatNumber(BUFFER_AWAKENING_SPEED_EXTRA)}%p</span>
       </span>
     </div>
   )

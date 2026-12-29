@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   PROFESSION_KINDS,
   type ProfessionCatalogItem,
@@ -91,7 +92,9 @@ function RecipeChoice({
     icon
   )
   const materialNames = popular
-    ? recipe.materials.map(({ itemKey, quantity }) => `${items[itemKey].name} ×${quantity}`)
+    ? recipe.materials.map(
+        ({ itemKey, quantity }) => `${items[itemKey].name} ×${formatNumber(quantity)}`
+      )
     : []
 
   function open() {
@@ -110,7 +113,7 @@ function RecipeChoice({
       >
         {rank !== undefined && (
           <span className="w-4 shrink-0 text-center font-semibold tabular-nums text-signal">
-            {rank}
+            {formatNumber(rank)}
           </span>
         )}
         {recipe.kind === 'enchant_scroll' ? (
@@ -124,7 +127,7 @@ function RecipeChoice({
           </span>
           {popular && (
             <span className="mt-1 block text-xs font-normal text-fg-muted">
-              Lv. {recipe.requiredLevel}
+              Lv. {formatNumber(recipe.requiredLevel)}
             </span>
           )}
         </span>
@@ -157,7 +160,7 @@ function RecipeChoice({
                 <span className={`wrap-anywhere ${professionItemNameClass(item)}`}>
                   {item.name}
                 </span>
-                <span className="shrink-0">×{quantity}</span>
+                <span className="shrink-0">×{formatNumber(quantity)}</span>
                 <span className="sr-only"> ({name} 제작법으로 이동)</span>
               </button>
             </ProfessionItemTooltip>
@@ -184,7 +187,9 @@ function RecipeChoices({
             items={items}
             onOpen={onOpen}
             metadata={
-              showProfession ? PROFESSIONS[recipe.profession] : `Lv. ${recipe.requiredLevel}`
+              showProfession
+                ? PROFESSIONS[recipe.profession]
+                : `Lv. ${formatNumber(recipe.requiredLevel)}`
             }
           />
         </li>
@@ -217,10 +222,12 @@ function RecipesByLevel({
     <section aria-label="레벨별 물품" className={sectionClass}>
       {levels.map(([level, group]) => (
         <div key={level} className={groupClass}>
-          <h2 className={`m-0 font-semibold text-fg-muted ${headingClass}`}>Lv. {level}</h2>
+          <h2 className={`m-0 font-semibold text-fg-muted ${headingClass}`}>
+            Lv. {formatNumber(level)}
+          </h2>
           <ul
             role="list"
-            aria-label={`Lv. ${level} 제작법`}
+            aria-label={`Lv. ${formatNumber(level)} 제작법`}
             className={`m-0 grid list-none gap-1 p-0 ${sidebar ? 'pt-1' : 'md:grid-cols-3'}`}
           >
             {group.map((recipe) => {
@@ -380,7 +387,7 @@ function SearchResults({
 
   return (
     <section aria-label="검색 결과">
-      <h2 className={HEADING}>검색 결과 {recipes.length}개</h2>
+      <h2 className={HEADING}>검색 결과 {formatNumber(recipes.length)}개</h2>
       <RecipeChoices recipes={recipes} items={items} onOpen={onOpen} showProfession={home} />
     </section>
   )

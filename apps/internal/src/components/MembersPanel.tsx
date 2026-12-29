@@ -1,7 +1,8 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { DataTable, Pagination, TableScroll, type TableColumn, useDataTable } from '@dfragon/ui'
 import { useState } from 'react'
 import type { MemberList } from '#ops-api/ops-schemas'
-import { EMPTY_VALUE, formatCount, formatDate } from '#ops-app/format'
+import { EMPTY_VALUE, formatDate } from '#ops-app/format'
 import { useMembers } from '#ops-app/ops-queries'
 import { panelClasses } from './panel-classes'
 
@@ -28,7 +29,7 @@ const columns: TableColumn<Member>[] = [
   {
     id: 'adventureCount',
     header: <th className="table-num">연동 모험단 수</th>,
-    cell: ({ adventureCount }) => <td className="table-num">{formatCount(adventureCount)}</td>
+    cell: ({ adventureCount }) => <td className="table-num">{formatNumber(adventureCount)}</td>
   },
   {
     id: 'adventureNames',
@@ -118,7 +119,7 @@ export function MembersPanel(): React.JSX.Element {
       <div className="section-title">
         <h1>가입 회원</h1>
         {total !== undefined && (
-          <span className="section-title-count">총 {formatCount(total)}명</span>
+          <span className="section-title-count">총 {formatNumber(total)}명</span>
         )}
       </div>
       {content()}

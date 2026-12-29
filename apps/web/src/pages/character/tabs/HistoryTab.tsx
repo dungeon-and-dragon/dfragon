@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { useState } from 'react'
 import {
   type CharacterHistory,
@@ -164,7 +165,7 @@ function HistoryRecord({
           />
           <Metric
             label="안개"
-            value={point.mistLevel !== null ? `Lv ${point.mistLevel}` : MISSING}
+            value={point.mistLevel !== null ? `Lv ${formatNumber(point.mistLevel)}` : MISSING}
             delta={deltaOf(point.mistLevel, previous?.mistLevel)}
           />
         </span>

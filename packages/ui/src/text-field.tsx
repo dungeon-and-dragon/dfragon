@@ -1,11 +1,19 @@
 import { Field } from '@base-ui/react/field'
 import { Input } from '@base-ui/react/input'
-import { createContext, useContext, type ComponentType, type ReactNode, type Ref } from 'react'
+import {
+  createContext,
+  useContext,
+  type ComponentPropsWithRef,
+  type ComponentType,
+  type ReactNode,
+  type Ref
+} from 'react'
+import { NumericInput, type NumericInputProps } from './numeric-input'
 import { type ForwardedStyle, type PublicProps, withForwardedStyle } from './public-props'
 
 type TextFieldSize = 'sm' | 'md' | 'lg'
 
-type TextFieldState = { invalid: boolean; size: TextFieldSize }
+type TextFieldState = { invalid: boolean; size: TextFieldSize; name?: string; disabled?: boolean }
 
 const TextFieldStateContext = createContext<TextFieldState>({
   invalid: false,
@@ -31,7 +39,9 @@ export function TextField({
 }: TextFieldProps) {
   return (
     <Field.Root ref={ref} name={name} invalid={invalid} disabled={disabled} className="field">
-      <TextFieldStateContext value={{ invalid, size }}>{children}</TextFieldStateContext>
+      <TextFieldStateContext value={{ invalid, size, name, disabled }}>
+        {children}
+      </TextFieldStateContext>
     </Field.Root>
   )
 }
@@ -71,6 +81,27 @@ function TextFieldInputImpl({
 }
 
 export const TextFieldInput: ComponentType<TextFieldInputProps> = TextFieldInputImpl
+
+export type TextFieldNumericInputProps = Omit<NumericInputProps, 'render'>
+
+function renderNumericFieldInput(props: ComponentPropsWithRef<'input'>) {
+  return <input {...props} name={undefined} />
+}
+
+export function TextFieldNumericInput({ name, disabled, ...props }: TextFieldNumericInputProps) {
+  const context = useContext(TextFieldStateContext)
+
+  return (
+    <div className={`field-box field-box-${context.size}`}>
+      <NumericInput
+        {...props}
+        name={context.name ?? name}
+        disabled={context.disabled || disabled}
+        render={<Input className="field-input" render={renderNumericFieldInput} />}
+      />
+    </div>
+  )
+}
 
 export type TextFieldDescriptionProps = PublicProps<typeof Field.Description>
 

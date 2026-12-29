@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { TimelineEnhancement } from '#entities/character/model/character-timeline'
 
 export const ENHANCEMENT_KIND_LABELS = {
@@ -8,10 +9,10 @@ export const ENHANCEMENT_KIND_LABELS = {
 
 export function formatEnhancementValue({ before, after }: TimelineEnhancement): string {
   if (before == null) {
-    return String(after)
+    return formatNumber(after)
   }
 
-  return `${before} → ${after}`
+  return `${formatNumber(before)} → ${formatNumber(after)}`
 }
 
 // 획득 코드 이름은 `아이템 획득(던전 드랍)`처럼 경로를 괄호 안에 둔다.

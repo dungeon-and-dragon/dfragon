@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
   StatusChip,
@@ -215,7 +216,7 @@ export function AdventureVerification({
           <h1>{challenge !== null || reverify ? '모험단 인증' : '모험단 연동'}</h1>
           {challenge === null && owned.status === 'ready' && (
             <span className="section-title-count ml-auto">
-              {owned.adventures.length} / {MAX_OWNED_ADVENTURES}
+              {formatNumber(owned.adventures.length)} / {formatNumber(MAX_OWNED_ADVENTURES)}
             </span>
           )}
           {challenge !== null && (
@@ -241,11 +242,13 @@ export function AdventureVerification({
                 <VerificationNotice message={confirmationError} />
               )}
               {!expired && !exhausted && !unavailable && retrySeconds > 0 && (
-                <span className="num text-xs text-fg-muted">재확인 대기 {retrySeconds}초</span>
+                <span className="num text-xs text-fg-muted">
+                  재확인 대기 {formatNumber(retrySeconds)}초
+                </span>
               )}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                 <span className="num text-xs text-fg-muted">
-                  남은 확인 {remainingAttempts} / {MAX_ATTEMPTS}회
+                  남은 확인 {formatNumber(remainingAttempts)} / {formatNumber(MAX_ATTEMPTS)}회
                 </span>
                 <div className="flex items-center gap-2">
                   <Button type="button" size="sm" disabled={pending} onClick={resetChallenge}>
@@ -282,11 +285,15 @@ export function AdventureVerification({
                 </TextField>
               )}
               {atLimit && !alreadyOwned && (
-                <VerificationNotice message="한 계정에 모험단을 최대 10개까지 연동할 수 있습니다." />
+                <VerificationNotice
+                  message={`한 계정에 모험단을 최대 ${formatNumber(MAX_OWNED_ADVENTURES)}개까지 연동할 수 있습니다.`}
+                />
               )}
               {issueFailure !== undefined && <VerificationNotice message={issueFailure} />}
               {retrySeconds > 0 && (
-                <span className="num text-xs text-fg-muted">다시 시도까지 {retrySeconds}초</span>
+                <span className="num text-xs text-fg-muted">
+                  다시 시도까지 {formatNumber(retrySeconds)}초
+                </span>
               )}
               <div className="flex justify-end">
                 <Button

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   FOREST_BAND,
   type PackageAction,
@@ -122,12 +123,13 @@ const definition: PackageDefinition = {
 }
 
 const iconRoot = 'https://bbscdn.df.nexon.com/pg/forestbandpkg/img/'
+const priceText = `${formatNumber(definition.priceSera)}세라`
 const bundle: PackageItemData = {
   name: prices.bundle.name,
   iconUrl: iconRoot + 'ico_pkg.png',
   typeDetail: '패키지',
   status: [
-    { name: '판매가', value: '39,200세라' },
+    { name: '판매가', value: priceText },
     { name: '판매 종료', value: '2026-12-31 점검 전' },
     { name: '첫 구매', value: '플로럴 스태그 크리쳐 확정 변경권' }
   ]
@@ -154,13 +156,14 @@ const coin: PackageItemData = {
 }
 
 function box(id: (typeof boxes)[number], label: string, iconUrl: string, content: string) {
+  const coinCount = `${formatNumber(coins[id])}개`
   const item: PackageItemData = {
     name: prices[id].name,
     iconUrl,
     typeDetail: '상자',
     status: [
       { name: '구성품', value: content },
-      { name: '패키지 코인', value: coins[id] + '개' }
+      { name: '패키지 코인', value: coinCount }
     ]
   }
 
@@ -224,8 +227,8 @@ const routes: PackageArticle['routes'] = [
 const bonusBoxes = bonuses.map(({ name: reward, quantity }, index) => {
   const name = '숲속의 유랑악단 주고 또주고 상자 No.' + (index + 1)
   const iconUrl = iconRoot + 'ico_bonus_0' + (index + 1) + '.png'
-  const purchaseCount = index + 2 + '개'
-  const coinCount = quantity + '개'
+  const purchaseCount = `${formatNumber(index + 2)}개`
+  const coinCount = `${formatNumber(quantity)}개`
 
   return {
     name,

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { ArrowRightIcon, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import {
   ItemIcon,
@@ -29,7 +30,7 @@ export function Heading({ title, count }: { title: string; count: number }): Rea
   return (
     <h2 className={itemTableClasses.heading}>
       {title}
-      <span className={itemTableClasses.count}>{count}</span>
+      <span className={itemTableClasses.count}>{formatNumber(count)}</span>
     </h2>
   )
 }

@@ -8,6 +8,7 @@ import {
   DataTable,
   IconButton,
   NumberField,
+  NumericInput,
   Popover,
   Select,
   StatusChip,
@@ -18,6 +19,7 @@ import {
   TextFieldError,
   TextFieldInput,
   TextFieldLabel,
+  TextFieldNumericInput,
   ToggleChipGroup,
   Tooltip,
   useDataTable,
@@ -31,6 +33,7 @@ import {
   type DataTableRow,
   type IconButtonProps,
   type NumberFieldProps,
+  type NumericInputProps,
   type PopoverPopupProps,
   type PopoverTitleProps,
   type SelectItemProps,
@@ -60,6 +63,7 @@ import {
   type TextFieldErrorProps,
   type TextFieldInputProps,
   type TextFieldLabelProps,
+  type TextFieldNumericInputProps,
   type TextFieldProps,
   type ToggleChipGroupProps,
   type TooltipPopupProps
@@ -150,6 +154,24 @@ export const componentExamples = (
       <TextFieldDescription>예시 이름입니다.</TextFieldDescription>
       <TextFieldError>이름을 입력하세요.</TextFieldError>
     </TextField>
+    <TextField size="sm" name="price">
+      <TextFieldLabel>가격</TextFieldLabel>
+      <TextFieldNumericInput
+        min={0}
+        value="1234"
+        onValueChange={(value, valid) => {
+          expectTypeOf(value).toEqualTypeOf<string>()
+          expectTypeOf(valid).toEqualTypeOf<boolean>()
+        }}
+      />
+    </TextField>
+    <NumericInput
+      aria-label="수량"
+      ref={inputRef}
+      value={1234}
+      onValueChange={() => {}}
+      render={<input className="field-inline" />}
+    />
     <NumberField
       aria-label="무기 수치"
       value={12}
@@ -361,3 +383,8 @@ export function dataTableTypeExamples() {
     </>
   )
 }
+
+expectTypeOf<NumericInputProps>().not.toHaveProperty('className')
+expectTypeOf<NumericInputProps>().not.toHaveProperty('style')
+expectTypeOf<TextFieldNumericInputProps>().not.toHaveProperty('className')
+expectTypeOf<TextFieldNumericInputProps>().not.toHaveProperty('style')

@@ -1,7 +1,8 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import type { LabEnchantCard } from '#pages/character-simulator/api/useEnchantOptions'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 export type ItemPrice = Readonly<{
   unitPrice: number | null

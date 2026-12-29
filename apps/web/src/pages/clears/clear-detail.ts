@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import type { ChipGroupItem } from '@dfragon/ui'
 import { displayJobName } from '#entities/character'
 import type { BarSeries } from '#shared/ui/chart/BarLineChart'
@@ -26,8 +27,7 @@ import { columnsOf, weekRangeText } from './clear-overview'
 import { addDays, weekNumberOf } from './clear-weeks'
 import { formatScoreTick, type JobMetric, jobStatsOf } from './clear-scores'
 
-const integer = new Intl.NumberFormat('ko-KR')
-const percent = new Intl.NumberFormat('ko-KR', {
+const percent = numberFormatter({
   style: 'percent',
   minimumFractionDigits: 1,
   maximumFractionDigits: 1
@@ -67,7 +67,7 @@ export function stageChoices(group: readonly GroupedContent[]): ContentChoice[] 
 }
 
 export function weekNumberText(weekStart: string, releasedAt: string): string {
-  return `${weekNumberOf(weekStart, releasedAt)}주차`
+  return `${formatNumber(weekNumberOf(weekStart, releasedAt))}주차`
 }
 
 function previousWeekText(weekStart: string, releasedAt: string): string {
@@ -130,8 +130,8 @@ export type FameBandChart = WeeklyClearChart
 export function fameBandChart({ fameBands }: ClearContentStats): FameBandChart {
   const step = Math.max(1, Math.ceil(fameBands.length / FAME_TICK_COUNT))
   const x = fameBands.map(({ fame }, index) => {
-    const low = integer.format(fame)
-    const title = `${low} ~ ${integer.format(fame + FAME_BAND - 1)}`
+    const low = formatNumber(fame)
+    const title = `${low} ~ ${formatNumber(fame + FAME_BAND - 1)}`
     const tick = index % step === 0 ? low : null
 
     return { key: String(fame), title, tick }
@@ -183,9 +183,9 @@ export function weekOverWeekCard(
   weekStart: string,
   releasedAt: string
 ): SplitCard {
-  const leftCount = integer.format(left.cleared)
-  const returnedCount = integer.format(returned.cleared)
-  const firstCount = integer.format(first.cleared)
+  const leftCount = formatNumber(left.cleared)
+  const returnedCount = formatNumber(returned.cleared)
+  const firstCount = formatNumber(first.cleared)
   const figures = [
     { label: '이탈', value: leftCount },
     { label: '복귀', value: returnedCount },
@@ -354,8 +354,8 @@ function scoreBandColumnsOf(
   return groups.map((band, index) => {
     const label = formatScoreTick(band.score)
     const next = groups[index + 1]
-    const end = next !== undefined ? integer.format(next.score) : ''
-    const range = `${integer.format(band.score)}~${end}`
+    const end = next !== undefined ? formatNumber(next.score) : ''
+    const range = `${formatNumber(band.score)}~${end}`
 
     return { band, label, range }
   })
@@ -413,9 +413,11 @@ export function streakColumns(streaks: ClearContentStats['streaks']): ColumnBar[
   const columns = columnsOf(
     streaks.map(({ weeks, characters }, index) => {
       const key = String(weeks)
-      const label = index % step === 0 ? `${weeks}주` : null
+      const duration = `${formatNumber(weeks)}주`
+      const label = index % step === 0 ? duration : null
+      const range = `${duration} 연속`
 
-      return { key, label, range: `${weeks}주 연속`, cleared: characters }
+      return { key, label, range, cleared: characters }
     })
   )
   if (!columns.some(({ count }) => count > 0)) {
@@ -430,7 +432,7 @@ function ratioLabel(ratio: number | null): string {
     return '기본'
   }
 
-  return `${100 + ratio}%`
+  return `${formatNumber(100 + ratio)}%`
 }
 
 // 클리어가 있는 배율이 하나뿐이면 비교할 대상이 없다.
@@ -472,7 +474,7 @@ const NO_RATE = '-'
 function rankedJob(job: ClearJob, metric: JobMetric): RankedJob {
   const rate = job.population > 0 ? job.cleared / job.population : -1
   const name = displayJobName(job) ?? UNKNOWN_JOB_NAME
-  const counts = `${integer.format(job.cleared)} / ${integer.format(job.population)}`
+  const counts = `${formatNumber(job.cleared)} / ${formatNumber(job.population)}`
   const rateText = rate >= 0 ? percent.format(rate) : NO_RATE
   const stats = jobStatsOf(job, metric)
   const row = {

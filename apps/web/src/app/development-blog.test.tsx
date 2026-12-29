@@ -54,8 +54,8 @@ it.each(['공지사항', '좌측 메뉴'])(
     const rate = container.querySelector<HTMLInputElement>(
       'input[aria-label="100만 골드당 기준 원화 (원)"]'
     )!
-    expect(rate.type).toBe('number')
-    expect(rate.value).toBe('1000')
+    expect(rate.inputMode).toBe('numeric')
+    expect(rate.value).toBe('1,000')
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
     await act(async () => {
       setter.call(rate, '900')

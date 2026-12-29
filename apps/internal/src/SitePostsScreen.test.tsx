@@ -101,6 +101,15 @@ it('노출 스위치는 본문 없이 버전만 보내고 편집 중 새로고�
   })
   expect(container.querySelector('article strong')?.textContent).toBe('바뀐 본문')
   expect(container.querySelector('article a, article img')).toBeNull()
+  const sortOrder = container.querySelector<HTMLInputElement>('input[role="spinbutton"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+      sortOrder,
+      '-1234'
+    )
+    sortOrder.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(sortOrder.value).toBe('-1,234')
   current.title = '다른 편집'
   current.version = 3
   await act(async () => {
@@ -120,7 +129,8 @@ it('노출 스위치는 본문 없이 버전만 보내고 편집 중 새로고�
       slug: row.slug,
       publishedAt: row.publishedAt,
       version: 2,
-      bodyMarkdown: markdown
+      bodyMarkdown: markdown,
+      sortOrder: -1234
     }
   })
   expect(body.value).toBe(markdown)

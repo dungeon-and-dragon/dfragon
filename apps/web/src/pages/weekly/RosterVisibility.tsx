@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import {
   Button,
@@ -35,7 +36,7 @@ export function VisibilityActions({ draft }: { draft: VisibilityDraft }) {
     >
       {changed && (
         <>
-          <span className="num text-sm font-semibold">{draft.count}명 변경됨</span>
+          <span className="num text-sm font-semibold">{formatNumber(draft.count)}명 변경됨</span>
           <Button size="sm" variant="ghost" disabled={draft.pending} onClick={draft.cancel}>
             취소
           </Button>
@@ -124,7 +125,9 @@ export function BulkVisibility<T extends VisibilityChange>({
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-line bg-inset px-4 py-2 md:px-3">
-      <span className="num mr-auto text-sm font-semibold">{selected.length}명 선택</span>
+      <span className="num mr-auto text-sm font-semibold">
+        {formatNumber(selected.length)}명 선택
+      </span>
       {characterVisibilitySchema.options.map((visibility) => {
         function apply(): void {
           draft.change(selected, visibility)

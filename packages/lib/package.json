@@ -52,6 +52,10 @@
       "types": "./dist/lab-items.d.ts",
       "import": "./dist/lab-items.js"
     },
+    "./number-format": {
+      "types": "./dist/number-format.d.ts",
+      "import": "./dist/number-format.js"
+    },
     "./oath-set-options": {
       "types": "./dist/oath-set-options.d.ts",
       "import": "./dist/oath-set-options.js"

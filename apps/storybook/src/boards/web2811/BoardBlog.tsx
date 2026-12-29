@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { ChevronDownIcon, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import { type ReactNode, useState } from 'react'
 import { BoardTime } from './BoardTime'
@@ -78,7 +79,7 @@ export const posts = {
                 <span>단일 일치</span>
                 <p>캐릭터1, 카인</p>
                 <span>동명 캐릭터</span>
-                <p>캐릭터2, 후보 2명</p>
+                <p>캐릭터2, 후보 {formatNumber(2)}명</p>
               </div>
             </figure>
           </>

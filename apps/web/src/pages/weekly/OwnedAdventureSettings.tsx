@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { type DragOperation, Modifier, type Plugins } from '@dnd-kit/abstract'
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers'
 import { Accessibility, AutoScroller, type DragDropManager, type Draggable } from '@dnd-kit/dom'
@@ -659,7 +660,8 @@ function CharacterDetailsTooltip({
   character: SettingsCharacter
 }): React.JSX.Element {
   const job = displayJobName(character, character.role)
-  const showsLevel = character.level != null && !isMaxLevel(character.level)
+  const { level } = character
+  const showsLevel = level != null && !isMaxLevel(level)
 
   return (
     <Tooltip.Root>
@@ -689,7 +691,7 @@ function CharacterDetailsTooltip({
         <div className="grid gap-1 whitespace-normal text-left">
           <strong className="wrap-anywhere">{character.characterName}</strong>
           {job != null && <span>{job}</span>}
-          {showsLevel && <span>{`Lv ${character.level}`}</span>}
+          {showsLevel && <span>{`Lv ${formatNumber(level)}`}</span>}
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
             <dt>명성</dt>
             <dd className="m-0">

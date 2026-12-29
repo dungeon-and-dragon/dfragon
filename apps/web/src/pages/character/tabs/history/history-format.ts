@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import {
   formatPoint,
   type HistoryFieldChange,
@@ -8,7 +9,7 @@ import {
 
 export const MISSING = '-'
 
-export const integer = new Intl.NumberFormat('ko-KR')
+export const integer = numberFormatter()
 
 export const FIELD_LABELS = {
   reinforce: '강화',
@@ -37,7 +38,7 @@ function tuneText(value: number): string {
   const numeral = tuneNumeral(value)
 
   if (numeral === null) {
-    return String(value)
+    return formatNumber(value)
   }
 
   return numeral
@@ -56,7 +57,7 @@ export function formatFieldValue(
       return signedEnchantValue(value)
     }
 
-    return value
+    return formatNumber(value)
   }
 
   switch (field) {

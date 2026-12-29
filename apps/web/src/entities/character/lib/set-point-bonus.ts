@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 export type SetPointBonusRule = Readonly<{ base: number; step: number; percentPerStep: number }>
 
 // 저장소 소유자 설명(2026-11-18): 세트 포인트가 2550을 넘으면 장비는 70pt마다 2%, 서약은 25pt마다 1% 최종 데미지가 오른다.
@@ -25,5 +26,5 @@ export function formatSetPointBonus(point: number, rule: SetPointBonusRule): str
     return null
   }
 
-  return `최종 데미지 +${bonus}%`
+  return `최종 데미지 +${formatNumber(bonus)}%`
 }

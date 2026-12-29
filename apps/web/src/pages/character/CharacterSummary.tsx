@@ -1,3 +1,4 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { Button, RefreshIcon } from '@dfragon/ui'
 import type { ReactNode } from 'react'
 import {
@@ -21,7 +22,7 @@ import { AdventureRosterControl } from './AdventureRosterControl'
 import { BuffStrip } from './tabs/buff/BuffStrip'
 import { buffViewOf } from './tabs/buff/buff-view'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 // API도 마지막으로 받은 지 1분 안의 강제 갱신에는 Neople을 다시 부르지 않고 받아 둔 응답을 준다.
 const REFRESH_INTERVAL_MS = 60_000
@@ -110,7 +111,7 @@ export function CharacterSummary({
           <div className={LINE}>
             {job != null && <span className="text-fg-muted">{job}</span>}
             {character.level != null && (
-              <span className="num text-fg-subtle">{`Lv ${character.level}`}</span>
+              <span className="num text-fg-subtle">{`Lv ${formatNumber(character.level)}`}</span>
             )}
           </div>
         )}
@@ -267,7 +268,7 @@ export function CharacterSummaryEnhancements({
           <span className={MIST_VALUE}>
             <span className={MIST_LEVEL}>
               <span className={MIST_LEVEL_PREFIX}>Lv.</span>
-              {mistLevel}
+              {formatNumber(mistLevel)}
             </span>
           </span>
         </div>

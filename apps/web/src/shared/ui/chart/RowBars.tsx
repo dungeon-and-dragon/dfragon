@@ -1,3 +1,4 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 import { ChevronDownIcon, ChevronRightIcon } from '@dfragon/ui'
 import { Link, type LinkOptions } from '@tanstack/react-router'
 import { type ReactNode, useId, useRef, useState } from 'react'
@@ -7,7 +8,7 @@ import { TOOLTIP_CLASS, TOOLTIP_COUNT_CLASS } from './plot-layout'
 import { useChartHover } from './useChartHover'
 import { useRowBarFit } from './useRowBarFit'
 
-const integer = new Intl.NumberFormat('ko-KR')
+const integer = numberFormatter()
 
 export type Bar = Readonly<{
   key: string

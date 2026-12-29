@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { BoxPlotChart } from './BoxPlot'
 import { Columns } from './Columns'
@@ -22,14 +23,12 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-const integer = new Intl.NumberFormat('ko-KR')
-
 function formatCount(value: number): string {
-  return integer.format(value)
+  return formatNumber(value)
 }
 
 function formatPercent(value: number): string {
-  return `${value}%`
+  return `${formatNumber(value)}%`
 }
 
 // 차트 2, 3, 4번 색 위의 이 글자색은 라이트, 다크 모두 4.5:1을 넘는다(가장 낮은 값은 다크 2번 색의 5.10:1).
@@ -44,7 +43,7 @@ export const 가로막대: Story = {
         const value = 4200 - index * 430
         const share = (14 - index * 1.4).toFixed(1)
 
-        return { key: name, name, value, share: `${share}%` }
+        return { key: name, name, value, share: `${formatNumber(share)}%` }
       })}
       formatValue={formatCount}
     />
@@ -72,8 +71,8 @@ export const 세로막대: Story = {
         Array.from({ length: 24 }, (_, index) => {
           const from = 100_000 + index * 2_000
           const count = Math.round(900 * Math.exp(-((index - 14) ** 2) / 30))
-          const label = index % 4 === 0 ? `${from / 1000}k` : null
-          const range = `${integer.format(from)}~${integer.format(from + 1_999)}`
+          const label = index % 4 === 0 ? `${formatNumber(from / 1000)}k` : null
+          const range = `${formatNumber(from)}~${formatNumber(from + 1_999)}`
           const ratio = count / 900
 
           return { key: `fame-${from}`, label, range, count, ratio }
@@ -86,8 +85,8 @@ export const 세로막대: Story = {
 
 const weeks = Array.from({ length: 8 }, (_, index) => ({
   key: `week-${index}`,
-  title: `${index + 1}주차`,
-  tick: `${index + 1}주차`
+  title: `${formatNumber(index + 1)}주차`,
+  tick: `${formatNumber(index + 1)}주차`
 })).map((week, index) => (index % 2 === 0 ? week : { ...week, tick: null }))
 
 export const 꺾은선: Story = {
@@ -247,7 +246,7 @@ const SCATTER_POINTS: readonly ScatterPoint[] = JOBS.map((name, index) => ({
 }))
 
 function formatTenThousands(value: number): string {
-  return `${integer.format(Math.round(value / 10_000))}만`
+  return `${formatNumber(Math.round(value / 10_000))}만`
 }
 
 function scatterRows({ key, x, y }: ScatterPoint) {

@@ -1,6 +1,7 @@
+import { numberFormatter } from '@dfragon/lib/number-format'
 const AWAKENING_MARK = '眞'
 
-const percent = new Intl.NumberFormat('ko-KR', {
+const percent = numberFormatter({
   style: 'percent',
   minimumFractionDigits: 1,
   maximumFractionDigits: 1

@@ -1,4 +1,5 @@
 import { type JobStatus, jobStatusOf } from '@dfragon/lib/job-status'
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import type { CharacterDetailView } from '#entities/character/model/character-detail-view'
 import { formatStatValue } from './character-detail-display'
 
@@ -26,7 +27,7 @@ const COOLDOWN_CAP = 70
 const ELEMENT_DAMAGE_BASE = 5
 const ELEMENT_DAMAGE_PER_POINT = 0.45
 const ELEMENT_BASE_DIVISOR = (100 + ELEMENT_DAMAGE_BASE) / ELEMENT_DAMAGE_PER_POINT
-const elementDamageNumber = new Intl.NumberFormat('ko-KR', {
+const elementDamageNumber = numberFormatter({
   minimumFractionDigits: 2,
   maximumFractionDigits: 2
 })
@@ -304,7 +305,7 @@ function equipmentSpeedConditions(equipment: CharacterDetailView['equipment']): 
     }
 
     const label = slotCondition
-      ? `${item.itemName} (빈 퀵슬롯 ${slotCondition}개 이상)`
+      ? `${item.itemName} (빈 퀵슬롯 ${formatNumber(slotCondition)}개 이상)`
       : item.itemName
 
     conditions.push({ slotId: item.slotId, label, bonus })

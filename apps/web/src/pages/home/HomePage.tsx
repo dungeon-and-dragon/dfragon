@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Tabs } from '@dfragon/ui'
 import { ClientOnly, Link } from '@tanstack/react-router'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
@@ -115,7 +116,9 @@ export function HomePage({
           {panels.map(({ id, label, items }) => (
             <Tabs.Tab key={id} value={id}>
               {label}
-              {items.length > 0 && <span className="home-feed-count">{items.length}</span>}
+              {items.length > 0 && (
+                <span className="home-feed-count">{formatNumber(items.length)}</span>
+              )}
             </Tabs.Tab>
           ))}
         </Tabs.List>

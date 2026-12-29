@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, RefreshIcon } from '@dfragon/ui'
 import type { VerifiedAdventure } from '#widgets/verified-adventure'
 import { StateMessage } from '#shared/ui/StateMessage'
@@ -45,7 +46,7 @@ export function LabEpicSoulsScreen({
         (characters ? (
           <>
             {refreshFailed > 0 && (
-              <StateMessage kind="error">{`${refreshFailed}명 새로고침 실패`}</StateMessage>
+              <StateMessage kind="error">{`${formatNumber(refreshFailed)}명 새로고침 실패`}</StateMessage>
             )}
             <EpicSoulTable
               key={adventureId}

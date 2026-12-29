@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
   ChevronDownIcon,
@@ -69,10 +70,12 @@ const VIEW_CHOICES = [
 ] as const
 
 const DEFAULT_GROUP_PAGE_SIZE = DEFAULT_ROSTER_PREFERENCES.groupPageSize
-const GROUP_PAGE_SIZE_ITEMS = [1, 2, 3].map((size) => ({
-  value: String(size),
-  label: `${size}개씩`
-}))
+const GROUP_PAGE_SIZE_ITEMS = [1, 2, 3].map((size) => {
+  const value = String(size)
+  const label = `${formatNumber(size)}개씩`
+
+  return { value, label }
+})
 
 type WorkspaceProps = {
   accountId: string
@@ -609,7 +612,7 @@ function GroupCard({
   const groupRows = rosterRows(group)
   const filtered = hasActiveRosterFilters(filter)
   const totalCount = groupRows.length
-  let countText = `${totalCount}명`
+  let countText = `${formatNumber(totalCount)}명`
 
   if (filtered) {
     const groupColumns = rosterColumns([group])
@@ -617,7 +620,7 @@ function GroupCard({
       matchesRosterFilter(row, groupColumns, filter)
     ).length
 
-    countText = `${matchedCount} / ${totalCount}명`
+    countText = `${formatNumber(matchedCount)} / ${formatNumber(totalCount)}명`
   }
 
   function openManage(): void {

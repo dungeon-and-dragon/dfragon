@@ -2687,9 +2687,10 @@ it('내 모험단에서 검색과 복합 필터를 적용하고 정보 없음과
   expect(document.querySelector('[role="dialog"] [aria-label="직업"]')).toBeNull()
   await chooseSelectOption('역할', '딜러')
   const minFameInput = document.querySelector<HTMLInputElement>(
-    '[role="dialog"] input[type="number"]'
+    '[role="dialog"] [role="spinbutton"]'
   )!
   await setInputValue(minFameInput, '60000')
+  expect(minFameInput.value).toBe('60,000')
   expect(names()).toEqual(['검사알파', '검사델타'])
 
   await setInputValue(searchInput(), '없는캐릭터')

@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import type { Run, RunStatus, RunTrigger } from '#ops-api/ops-schemas'
 
 export const EMPTY_VALUE = '—'
@@ -33,7 +34,6 @@ const SEOUL_TIME = new Intl.DateTimeFormat('en-US', {
   second: '2-digit',
   hourCycle: 'h23'
 })
-const COUNT_FORMAT = new Intl.NumberFormat('ko-KR')
 
 type SeoulPart = 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second'
 
@@ -92,23 +92,23 @@ function pad(value: number): string {
 export function formatDuration(milliseconds: number): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000))
   if (seconds < 60) {
-    return `${seconds}초`
+    return `${formatNumber(seconds)}초`
   }
   const minutes = Math.floor(seconds / 60)
   if (minutes < 60) {
-    return `${minutes}분 ${pad(seconds % 60)}초`
+    return `${formatNumber(minutes)}분 ${formatNumber(seconds % 60, { minimumIntegerDigits: 2 })}초`
   }
 
-  return `${Math.floor(minutes / 60)}시간 ${pad(minutes % 60)}분`
+  return `${formatNumber(Math.floor(minutes / 60))}시간 ${formatNumber(minutes % 60, { minimumIntegerDigits: 2 })}분`
 }
 
 export function formatAgo(milliseconds: number): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000))
   if (seconds < 60) {
-    return `${seconds}초 전`
+    return `${formatNumber(seconds)}초 전`
   }
 
-  return `${Math.floor(seconds / 60)}분 전`
+  return `${formatNumber(Math.floor(seconds / 60))}분 전`
 }
 
 export function runDuration(run: Run, now: Date): number | undefined {
@@ -130,10 +130,6 @@ export function describeSchedule(cron: string): string | undefined {
   return `매일 ${pad(Number(hour))}:${pad(Number(minute))}`
 }
 
-export function formatCount(value: number): string {
-  return COUNT_FORMAT.format(value)
-}
-
 export function formatSummary(summary: Run['summary']): string {
   const entries = Object.entries(summary ?? {})
   if (entries.length === 0) {
@@ -142,7 +138,10 @@ export function formatSummary(summary: Run['summary']): string {
 
   return entries
     .map(([key, value]) => {
-      const text = typeof value === 'number' ? formatCount(value) : String(value)
+      const text =
+        typeof value === 'number'
+          ? formatNumber(value, { maximumFractionDigits: 3 })
+          : String(value)
 
       return `${key} ${text}`
     })

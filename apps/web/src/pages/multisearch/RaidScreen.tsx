@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { useId } from 'react'
 import {
   filledSlotCount,
@@ -83,7 +84,7 @@ export function RaidScreen({
             <span className={`${badgeClass} ${partyClasses[row.partyName]}`}>
               {`${row.partyName} 파티`}
             </span>
-            <span className="ml-2 num text-fg-subtle">{`${row.found}/${RAID_PARTY_SIZE}`}</span>
+            <span className="ml-2 num text-fg-subtle">{`${formatNumber(row.found)}/${formatNumber(RAID_PARTY_SIZE)}`}</span>
           </td>
         </tr>
       )
@@ -99,7 +100,7 @@ export function RaidScreen({
 
     return (
       <Seat
-        label={`${seat + 1}번 자리`}
+        label={`${formatNumber(seat + 1)}번 자리`}
         move={moveSeat(seat)}
         busy={isBusySlot(slots[slot])}
         describedBy={partyLabelId}

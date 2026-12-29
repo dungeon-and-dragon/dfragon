@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { CheckIcon, ChevronRightIcon, CloseIcon, IconButton, Tabs, Tooltip } from '@dfragon/ui'
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ItemName } from '#entities/character'
@@ -118,7 +119,7 @@ function CatalogTools({
           />
         </>
       )}
-      <span className="ml-auto text-xs text-fg-muted max-md:hidden">{count}개</span>
+      <span className="ml-auto text-xs text-fg-muted max-md:hidden">{formatNumber(count)}개</span>
     </div>
   )
 }
