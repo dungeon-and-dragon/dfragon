@@ -29,7 +29,13 @@ function workspace(name, ...args) {
 export const checkJobs = [
   {
     job: 'static',
-    commands: [pnpm('lint'), pnpm('format:check'), pnpm('check:writing'), pnpm('check:docs')]
+    commands: [
+      pnpm('lint'),
+      pnpm('format:check'),
+      pnpm('check:writing'),
+      pnpm('check:docs'),
+      pnpm('check:motion')
+    ]
   },
   { job: 'tooling', commands: [pnpm('test:tooling')] },
   {
