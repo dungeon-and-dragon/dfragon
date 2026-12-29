@@ -292,7 +292,7 @@ it('캐릭터별 장비 시뮬레이터의 헤더에서도 일반 캐릭터를 �
 })
 
 it('멀티서치에서 헤더 로고는 새 탭을 열고 모바일 메뉴와 사이드바는 현재 탭을 이동한다', async () => {
-  const router = await render('/lab/multisearch/?name=하늘')
+  const router = await render('/lab/MultiSearch/?name=하늘')
 
   for (const header of ['.site-account-bar', '.site-mobile-header']) {
     const brand = container.querySelector<HTMLAnchorElement>(`${header} .site-brand`)!
