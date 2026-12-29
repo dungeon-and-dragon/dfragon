@@ -15,7 +15,7 @@ export function StoryMultisearchPage(): React.JSX.Element {
     <BrowserHostContext value={host}>
       <ClientHostContext value={host}>
         <ScreenCaptureProvider texts={WEB_CAPTURE_TEXTS}>
-          <MultisearchPage />
+          <MultisearchPage autoOpenGuide={false} />
         </ScreenCaptureProvider>
       </ClientHostContext>
     </BrowserHostContext>

@@ -84,7 +84,15 @@ function FilledSeats({
   )
 }
 
-function Board({ mode }: { mode: SearchMode }): React.JSX.Element {
+function Board({
+  mode,
+  initialGuideOpen,
+  initialManualEntry
+}: {
+  mode: SearchMode
+  initialGuideOpen?: boolean
+  initialManualEntry?: boolean
+}): React.JSX.Element {
   // 화면 방식은 전역 store가 가지므로 story를 고를 때마다 그 story의 방식으로 맞춘 뒤 그린다.
   const [host] = useState(() => {
     useSearchModeStore.getState().changeSearchMode(mode)
@@ -96,7 +104,12 @@ function Board({ mode }: { mode: SearchMode }): React.JSX.Element {
     <StoryFrame host={host}>
       <ScreenCaptureProvider texts={WEB_CAPTURE_TEXTS}>
         <StoryScreen>
-          <MultisearchBoard host={host} />
+          <MultisearchBoard
+            host={host}
+            autoOpenGuide={false}
+            initialGuideOpen={initialGuideOpen}
+            initialManualEntry={initialManualEntry}
+          />
         </StoryScreen>
       </ScreenCaptureProvider>
     </StoryFrame>
@@ -105,6 +118,10 @@ function Board({ mode }: { mode: SearchMode }): React.JSX.Element {
 
 export const 파티: Story = {
   render: () => <Board mode="party" />
+}
+
+export const 파티직접입력: Story = {
+  render: () => <Board mode="party" initialManualEntry />
 }
 
 export const 파티검색결과: Story = {
@@ -117,4 +134,8 @@ export const 공대: Story = {
 
 export const 공대검색결과: Story = {
   render: () => <FilledSeats mode="raid" cards={storyRaidCards} />
+}
+
+export const 사용방법: Story = {
+  render: () => <Board mode="raid" initialGuideOpen />
 }

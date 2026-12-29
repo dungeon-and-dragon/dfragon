@@ -1,7 +1,17 @@
 import { useBlocker } from '@tanstack/react-router'
-import { useEffect, useEffectEvent, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useState, type KeyboardEvent } from 'react'
 import { isMultisearchPath } from '#shared/lib/navigation'
 import { GameBar } from './components/GameBar'
+import { MultisearchEmptyStage } from './components/MultisearchEmptyStage'
+import {
+  MultisearchGuideButton,
+  MultisearchOnboardingDialog
+} from './components/MultisearchOnboardingDialog'
+import {
+  markMultisearchOnboardingSeen,
+  useMultisearchOnboardingSeen
+} from './components/multisearch-onboarding-storage'
+import { useMultisearchViewStore } from './components/multisearch-view-store'
 import { ScreenShareChip } from './components/ScreenShareChip'
 import {
   useBrowserHost,
@@ -62,7 +72,11 @@ function AutoRounds({ host }: { host: BrowserHost }): null {
 
 // 표 상태는 라우터 위의 ScreenCaptureProvider와 store가 가지므로 멀티서치를 떠나며 unmount해도 남는다. 붙여넣기와
 // 자동 인식 회차는 이 화면이 그려진 동안에만 구독한다.
-export function MultisearchPage(): React.JSX.Element {
+export function MultisearchPage({
+  autoOpenGuide = true
+}: {
+  autoOpenGuide?: boolean
+} = {}): React.JSX.Element {
   const host = useBrowserHost()
   const { partyCapture, raidCapture } = useScreenCaptureContext()
   const capturing =
@@ -80,10 +94,54 @@ export function MultisearchPage(): React.JSX.Element {
     }
   })
 
-  return <MultisearchBoard host={host} />
+  return <MultisearchBoard host={host} autoOpenGuide={autoOpenGuide} />
 }
 
-export function MultisearchBoard({ host }: { host: BrowserHost }): React.JSX.Element {
+export function MultisearchBoard({
+  host,
+  initialGuideOpen,
+  autoOpenGuide = true,
+  initialManualEntry = false
+}: {
+  host: BrowserHost
+  initialGuideOpen?: boolean
+  autoOpenGuide?: boolean
+  initialManualEntry?: boolean
+}): React.JSX.Element {
+  const { partyCapture } = useScreenCaptureContext()
+  const seen = useMultisearchOnboardingSeen()
+  const [manualGuideOpen, setManualGuideOpen] = useState<boolean | undefined>(initialGuideOpen)
+  const storedManualEntry = useMultisearchViewStore((state) => state.manualEntry)
+  const openManualEntry = useMultisearchViewStore((state) => state.openManualEntry)
+  const manualEntry = initialManualEntry || storedManualEntry
+  const guideOpen = manualGuideOpen ?? (autoOpenGuide && !seen)
+
+  function openGuide(): void {
+    setManualGuideOpen(true)
+  }
+
+  function handleGuideOpenChange(nextOpen: boolean): void {
+    setManualGuideOpen(nextOpen)
+    if (!nextOpen) {
+      markMultisearchOnboardingSeen()
+    }
+  }
+
+  async function connectScreenShare(): Promise<void> {
+    const sourceId = await host.requestScreenShare()
+    if (sourceId !== null) {
+      partyCapture.source.selectSource(sourceId)
+    }
+  }
+
+  const emptyStage = manualEntry ? undefined : (
+    <MultisearchEmptyStage
+      onShare={connectScreenShare}
+      onOpenGuide={openGuide}
+      onManualEntry={openManualEntry}
+    />
+  )
+
   return (
     <div onKeyDown={keepSeatMoveKeys} className="section">
       <PastedFrameRounds host={host} />
@@ -91,10 +149,11 @@ export function MultisearchBoard({ host }: { host: BrowserHost }): React.JSX.Ele
       {/* 좌석 표는 화면 상자 폭(양옆 세로 선 안쪽)보다 좁아지면 배치가 깨지므로, 좁은 창에서는 구획 안에서 가로로 스크롤한다. */}
       <div className="overflow-x-auto">
         <div className="flex min-w-[1078px] flex-col">
-          <GameBar />
-          <SearchScreen captureSource={<ScreenShareChip host={host} />} />
+          <GameBar trailing={<MultisearchGuideButton onClick={openGuide} />} />
+          <SearchScreen captureSource={<ScreenShareChip host={host} />} emptyStage={emptyStage} />
         </div>
       </div>
+      <MultisearchOnboardingDialog open={guideOpen} onOpenChange={handleGuideOpenChange} />
     </div>
   )
 }
