@@ -29,6 +29,7 @@ const htmlAttribute = /\b(class|style)\s*=\s*(["'])([\s\S]*?)\2/giu
 const classToken = /\S+/gu
 const utility = /(?:^|:)!?(duration|ease|animate|transition|delay)-(\[.+\]|[^:]+?)!?$/u
 const arbitraryProperty = /(?:^|:)!?\[((?:transition|animation)[\w-]*):(.+)\]!?$/u
+const importantUtility = /^:?!|!$/u
 const forbidden = /^(?:duration-(?:\d|\[)|ease-\[|transition-all$)/u
 
 // 해당 선언이나 클래스 한 번만 허용해 같은 파일에 새로 추가한 위반도 검사한다.
@@ -151,56 +152,77 @@ function localChecker(file) {
   return program.getTypeChecker()
 }
 
-function localValue(expression, checker, seen = new Set()) {
+function memberExpressions(target, key, checker) {
+  if (ts.isArrayLiteralExpression(target)) {
+    if (key == null) {
+      return target.elements
+    }
+
+    return [target.elements[Number(key)]]
+  }
+
+  const type = checker.getTypeAtLocation(target)
+  const properties = key != null ? [type.getProperty(String(key))] : type.getProperties()
+  const declarations = new Set(properties.map((property) => property?.valueDeclaration))
+
+  // TypeScript가 이름을 결정하지 못한 계산 속성은 getProperties()에서 빠진다.
+  if (key == null && ts.isObjectLiteralExpression(target)) {
+    for (const property of target.properties) {
+      if (ts.isPropertyAssignment(property) && ts.isComputedPropertyName(property.name)) {
+        declarations.add(property)
+      }
+    }
+  }
+
+  return [...declarations].map((declaration) => {
+    if (declaration && ts.isShorthandPropertyAssignment(declaration)) {
+      return declaration.name
+    }
+
+    return declaration?.initializer
+  })
+}
+
+function localValues(expression, checker, ancestors = new Set()) {
   if (!expression) {
-    return undefined
+    return []
   }
 
   const node = ts.skipOuterExpressions(expression)
 
-  if (seen.has(node)) {
-    return undefined
+  if (ancestors.has(node)) {
+    return []
   }
 
-  seen.add(node)
+  const seen = new Set(ancestors).add(node)
 
   if (ts.isIdentifier(node)) {
     const binding = ts.isShorthandPropertyAssignment(node.parent)
       ? checker.getShorthandAssignmentValueSymbol(node.parent)
       : checker.getSymbolAtLocation(node)
 
-    return localValue(binding?.valueDeclaration?.initializer, checker, seen)
+    return localValues(binding?.valueDeclaration?.initializer, checker, seen)
+  }
+
+  if (ts.isConditionalExpression(node)) {
+    return [node.whenTrue, node.whenFalse].flatMap((branch) => localValues(branch, checker, seen))
   }
 
   if (!ts.isPropertyAccessExpression(node) && !ts.isElementAccessExpression(node)) {
-    return node
+    return [node]
   }
 
   const key = ts.isPropertyAccessExpression(node)
     ? node.name.text
     : checker.getTypeAtLocation(node.argumentExpression).value
 
-  if (key == null) {
-    return undefined
-  }
-
   // Record 같은 타입 표기가 가린 속성도 찾도록 선언의 초기값에서 키를 조회한다.
-  const target = localValue(node.expression, checker, seen)
+  const targets = localValues(node.expression, checker, seen)
+  const objects = targets.length > 0 ? targets : [node.expression]
 
-  if (target && ts.isArrayLiteralExpression(target)) {
-    const index = Number(key)
-
-    return localValue(target.elements[index], checker, seen)
-  }
-
-  const type = checker.getTypeAtLocation(target ?? node.expression)
-  const property = type.getProperty(String(key))?.valueDeclaration
-
-  if (property && ts.isShorthandPropertyAssignment(property)) {
-    return localValue(property.name, checker, seen)
-  }
-
-  return localValue(property?.initializer, checker, seen)
+  return objects
+    .flatMap((target) => memberExpressions(target, key, checker))
+    .flatMap((value) => localValues(value, checker, seen))
 }
 
 function checkScript(path, source, report, checkClasses) {
@@ -230,9 +252,8 @@ function checkScript(path, source, report, checkClasses) {
       ts.isElementAccessExpression(node)
     ) {
       checker ??= localChecker(file)
-      const value = localValue(node, checker)
 
-      if (value) {
+      for (const value of localValues(node, checker)) {
         checkObject(value, isStyle)
       }
 
@@ -346,7 +367,7 @@ export async function motionChecker() {
         return
       }
 
-      const stops = new Set()
+      const stops = new Map()
       const animations = []
 
       for (const { 0: token, index } of text.matchAll(classToken)) {
@@ -367,20 +388,24 @@ export async function motionChecker() {
         } else if (!generatesCss(token)) {
           report(line, '생성되지 않는 모션 utility', token)
         } else if (loops || (name === 'animate' && value === 'none')) {
+          const important = importantUtility.test(match[0])
           const prefix = token.slice(0, match.index)
           const variants = animationVariants(prefix)
 
           if (!loops && variants.includes('motion-reduce')) {
             const target = variants.filter((variant) => variant !== 'motion-reduce').join(':')
-            stops.add(target)
+
+            if (important || !stops.has(target)) {
+              stops.set(target, important)
+            }
           } else if (loops && !variants.includes('motion-safe')) {
-            animations.push({ line, token, prefix })
+            animations.push({ line, token, prefix, important })
           }
         }
       }
 
-      for (const { line, token, prefix } of animations) {
-        if (!stops.has(prefix)) {
+      for (const { line, token, prefix, important } of animations) {
+        if (!stops.has(prefix) || (important && !stops.get(prefix))) {
           report(line, '반복 애니메이션에 동작 줄이기 적용', token)
         }
       }
