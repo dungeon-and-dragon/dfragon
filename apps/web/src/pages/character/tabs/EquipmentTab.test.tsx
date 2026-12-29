@@ -9,6 +9,11 @@ import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { ITEM_DETAIL_URL } from '#widgets/item-tooltip/api/item-detail.handlers'
 import { storyItemDetail } from '#widgets/item-tooltip/api/item-detail.fixture'
+import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
+import {
+  storyBuffSkillWindowCatalog,
+  storySkillWindowCatalog
+} from '#pages/character/api/character.fixture'
 import { EquipmentTab } from './EquipmentTab'
 
 let container: HTMLDivElement
@@ -16,6 +21,7 @@ let root: Root
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  server.use(...skillWindowHandlers([storySkillWindowCatalog, storyBuffSkillWindowCatalog]))
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -77,7 +83,8 @@ it('장비 줄 바로 아래에 서약 세트 이름, 등급, 서약 포인트�
   const strips = [...container.children[0].children[0].children].map((strip) => strip.textContent)
   expect(strips).toEqual([
     '장비로열 페어리 세트태초2,615pt안개 융화Lv 100',
-    '서약야망의 용투 서약태초2,780pt최종 데미지 +9%'
+    '서약야망의 용투 서약태초2,780pt최종 데미지 +9%',
+    '16 / 20'
   ])
 })
 
@@ -107,7 +114,7 @@ it('버퍼의 재련과 버프 패시브 스킬 마법부여를 그린다', asyn
   expect(rows[2][3]).toBe('버프 패시브 스킬 +3, 올스탯 +100')
 })
 
-it('장비, 세트, 서약, 크리쳐, 오라가 모두 없으면 표와 위 줄을 그리지 않는다', async () => {
+it('장비, 세트, 서약, 버프, 크리쳐, 오라가 모두 없으면 표와 위 줄을 그리지 않는다', async () => {
   const detail = characterDetailFixture('dealer')
   await render({
     ...detail,
@@ -115,6 +122,7 @@ it('장비, 세트, 서약, 크리쳐, 오라가 모두 없으면 표와 위 줄
     creature: null,
     avatar: [],
     mistAssimilation: null,
+    buff: { equipment: null, avatar: null, creature: null },
     oath: null
   })
 
@@ -207,4 +215,88 @@ it('유일 장비에 focus하면 아이템 정보 tooltip을 연다', async () =
       '제2형 - 수식, 방어의 운검'
     )
   )
+})
+
+it('버퍼의 한 줄에는 스킬 아이콘과 레벨만, 팝업에는 짙편린 없이 네 부위의 상승량을 표시한다', async () => {
+  await render(characterDetailFixture('buffer'))
+  const trigger = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="러블리 템포 30 / 30"]'
+  )!
+  expect(trigger.textContent).toBe('30 / 30')
+  await vi.waitFor(() =>
+    expect(trigger.querySelector<HTMLElement>('[style]')?.style.backgroundImage).toContain(
+      'skills-archer.png'
+    )
+  )
+  expect(trigger.querySelector<HTMLElement>('[style]')?.style.backgroundPosition).toBe(
+    '-364px -56px'
+  )
+  await act(async () => trigger.click())
+  const dialog = document.querySelector('[role="dialog"]')!
+  expect(dialog.textContent).toContain('러블리 템포30 / 30')
+  expect(dialog.textContent).not.toContain('짙편린')
+  expect(dialog.textContent).not.toContain('모험가의 의지')
+  expect(dialog.textContent).toContain('+3 / +7')
+  expect(
+    [...dialog.querySelectorAll('[data-state]')].map((tile) => [
+      tile.textContent,
+      tile.getAttribute('data-state')
+    ])
+  ).toEqual([
+    ['칭호+2/ +3', 'warn'],
+    ['아바타 상의+1/ +2', 'warn'],
+    ['아바타 하의+0/ +1', 'danger'],
+    ['크리쳐+0/ +1', 'danger']
+  ])
+})
+
+it('딜러의 버프 버튼에서 등급별 수를 확인하고 팝업의 부위를 선택한다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const equipment = detail.buff.equipment!
+  equipment.equipment = [
+    {
+      ...detail.equipment.equipment[0],
+      enchant: null,
+      itemRarity: '유니크',
+      itemName: '짙은 심연의 편린 배틀액스 : 광적인 믿음'
+    },
+    {
+      ...detail.equipment.equipment[1],
+      slotId: 'RING',
+      enchant: null,
+      itemRarity: '레전더리',
+      itemName: '극한의 심연의 편린 반지 : 광적인 믿음'
+    }
+  ]
+  await render({ ...detail, oath: null, equipment: { equipment: [], setItemInfo: [] } })
+  const trigger = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="광적인 믿음 16 / 20"]'
+  )!
+  expect(trigger.textContent).toBe('16 / 2011')
+  expect(trigger.getAttribute('aria-description')).toBe('레전더리 1, 유니크 1')
+  await act(async () => trigger.click())
+  const bars = document.querySelector('section[aria-label="짙편린"]')!
+  const slots = bars.querySelectorAll('button')
+  expect(slots).toHaveLength(12)
+  expect(bars.textContent).toContain('2 / 12부위')
+  expect(bars.textContent).toContain('미장착10')
+  expect(bars.textContent).toContain('짙은 심연의 편린 배틀액스')
+  await act(async () => slots[8].click())
+  expect(bars.textContent).toContain('극한의 심연의 편린 반지 : 광적인 믿음반지, 레전더리')
+  await act(async () => slots[4].focus())
+  expect(bars.textContent).toContain('신발, 미장착')
+})
+
+it('아이템 상세를 받지 못하면 장착한 칭호와 합계를 0으로 단정하지 않는다', async () => {
+  const detail = characterDetailFixture('buffer')
+  detail.buff.equipment!.equipment[0].itemDetail = { status: 'unavailable', data: null }
+  await render(detail)
+  const trigger = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="러블리 템포 30 / 30"]'
+  )!
+  await act(async () => trigger.click())
+  const section = document.querySelector('section[aria-label="스킬 레벨"]')!
+  expect(section.textContent).toContain('- / +7')
+  expect(section.querySelector('[data-state=unknown]')?.textContent).toBe('칭호-/ +3')
+  expect(section.querySelector('[data-state=danger]')?.textContent).toBe('아바타 하의+0/ +1')
 })

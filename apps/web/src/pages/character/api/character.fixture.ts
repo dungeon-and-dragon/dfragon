@@ -61,7 +61,7 @@ export const storySkillWindowCatalog: SkillWindowCatalog = {
   job: {
     jobId: 'at_priest',
     jobName: '프리스트(여)',
-    sprite: `${SKILLTAB_ART}/sprites/at_priest.98433654.png`,
+    sprite: '/boards/skills-priest.png',
     advancements: [
       {
         growtype: 2,
@@ -72,7 +72,8 @@ export const storySkillWindowCatalog: SkillWindowCatalog = {
           { skillId: 2, col: 3, row: 1, nextSkills: [] },
           { skillId: 3, col: 1, row: 7, nextSkills: [] },
           { skillId: 4, col: 2, row: 9, nextSkills: [] },
-          { skillId: 5, col: 3, row: 6, nextSkills: [] }
+          { skillId: 5, col: 3, row: 6, nextSkills: [] },
+          { skillId: 6, col: 0, row: 5, nextSkills: [] }
         ]
       }
     ],
@@ -129,6 +130,14 @@ export const storySkillWindowCatalog: SkillWindowCatalog = {
           2: { explain: gameText('데미지 증가, 쿨타임 감소') }
         }
       },
+      6: {
+        name: '광적인 믿음',
+        kind: 'active',
+        requiredLevel: 25,
+        maxLevel: 20,
+        icon: { x: 224, y: 56 },
+        stage: false
+      },
       5: {
         name: '성화',
         kind: 'active',
@@ -150,7 +159,7 @@ export const storyBuffSkillWindowCatalog: SkillWindowCatalog = {
   job: {
     jobId: 'archer',
     jobName: '아처',
-    sprite: `${SKILLTAB_ART}/sprites/archer.16ceb474.png`,
+    sprite: '/boards/web2811/skills-archer.png',
     advancements: [
       {
         growtype: 1,
