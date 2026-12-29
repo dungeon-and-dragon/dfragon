@@ -37,8 +37,8 @@ it('스냅샷 회차가 있으면 슬롯 수 바로 뒤에 회차 번호를 보�
   await render({ round: null })
   expect(container.querySelector('[aria-label$="번째 파티"]')).toBeNull()
 
-  await render({ round: 2 })
-  const round = container.querySelector('[aria-label="2번째 파티"]')!
-  expect(round.textContent).toBe('#2')
+  await render({ round: 1_002 })
+  const round = container.querySelector('[aria-label="1,002번째 파티"]')!
+  expect(round.textContent).toBe('#1,002')
   expect(round.previousElementSibling?.textContent).toBe('2/4')
 })
