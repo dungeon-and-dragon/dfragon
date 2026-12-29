@@ -92,10 +92,36 @@ test('스킬 트리와 버프 강화의 서로 다른 크리티컬 증가 효과
   }
 
   assert.deepEqual(statusAnalysis(input, dealer, null)?.dungeonCrit, {
-    physical: 99.5,
-    magical: 85.7
+    physical: 104.5,
+    magical: 90.7
   })
 })
+
+for (const [name, level, physical, magical] of [
+  ['살의의 파동', 1, 100, 78],
+  ['데스 바이 리볼버', 1, 99.5, 67.5],
+  ['데스 바이 리볼버', 20, 99.5, 67.5],
+  ['코어 프렉시스', 11, 89.5, 83],
+  ['여행자의 직감', 10, 109.5, 87.5],
+  ['큐브 오브 마테리얼리즘', 9, 99, 67.5],
+  ['암살자의 마음가짐', 10, 109.4, 87.4],
+  ['윌 드라이버', 11, 111, 67.5],
+  ['류심 강', 10, 103.5, 67.5],
+  ['체이서', 10, 145.2, 123.2],
+  ['헤드샷', 10, 89.5, 67.5]
+] as const) {
+  test(`버프 강화가 없을 때 ${name} Lv${level}의 던전 크리티컬을 계산한다`, () => {
+    const input = {
+      ...inquisitorInput(),
+      buff_equip_equipment: {},
+      buff_equip_avatar: {},
+      buff_equip_creature: {},
+      skill_style: { skill: { style: { active: [{ name, level }] } } }
+    }
+
+    assert.deepEqual(statusAnalysis(input, dealer, null)?.dungeonCrit, { physical, magical })
+  })
+}
 
 test('이단심판관의 던전 최고 속강과 지역 보정, 파티 버프를 반영한 주 스탯, 물리 공격 효율을 계산한다', () => {
   const efficiency = statusAnalysis(inquisitorInput(), dealer, null)?.efficiency
