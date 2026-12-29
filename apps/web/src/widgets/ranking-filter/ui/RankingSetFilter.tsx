@@ -4,9 +4,9 @@ import type { SetChoices, SetSelection } from '#widgets/ranking-filter/lib/ranki
 
 const ALL = 'all'
 const SET_FILTER_ROW =
-  'flex flex-wrap gap-2 max-[600px]:grid max-[600px]:grid-cols-[minmax(0,5.25fr)_minmax(0,7fr)_minmax(0,6fr)] max-[600px]:gap-1 max-[600px]:self-stretch'
+  'flex flex-wrap gap-2 max-[600px]:grid max-[600px]:grid-cols-[minmax(0,8fr)_minmax(0,8fr)_minmax(0,9.25fr)] max-[600px]:gap-1 max-[600px]:self-stretch'
 const MOBILE_SET_SELECT =
-  'max-[600px]:[&_.select]:justify-between max-[600px]:[&_.select]:px-1 max-[600px]:[&_.select-icon]:text-xs max-[375px]:[&_.select]:text-xs min-[375px]:max-[600px]:[&_.select[data-filter-active=false]]:px-2'
+  'max-[600px]:[&_.select]:justify-between max-[600px]:[&_.select-icon]:text-xs max-[375px]:[&_.select]:text-xs max-[340px]:[&_.select]:gap-0'
 
 function SetSelect({
   label,
