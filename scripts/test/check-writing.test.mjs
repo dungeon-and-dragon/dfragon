@@ -31,7 +31,7 @@ async function checkFixture(t, files) {
   }
 }
 
-test('DFragon 표기, 식별자, 합니다체와 하세요체는 통과한다', async (t) => {
+test('DFragon 표기, 식별자, 합니다체와 해요체는 통과한다', async (t) => {
   const result = await checkFixture(t, {
     'allowed.md': [
       'DFragon Desktop은 던파 창을 찾습니다.',
@@ -39,12 +39,13 @@ test('DFragon 표기, 식별자, 합니다체와 하세요체는 통과한다', 
       'DFRAGON_DISTRIBUTION_API_ORIGIN=https://api.example.test',
       '__DFRAGON_CHANNEL__, @dfragon/ui, dfragon://auth/callback, notices/DFRAGON-MODIFICATIONS.txt',
       '창 목록을 불러오지 못했습니다. 닉네임을 입력하세요. 다시 로그인해 주세요.',
+      '한 번에 내 공대원을 검색하고 관리해요.',
+      "title: '던파 창을 찾지 못했어요',",
       "confirm: '저장하시겠습니까?'",
       '필요한 값이 없습니다. 주요 항목과 개요, 해요체 설명',
       "badge: '확인 필요', heading: '주요', summary: '개요'",
       '분류: 중요, 소요, 수요, 동요, 강요',
       '저장하시겠습니까? 예, 아니요',
-      '죠',
       '측정 조건, 스킬, 데미지 · 2026-10-09 기준',
       ''
     ].join('\n')
@@ -54,23 +55,13 @@ test('DFragon 표기, 식별자, 합니다체와 하세요체는 통과한다', 
   assert.match(result.stdout, /파일 1개/u)
 })
 
-test('옛 표기, 해요체 어미, 나열 가운뎃점, 붙여 쓴 요청형을 경로, 줄 번호와 함께 보고하고 실패한다', async (t) => {
+test('옛 표기, 나열 가운뎃점, 붙여 쓴 요청형을 경로, 줄 번호와 함께 보고하고 실패한다', async (t) => {
   const result = await checkFixture(t, {
     'copy.tsx': [
       "const title = 'DFRAGON Desktop'",
       'Dfragon 앱에서 다시 로그인해 주세요.',
-      "title: '던파 창을 찾지 못했어요',",
-      "if (!window.confirm('삭제할까요?')) {",
-      '<p>모든 패스키를 잃으면 계정을 복구할 수 없어요.</p>',
-      '"body": "타격 장면을 비교해보는 영상이에요."',
-      '패스키가 있나요: 로그인했어요, 다시 시도하세요',
       '측정 조건·스킬·데미지를 확인하세요.',
       '게임 창을 열어주세요.',
-      '새로 가입하면 새로운 계정이 만들어져요.',
-      '사진을 올려요.',
-      '결과를 보여 줘요.',
-      '<p>장비마다 수치가 달라져요</p>',
-      '장비마다 수치가 달라져요',
       '라이선스를 확인하세요.',
       ''
     ].join('\n')
@@ -78,12 +69,12 @@ test('옛 표기, 해요체 어미, 나열 가운뎃점, 붙여 쓴 요청형을
 
   assert.equal(result.code, 1)
 
-  for (const line of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]) {
+  for (const line of [1, 2, 3, 4]) {
     assert.match(result.stderr, new RegExp(`^copy\\.tsx:${line}: `, 'mu'), `${line}번째 줄`)
   }
 
-  assert.doesNotMatch(result.stderr, /^copy\.tsx:15: /mu)
-  assert.match(result.stderr, /위반 14건/u)
+  assert.doesNotMatch(result.stderr, /^copy\.tsx:5: /mu)
+  assert.match(result.stderr, /위반 4건/u)
 })
 
 test('검사 스크립트처럼 금지 표기를 예시로 담는 제외 경로는 명시해도 건너뛴다', async (t) => {
