@@ -1,4 +1,4 @@
-FROM docker.io/library/node:26-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567 AS build
+FROM docker.io/library/node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /workspace
 RUN npm install --global pnpm@12.11.2 && pnpm --version
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -23,7 +23,7 @@ RUN node scripts/server-build-info.mjs web "$SOURCE_COMMIT" /workspace/build-inf
 
 # The deploy helper runs this container as 1000:1000 with a read-only root, no capabilities and a tmpfs /tmp.
 # The Nitro server needs no writable path and listens on an unprivileged port.
-FROM docker.io/library/node:26-bookworm-slim@sha256:86f07bc9c5dce4578cf37e5a418b7bfc7f817cda25cde66e2b66e95ed86c4567 AS runtime
+FROM docker.io/library/node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS runtime
 ENV NODE_ENV=production
 ENV PORT=8080
 # Without this the cluster forks one worker per host CPU, not per container CPU limit, and runs out of memory.
