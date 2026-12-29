@@ -1,15 +1,27 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
-import type { ComponentType } from 'react'
+import { type ComponentType, createContext, useContext } from 'react'
 import { type ForwardedStyle, type PublicProps, withForwardedStyle } from './public-props'
 
 export type DialogPopupProps = PublicProps<typeof BaseDialog.Popup> &
   Pick<BaseDialog.Portal.Props, 'container'>
 
+const ModalContext = createContext(true)
+
+function Root<Payload>({ modal = true, ...props }: BaseDialog.Root.Props<Payload>) {
+  return (
+    <ModalContext value={modal === true}>
+      <BaseDialog.Root {...props} modal={modal} />
+    </ModalContext>
+  )
+}
+
 function createDialog(variant: 'drawer' | 'dialog') {
   function PopupImpl({ container, className, style, ...props }: DialogPopupProps & ForwardedStyle) {
+    const modal = useContext(ModalContext)
+
     return (
       <BaseDialog.Portal container={container}>
-        <BaseDialog.Backdrop className={`${variant}-backdrop`} />
+        {modal && <BaseDialog.Backdrop className={`${variant}-backdrop`} />}
         <BaseDialog.Popup
           {...props}
           {...withForwardedStyle({ className: `${variant}-panel` }, { className, style })}
@@ -21,7 +33,7 @@ function createDialog(variant: 'drawer' | 'dialog') {
   const Popup: ComponentType<DialogPopupProps> = PopupImpl
 
   return {
-    Root: BaseDialog.Root,
+    Root,
     Trigger: BaseDialog.Trigger,
     Popup,
     Title: BaseDialog.Title,
