@@ -15,7 +15,12 @@ import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers
 import { simulatorStoryHandlers } from '#pages/character-simulator/api/simulation.handlers'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
-import { storyCharacterDetail, storyHistory, storySingleHistory } from './api/character.fixture'
+import {
+  storyCharacterDetail,
+  storyElementGains,
+  storyHistory,
+  storySingleHistory
+} from './api/character.fixture'
 import { characterDetailHandlers, characterDetailLoadingHandlers } from './api/character.handlers'
 import type { CharacterTab } from './character-tabs'
 
@@ -154,6 +159,26 @@ export const 장비버퍼: Story = tabStory('equipment', storyCharacterDetail('b
 
 const STORY_BUFF_SCORE = 102500
 
+function storyCombat(
+  crit: { physical: number | null; magical: number | null },
+  cooldown: number,
+  speeds: [number, number?, number?][],
+  reduction = cooldown,
+  recovery = 0
+) {
+  const [attack, casting, move] = speeds.map(([value, normal = null, awakening = null]) => ({
+    value,
+    normal,
+    awakening
+  }))
+
+  return {
+    crit,
+    cooldown: { value: cooldown, reduction, recovery, purify: null, corrupt: null },
+    speeds: { attack, casting, move }
+  }
+}
+
 function statusStory(
   role: 'dealer' | 'buffer',
   statusAnalysis: CharacterDetailView['statusAnalysis'],
@@ -175,16 +200,6 @@ function statusStory(
     }
   }
 
-  if (job.jobId === MALE_CRUSADER_JOB.jobId && detail.skillStyle?.style) {
-    detail.skillStyle.style.passive = [
-      { name: '수호의 은총', level: 36, requiredLevel: 15, skillId: null },
-      { name: '신념의 오라', level: 25, requiredLevel: 48, skillId: null }
-    ]
-    detail.skillStyle.style.active = [
-      { name: '아포칼립스', level: 14, requiredLevel: 50, skillId: null }
-    ]
-  }
-
   const status = detail.status.status.map(({ name, value }) => {
     const statValue = name != null ? (values[name] ?? value) : value
 
@@ -199,26 +214,46 @@ function statusStory(
   })
 }
 
+const dealerCombat = storyCombat({ physical: 105.5, magical: 67.5 }, 46.1, [
+  [157, 172.4, 224.8],
+  [140.5, 155.9, 208.3],
+  [172, 187.4, 239.8]
+])
+
 export const 스탯: Story = statusStory('dealer', {
   dungeonCrit: { physical: 105.5, magical: 67.5 },
+  combat: dealerCombat,
+  element: { names: ['화', '명'], value: 306 },
   efficiency: {
     role: 'dealer',
     mainStat: '힘',
     dungeonElement: 436,
+    elementDamage: 201.2,
+    elementGains: storyElementGains[436],
     mainStatGain: { solo: 1.56, party: 0.083 },
     attackGain: { solo: 2.93, party: 0.289 }
   }
 })
+
+const bladeCombat = storyCombat({ physical: 95.3, magical: null }, 15, [
+  [130.8, 146.2, 198.6],
+  [110.5, 125.9, 178.3],
+  [122.6, 138, 190.4]
+])
 
 export const 스탯물리고정: Story = {
   ...statusStory(
     'dealer',
     {
       dungeonCrit: { physical: 95.3, magical: null },
+      combat: bladeCombat,
+      element: { names: ['암'], value: 172 },
       efficiency: {
         role: 'dealer',
         mainStat: '힘',
         dungeonElement: 302,
+        elementDamage: 140.9,
+        elementGains: storyElementGains[302],
         mainStatGain: { solo: 1.82, party: 0.083 },
         attackGain: { solo: 2.32, party: 0.281 }
       }
@@ -257,14 +292,30 @@ export const 스탯물리고정: Story = {
   }
 }
 
+const battleMageCombat = storyCombat(
+  { physical: 102.5, magical: 96.5 },
+  70,
+  [
+    [183.5, 198.9, 251.3],
+    [167, 182.4, 234.8],
+    [179, 194.4, 246.8]
+  ],
+  66,
+  15
+)
+
 export const 스탯컨버전: Story = statusStory(
   'dealer',
   {
     dungeonCrit: { physical: 102.5, magical: 96.5 },
+    combat: battleMageCombat,
+    element: { names: ['수'], value: 312 },
     efficiency: {
       role: 'dealer',
       mainStat: '힘',
       dungeonElement: 442,
+      elementDamage: 203.9,
+      elementGains: storyElementGains[442],
       mainStatGain: { solo: 1.61, party: 0.083 },
       attackGain: { solo: 3.11, party: 0.29 }
     }
@@ -295,14 +346,29 @@ export const 스탯컨버전: Story = statusStory(
   }
 )
 
+const crusaderCombat = storyCombat({ physical: null, magical: 98.5 }, 65, [
+  [105, 120.4, 172.8],
+  [111.5, 126.9, 179.3],
+  [108, 123.4, 175.8]
+])
+
+const crusaderSolo = storyCombat({ physical: null, magical: 103.5 }, 72, [
+  [120.4],
+  [119.9],
+  [123.4]
+])
+
 export const 스탯남크루세이더: Story = statusStory(
   'buffer',
   {
     dungeonCrit: { physical: null, magical: 98.5 },
+    combat: crusaderCombat,
+    solo: crusaderSolo,
     efficiency: {
       role: 'buffer',
       mainStat: '정신력',
-      buffScoreGain: (964 / STORY_BUFF_SCORE) * 100
+      buffScoreGain: 0.94,
+      buffScoreDelta: 964
     }
   },
   {
@@ -330,9 +396,19 @@ export const 스탯남크루세이더: Story = statusStory(
   }
 )
 
+const museCombat = storyCombat({ physical: null, magical: 125.5 }, 15, [
+  [111, 126.4, 178.8],
+  [126.3, 141.7, 194.1],
+  [108, 123.4, 175.8]
+])
+
+const museSolo = storyCombat({ physical: null, magical: 130.5 }, 32, [[126.4], [134.7], [123.4]])
+
 export const 스탯뮤즈: Story = statusStory('buffer', {
   dungeonCrit: { physical: null, magical: 125.5 },
-  efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: (1534 / STORY_BUFF_SCORE) * 100 }
+  combat: museCombat,
+  solo: museSolo,
+  efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 1.497, buffScoreDelta: 1534 }
 })
 
 export const 스탯분석없음: Story = tabStory('status')

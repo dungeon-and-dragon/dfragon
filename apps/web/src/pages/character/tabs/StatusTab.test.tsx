@@ -27,7 +27,8 @@ afterEach(async () => {
 })
 
 async function render(detail: CharacterDetailView): Promise<void> {
-  await act(async () => root.render(<StatusTab detail={detail} />))
+  const parsed = characterDetailViewSchema.parse(detail)
+  await act(async () => root.render(<StatusTab detail={parsed} />))
 }
 
 function rows(section: string) {
@@ -61,24 +62,22 @@ it('물리 퍼센트 딜러는 핵심 능력치와 공격 지표만 남기고 �
   expect(container.textContent).not.toContain('모험단 버프')
 })
 
-it('분석이 없는 구버전 응답은 마을 크리티컬과 쿨타임, 세 속도의 누적 수치를 표시한다', async () => {
+it('분석이 없는 응답은 마을 수치만 표시하고 속도와 효율 예상치를 숨긴다', async () => {
   await render(characterDetailFixture('dealer'))
 
   expect(container.querySelector('input')).toBeNull()
   expect(container.textContent).not.toContain('100 증가하면')
-  expect(container.textContent).toContain('평상시 +15.4%p')
-  expect(container.textContent).toContain('아포 추가 +52.4%p')
+  expect(container.textContent).not.toContain('마을')
+  expect(container.textContent).not.toContain('평상시 +')
+  expect(container.textContent).not.toContain('아포 추가')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '물리 크리티컬89.5%/ 100%',
     '최종 쿨타임 감소율46.1%/ 70%',
-    '공격 속도122%/ 200%평상시 137.4%아포 189.8%',
-    '캐스팅 속도105.5%/ 300%평상시 120.9%아포 173.3%',
-    '이동 속도137%/ 300%평상시 152.4%아포 204.8%'
+    '공격 속도122%/ 200%',
+    '캐스팅 속도105.5%/ 300%',
+    '이동 속도137%/ 300%'
   ])
-
-  for (const tone of ['bg-chart-base', 'bg-chart-3', 'bg-chart-4']) {
-    expect(container.querySelectorAll(`li .${tone}`)).toHaveLength(3)
-  }
+  expect(container.querySelector('li .bg-chart-3, li .bg-chart-4')).toBeNull()
 })
 
 it.each([
@@ -102,16 +101,23 @@ it.each([
   }
 )
 
-it('딜러의 +100 솔플, 파티 효율을 표시하고 입력마다 던전 속성 강화 기준으로 상승률을 갱신한다', async () => {
+it('딜러의 솔플, 파티 효율과 증가량에 해당하는 속성 강화 상승률을 표시한다', async () => {
+  const elementGains = Array<number>(1000).fill(0)
+  elementGains[1] = 0.15
+  elementGains[10] = 1.494
+  elementGains[25] = 3.735
+  elementGains[999] = 147.126
   const detail = characterDetailFixture('dealer')
   await render({
     ...detail,
     statusAnalysis: {
       dungeonCrit: null,
+      element: { names: ['수'], value: 318 },
       efficiency: {
         role: 'dealer',
         mainStat: '힘',
         dungeonElement: 436,
+        elementGains,
         mainStatGain: { solo: 1.56, party: 0.083 },
         attackGain: { solo: 2.93, party: 0.289 }
       }
@@ -123,7 +129,7 @@ it('딜러의 +100 솔플, 파티 효율을 표시하고 입력마다 던전 속
   expect(main.textContent).toBe('힘5,451힘이 100 증가하면솔플+1.56%파티+0.083%')
   expect(attack.textContent).toBe('물리 공격3,318물리 공격력이 100 증가하면솔플+2.93%파티+0.29%')
   expect(element.querySelector('dd')?.textContent).toBe('436')
-  expect(element.textContent).toContain('마을 속성 강화 306')
+  expect(element.textContent).toContain('수속성 강화마을 속성 강화 318')
   const input = container.querySelector<HTMLInputElement>('input[aria-label="속성 강화 증가량"]')
   expect(input?.value).toBe('10')
   expect(element.textContent).toContain('+1.49%')
@@ -131,7 +137,9 @@ it('딜러의 +100 솔플, 파티 효율을 표시하고 입력마다 던전 속
   for (const [delta, gain] of [
     ['25', '+3.74%'],
     ['', '+0.000%'],
-    ['1', '+0.15%']
+    ['1', '+0.15%'],
+    ['999', '+147.13%'],
+    ['1000', '—']
   ]) {
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, delta)
@@ -155,12 +163,17 @@ it.each([
       { name: '암속성 강화', value: 354 },
       { name: '암속성 피해', value: 164.3 }
     ]
+    const elementDamage = dungeonElement == null ? null : 222.8
+    const elementGains = dungeonElement == null ? null : Array<number>(21).fill(2.79)
+
     detail.statusAnalysis = {
       dungeonCrit: null,
       efficiency: {
         role: 'dealer',
         mainStat: '힘',
         dungeonElement,
+        elementDamage,
+        elementGains,
         mainStatGain: null,
         attackGain: null
       }
@@ -207,25 +220,51 @@ it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점
     },
     statusAnalysis: {
       dungeonCrit: null,
-      efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 1.4965853658536585 }
+      efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 1.5, buffScoreDelta: 1534 }
     }
   })
 
   expect(rows('핵심 능력치').map(([name]) => name)).toEqual(['체력', '정신력'])
   expect(container.textContent).toContain(
-    '체력5,767정신력7,692정신력 100이 증가하면버프점수 +1,534'
+    '체력5,767정신력7,692정신력이 100 증가하면버프점수 +1,534'
   )
   expect(container.querySelectorAll('.text-score-buffer')).toHaveLength(1)
   expect(container.querySelector('input')).toBeNull()
   expect(container.textContent).not.toContain('파티')
 })
 
-it('뮤즈는 파티와 솔플의 전투 항목을 나란히 표시하고 기준 점수가 없으면 버프점수 증가량을 생략한다', async () => {
+const OBSOLETE_PARTY_LABELS = /마을|던전 예상|평상시 \+|아포 추가/
+const UNEXPECTED_SOLO_LABELS = /마을|던전 예상|평상시|아포|본인 습득 레벨 기준/
+const PARTY_BUFF_LABELS = /평상시|아포/
+
+const museCombat = {
+  crit: { physical: null, magical: 125.5 },
+  cooldown: { value: 15, reduction: 15, recovery: 0, purify: null, corrupt: null },
+  speeds: {
+    attack: { value: 111, normal: 126.4, awakening: 178.8 },
+    casting: { value: 126.3, normal: 141.7, awakening: 194.1 },
+    move: { value: 108, normal: 123.4, awakening: 175.8 }
+  }
+}
+
+const museSolo = {
+  crit: { physical: null, magical: 130.5 },
+  cooldown: { value: 32, reduction: 32, recovery: 0, purify: null, corrupt: null },
+  speeds: {
+    attack: { value: 126.4, normal: null, awakening: null },
+    casting: { value: 134.7, normal: null, awakening: null },
+    move: { value: 123.4, normal: null, awakening: null }
+  }
+}
+
+it('뮤즈는 파티와 솔플의 전투 항목을 나란히 표시하고 버프점수 증가량이 없으면 생략한다', async () => {
   const detail = characterDetailFixture('buffer')
   await render({
     ...detail,
     statusAnalysis: {
       dungeonCrit: null,
+      combat: museCombat,
+      solo: museSolo,
       efficiency: { role: 'buffer', mainStat: '정신력', buffScoreGain: 1.5 }
     }
   })
@@ -237,7 +276,7 @@ it('뮤즈는 파티와 솔플의 전투 항목을 나란히 표시하고 기준
   expect(container.textContent).not.toContain('독립 공격')
   expect(container.textContent).not.toContain('최종 데미지 증가')
   const party = container.querySelector('section[aria-label="전투, 속도"]')
-  const solo = container.querySelector('section[aria-label="솔플 공격 지표"]')
+  const solo = container.querySelector('section[aria-label="솔플 기준"]')
   expect([...party!.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '마법 크리티컬125.5%/ 100%',
     '최종 쿨타임 감소율15%/ 70%',
@@ -248,70 +287,62 @@ it('뮤즈는 파티와 솔플의 전투 항목을 나란히 표시하고 기준
   expect([...solo!.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '마법 크리티컬130.5%/ 100%',
     '최종 쿨타임 감소율32%/ 70%',
-    '공격 속도111%/ 200%평상시 125.2%아포 147.3%',
-    '캐스팅 속도119.3%/ 300%평상시 133.5%아포 155.6%',
-    '이동 속도108%/ 300%평상시 122.2%아포 144.3%'
+    '공격 속도126.4%/ 200%',
+    '캐스팅 속도134.7%/ 300%',
+    '이동 속도123.4%/ 300%'
   ])
-  expect(solo?.textContent).toContain('평상시 +14.2%p')
-  expect(solo?.textContent).toContain('아포 추가 +22.1%p')
-  expect(solo?.textContent).not.toContain('+52.4%p')
+  expect(party?.textContent).not.toMatch(OBSOLETE_PARTY_LABELS)
+  expect(solo?.textContent).not.toMatch(UNEXPECTED_SOLO_LABELS)
+  expect(solo?.querySelectorAll('li .bg-chart-base')).toHaveLength(3)
+  expect(solo?.querySelector('li .bg-chart-3, li .bg-chart-4')).toBeNull()
   expect(container.querySelector('input')).toBeNull()
 })
 
-it('버퍼 스킬을 읽지 못하면 솔플에 파티 속도나 쿨타임을 대신 쓰지 않는다', async () => {
+it('솔플 쿨타임이 없으면 속도는 그대로 표시하고 쿨타임은 비운다', async () => {
   const detail = characterDetailFixture('buffer')
-  await render({ ...detail, skillStyle: null })
-  const solo = container.querySelector('section[aria-label="솔플 공격 지표"]')
-  expect(solo?.textContent).toContain('공격 속도111%')
-  expect(solo?.textContent).toContain('최종 쿨타임 감소율—')
-  expect(solo?.textContent).not.toContain('15.4%p')
-  expect(solo?.textContent).not.toContain('52.4%p')
-})
-
-const balmungExplain = [
-  '[용을 베는 자]',
-  '스킬 퀵슬롯의 빈 슬롯이 3개 이상일 때 검은 용의 힘 발동',
-  '- 슈퍼아머 적용',
-  '- 물리/마법 피해 감소 +10%',
-  '- 모든 속도 +20%'
-].join('\n')
-
-function balmungDetail(itemExplainDetail = balmungExplain, itemExplain = '') {
-  return characterDetailViewSchema.parse({
-    ...characterDetailResponse('dealer'),
-    equipment: {
-      equipment: [
-        {
-          slotId: 'WEAPON',
-          itemId: 'weapon',
-          itemName: '검은 질병의 멸룡검 발뭉',
-          itemTypeDetail: '광검',
-          itemDetail: { data: { itemExplainDetail, itemExplain } }
-        }
-      ]
-    },
-    skillStyle: {
-      style: { passive: [{ skillId: 'bb34e8854a93fd250347a1c64119f7ab', level: 10 }] }
-    },
-    status: {
-      status: [
-        { name: '공격 속도', value: 125.5 },
-        { name: '캐스팅 속도', value: 126.5 },
-        { name: '이동 속도', value: 115 }
-      ]
+  await render({
+    ...detail,
+    skillStyle: null,
+    statusAnalysis: {
+      dungeonCrit: null,
+      efficiency: null,
+      combat: museCombat,
+      solo: { ...museSolo, cooldown: null }
     }
   })
-}
+  const solo = container.querySelector('section[aria-label="솔플 기준"]')
+  expect(solo?.textContent).toContain('공격 속도126.4%')
+  expect(solo?.textContent).toContain('최종 쿨타임 감소율—')
+  expect(solo?.textContent).not.toMatch(PARTY_BUFF_LABELS)
+})
 
-it('발뭉 속도는 버튼 없이 항상 적용하고 PC방 버닝과 해방의 계약은 제외한다', async () => {
-  const detail = balmungDetail()
+it('딜러의 속도는 분석값을 사용하고 조건 버튼이나 범례를 표시하지 않는다', async () => {
+  const detail = characterDetailViewSchema.parse({
+    ...characterDetailResponse('dealer'),
+    status: { status: [{ name: '공격 속도', value: 125.5 }] },
+    statusAnalysis: {
+      combat: {
+        crit: null,
+        cooldown: null,
+        speeds: {
+          attack: { value: 145.5, normal: 160.9, awakening: 213.3 },
+          casting: { value: 146.5, normal: 161.9, awakening: 214.3 },
+          move: { value: 135, normal: 150.4, awakening: 202.8 }
+        }
+      }
+    }
+  })
   await render(detail)
+
+  for (const tone of ['bg-chart-base', 'bg-chart-3', 'bg-chart-4']) {
+    expect(container.querySelectorAll(`li .${tone}`)).toHaveLength(3)
+  }
 
   expect(container.textContent).not.toContain('PC방')
   expect(container.textContent).not.toContain('해방의 계약')
   expect(container.querySelector('button, [role="checkbox"]')).toBeNull()
   expect(container.textContent).not.toContain('퀵슬롯')
-  expect(container.textContent).toContain('던전 예상')
+  expect(container.textContent).not.toContain('던전 예상')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '공격 속도145.5%/ 200%평상시 160.9%아포 213.3%',
     '캐스팅 속도146.5%/ 300%평상시 161.9%아포 214.3%',
@@ -320,98 +351,18 @@ it('발뭉 속도는 버튼 없이 항상 적용하고 PC방 버닝과 해방의
   expect(container.querySelector<HTMLElement>('li .bg-chart-base')?.style.width).toBe('72.75%')
 })
 
-it.each([
-  [6, 10, '135.5%'],
-  [4, 15, '140.5%'],
-  [3, 20, '145.5%'],
-  [2, 7.5, '133%']
-] as const)(
-  '동일한 장비라도 설명의 빈 퀵슬롯 %i개 조건과 속도 증가량을 읽는다',
-  async (slots, amount, speed) => {
-    const explain = `스킬 퀵슬롯의 빈 슬롯이 ${slots}개 이상일 때 검은 용의 힘 발동\r\n- 모든 속도 +${amount}%`
-    await render(balmungDetail(' ', explain))
-    expect(container.textContent).toContain(`공격 속도${speed}`)
-  }
-)
-
-it.each([
-  '',
-  '모든 속도 +10%',
-  '스킬 퀵슬롯의 빈 슬롯이 3개 이상일 때 검은 용의 힘 발동\n[다른 옵션]\n모든 속도 +20%'
-])(
-  '발뭉의 퀵슬롯 조건에 연결되는 속도 옵션이 없으면 마을 속도를 유지한다 (%s)',
-  async (explain) => {
-    const detail = balmungDetail(explain)
-    detail.equipment.equipment[0].itemId = '4f7c8199cd7a85492e985ebb5daa2da8'
-    await render(detail)
-    expect(container.querySelector('[aria-label="던전 속도 조건"]')).toBeNull()
-    expect(container.textContent).toContain('공격 속도125.5%')
-  }
-)
-
-it('마을 속도에 포함된 서약 선택지와 서약 합계를 다시 더하지 않는다', async () => {
-  const detail = balmungDetail()
-  const status = ['공격속도', '캐스트속도', '이동속도'].map((key) => ({ key, value: '4%' }))
-  const options = ['이어진 걸음', '영원의 궤적', '만물의 흐름'].map((optionName) => ({
-    optionName,
-    status
-  }))
-
-  const total = status.map(({ key }) => ({ key, value: '12%' }))
-
-  await render(
-    characterDetailViewSchema.parse({
-      ...detail,
-      oath: { info: { oathUpgrade: { status: total, options } } }
-    })
-  )
-
-  expect(container.textContent).toContain('공격 속도145.5%')
-  expect(container.textContent).toContain('캐스팅 속도146.5%')
-  expect(container.textContent).toContain('이동 속도135%')
-})
-
-it('착용 장비별 던전 속도만 합산하고 기본 속도와 중복 설명은 더하지 않는다', async () => {
-  const detail = balmungDetail()
-  const [weapon] = detail.equipment.equipment
-  const explain = '[가속] [장비 발동 옵션]\n모든 속도 +5%\n\n[다른 옵션]\n모든 속도 +30%'
-
-  await render(
-    characterDetailViewSchema.parse({
-      ...detail,
-      equipment: {
-        equipment: [
-          {
-            ...weapon,
-            itemDetail: { data: { itemExplainDetail: balmungExplain, itemExplain: balmungExplain } }
-          },
-          {
-            slotId: 'SHOES',
-            itemId: 'shoes',
-            itemName: '신발',
-            itemDetail: { data: { itemExplainDetail: explain, itemExplain: explain } }
-          },
-          {
-            slotId: 'RING',
-            itemId: 'ring',
-            itemName: '반지',
-            itemDetail: { data: { itemExplain: '공격속도 +10%\n던전 입장 시 이동 속도 +2.5%' } }
-          }
-        ]
-      }
-    })
-  )
-
-  expect(container.textContent).toContain('공격 속도150.5%')
-  expect(container.textContent).toContain('캐스팅 속도151.5%')
-  expect(container.textContent).toContain('이동 속도142.5%')
-
-  expect(container.querySelector('button')).toBeNull()
-})
-
 it('속도 막대는 상한에서 잘라도 평상시와 아포 수치는 누적값을 유지한다', async () => {
   const detail = characterDetailFixture('dealer')
-  detail.status.status = [{ name: '공격 속도', value: 190 }]
+  detail.status.status = []
+  detail.statusAnalysis = {
+    dungeonCrit: null,
+    efficiency: null,
+    combat: {
+      crit: null,
+      cooldown: null,
+      speeds: { attack: { value: 190, normal: 205.4, awakening: 257.8 }, casting: null, move: null }
+    }
+  }
   await render(detail)
 
   const widths = [...container.querySelectorAll<HTMLElement>('li [aria-hidden="true"] > span')].map(
@@ -437,31 +388,16 @@ it('컨버전은 물리와 마법 수치를 같은 순서로 묶고 크리티컬
 })
 
 it('칠흑의 정화 세트를 착용하면 최종 쿨타임 감소율 아래에 정화와 타락 수치를 함께 표시한다', async () => {
-  const body = characterDetailResponse('dealer')
-  const status = [
-    { name: '쿨타임 감소', value: 30.7 },
-    { name: '쿨타임 회복속도', value: 0 },
-    { name: '최종 쿨타임 감소율', value: 30.7 }
-  ]
-  const setItemInfo = [
-    {
-      setItemId: '11f7d203a05ea6f13300c0facb39f11e',
-      setItemName: '칠흑의 정화 : 균형 세트',
-      setItemRarityName: '태초',
-      active: {
-        setPoint: { current: 2695, min: 2550, max: 2550 },
-        status: [],
-        explainDetail:
-          '[정화]\n- 스킬 쿨타임 30% 감소(각성기 제외)\n\n[타락]\n- 스킬 쿨타임 55% 감소(각성기 제외)'
-      }
-    }
-  ]
-
   await render(
     characterDetailViewSchema.parse({
-      ...body,
-      status: { status },
-      equipment: { ...body.equipment, setItemInfo }
+      ...characterDetailResponse('dealer'),
+      status: { status: [] },
+      statusAnalysis: {
+        combat: {
+          cooldown: { value: 30.7, reduction: 30.7, recovery: 0, purify: 51.5, corrupt: 68.8 },
+          speeds: { attack: null, casting: null, move: null }
+        }
+      }
     })
   )
 
@@ -481,10 +417,18 @@ it('버퍼는 70%를 넘는 파티와 솔플 쿨타임 감소율도 표시하고
     { name: '쿨타임 회복속도', value: 100 },
     { name: '최종 쿨타임 감소율', value: 70 }
   ]
+  const cooldown = { value: 81, reduction: 62, recovery: 100, purify: null, corrupt: null }
+  const combat = { crit: null, cooldown, speeds: { attack: null, casting: null, move: null } }
+  detail.statusAnalysis = {
+    dungeonCrit: null,
+    efficiency: null,
+    combat,
+    solo: { ...combat, cooldown: { ...cooldown, value: 84.8, reduction: 69.6 } }
+  }
   await render(detail)
   for (const [title, expected] of [
     ['속도, 쿨타임', '81%/ 70%'],
-    ['솔플 공격 지표', '84.8%/ 70%']
+    ['솔플 기준', '84.8%/ 70%']
   ]) {
     const rows = container.querySelectorAll(`section[aria-label="${title}"] li`)
     const row = [...rows].find((item) => item.textContent?.startsWith('최종 쿨타임 감소율'))

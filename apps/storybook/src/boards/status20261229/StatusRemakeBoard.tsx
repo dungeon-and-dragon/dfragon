@@ -13,7 +13,7 @@ import {
   ServerBadge
 } from '#entities/character'
 import { CharacterSummaryEnhancements, StatusTabContent } from '#pages/character'
-import { storyCharacterDetail } from '#pages/character/api/character.fixture'
+import { storyCharacterDetail, storyElementGains } from '#pages/character/api/character.fixture'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 
 const CHARACTER_TAB_LABELS = [
@@ -40,7 +40,6 @@ export type StatusRemakeScenario = Readonly<{
 export const STATUS_REMAKE_SCENARIOS = {
   dealerPhysicalPercent: {
     role: 'dealer',
-    hasSpeedBonus: false,
     solo: null,
     characterName: '캐릭터1',
     serverId: 'cain',
@@ -63,15 +62,16 @@ export const STATUS_REMAKE_SCENARIOS = {
       {
         label: '화, 명속성 강화',
         value: '306',
-        dungeonElement: 436
+        dungeonElement: 436,
+        elementGains: storyElementGains[436]
       }
     ],
     crits: [{ label: '물리 크리티컬', value: 105.5, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 46.1, cap: 70 },
     speeds: [
-      { label: '공격 속도', value: 122, cap: 200 },
-      { label: '캐스팅 속도', value: 105.5, cap: 300 },
-      { label: '이동 속도', value: 137, cap: 300 }
+      { label: '공격 속도', value: 122, normal: 137.4, awakening: 189.8, cap: 200 },
+      { label: '캐스팅 속도', value: 105.5, normal: 120.9, awakening: 173.3, cap: 300 },
+      { label: '이동 속도', value: 137, normal: 152.4, awakening: 204.8, cap: 300 }
     ],
     details: [
       { label: '공격력 증가', value: '71,104.5%' },
@@ -83,7 +83,6 @@ export const STATUS_REMAKE_SCENARIOS = {
   },
   dealerPhysicalFixed: {
     role: 'dealer',
-    hasSpeedBonus: false,
     solo: null,
     characterName: '캐릭터2',
     serverId: 'diregie',
@@ -106,15 +105,16 @@ export const STATUS_REMAKE_SCENARIOS = {
       {
         label: '암속성 강화',
         value: '172',
-        dungeonElement: 302
+        dungeonElement: 302,
+        elementGains: storyElementGains[302]
       }
     ],
     crits: [{ label: '물리 크리티컬', value: 95.3, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 15, cap: 70 },
     speeds: [
-      { label: '공격 속도', value: 95.8, cap: 200 },
-      { label: '캐스팅 속도', value: 75.5, cap: 300 },
-      { label: '이동 속도', value: 87.6, cap: 300 }
+      { label: '공격 속도', value: 95.8, normal: 111.2, awakening: 163.6, cap: 200 },
+      { label: '캐스팅 속도', value: 75.5, normal: 90.9, awakening: 143.3, cap: 300 },
+      { label: '이동 속도', value: 87.6, normal: 103, awakening: 155.4, cap: 300 }
     ],
     details: [
       { label: '공격력 증가', value: '63,790.5%' },
@@ -126,7 +126,6 @@ export const STATUS_REMAKE_SCENARIOS = {
   },
   dealerConversion: {
     role: 'dealer',
-    hasSpeedBonus: false,
     solo: null,
     characterName: '캐릭터3',
     serverId: 'cain',
@@ -149,7 +148,8 @@ export const STATUS_REMAKE_SCENARIOS = {
       {
         label: '수속성 강화',
         value: '312',
-        dungeonElement: 442
+        dungeonElement: 442,
+        elementGains: storyElementGains[442]
       }
     ],
     crits: [
@@ -163,9 +163,9 @@ export const STATUS_REMAKE_SCENARIOS = {
       detail: '쿨타임 감소 66%, 회복속도 15%'
     },
     speeds: [
-      { label: '공격 속도', value: 148.5, cap: 200 },
-      { label: '캐스팅 속도', value: 132, cap: 300 },
-      { label: '이동 속도', value: 144, cap: 300 }
+      { label: '공격 속도', value: 148.5, normal: 163.9, awakening: 216.3, cap: 200 },
+      { label: '캐스팅 속도', value: 132, normal: 147.4, awakening: 199.8, cap: 300 },
+      { label: '이동 속도', value: 144, normal: 159.4, awakening: 211.8, cap: 300 }
     ],
     details: [
       { label: '공격력 증가', value: '71,644.5%' },
@@ -176,17 +176,14 @@ export const STATUS_REMAKE_SCENARIOS = {
     ]
   },
   bufferMaleCrusader: {
-    hasSpeedBonus: false,
     solo: {
       crits: [{ label: '마법 크리티컬', value: 105.5, cap: 100 }],
       speeds: [
-        { label: '공격 속도', value: 105, cap: 200 },
-        { label: '캐스팅 속도', value: 104.5, cap: 300 },
-        { label: '이동 속도', value: 108, cap: 300 }
+        { label: '공격 속도', value: 120.4, cap: 200 },
+        { label: '캐스팅 속도', value: 119.9, cap: 300 },
+        { label: '이동 속도', value: 123.4, cap: 300 }
       ],
-      hasSpeedBonus: true,
-      cooldown: { label: '최종 쿨타임 감소율', value: 72, cap: 70 },
-      speedBonus: { normal: 14.2, awakening: 22.1 }
+      cooldown: { label: '최종 쿨타임 감소율', value: 72, cap: 70 }
     },
     role: 'buffer',
     characterName: '캐릭터4',
@@ -207,24 +204,21 @@ export const STATUS_REMAKE_SCENARIOS = {
     crits: [{ label: '마법 크리티컬', value: 98.5, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 65, cap: 70 },
     speeds: [
-      { label: '공격 속도', value: 105, cap: 200 },
-      { label: '캐스팅 속도', value: 111.5, cap: 300 },
-      { label: '이동 속도', value: 108, cap: 300 }
+      { label: '공격 속도', value: 105, normal: 120.4, awakening: 172.8, cap: 200 },
+      { label: '캐스팅 속도', value: 111.5, normal: 126.9, awakening: 179.3, cap: 300 },
+      { label: '이동 속도', value: 108, normal: 123.4, awakening: 175.8, cap: 300 }
     ],
     details: []
   },
   bufferMuse: {
-    hasSpeedBonus: false,
     solo: {
       crits: [{ label: '마법 크리티컬', value: 130.5, cap: 100 }],
       speeds: [
-        { label: '공격 속도', value: 111, cap: 200 },
-        { label: '캐스팅 속도', value: 119.3, cap: 300 },
-        { label: '이동 속도', value: 108, cap: 300 }
+        { label: '공격 속도', value: 126.4, cap: 200 },
+        { label: '캐스팅 속도', value: 134.7, cap: 300 },
+        { label: '이동 속도', value: 123.4, cap: 300 }
       ],
-      hasSpeedBonus: true,
-      cooldown: { label: '최종 쿨타임 감소율', value: 32, cap: 70 },
-      speedBonus: { normal: 14.2, awakening: 22.1 }
+      cooldown: { label: '최종 쿨타임 감소율', value: 32, cap: 70 }
     },
     role: 'buffer',
     characterName: '캐릭터5',
@@ -244,9 +238,9 @@ export const STATUS_REMAKE_SCENARIOS = {
     crits: [{ label: '마법 크리티컬', value: 125.5, cap: 100 }],
     cooldown: { label: '최종 쿨타임 감소율', value: 15, cap: 70 },
     speeds: [
-      { label: '공격 속도', value: 111, cap: 200 },
-      { label: '캐스팅 속도', value: 126.3, cap: 300 },
-      { label: '이동 속도', value: 108, cap: 300 }
+      { label: '공격 속도', value: 111, normal: 126.4, awakening: 178.8, cap: 200 },
+      { label: '캐스팅 속도', value: 126.3, normal: 141.7, awakening: 194.1, cap: 300 },
+      { label: '이동 속도', value: 108, normal: 123.4, awakening: 175.8, cap: 300 }
     ],
     details: []
   }

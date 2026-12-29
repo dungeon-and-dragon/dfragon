@@ -35,6 +35,45 @@ describe('캐릭터 상세 화면 응답', () => {
     })
   })
 
+  it('잘못된 속도, 솔플, 속성 분석만 비우고 유효한 전투 수치와 효율을 읽는다', () => {
+    const body = characterDetailResponse('dealer')
+    const attack = { value: 120, normal: 142, awakening: 190 }
+    const statusAnalysis = {
+      combat: {
+        crit: { physical: 105.5, magical: null },
+        speeds: { attack, casting: { value: '120' }, move: null },
+        cooldown: { value: '70' }
+      },
+      solo: 'invalid',
+      element: { names: ['미상'], value: 100 },
+      efficiency: {
+        role: 'dealer',
+        elementGains: [0, '1'],
+        elementDamage: 222.8,
+        mainStatGain: { solo: 1.56, party: 0.083 }
+      },
+      trace: []
+    }
+
+    const detail = characterDetailViewSchema.parse({ ...body, statusAnalysis })
+
+    expect(detail.statusAnalysis).toMatchObject({
+      combat: {
+        crit: { physical: 105.5, magical: null },
+        speeds: { attack, casting: null, move: null },
+        cooldown: null
+      },
+      solo: null,
+      element: null,
+      efficiency: {
+        elementGains: null,
+        elementDamage: 222.8,
+        mainStatGain: { solo: 1.56, party: 0.083 }
+      }
+    })
+    expect(detail.statusAnalysis).not.toHaveProperty('trace')
+  })
+
   it('클론 외형의 아이템 상세에서 등급을 보존한다', () => {
     const body = characterDetailResponse('dealer')
     const [headgear] = body.avatar
