@@ -276,8 +276,7 @@ function CombatSection({
   stats: CombatStats
   solo?: NonNullable<StatusLayout['solo']>
 }): React.JSX.Element {
-  const { crits, speeds, hasSpeedBonus } = stats
-  const cooldown = solo ? solo.cooldown : stats.cooldown
+  const { crits, speeds, hasSpeedBonus, cooldown } = solo ?? stats
   const speedBonus = solo ? solo.speedBonus : partySpeedBonus
   const heading = crits.length > 0 ? '전투, 속도' : '속도, 쿨타임'
   const title = solo ? '솔플 공격 지표' : heading

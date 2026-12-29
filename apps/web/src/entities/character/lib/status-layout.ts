@@ -6,6 +6,7 @@ import {
   MALE_CRUSADER_DEALER_SKILL
 } from '#entities/character/model/male-crusader'
 import { bufferSoloEffects } from './buffer-solo'
+import { soloEnchantDelta } from './buffer-solo-enchant'
 import { formatStatValue } from './character-detail-display'
 
 const attackNames = { physical: '물리', magical: '마법', independent: '독립' }
@@ -50,16 +51,19 @@ type Gauge = { label: string; value: number; cap: number }
 type SpeedName = (typeof speeds)[number]['label']
 type CooldownMode = Readonly<{ label: '정화' | '타락'; value: number }>
 type CooldownGauge = Gauge & { detail?: string; modes?: readonly CooldownMode[] }
-export type StatusLayout = {
-  hero: HeroStat[]
+type CombatStats = {
   crits: Gauge[]
   cooldown: CooldownGauge | null
-  solo: {
-    cooldown: CooldownGauge | null
-    speedBonus: { normal: number | null; awakening: number | null }
-  } | null
   speeds: Gauge[]
   hasSpeedBonus: boolean
+}
+export type StatusLayout = CombatStats & {
+  hero: HeroStat[]
+  solo:
+    | (CombatStats & {
+        speedBonus: { normal: number | null; awakening: number | null }
+      })
+    | null
   details: DetailLine[]
 }
 
@@ -392,47 +396,63 @@ export function toStatusLayout({
     )
   }
 
-  const crits = profile.critType.flatMap((type) => {
-    const label = `${attackNames[type]} 크리티컬`
-    const value = statusAnalysis?.dungeonCrit?.[type] ?? stats.get(label)
-
-    if (value == null) {
-      return []
-    }
-
-    return [{ label, value, cap: 100 }]
-  })
-
   const bonus = equipmentSpeedBonus(equipment)
-  const speedGauges = speeds.flatMap(({ label, cap }) => {
-    const value = stats.get(label)
 
-    if (value == null) {
-      return []
+  function combatGauges(delta?: ReturnType<typeof soloEnchantDelta>) {
+    const crits = profile.critType.flatMap((type) => {
+      const label = `${attackNames[type]} 크리티컬`
+      const base = statusAnalysis?.dungeonCrit?.[type] ?? stats.get(label)
+
+      if (base == null) {
+        return []
+      }
+
+      const value = base + (delta?.[type] ?? 0)
+
+      return [{ label, value, cap: 100 }]
+    })
+
+    const speedGauges = speeds.flatMap(({ label, cap }) => {
+      const base = stats.get(label)
+
+      if (base == null) {
+        return []
+      }
+
+      const change = label === '캐스팅 속도' ? (delta?.casting ?? 0) : 0
+      const value = base + bonus[label] + change
+
+      return [{ label, value, cap }]
+    })
+
+    const hasSpeedBonus = speedGauges.some(({ label, value }) => value !== stats.get(label))
+
+    return { crits, speeds: speedGauges, hasSpeedBonus }
+  }
+
+  function soloStats() {
+    if (!isBuffer) {
+      return null
     }
 
-    const dungeonSpeed = value + bonus[label]
+    const effects = bufferSoloEffects(character.jobId, skillStyle)
+    const gauges = combatGauges(soloEnchantDelta(equipment.equipment))
+    const cooldown = effects.hasCooldownReduction
+      ? cooldownGauge(stats, equipment, SOLO_COOLDOWN_REDUCTION)
+      : null
 
-    return [{ label, value: dungeonSpeed, cap }]
-  })
+    return { ...gauges, cooldown, speedBonus: effects.speedBonus }
+  }
 
   const cooldown = cooldownGauge(stats, equipment)
-  const effects = isBuffer ? bufferSoloEffects(character.jobId, skillStyle) : null
-  const solo = effects && {
-    cooldown: effects.hasCooldownReduction
-      ? cooldownGauge(stats, equipment, SOLO_COOLDOWN_REDUCTION)
-      : null,
-    speedBonus: effects.speedBonus
-  }
-  const hasSpeedBonus = speedGauges.some(({ label }) => bonus[label] > 0)
+  const solo = soloStats()
+  const gauges = combatGauges()
 
   return {
     hero,
-    crits,
+    ...gauges,
     cooldown,
     solo,
-    speeds: speedGauges,
-    hasSpeedBonus,
     details
   }
 }

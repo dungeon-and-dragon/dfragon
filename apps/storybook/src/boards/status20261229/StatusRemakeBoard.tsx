@@ -178,6 +178,13 @@ export const STATUS_REMAKE_SCENARIOS = {
   bufferMaleCrusader: {
     hasSpeedBonus: false,
     solo: {
+      crits: [{ label: '마법 크리티컬', value: 105.5, cap: 100 }],
+      speeds: [
+        { label: '공격 속도', value: 105, cap: 200 },
+        { label: '캐스팅 속도', value: 104.5, cap: 300 },
+        { label: '이동 속도', value: 108, cap: 300 }
+      ],
+      hasSpeedBonus: true,
       cooldown: { label: '최종 쿨타임 감소율', value: 70, cap: 70 },
       speedBonus: { normal: 14.2, awakening: 22.1 }
     },
@@ -211,6 +218,13 @@ export const STATUS_REMAKE_SCENARIOS = {
   bufferMuse: {
     hasSpeedBonus: false,
     solo: {
+      crits: [{ label: '마법 크리티컬', value: 130.5, cap: 100 }],
+      speeds: [
+        { label: '공격 속도', value: 111, cap: 200 },
+        { label: '캐스팅 속도', value: 119.3, cap: 300 },
+        { label: '이동 속도', value: 108, cap: 300 }
+      ],
+      hasSpeedBonus: true,
       cooldown: { label: '최종 쿨타임 감소율', value: 32, cap: 70 },
       speedBonus: { normal: 14.2, awakening: 22.1 }
     },
