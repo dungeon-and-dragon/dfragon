@@ -23,7 +23,9 @@ DFragon 웹과 운영 화면이 쓰는 토큰, 글꼴, 컴포넌트 CSS입니다
 - 모서리는 배지, 상태 칩, 체크박스에 `rounded-badge`를, 아이템 아이콘에 `rounded-icon`을 씁니다. 공개 웹의 스킬 아이콘은 원본 모서리를 유지하고, 운영 화면의 스킬 아이콘에는 `rounded-icon`을 씁니다. 버튼, 입력 칸, 칩에는 `rounded-control`을, 카드, 팝오버, 리스트박스에는 `rounded-panel`을 씁니다. 캐릭터 초상화는 크기에 비례하는 `rounded-portrait`를 씁니다.
 - 브라우저가 `corner-shape: squircle`을 지원하면 다섯 토큰 모두 스쿼클에 맞춰 반경이 커집니다. 다른 브라우저는 기본 반경으로 둥글게 그립니다. `rounded-full`, 상태 점, 스피너는 원형을 유지합니다.
 - 글자는 `text-*` 단계로 쓰고 줄 높이는 단계에 들어 있습니다. 굵기는 `font-weight-*` 넷만 씁니다.
-- 전환은 `ease-standard` 곡선에 `duration-hover`, `duration-state`를 씁니다. 움직임을 줄인 설정에서는 duration이 0이 됩니다.
+- CSS 전환은 `var(--duration-hover)`, `var(--duration-state)`와 `var(--ease-standard)`를 씁니다. 팝오버와 대화 상자의 이동 거리는 각각 `var(--motion-offset-popover)`, `var(--motion-offset-dialog)`입니다.
+- Tailwind에서는 `transition-colors duration-hover ease-standard`, `transition-transform duration-state ease-standard`처럼 속성과 시간을 함께 지정합니다. 동작 줄이기를 켜면 두 전환 시간은 모두 0이 됩니다. 반복 회전에는 `motion-safe:animate-spin`을 씁니다.
+- 접기 패널은 `collapsible-panel`, 화살표는 `motion-chevron-tree` 또는 `motion-chevron-flip`을 씁니다. 드로어는 `drawer-panel`, `drawer-backdrop`을, 대화 상자는 `dialog-panel`, `dialog-backdrop`을 함께 씁니다.
 
 ## CSS로 쓰기
 
