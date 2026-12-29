@@ -147,34 +147,41 @@ export function BuffButton({
   return (
     <Popover.Root defaultOpen={defaultOpen}>
       <Popover.Trigger
-        aria-label={`${skillName} ${level}`}
+        aria-label={`버프 강화 ${skillName} Lv. ${level}`}
         aria-description={grades || undefined}
-        className="group focus-ring inline-flex flex-nowrap items-center gap-2 whitespace-nowrap rounded-badge border border-line bg-surface px-2 py-1 text-sm text-fg cursor-pointer hover:bg-control hover:border-line-strong data-[popup-open]:bg-inset data-[popup-open]:border-signal"
+        className="group stat focus-ring -mx-2 -my-1 cursor-pointer items-start whitespace-nowrap rounded-control px-2 py-1 text-left text-fg hover:bg-surface data-[popup-open]:bg-surface"
       >
-        {sprite}
-        {currentLevel}
-        {switching !== null && mainGrades.length > 0 ? (
-          <>
-            <span aria-hidden="true" className="w-px h-3 shrink-0 bg-line-strong" />
-            <span className="inline-flex items-center gap-2 text-xs">
-              {mainGrades.map((grade) => (
-                <span
-                  key={grade}
-                  aria-label={`${GRADE_LABEL[grade]} ${counts[grade]}`}
-                  className="inline-flex items-center gap-1"
-                >
-                  <span className={`h-[7px] w-[10px] shrink-0 rounded-[2px] ${GRADE_BG[grade]}`} />
-                  <span className="num font-semibold text-fg">{counts[grade]}</span>
-                </span>
-              ))}
-            </span>
-          </>
-        ) : null}
+        <span className="stat-label">버프 강화</span>
+        <span className="flex items-center gap-2 whitespace-nowrap md:h-(--text-xl--line-height)">
+          <span className="num flex items-baseline gap-1 text-sm font-semibold text-fg">
+            <span className="font-sans text-xs font-normal text-fg-subtle">Lv.</span>
+            {level}
+          </span>
+          {switching !== null && mainGrades.length > 0 ? (
+            <>
+              <span aria-hidden="true" className="h-3 w-px shrink-0 bg-line-strong" />
+              <span className="inline-flex items-center gap-2 text-xs">
+                {mainGrades.map((grade) => (
+                  <span
+                    key={grade}
+                    aria-label={`${GRADE_LABEL[grade]} ${counts[grade]}`}
+                    className="inline-flex items-center gap-1"
+                  >
+                    <span
+                      className={`h-[7px] w-[10px] shrink-0 rounded-[2px] ${GRADE_BG[grade]}`}
+                    />
+                    <span className="num font-semibold text-fg">{counts[grade]}</span>
+                  </span>
+                ))}
+              </span>
+            </>
+          ) : null}
 
-        <ChevronDownIcon
-          aria-hidden="true"
-          className="size-icon-sm text-fg-subtle transition-transform group-data-[popup-open]:rotate-180"
-        />
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="size-icon-sm text-fg-subtle transition-transform group-data-[popup-open]:rotate-180"
+          />
+        </span>
       </Popover.Trigger>
       <Popover.Popup
         render={

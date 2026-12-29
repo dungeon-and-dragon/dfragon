@@ -1,10 +1,11 @@
-import { Button, RefreshIcon } from '@dfragon/ui'
-import type { ReactNode } from 'react'
+import { Button, Popover, RefreshIcon } from '@dfragon/ui'
+import { type FocusEvent, type ReactNode, useState } from 'react'
 import {
   type CharacterDetailView,
   type CharacterIdentity,
   characterImageUrl,
   displayJobName,
+  formatStatValue,
   SCORE_TONES,
   toScoreView,
   ServerBadge,
@@ -27,14 +28,18 @@ const integer = new Intl.NumberFormat('ko-KR')
 const REFRESH_INTERVAL_MS = 60_000
 
 const SUMMARY =
-  'site-panel section grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 md:grid-cols-[auto_minmax(0,320px)_1fr_auto] md:gap-6 md:px-3'
+  'site-panel section grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 md:grid-cols-[auto_minmax(0,260px)_1fr_auto] md:gap-6 md:px-3 xl:grid-cols-[auto_minmax(0,320px)_1fr_auto]'
 const IDENTITY = 'flex min-w-0 flex-col gap-2 max-md:col-span-2'
-const STATS = 'flex flex-wrap items-center gap-x-2 gap-y-3 max-md:col-span-2'
-const SCORES = 'flex flex-wrap gap-6 max-md:gap-3'
-const STAT =
-  'stat min-w-[104px] items-start whitespace-nowrap max-md:min-w-0 max-md:[&_.stat-value]:text-sm'
+const STATS =
+  'grid grid-cols-[auto_auto] items-start justify-items-start gap-x-8 gap-y-3 max-md:col-span-2 md:flex md:flex-wrap md:gap-x-4 xl:gap-x-6'
+const STAT = 'stat items-start whitespace-nowrap xl:min-w-[104px] max-md:[&_.stat-value]:text-sm'
 const REFRESH = 'flex flex-col items-center gap-1 justify-self-end'
 const LINE = 'flex min-w-0 flex-wrap items-center gap-2'
+const MIST_VALUE = 'flex items-center md:h-(--text-xl--line-height)'
+const MIST_LEVEL = 'num flex items-baseline gap-1 text-sm font-semibold text-fg'
+const MIST_LEVEL_PREFIX = 'font-sans text-xs font-normal text-fg-subtle'
+const MIST_TRIGGER =
+  'stat focus-ring -mx-2 -my-1 cursor-pointer items-start whitespace-nowrap rounded-control px-2 py-1 text-left text-fg hover:bg-surface data-[popup-open]:bg-surface'
 
 export function CharacterSummary({
   detail,
@@ -114,11 +119,9 @@ export function CharacterSummary({
         )}
       </div>
       <div className={STATS}>
-        <div className={SCORES}>
-          <FameStat fame={character.fame} />
-          <ScoreStat card={detail.card} />
-        </div>
-        <CharacterSummaryEnhancements mistLevel={detail.mistAssimilation?.level}>
+        <FameStat fame={character.fame} />
+        <ScoreStat card={detail.card} />
+        <CharacterSummaryEnhancements mistAssimilation={detail.mistAssimilation}>
           {buff !== null && <BuffStrip view={buff} character={character} />}
         </CharacterSummaryEnhancements>
       </div>
@@ -183,14 +186,27 @@ export function CharacterSummarySkeleton(): React.JSX.Element {
         <span className="skeleton-text max-w-full w-[140px]" />
       </div>
       <div className={STATS}>
-        <div className={SCORES}>
-          {[0, 1].map((stat) => (
-            <div key={stat} className={STAT}>
+        {[0, 1].map((stat) => (
+          <div key={stat} className={STAT}>
+            <span className="flex h-(--text-xs--line-height) items-center">
               <span className="skeleton-text skeleton-text-xs w-[40px]" />
+            </span>
+            <span className="flex h-(--text-sm--line-height) items-center md:h-(--text-xl--line-height)">
               <span className="skeleton-text w-[96px] max-md:w-16" />
-            </div>
-          ))}
-        </div>
+            </span>
+          </div>
+        ))}
+        <span aria-hidden="true" className="my-auto h-8 w-px shrink-0 bg-line max-md:hidden" />
+        {['w-[48px]', 'w-[72px]'].map((widthClass) => (
+          <div key={widthClass} className="stat items-start whitespace-nowrap">
+            <span className="flex h-(--text-xs--line-height) items-center">
+              <span className="skeleton-text skeleton-text-xs w-[40px]" />
+            </span>
+            <span className="flex h-(--text-sm--line-height) items-center md:h-(--text-xl--line-height)">
+              <span className={`skeleton-text ${widthClass}`} />
+            </span>
+          </div>
+        ))}
       </div>
       <div className={REFRESH}>
         <span className="skeleton h-control-sm w-[76px]" />
@@ -234,32 +250,107 @@ function ScoreStat({ card }: { card: CharacterDetailView['card'] }): React.JSX.E
   )
 }
 
+type MistAssimilation = NonNullable<CharacterDetailView['mistAssimilation']>
+
+function formatMistValue(value: number | string): string {
+  const formatted = formatStatValue(value)
+
+  if (formatted === '0' || formatted.startsWith('+') || formatted.startsWith('-')) {
+    return formatted
+  }
+
+  return `+${formatted}`
+}
+
+function MistAssimilationStat({ mist }: { mist: MistAssimilation }): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const statusRows = mist.status.flatMap(({ name, value }) =>
+    name != null && value != null ? [{ name, value }] : []
+  )
+
+  const content = (
+    <>
+      <span className="stat-label">안개 융화</span>
+      <span className={MIST_VALUE}>
+        <span className={MIST_LEVEL}>
+          <span className={MIST_LEVEL_PREFIX}>Lv.</span>
+          {mist.level}
+        </span>
+      </span>
+    </>
+  )
+
+  if (statusRows.length === 0) {
+    return <div className="stat items-start whitespace-nowrap">{content}</div>
+  }
+
+  function handleFocus(event: FocusEvent<HTMLElement>): void {
+    if (event.currentTarget.matches(':focus-visible')) {
+      setOpen(true)
+    }
+  }
+
+  function handleBlur(): void {
+    setOpen(false)
+  }
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        aria-label={`안개 융화 Lv. ${mist.level}`}
+        openOnHover
+        delay={0}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        className={MIST_TRIGGER}
+      >
+        {content}
+      </Popover.Trigger>
+      <Popover.Popup
+        initialFocus={false}
+        finalFocus={false}
+        sideOffset={8}
+        render={<div className="w-[min(280px,var(--available-width))]" />}
+      >
+        <div className="max-h-(--available-height) overflow-y-auto px-4 pb-3 text-sm">
+          <div className="flex h-control-md items-center justify-between gap-4 border-b border-line">
+            <Popover.Title>안개 융화</Popover.Title>
+            <span className="num text-xs text-fg-muted">Lv. {mist.level}</span>
+          </div>
+          <dl className="pt-2">
+            {statusRows.map(({ name, value }) => (
+              <div
+                key={name}
+                className="flex min-h-control-xs items-center justify-between gap-4 py-1"
+              >
+                <dt className="text-fg-muted">{name}</dt>
+                <dd className="num font-semibold">{formatMistValue(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </Popover.Popup>
+    </Popover.Root>
+  )
+}
+
 export function CharacterSummaryEnhancements({
-  mistLevel,
+  mistAssimilation,
   children
 }: {
-  mistLevel: number | null | undefined
-  children: ReactNode
+  mistAssimilation: CharacterDetailView['mistAssimilation']
+  children?: ReactNode
 }): React.JSX.Element | null {
-  if (mistLevel == null && !children) {
+  const hasMist = mistAssimilation?.level != null
+  if (!hasMist && !children) {
     return null
   }
 
-  const mistLevelLabel = `안개 융화 Lv. ${mistLevel}`
-
   return (
-    <div className="inline-flex shrink-0 items-center gap-2">
-      {mistLevel != null && (
-        <span
-          role="img"
-          aria-label={mistLevelLabel}
-          title={mistLevelLabel}
-          className="num inline-grid size-[40px] shrink-0 place-items-center bg-[url('/icons/mist-assimilation.png')] bg-contain bg-center bg-no-repeat text-sm font-bold text-(color:--gray-0) [text-shadow:0_1px_3px_#000]"
-        >
-          {mistLevel}
-        </span>
-      )}
+    <>
+      <span aria-hidden="true" className="my-auto h-8 w-px shrink-0 bg-line max-md:hidden" />
+      {hasMist && <MistAssimilationStat mist={mistAssimilation} />}
       {children}
-    </div>
+    </>
   )
 }
