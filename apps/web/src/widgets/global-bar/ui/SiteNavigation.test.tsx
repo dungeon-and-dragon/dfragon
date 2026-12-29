@@ -291,6 +291,48 @@ it('캐릭터별 장비 시뮬레이터의 헤더에서도 일반 캐릭터를 �
   expect(container.querySelector('.site-account-bar form[aria-label="검색"]')).not.toBeNull()
 })
 
+it('멀티서치에서 헤더 로고는 새 탭을 열고 모바일 메뉴와 사이드바는 현재 탭을 이동한다', async () => {
+  const router = await render('/lab/multisearch/?name=하늘')
+
+  for (const header of ['.site-account-bar', '.site-mobile-header']) {
+    const brand = container.querySelector<HTMLAnchorElement>(`${header} .site-brand`)!
+    expect(brand.getAttribute('href')).toBe('/')
+    expect(brand.target).toBe('_blank')
+    expect(brand.rel).toBe('noopener noreferrer')
+  }
+
+  await openDrawer()
+  await act(async () => drawer().querySelector<HTMLAnchorElement>('nav a[href="/find"]')!.click())
+  expect(router.state.location.pathname).toBe('/find')
+  expect(container.querySelector('.site-account-bar .site-brand')?.hasAttribute('target')).toBe(
+    false
+  )
+
+  await act(async () => router.navigate({ to: '/lab/multisearch' }))
+  await act(async () => desktopMenu().querySelector<HTMLAnchorElement>('a[href="/find"]')!.click())
+  expect(router.state.location.pathname).toBe('/find')
+})
+
+it('멀티서치 헤더에서 캐릭터를 검색하면 결과를 새 탭에 열고 멀티서치에 머문다', async () => {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const router = await render('/lab/multisearch')
+  const search = container.querySelector<HTMLFormElement>('.site-account-bar form[role="search"]')!
+  const input = search.querySelector<HTMLInputElement>('input[type="search"]')!
+
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '하늘')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => search.querySelector<HTMLButtonElement>('button[type="submit"]')!.click())
+
+  expect(open).toHaveBeenCalledWith(
+    `/?characterName=${encodeURIComponent('하늘')}&serverId=all`,
+    '_blank',
+    'noopener,noreferrer'
+  )
+  expect(router.state.location.pathname).toBe('/lab/multisearch')
+})
+
 async function hydrateOpenMenu(closedBy: 'any' | undefined) {
   const history = createMemoryHistory({ initialEntries: ['/notices'] })
   const routeTree = createRootRoute()

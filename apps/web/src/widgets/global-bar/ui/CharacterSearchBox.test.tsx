@@ -21,6 +21,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   document.body.replaceChildren()
+  useRecentAdventureStore.setState({ recentAdventures: [] })
   useRecentCharacterStore.setState({ recentCharacters: [] })
   useFavoriteCharacterStore.setState({ favoriteCharacters: [] })
   localStorage.clear()
@@ -29,13 +30,18 @@ afterEach(async () => {
 
 async function renderSearchBox(
   size?: 'medium' | 'large',
-  characterPage?: CharacterPage
+  characterPage?: CharacterPage,
+  openInNewTab = false
 ): Promise<void> {
   await act(async () =>
     root.render(
       <TestRouter>
         <TestQueryClient>
-          <CharacterSearchBox size={size} characterPage={characterPage} />
+          <CharacterSearchBox
+            size={size}
+            characterPage={characterPage}
+            openInNewTab={openInNewTab}
+          />
         </TestQueryClient>
       </TestRouter>
     )
@@ -131,6 +137,33 @@ it.each(['medium', 'large'] as const)(
     expect(document.querySelector('[data-search-history-item]')).toBeNull()
   }
 )
+
+it('검색 결과를 새 탭에 여는 검색창은 입력하거나 최근 목록에서 고른 모험단을 새 탭에 연다', async () => {
+  const open = vi.fn()
+  vi.stubGlobal('open', open)
+  useRecentAdventureStore.setState({ recentAdventures: ['모험단1'] })
+  await renderSearchBox('medium', 'detail', true)
+  await chooseScope('모험단')
+  await act(async () => nameInput().focus())
+  const item = document.querySelector<HTMLButtonElement>('[data-search-history-item]')!
+
+  await act(async () => item.click())
+  expect(open).toHaveBeenLastCalledWith(
+    `/?adventureName=${encodeURIComponent('모험단1')}`,
+    '_blank',
+    'noopener,noreferrer'
+  )
+
+  await typeName('모험단2')
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click()
+  )
+  expect(open).toHaveBeenLastCalledWith(
+    `/?adventureName=${encodeURIComponent('모험단2')}`,
+    '_blank',
+    'noopener,noreferrer'
+  )
+})
 
 it('최근 본 캐릭터가 있으면 지우기 버튼으로 비운 뒤 빈 이름 칸처럼 최근 목록을 연다', async () => {
   useRecentCharacterStore.setState({
@@ -244,6 +277,27 @@ function favoriteButton(element: HTMLElement, characterName: string): HTMLButton
 
   return row.querySelector<HTMLButtonElement>('button[aria-label^="즐겨찾기"]')!
 }
+
+it.each(['medium', 'large'] as const)(
+  '%s 검색창은 검색 결과를 새 탭에 열 때 최근 본 캐릭터와 즐겨찾기도 새 탭 링크로 표시한다',
+  async (size) => {
+    useRecentCharacterStore.setState({
+      recentCharacters: [recentCharacter('recent-1', '하늘', 115)]
+    })
+    useFavoriteCharacterStore.setState({
+      favoriteCharacters: [savedCharacter('favorite-1', '바다')]
+    })
+    await renderSearchBox(size, 'detail', true)
+
+    const dropdown = await openSavedDropdown()
+    const links = [...dropdown.querySelectorAll<HTMLAnchorElement>('li a')]
+
+    expect(links.map((link) => [link.pathname, link.target, link.rel])).toEqual([
+      ['/c/prey/recent-1', '_blank', 'noopener noreferrer'],
+      ['/c/prey/favorite-1', '_blank', 'noopener noreferrer']
+    ])
+  }
+)
 
 it('작은 검색창은 저장된 캐릭터가 없으면 초점을 줘도 드롭다운을 열지 않는다', async () => {
   await renderSearchBox()

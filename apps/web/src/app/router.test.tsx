@@ -235,6 +235,12 @@ async function openHome(): Promise<void> {
   await waitForPath('/')
 }
 
+async function openSearchFromMenu(): Promise<void> {
+  const link = siteMenu().querySelector<HTMLAnchorElement>('a[href="/"]')!
+  await act(async () => link.click())
+  await waitForPath('/')
+}
+
 async function waitForPath(pathname: string): Promise<void> {
   await vi.waitFor(() => expect(window.location.pathname).toBe(pathname))
 }
@@ -593,7 +599,8 @@ it('본문 뒤 푸터에 약관, 문의 채널, DFragon과 Neople 로고를 표�
   expect(footerLink('카카오톡 문의').target).toBe('_blank')
 })
 
-it('푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면의 링크만 현재 위치로 알린다', async () => {
+it('첫 화면에서 푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면의 링크만 현재 위치로 알린다', async () => {
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
 
   await act(async () => footerLink('이용약관').click())
@@ -2975,6 +2982,26 @@ it('멀티서치 전체 비우기는 파티와 공대의 검색 결과, 입력 �
   expectEmpty(4)
 })
 
+it('멀티서치에서 로고, 로그인과 푸터 링크는 새 탭을 열고 사이트 메뉴는 현재 탭에서 이동한다', async () => {
+  await act(async () => root.render(<WebApp host={host} />))
+  const selectors = [
+    'header.site-account-bar a[aria-label="DFragon 첫 화면"]',
+    'header.site-account-bar a[href^="/api/auth/discord/start"]',
+    'footer a[href="/terms"]',
+    'footer a[href="/privacy"]',
+    'footer a[href="/"]'
+  ]
+  for (const selector of selectors) {
+    const link = container.querySelector<HTMLAnchorElement>(selector)!
+    expect(link.target).toBe('_blank')
+    expect(link.relList.contains('noopener')).toBe(true)
+  }
+  await openSearchFromMenu()
+  for (const selector of selectors) {
+    expect(container.querySelector<HTMLAnchorElement>(selector)?.target).toBe('')
+  }
+})
+
 it('멀티서치에서 고친 이름과 맞바꾼 자리는 메인 화면에 다녀와도 남는다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
   await typeSeatName(seats()[0], '남는이름')
@@ -2987,7 +3014,7 @@ it('멀티서치에서 고친 이름과 맞바꾼 자리는 메인 화면에 다
   expect(before).not.toEqual(['남는이름', '', '', ''])
   expect(before).toContain('남는이름')
 
-  await openHome()
+  await openSearchFromMenu()
   expect(seats()).toHaveLength(0)
   await act(async () => window.history.back())
   await waitForPath('/lab/multisearch')
@@ -3010,7 +3037,7 @@ it('화면 공유는 메인 화면에 다녀와도 연결된 채 남고, 다른 
     expect(chip().getAttribute('aria-label')).toBe('화면 공유 중지, 게임 연결됨')
   )
 
-  await openHome()
+  await openSearchFromMenu()
   await act(async () => window.history.back())
   await waitForPath('/lab/multisearch')
   await vi.waitFor(() =>
