@@ -283,6 +283,37 @@ it('모바일에서 옷을 확대하면 시트 위에 배경이 따로 생기고
   expect(document.activeElement?.getAttribute('aria-label')).toBe('별빛 망토')
 })
 
+it('모바일에서 작물 효율을 열면 시트가 닫힐 때까지 재료를 유지하고 다음에는 새 재료를 표시한다', async () => {
+  await mount(true)
+  await click('재료 도감')
+  await click('별콩')
+  const sheet = detail()
+  const contents = sheet.textContent
+  const animation = Promise.withResolvers<void>()
+
+  // jsdom에서 닫기 전환이 끝나기 전의 시트 내용을 확인한다.
+  const getAnimations = vi.fn(() => [{ finished: animation.promise }])
+  Object.assign(sheet, { getAnimations })
+
+  try {
+    await click('작물 효율 보기', sheet)
+    await vi.waitFor(() => expect(getAnimations).toHaveBeenCalled())
+    expect(sheet.isConnected).toBe(true)
+    expect(sheet.hasAttribute('data-ending-style')).toBe(true)
+    expect(sheet.textContent).toBe(contents)
+  } finally {
+    await act(async () => animation.resolve())
+  }
+
+  await vi.waitFor(() => expect(sheet.isConnected).toBe(false))
+  expect(document.activeElement?.textContent).toBe('작물 효율')
+  await click('재료 도감')
+  await click('달콩')
+
+  const titles = [...detail().querySelectorAll('h2')].map((title) => title.textContent)
+  expect(titles).toEqual(['재료 도감', '달콩'])
+})
+
 it('모바일에서 동률 작물을 보고 소모품 상세를 닫아 목록으로 돌아간다', async () => {
   await mount(true)
 
