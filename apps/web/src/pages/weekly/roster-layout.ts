@@ -10,9 +10,12 @@ import {
 } from '#shared/ui/table-preferences'
 import type { RosterColumn } from './AdventureRosterTable'
 
-const COMPACT_STATS = ['adventure', 'fame', 'score']
+const COMPACT_METRICS = ['fame', 'score']
+const COMPACT_STATS = ['adventure', ...COMPACT_METRICS]
 const SCROLL_SPACE = 48
 const CHARACTER_MIN_WIDTH = 168
+// 320px 표의 캐릭터 열 옆에 콘텐츠 열 60px과 스크롤 공간 48px을 남긴다.
+const CHARACTER_INLINE_STATS_MIN_WIDTH = 212
 const LABELS: Record<string, string> = {
   character: '캐릭터',
   adventure: '모험단',
@@ -31,12 +34,12 @@ export function clearKey(clear: RosterColumn['clear']): string {
   return `${clear.kind}/${clear.name}`
 }
 
-function columnSize(id: string, compact: boolean, characterMax: number) {
+function columnSize(id: string, compact: boolean, characterMin: number, characterMax: number) {
   switch (id) {
     case 'character': {
-      const size = compact ? CHARACTER_MIN_WIDTH : 260
+      const size = compact ? characterMin : 260
 
-      return { size, minSize: CHARACTER_MIN_WIDTH, maxSize: characterMax }
+      return { size, minSize: characterMin, maxSize: characterMax }
     }
     case 'score':
       return { size: 108, minSize: 96, maxSize: 220 }
@@ -64,8 +67,6 @@ export function useRosterLayout(
 ) {
   const { columns: saved = EMPTY, pinned } = useRosterPreferences()
   const compact = width > 0 && width < 980
-  const characterMax =
-    pinned && width > 0 ? Math.max(CHARACTER_MIN_WIDTH, width - SCROLL_SPACE) : 960
 
   const labels = { ...LABELS }
   const defaults = [...COMPACT_STATS]
@@ -77,6 +78,7 @@ export function useRosterLayout(
   defaults.push('visibility')
   // 주간 응답이 늦거나 모험단별 콘텐츠가 다를 때 다른 표의 열 순서를 지우지 않는다.
   const order = [...new Set([...saved.columnOrder, ...defaults])]
+  const inline = compact && COMPACT_STATS.every((id, index) => order[index] === id)
   const active = order.filter(
     (id) => defaults.includes(id) && (showAdventure || id !== 'adventure')
   )
@@ -87,48 +89,60 @@ export function useRosterLayout(
         width,
         ['character', ...visible].map((id) => ({
           id,
-          ...columnSize(id, compact, DEFAULT_CHARACTER_MAX_WIDTH)
+          ...columnSize(id, compact, CHARACTER_MIN_WIDTH, DEFAULT_CHARACTER_MAX_WIDTH)
         }))
       )
 
-  function sizeOf(id: string) {
-    const column = columnSize(id, compact, characterMax)
-    const size = widths[id] ?? column.size
+  function resolveColumnLayout(characterMin: number) {
+    const characterMax = pinned && width > 0 ? Math.max(characterMin, width - SCROLL_SPACE) : 960
 
-    return { ...column, size }
+    function sizeOf(id: string) {
+      const column = columnSize(id, compact, characterMin, characterMax)
+      const size = widths[id] ?? column.size
+
+      return { ...column, size }
+    }
+
+    const columnSizing: Record<string, number> = {}
+    const columnVisibility: Record<string, boolean> = { role: false, clears: false }
+    const left: string[] = []
+    // 표 오른쪽 열을 스크롤해서 볼 공간은 남긴다.
+    let remaining = width > 0 ? width - SCROLL_SPACE : Infinity
+    for (const id of ['character', ...active]) {
+      const { size, minSize, maxSize } = sizeOf(id)
+      const value = saved.columnSizing[id]
+      if (value !== undefined) {
+        const rounded = Math.round(value)
+        columnSizing[id] = Math.max(minSize, Math.min(maxSize, rounded))
+      }
+
+      const fixed = id === 'character'
+      if (!fixed && saved.columnVisibility[id] === false) {
+        columnVisibility[id] = false
+        continue
+      }
+
+      const columnWidth = columnSizing[id] ?? size
+      const applyPin = fixed ? pinned : saved.pinned.includes(id) && columnWidth <= remaining
+      if (applyPin) {
+        left.push(id)
+        remaining -= columnWidth
+      }
+    }
+
+    return { sizeOf, columnSizing, columnVisibility, left, remaining }
   }
 
-  const columnSizing: Record<string, number> = {}
-  const columnVisibility: Record<string, boolean> = { role: false, clears: false }
-  const left: string[] = []
-  // 표 오른쪽 열을 스크롤해서 볼 공간은 남긴다.
-  let remaining = width > 0 ? width - SCROLL_SPACE : Infinity
-  for (const id of ['character', ...active]) {
-    const { size, minSize, maxSize } = sizeOf(id)
-    const value = saved.columnSizing[id]
-    if (value !== undefined) {
-      const rounded = Math.round(value)
-      columnSizing[id] = Math.max(minSize, Math.min(maxSize, rounded))
-    }
-
-    const fixed = id === 'character'
-    if (!fixed && saved.columnVisibility[id] === false) {
-      columnVisibility[id] = false
-      continue
-    }
-
-    const columnWidth = columnSizing[id] ?? size
-    const applyPin = fixed ? pinned : saved.pinned.includes(id) && columnWidth <= remaining
-    if (applyPin) {
-      left.push(id)
-      remaining -= columnWidth
-    }
-  }
-
+  const base = resolveColumnLayout(CHARACTER_MIN_WIDTH)
+  const bothStatsInline =
+    inline &&
+    COMPACT_METRICS.every((id) => base.columnVisibility[id] !== false && !base.left.includes(id))
+  const { sizeOf, columnSizing, columnVisibility, left, remaining } = bothStatsInline
+    ? resolveColumnLayout(CHARACTER_INLINE_STATS_MIN_WIDTH)
+    : base
   const pinnedIds = new Set(left)
   const ordered = active.toSorted((a, b) => Number(pinnedIds.has(b)) - Number(pinnedIds.has(a)))
   const columnOrder = ['character', ...ordered]
-  const inline = compact && COMPACT_STATS.every((id, index) => order[index] === id)
 
   function showInline(id: string): boolean {
     return inline && !pinnedIds.has(id) && saved.columnVisibility[id] !== false
@@ -140,7 +154,8 @@ export function useRosterLayout(
     const visible = columnVisibility[id] !== false
     const isPinned = pinnedIds.has(id)
     const columnWidth = columnSizing[id] ?? sizeOf(id).size
-    const canPin = isPinned || (visible && columnWidth <= remaining)
+    const pinSpace = bothStatsInline && COMPACT_METRICS.includes(id) ? base.remaining : remaining
+    const canPin = isPinned || (visible && columnWidth <= pinSpace)
 
     return {
       id,
