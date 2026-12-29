@@ -1,5 +1,5 @@
 import gsap from 'gsap'
-import { type RefObject, useLayoutEffect } from 'react'
+import { type RefObject, useEffectEvent, useLayoutEffect } from 'react'
 import { TOOLTIP_FADE, TOOLTIP_SLIDE } from '#shared/lib/animations/motion-tokens'
 import { finishOnReduce, useMotionAllowed } from '#shared/lib/animations/gsap-motion'
 
@@ -101,6 +101,21 @@ export function useChartTooltipSlide({
     })
   }, [chartRef, tooltipRef, anchorsRef, shownKey, open, bars, placeOf, preference])
 
+  // 막대 진입 hook이 길이를 복원하고 나면, 이전에 측정한 이동 목표도 달라진다.
+  const finishSlide = useEffectEvent((tooltip: HTMLElement) => {
+    const chart = chartRef.current
+    const anchor = shownKey != null ? anchorsRef.current.get(shownKey) : undefined
+
+    if (!open || chart == null || anchor == null) {
+      gsap.set(tooltip, { autoAlpha: 0, overwrite: true, immediateRender: true })
+
+      return
+    }
+
+    const { x, y } = insideViewport(placeOf(anchor, tooltip, chart), tooltip, chart)
+    gsap.set(tooltip, { x, y, autoAlpha: 1, overwrite: true, immediateRender: true })
+  })
+
   useLayoutEffect(() => {
     const tooltip = tooltipRef.current
 
@@ -108,12 +123,10 @@ export function useChartTooltipSlide({
       return
     }
 
-    function finishSlide() {
-      for (const tween of gsap.getTweensOf(tooltip)) {
-        tween.progress(1).kill()
-      }
-    }
-
-    return finishOnReduce(preference, finishSlide, () => gsap.killTweensOf(tooltip))
+    return finishOnReduce(
+      preference,
+      () => finishSlide(tooltip),
+      () => gsap.killTweensOf(tooltip)
+    )
   }, [tooltipRef, bars, preference])
 }
