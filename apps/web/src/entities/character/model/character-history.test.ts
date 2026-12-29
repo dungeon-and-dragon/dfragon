@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  type CharacterHistory,
-  characterHistorySchema,
-  toHistoryPoints,
-  toHistorySnapshotSummary
-} from './character-history'
+import { type CharacterHistory, characterHistorySchema, toHistoryPoints } from './character-history'
 
 const FIRST = '2026-11-05T13:00:00.000Z'
 const SECOND = '2026-11-08T06:31:00.000Z'
@@ -26,22 +21,28 @@ function history(overrides: Partial<CharacterHistory> = {}): CharacterHistory {
       avatar: [FIRST],
       creature: [FIRST, THIRD],
       buff_avatar: [FIRST, SECOND],
+      buff_equipment: [SECOND],
+      skill_style: [THIRD],
+      mist_assimilation: [THIRD],
       status: [FIRST, SECOND, THIRD]
     },
     nameChanges: [],
     changes: [
-      { observedAt: FIRST, first: true, items: [] },
+      { observedAt: FIRST, first: true, setPoint: null, mistLevel: null, items: [] },
       {
         observedAt: SECOND,
         first: false,
+        setPoint: 2455,
+        mistLevel: 98,
         items: [
           {
             kind: 'equipment',
             slotId: 'HEAD',
             slotName: '머리어깨',
+            itemId: 'new',
             itemName: '머리어깨 2',
             itemRarity: '에픽',
-            replaced: { itemName: '머리어깨 1', itemRarity: '레전더리' },
+            replaced: { itemId: 'old', itemName: '머리어깨 1', itemRarity: '레전더리' },
             fields: []
           },
           {
@@ -55,10 +56,13 @@ function history(overrides: Partial<CharacterHistory> = {}): CharacterHistory {
       {
         observedAt: THIRD,
         first: false,
+        setPoint: 2455,
+        mistLevel: 98,
         items: [
           {
             kind: 'artifact',
             slotColor: 'RED',
+            itemId: 'new',
             itemName: '아티팩트 2',
             itemRarity: '유니크',
             replaced: null
@@ -66,6 +70,7 @@ function history(overrides: Partial<CharacterHistory> = {}): CharacterHistory {
           {
             kind: 'artifact',
             slotColor: 'BLUE',
+            itemId: 'new',
             itemName: '아티팩트 3',
             itemRarity: '유니크',
             replaced: null
@@ -121,18 +126,12 @@ describe('toHistoryPoints', () => {
     ])
   })
 
-  it('바뀐 부위는 장비 부위 이름, 세트, 크리쳐로 한 번씩 적는다', () => {
-    const points = toHistoryPoints(history(), 'equipment')
-
-    expect(points.map(({ parts }) => parts)).toEqual([['크리쳐'], ['머리어깨', '세트'], []])
-  })
-
-  it('그대로에는 그 시각에 본문이 바뀌지 않은 섹션만 두고, 버프 강화는 세 섹션 가운데 하나라도 바뀌면 뺀다', () => {
+  it('같은 시각의 비장비 변경만 표시하고 버프 강화는 한 번만 표시한다', () => {
     const [third, second, first] = toHistoryPoints(history(), 'equipment')
 
-    expect(third?.unchanged).toEqual(['장비', '아바타', '서약', '스킬', '버프 강화', '안개 융화'])
-    expect(second?.unchanged).toEqual(['아바타', '크리쳐', '서약', '스킬', '안개 융화'])
-    expect(first?.unchanged).toEqual([])
+    expect(third?.changedSections).toEqual(['스킬', '안개 융화'])
+    expect(second?.changedSections).toEqual(['버프 강화'])
+    expect(first?.changedSections).toEqual([])
   })
 
   it('명성이나 점수 이력이 그 시각보다 늦게만 있으면 값을 비운다', () => {
@@ -146,29 +145,5 @@ describe('toHistoryPoints', () => {
       [null, null],
       [null, null]
     ])
-  })
-})
-
-describe('toHistorySnapshotSummary', () => {
-  it('현재 포인트가 있는 첫 세트의 포인트와 안개 융화 레벨을 읽는다', () => {
-    const set = (current: number | null) => ({
-      setItemId: null,
-      setItemName: null,
-      setItemRarityName: null,
-      active: { setPoint: { current, min: null, max: null }, status: [] }
-    })
-
-    expect(
-      toHistorySnapshotSummary({
-        equipment: { equipment: [], setItemInfo: [set(null), set(2555)] },
-        mistAssimilation: { level: 100, expRate: null, status: [] }
-      })
-    ).toEqual({ setPoint: 2555, mistLevel: 100 })
-    expect(
-      toHistorySnapshotSummary({
-        equipment: { equipment: [], setItemInfo: [] },
-        mistAssimilation: null
-      })
-    ).toEqual({ setPoint: null, mistLevel: null })
   })
 })
