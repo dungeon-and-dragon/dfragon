@@ -3905,12 +3905,13 @@ it.each(['/?characterName=', '/?serverId=prey'])(
   }
 )
 
-it('첫 화면 배너로 계산기를 열고 메뉴에서 다시 열면 시세 캐시를 유지한다', async () => {
+it('첫 화면 메뉴에서 계산기를 두 번 열어도 시세 캐시를 유지한다', async () => {
   server.use(amplifyHandlers.prices)
   window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
   expect(requestedPaths('/items/amplify-prices')).toEqual([])
-  await clickText('main a[href="/amplify"]', '강화, 증폭 기댓값 계산기')
+  expect(container.querySelector('main a[href="/amplify"]')).toBeNull()
+  await clickText('aside nav a[href="/amplify"]', '강화, 증폭 기댓값 계산기')
   await waitForPath('/amplify')
   await vi.waitFor(() => expect(container.querySelector('main input[type="range"]')).not.toBeNull())
   expect(document.title).toBe('강화, 증폭 기댓값 계산기 - DFragon')
