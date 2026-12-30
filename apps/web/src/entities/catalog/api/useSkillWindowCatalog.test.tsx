@@ -8,7 +8,7 @@ import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { SKILL_WINDOW_INDEX_URL } from './skill-window.handlers'
-import { useSkillWindowCatalog } from './useSkillWindowCatalog'
+import { type SkillWindowJobLookup, useSkillWindowCatalog } from './useSkillWindowCatalog'
 
 const SKILLTAB_URL = `${window.location.origin}/skilltab`
 const PRIEST_FILE_URL = `${SKILLTAB_URL}/1d9658f7/jobs/priest.521c797c.json`
@@ -88,17 +88,17 @@ function respondSkillTab(overrides: Readonly<Record<string, () => Response>> = {
 
 type CatalogResult = LoadedResult<SkillWindowCatalog | null>
 
-function Harness({ jobName }: { jobName: string }): React.JSX.Element {
-  return <output>{JSON.stringify(useSkillWindowCatalog(jobName))}</output>
+function Harness({ lookup }: { lookup: SkillWindowJobLookup }): React.JSX.Element {
+  return <output>{JSON.stringify(useSkillWindowCatalog(lookup))}</output>
 }
 
 // 같은 root에 다시 그리면 TestQueryClient가 남아 있어, hook만 다시 mount해도 같은 캐시를 쓴다.
-async function render(...jobNames: string[]): Promise<CatalogResult[]> {
+async function render(...lookups: SkillWindowJobLookup[]): Promise<CatalogResult[]> {
   await act(async () =>
     root.render(
       <TestQueryClient>
-        {jobNames.map((jobName, index) => (
-          <Harness key={`${jobName}-${index}`} jobName={jobName} />
+        {lookups.map((lookup, index) => (
+          <Harness key={`${JSON.stringify(lookup)}-${index}`} lookup={lookup} />
         ))}
       </TestQueryClient>
     )
@@ -157,6 +157,18 @@ it('index는 한 번만 받고, 같은 직업은 직업 파일을 다시 받지 
   expect(second).toEqual(first)
   expect(mage).toMatchObject({ status: 'success', value: { job: { jobId: 'mage' } } })
   expect(requested).toEqual([SKILL_WINDOW_INDEX_URL, PRIEST_FILE_URL, MAGE_FILE_URL])
+})
+
+it('직업 ID로 읽은 파일을 직업명으로 다시 조회해도 같은 캐시를 쓴다', async () => {
+  respondSkillTab()
+
+  const [byId] = await render({ jobId: 'priest' })
+  const [byName, missing] = await render('프리스트(남)', { jobId: '마법사(여)' })
+
+  expect(byId).toMatchObject({ status: 'success', value: { job: { jobId: 'priest' } } })
+  expect(byName).toEqual(byId)
+  expect(missing).toEqual({ status: 'success', value: null })
+  expect(requested).toEqual([SKILL_WINDOW_INDEX_URL, PRIEST_FILE_URL])
 })
 
 it('index를 아직 올리지 않아 404면 직업 파일을 요청하지 않고 데이터 없음으로 돌려준다', async () => {

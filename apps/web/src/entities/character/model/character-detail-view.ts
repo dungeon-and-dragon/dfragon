@@ -64,6 +64,34 @@ const avatarItem = z.object({
 
 const skill = z.object({ skillId: text, name: text, level: count, requiredLevel: count })
 const skillUpgrade = z.object({ skillId: text, type: count })
+const SKILL_SECTIONS = ['active', 'passive', 'evolution', 'enhancement'] as const
+const skillStyle = section({
+  active: z.array(skill).nullable().catch(null),
+  passive: z.array(skill).nullable().catch(null),
+  evolution: z.array(skillUpgrade).nullable().catch(null),
+  enhancement: z.array(skillUpgrade).nullable().catch(null),
+  chain: section({ resetTime: count, skills: list(text) })
+}).transform((style) => {
+  if (style === null) {
+    return null
+  }
+
+  // 상세 화면은 빈 배열을 쓰지만 스킬 비교에서는 누락을 선택 해제로 볼 수 없다.
+  const missingSections = SKILL_SECTIONS.filter((key) => style[key] === null)
+  const active = style.active ?? []
+  const passive = style.passive ?? []
+  const evolution = style.evolution ?? []
+  const enhancement = style.enhancement ?? []
+
+  return {
+    active,
+    passive,
+    evolution,
+    enhancement,
+    chain: style.chain,
+    ...(missingSections.length > 0 ? { missingSections } : {})
+  }
+})
 
 const skillBonus = list(
   z.object({
@@ -134,13 +162,7 @@ export const characterDetailViewSchema = z.object({
   }),
   skillStyle: section({
     hash: text,
-    style: section({
-      active: list(skill),
-      passive: list(skill),
-      evolution: list(skillUpgrade),
-      enhancement: list(skillUpgrade),
-      chain: section({ resetTime: count, skills: list(text) })
-    })
+    style: skillStyle
   }),
   buff: group({
     equipment: section({

@@ -5,10 +5,12 @@ import { SiteFooter } from '#widgets/site-footer'
 
 export function SiteFrame({
   children,
+  standalone = false,
   blogPosts,
   footerDetails
 }: {
   children: ReactNode
+  standalone?: boolean
   blogPosts?: readonly BlogPostSummary[]
   footerDetails?: ReactNode
 }) {
@@ -16,8 +18,11 @@ export function SiteFrame({
 
   return (
     <div className="site-frame">
-      <div className="site-workspace">
-        <SiteNavigation main={main} blogPosts={blogPosts} />
+      <div
+        className="site-workspace"
+        style={standalone ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}
+      >
+        {!standalone && <SiteNavigation main={main} blogPosts={blogPosts} />}
         <div className="site-content">
           <main className="site-main" ref={main} tabIndex={-1}>
             {children}
