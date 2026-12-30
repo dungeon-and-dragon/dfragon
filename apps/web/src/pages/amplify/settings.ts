@@ -43,6 +43,7 @@ const part = z
   .object({
     id: z.enum(Object.keys(PARTS) as (keyof typeof PARTS)[]),
     current: level,
+    currentKind: z.enum(['amplify', 'reinforce']).optional().catch(undefined),
     amplify: level,
     reinforce: level
   })
@@ -69,6 +70,7 @@ export function equipmentOf(detail: CharacterDetailView) {
     rows.push({
       id,
       current,
+      currentKind: item.amplificationName != null ? 'amplify' : 'reinforce',
       amplify: Math.max(current, DEFAULTS.amplify.target),
       reinforce: Math.max(current, DEFAULTS.reinforce.target)
     })

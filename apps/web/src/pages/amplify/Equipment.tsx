@@ -2,7 +2,12 @@ import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, Checkbox, ChipGroup, NumberField } from '@dfragon/ui'
 import { type ComponentProps, useState } from 'react'
 import { MAX_LEVEL, type Slot, type UpgradeKind } from '#entities/amplify'
-import { type CharacterDetailView, ItemIcon, itemRarityOfGrade } from '#entities/character'
+import {
+  type CharacterDetailView,
+  enhancementKindClasses,
+  ItemIcon,
+  itemRarityOfGrade
+} from '#entities/character'
 import { BONUSES, type Bonus, type Equipment, PARTS } from './settings'
 
 const LEVEL_FORMAT = { maximumFractionDigits: 0 }
@@ -90,7 +95,11 @@ export function CharacterEquipment({
                     <span>{slot}</span>
                   </span>
                 </td>
-                <td className="table-num">+{formatNumber(item.current)}</td>
+                <td className="table-num">
+                  <span className={item.currentKind && enhancementKindClasses[item.currentKind]}>
+                    +{formatNumber(item.current)}
+                  </span>
+                </td>
                 <td className="table-num">
                   <LevelField
                     aria-label={`${slot} 목표`}
