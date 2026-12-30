@@ -104,17 +104,6 @@ it('경매장 응답을 받기 전에는 단가와 결과에 예시 금액을 �
   expect(cost('일반')).toBe('')
 })
 
-it('90% 강화권은 현재 단계 유지 조건으로 성공할 때만 피하는 비용에서 단가를 뺀다', async () => {
-  await render('/amplify?kind=reinforce&slot=other:9:10')
-  await ready()
-  await fill('무색 큐브 조각 단가', '0')
-  await fill('90프로 +10 장비 강화권 단가', '1000000')
-  expect(cost('일반')).toBe('138만 5,156 골드')
-  expect(cost('90프로 +10 장비 강화권')).toBe('+24만 6,641 골드')
-  await fill('90프로 +10 장비 강화권 단가', '1500000')
-  expect(cost('90프로 +10 장비 강화권')).toBe('−25만 3,359 골드')
-})
-
 it('직접 입력은 한 부위만 계산하며 교환 단가의 역전, 동률, 0과 빈칸을 구분한다', async () => {
   await render('/amplify?slot=other:0:1')
   await ready()
@@ -165,18 +154,16 @@ it('보호권 매물이 없어도 +11 거지증폭은 평균 파괴 횟수 1.5�
   expect(cost('거지증폭')).toBe('8,329만 1,287 골드')
 })
 
-it('증폭대란을 적용한 안전 비용과 천장, 최적 루트, 권종 손익을 공유 주소에서 복원한다', async () => {
+it('증폭대란을 적용한 안전 비용과 천장, 최적 루트를 공유 주소에서 복원한다', async () => {
   await render('/amplify?slot=other:6:8')
   await ready()
   await fill('조화의 결정체 단가', '0')
-  await fill('+8 장비 증폭권[골고라이언] 단가', '2000000')
   const normal = cost('일반')
   expect(cost('안전')).toBe('400만 913 골드')
   await click('증폭대란')
   expect(cost('일반')).toBe(normal)
   expect(cost('안전')).toBe('288만 8,938 골드')
   expect(cost('최적 루트')).toBe('288만 8,938 골드')
-  expect(cost('+8 장비 증폭권')).toBe('+88만 8,938 골드')
   expect(container.textContent).toContain('+7~8 안전 증폭')
   expect(container.textContent).toContain('100% 천장 1,145만 8,679 골드')
   const shared = href()
@@ -186,7 +173,6 @@ it('증폭대란을 적용한 안전 비용과 천장, 최적 루트, 권종 손
   await ready()
   expect(control('증폭대란').getAttribute('aria-pressed')).toBe('true')
   expect(cost('안전')).toBe('288만 8,938 골드')
-  expect(cost('+8 장비 증폭권')).toBe('+88만 8,938 골드')
 })
 
 it('강화 탭에서 증폭대란을 적용하지 않고 공유 주소로 돌아와도 증폭 탭의 선택은 유지한다', async () => {
@@ -206,32 +192,57 @@ it('강화 탭에서 증폭대란을 적용하지 않고 공유 주소로 돌아
   expect(control('증폭대란').getAttribute('aria-pressed')).toBe('true')
 })
 
-it('시세와 공유 주소에 있는 +7 증폭권만 단가와 손익, 공유 주소에서 제외한다', async () => {
-  const prices = { '90프로 +7 장비 증폭권': 1234567, '+8 장비 증폭권[골고라이언]': 12000000 }
-  await render('/amplify?prices=' + encodeURIComponent(JSON.stringify(prices)))
-  await ready()
-  expect(field('90프로 +7 장비 증폭권 단가')).toBeNull()
-  expect(cost('90프로 +7 장비 증폭권')).toBeUndefined()
-  expect(field('+8 장비 증폭권[골고라이언] 단가').value).toBe('12,000,000')
-  expect(cost('+8 장비 증폭권')).toBe('−189만 5,923 골드')
-  const search = new URL(href(), 'https://example.com').searchParams
-  expect(JSON.parse(search.get('prices')!)).toEqual({ '+8 장비 증폭권[골고라이언]': 12000000 })
-})
+it.each([
+  {
+    kind: 'amplify',
+    tickets: ['90프로 +7 장비 증폭권', '+8 장비 증폭권[골고라이언]', '90프로 +10 장비 증폭권'],
+    protection: '증폭 보호권'
+  },
+  {
+    kind: 'reinforce',
+    tickets: ['90프로 +10 장비 강화권', '90프로 +11 장비 강화권', '90프로 +12 장비 강화권'],
+    protection: '장비 보호권'
+  }
+])(
+  '$kind 탭에서 권종 단가와 손익을 제외하고 공유 주소의 재료, 목표, 보정을 유지한다',
+  async ({ kind, tickets, protection }) => {
+    const materials = { '무색 큐브 조각': 0, [protection]: 1234567 }
+    const prices = { ...materials, ...Object.fromEntries(tickets.map((name) => [name, 12000000])) }
+    const params = new URLSearchParams({
+      kind,
+      slot: 'weapon:6:12',
+      bonuses: '["costume"]',
+      prices: JSON.stringify(prices)
+    })
+    await render('/amplify?' + params)
+    await ready()
+    for (const name of tickets) {
+      expect(field(name + ' 단가')).toBeNull()
+    }
+    expect(container.textContent).not.toMatch(/증폭권|강화권|손익/)
+    expect(field(protection + ' 단가').value).toBe('1,234,567')
+    expect(field('목표').value).toBe('12')
+    const search = new URL(href(), 'https://example.com').searchParams
+    expect(JSON.parse(search.get('prices')!)).toEqual(materials)
+    expect(search.get('slot')).toBe('weapon:6:12')
+    expect(JSON.parse(search.get('bonuses')!)).toEqual(['costume'])
+  }
+)
 
-it('+8 증폭권 단가를 올리면 해당 권종만 이익에서 손해로 바뀌고 +10의 손익은 유지된다', async () => {
-  server.use(handlers.missing)
+it('경매장 단가를 다시 펼치면 수동 단가가 남고 초기화로 시세를 복원한다', async () => {
   await render()
   await ready()
-  expect(field('90프로 +7 장비 증폭권 단가')).toBeNull()
-  expect(cost('90프로 +7 장비 증폭권')).toBeUndefined()
-  expect(cost('+8 장비 증폭권')).toBe('+210만 4,077 골드')
-  expect(cost('90프로 +10 장비 증폭권')).toBe('−705만 8,785 골드')
-  await fill('+8 장비 증폭권[골고라이언] 단가', '12000000')
-  expect(cost('+8 장비 증폭권')).toBe('−189만 5,923 골드')
-  expect(cost('90프로 +10 장비 증폭권')).toBe('−705만 8,785 골드')
-  await fill('90프로 +10 장비 증폭권 단가', '0')
-  expect(cost('90프로 +10 장비 증폭권')).toBe('+2,794만 1,215 골드')
-  expect(cost('+8 장비 증폭권')).toBe('−189만 5,923 골드')
+  const toggle = control('경매장 단가')
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  await click('경매장 단가')
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  await fill('모순의 결정체 단가', '70000')
+  await click('경매장 단가')
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  await click('경매장 단가')
+  expect(field('모순의 결정체 단가').value).toBe('70,000')
+  await click('초기화')
+  expect(field('모순의 결정체 단가').value).toBe('82,000')
 })
 
 it('시세 조회 실패 후 직접 입력하거나 다시 조회할 수 있다', async () => {
@@ -346,6 +357,7 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   await fill('캐릭터 이름', '캐릭터1')
   await click('검색')
   await vi.waitFor(() => expect(container.textContent).toContain('12부위 합산'))
+  expect(document.activeElement).not.toBe(input)
   expect(field('보조장비 목표').closest('tr')?.cells[1].textContent).toBe('+6')
   expect(field('칭호 목표')).toBeNull()
   const price = field('모순의 결정체 단가')
@@ -357,7 +369,6 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   expect(field('무기 목표').closest('tr')?.querySelector('img')).not.toBeNull()
   await click('초기화')
   await fill('일괄 목표', '3')
-  expect(document.activeElement).not.toBe(input)
   await click('적용')
   expect(container.textContent).toContain('10부위 합산')
   expect(field('보조장비 목표').value).toBe('6')
