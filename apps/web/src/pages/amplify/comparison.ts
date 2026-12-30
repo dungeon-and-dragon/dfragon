@@ -82,20 +82,22 @@ export function comparePlans(slots: Slot[], options: Calculation) {
   return { rows, recommended }
 }
 
-function routeLabel(route: Passage[], kind: string) {
-  const groups: string[] = []
-  let start = route[0].target
+export type RouteSegment = { range: string; method: Passage['method'] }
+
+function routeSegments(route: Passage[]) {
+  const groups: RouteSegment[] = []
+  let start = route[0]?.target
   for (const [i, step] of route.entries()) {
     const next = route[i + 1]
     if (next?.method === step.method && next.target === step.target + 1) {
       continue
     }
     const range = start === step.target ? `+${start}` : `+${start}~${step.target}`
-    groups.push(`${range} ${step.method === 'safe' ? '안전' : '일반'} ${kind}`)
+    groups.push({ range, method: step.method })
     start = next?.target
   }
 
-  return groups.join(' / ')
+  return groups
 }
 
 function recoverySteps(route: Passage[]) {
@@ -119,16 +121,28 @@ function recoverySteps(route: Passage[]) {
   return recovery.sort((a, b) => a.target - b.target)
 }
 
-export function routeSummary(plan: Plan, slots: Slot[], options: Calculation) {
-  const kind = options.kind === 'amplify' ? '증폭' : '강화'
-  const labels = new Set<string>()
+export function routeSummary(plan: Plan, slots: Slot[]) {
+  const groups = new Map<
+    string,
+    { gears: Set<string>; steps: RouteSegment[]; recovery: RouteSegment[] }
+  >()
   for (const [index, route] of plan.routes.entries()) {
     const gear = slots[index].gear === 'weapon' ? '무기' : '방어구'
-    const prefix = slots.length > 1 ? gear + ' ' : ''
-    const recovery = recoverySteps(route)
-    const suffix = recovery.length ? ` (복구 ${routeLabel(recovery, kind)})` : ''
-    labels.add(prefix + routeLabel(route, kind) + suffix)
+    const steps = routeSegments(route)
+    const recovery = routeSegments(recoverySteps(route))
+    const key = JSON.stringify([steps, recovery])
+    const group = groups.get(key)
+    if (group) {
+      group.gears.add(gear)
+    } else {
+      groups.set(key, { gears: new Set([gear]), steps, recovery })
+    }
   }
 
-  return [...labels].join(' / ')
+  return [...groups].map(([key, { gears, steps, recovery }]) => ({
+    key,
+    label: groups.size > 1 ? [...gears].join(', ') : null,
+    steps,
+    recovery
+  }))
 }
