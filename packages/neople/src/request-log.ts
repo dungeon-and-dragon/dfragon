@@ -10,6 +10,7 @@ const FEATURES = [
   'epicSoulRecovery',
   'todayGrade',
   'soulPrices',
+  'amplifyPrices',
   'conversionPrices',
   'professionPrices',
   'labPrices',

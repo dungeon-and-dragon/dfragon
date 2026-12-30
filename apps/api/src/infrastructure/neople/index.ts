@@ -1,5 +1,6 @@
 export { createNeopleCharacterImage } from './character-image.js'
 export { createNeopleAvatarPrices } from './avatar-prices.js'
+export { createNeopleAmplifyListing } from './amplify-prices.js'
 export { createNeopleConversionListing } from './conversion-prices.js'
 export { createNeopleCharacterSearch } from './character-search.js'
 export { createNeopleEpicSoulEquipment } from './epic-soul-equipment.js'

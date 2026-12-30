@@ -23,6 +23,7 @@ import { ProfessionsController } from '#presentation/http/professions/index.js'
 import { RankingStatsController } from '#presentation/http/ranking-stats/index.js'
 import { SkillRatesController } from '#presentation/http/skill-rates/index.js'
 import { SoulPriceController } from '#presentation/http/soul-prices/index.js'
+import { AmplifyPriceController } from '#presentation/http/amplify-prices/index.js'
 import { ConversionPriceController } from '#presentation/http/conversion-prices/index.js'
 import { TodayGradeController } from '#presentation/http/today-grade/index.js'
 import { VersionController } from '#presentation/http/version/index.js'
@@ -86,6 +87,7 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   routes.route('/lab', new LabItemController(services.labItems).routes())
   routes.route('/items', new TodayGradeController(services.todayGrade).routes())
   routes.route('/items', new SoulPriceController(services.soulPrices).routes())
+  routes.route('/items', new AmplifyPriceController(services.amplifyPrices).routes())
   routes.route('/items', new ConversionPriceController(services.conversionPrices).routes())
 
   if (services.packagePrices) {
