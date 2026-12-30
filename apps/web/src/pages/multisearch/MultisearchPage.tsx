@@ -1,6 +1,5 @@
-import { CloseIcon, Dialog, IconButton } from '@dfragon/ui'
 import { useBlocker } from '@tanstack/react-router'
-import { useEffect, useEffectEvent, useState, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react'
 import { isMultisearchPath } from '#shared/lib/navigation'
 import { GameBar } from './components/GameBar'
 import { MultisearchEmptyStage } from './components/MultisearchEmptyStage'
@@ -23,6 +22,7 @@ import {
 } from '#features/capture-search'
 import { SearchScreen } from './SearchScreen'
 
+const SHARE_NOTICE_MS = 2_000
 const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 
 function isTextField(target: EventTarget | null): boolean {
@@ -111,12 +111,17 @@ export function MultisearchBoard({
 }): React.JSX.Element {
   const { partyCapture } = useScreenCaptureContext()
   const [shareNoticeOpen, setShareNoticeOpen] = useState(false)
+  const shareNoticeTimer = useRef<number | undefined>(undefined)
   const seen = useMultisearchOnboardingSeen()
   const [manualGuideOpen, setManualGuideOpen] = useState<boolean | undefined>(initialGuideOpen)
   const storedManualEntry = useMultisearchViewStore((state) => state.manualEntry)
   const openManualEntry = useMultisearchViewStore((state) => state.openManualEntry)
   const manualEntry = initialManualEntry || storedManualEntry
   const guideOpen = manualGuideOpen ?? (autoOpenGuide && !seen)
+
+  useEffect(() => {
+    return () => window.clearTimeout(shareNoticeTimer.current)
+  }, [])
 
   function openGuide(): void {
     setManualGuideOpen(true)
@@ -132,7 +137,9 @@ export function MultisearchBoard({
   // getDisplayMedia는 사용자 제스처 안에서만 열리므로 클릭 처리에서 바로 요청한다.
   async function connectScreenShare(): Promise<void> {
     if (window.matchMedia('(width < 768px)').matches) {
+      window.clearTimeout(shareNoticeTimer.current)
       setShareNoticeOpen(true)
+      shareNoticeTimer.current = window.setTimeout(() => setShareNoticeOpen(false), SHARE_NOTICE_MS)
 
       return
     }
@@ -166,25 +173,13 @@ export function MultisearchBoard({
         </div>
       </div>
       <MultisearchOnboardingDialog open={guideOpen} onOpenChange={handleGuideOpenChange} />
-      <Dialog.Root open={shareNoticeOpen} onOpenChange={setShareNoticeOpen}>
-        <Dialog.Popup>
-          <div className="flex items-center gap-3 p-4">
-            <Dialog.Title className="m-0 text-sm font-semibold text-fg">
-              멀티서치는 PC에서만 이용할 수 있어요.
-            </Dialog.Title>
-            <Dialog.Close
-              render={
-                <IconButton
-                  type="button"
-                  size="sm"
-                  aria-label="닫기"
-                  icon={<CloseIcon className="size-icon-sm" />}
-                />
-              }
-            />
-          </div>
-        </Dialog.Popup>
-      </Dialog.Root>
+      <div
+        role="status"
+        aria-hidden={!shareNoticeOpen}
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-popover rounded-t-panel border-t border-line-strong bg-canvas px-4 pt-4 pb-[calc(var(--spacing-4)+env(safe-area-inset-bottom))] text-center text-sm font-semibold text-fg shadow-popover transition-[translate,visibility] duration-state ease-standard aria-hidden:invisible aria-hidden:translate-y-full sm:hidden"
+      >
+        멀티서치는 PC에서만 이용할 수 있어요.
+      </div>
     </div>
   )
 }
