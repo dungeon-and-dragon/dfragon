@@ -434,7 +434,7 @@ it('상세 정보 오류는 모험단, 길드, 직업을 두고 명성과 점수
   expect(visibleText(cell('명성')!)).toBe('캐릭터 검색 응답 시간이 초과됐습니다.')
 })
 
-it('스냅샷을 켠 채 찾지 못한 행은 모험단 자리에 직접 입력 칸을 두고 실패 문구는 마우스 설명으로 둔다', async () => {
+it('스냅샷에서 캐릭터를 찾지 못하면 모험단 입력의 title과 같은 셀의 본문에 실패 문구를 담는다', async () => {
   const change = vi.fn()
   await render({
     state: 'empty',
@@ -443,10 +443,12 @@ it('스냅샷을 켠 채 찾지 못한 행은 모험단 자리에 직접 입력 
     onChangeSnapshotAdventure: change
   })
 
-  const field = cell('모험단')!.querySelector<HTMLInputElement>('input[aria-label="1번 모험단"]')!
+  const adventureCell = cell('모험단')!
+  const field = adventureCell.querySelector<HTMLInputElement>('input[aria-label="1번 모험단"]')!
   expect(field.placeholder).toBe('모험단 이름')
   expect(field.title).toBe('캐릭터를 찾지 못함')
-  expect(cell('모험단')?.colSpan).toBe(1)
+  expect(visibleText(adventureCell)).toBe(field.title)
+  expect(adventureCell.colSpan).toBe(1)
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, '별빛')
     field.dispatchEvent(new Event('input', { bubbles: true }))

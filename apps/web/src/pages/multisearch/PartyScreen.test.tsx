@@ -119,6 +119,29 @@ async function render({
   )
 }
 
+it('모바일과 데스크톱이 자리별 입력과 서버 선택을 공유하고 상세 값에 같은 열 이름을 쓴다', async () => {
+  await render({
+    slots: ['success', 'pending', 'empty', 'idle'],
+    characters: [character],
+    snapshotAdventureInputs: [undefined, undefined, '모험단']
+  })
+
+  expect(container.querySelectorAll(CHARACTER_NAME_INPUT_SELECTOR)).toHaveLength(4)
+  expect(container.querySelectorAll('[role="combobox"]')).toHaveLength(4)
+  expect(container.querySelectorAll('input[aria-label="3번 모험단"]')).toHaveLength(1)
+
+  const [found, pending] = rows()
+  const headers = container.querySelectorAll('thead th[scope="col"]')
+  expect(headers).toHaveLength(9)
+  for (const index of [3, 4, 5, 6, 7]) {
+    expect(found.cells[index].dataset.label).toBe(headers[index].textContent)
+  }
+  expect(pending.getAttribute('aria-busy')).toBe('true')
+  expect(pending.querySelector('[role="progressbar"]')?.getAttribute('aria-valuetext')).toBe(
+    '캐릭터 검색 중'
+  )
+})
+
 it('비동기 식별 성공은 OCR 첫 이름 대신 선택된 이름과 서버를 표시한다', async () => {
   await render({
     slots: ['pending', 'idle', 'idle', 'idle'],
