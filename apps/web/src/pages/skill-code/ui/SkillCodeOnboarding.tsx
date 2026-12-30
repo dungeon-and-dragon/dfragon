@@ -10,10 +10,10 @@ export function SkillCodeOnboarding({ onDismiss }: { onDismiss: () => void }): R
   return (
     <section
       aria-label="스킬 비교 사용법"
-      className="mx-auto my-auto flex w-full max-w-[680px] flex-col gap-3 px-4 py-6 sm:px-6"
+      className="mx-auto my-auto box-border flex w-full max-w-[680px] flex-col gap-3 px-4 py-6 sm:px-6"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex flex-col gap-1">
+      <div className="flex items-start justify-between gap-2 sm:items-center">
+        <div className="flex min-w-0 flex-col gap-1">
           <h2 className="m-0 text-sm font-semibold text-fg">스킬 비교 사용법</h2>
           <p className="m-0 text-xs text-fg-muted">
             캐릭터명이나 스킬 트리 코드를 입력해 비교해 보세요.
@@ -23,7 +23,7 @@ export function SkillCodeOnboarding({ onDismiss }: { onDismiss: () => void }): R
           다시 보지 않음
         </Button>
       </div>
-      <div className="overflow-hidden rounded-panel border border-line bg-surface">
+      <div className="box-border overflow-hidden rounded-panel border border-line bg-surface">
         <video
           key={reducedMotion ? 'poster' : 'autoplay'}
           src={GUIDE_VIDEO_SRC}
