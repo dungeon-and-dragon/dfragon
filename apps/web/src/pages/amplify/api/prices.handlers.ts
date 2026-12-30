@@ -16,14 +16,19 @@ const namesake = searchedCharacterRow({
   characterId: 'story-namesake',
   characterName: character.characterName
 })
+const prefix = searchedCharacterRow({
+  serverId: character.serverId,
+  characterId: 'story-prefix',
+  characterName: '캐릭터12'
+})
+
 function searchCharacters(...characters: (typeof character)[]) {
   return http.get(CHARACTER_SEARCH_URL, ({ request }) => {
     const params = new URL(request.url).searchParams
     const server = params.get('serverId')
+    const name = params.get('characterName') ?? ''
     const rows = characters.filter(
-      (row) =>
-        (server === 'all' || server === row.serverId) &&
-        params.get('characterName') === row.characterName
+      (row) => (server === 'all' || server === row.serverId) && row.characterName.startsWith(name)
     )
 
     return HttpResponse.json({ rows })
@@ -64,8 +69,9 @@ export const amplifyHandlers = {
   }),
   failure: http.get(PRICES_URL, () => HttpResponse.error()),
   search: searchCharacters(character),
-  namesakes: searchCharacters(namesake, character),
+  namesakes: searchCharacters(namesake, character, prefix),
   detailFailure: http.get(detailUrl(character), () => HttpResponse.error()),
   detail: characterDetail(character),
-  namesakeDetail: characterDetail(namesake)
+  namesakeDetail: characterDetail(namesake),
+  prefixDetail: characterDetail(prefix)
 }

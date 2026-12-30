@@ -4,6 +4,7 @@ export {
   type RosterState,
   type RosterCharacter
 } from './ui/AdventureRosterDialog'
+export { CharacterResultsDialog } from './ui/CharacterResultsDialog'
 export { PublicAdventureRosterDialog } from './ui/PublicAdventureRosterDialog'
 export { CharacterCardContent } from './ui/CharacterCardContent'
 export { CharacterCell } from './ui/CharacterCell'

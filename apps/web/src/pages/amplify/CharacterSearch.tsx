@@ -1,27 +1,32 @@
 import { Button } from '@dfragon/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import type {
   CharacterDetailView,
-  CharacterSearchQuery,
-  SearchedCharacter
+  CharacterIdentity,
+  CharacterSearchQuery
 } from '#entities/character'
 import { characterDetailQuery } from '#entities/character-detail'
-import { characterSearchQuery } from '#features/character-search'
+import { characterNameMatches, characterSearchQuery } from '#features/character-search'
+import { CharacterResultsDialog } from '#widgets/character-table'
 import { CharacterSearchBox } from '#widgets/global-bar'
 import { equipmentOf, type Equipment } from './settings'
 
 export function CharacterSearch({
   loaded,
+  current,
   onLoad,
   onReset
 }: {
   loaded: boolean
+  current: CharacterIdentity | undefined
   onLoad: (detail: CharacterDetailView, equipment: Equipment) => void
   onReset: () => void
 }) {
   const client = useQueryClient()
+  const field = useRef<HTMLInputElement>(null)
 
-  async function loadEquipment(match: SearchedCharacter) {
+  async function loadEquipment(match: CharacterIdentity) {
     const detail = await client.fetchQuery(characterDetailQuery(match))
     const equipment = equipmentOf(detail)
 
@@ -33,25 +38,26 @@ export function CharacterSearch({
   }
 
   const search = useMutation({
-    mutationFn: async (query: CharacterSearchQuery | SearchedCharacter) => {
+    mutationFn: async (query: CharacterSearchQuery | CharacterIdentity) => {
       if ('characterId' in query) {
         return loadEquipment(query)
       }
+
       const rows = await client.fetchQuery(characterSearchQuery(query))
-      const matches = rows.filter((row) => row.characterName === query.characterName)
-      if (!matches.length) {
+      const matches = characterNameMatches(rows, query.characterName)
+      if (matches.status === 'empty') {
         return null
       }
 
-      if (matches.length > 1) {
-        return { matches }
+      if (matches.status === 'single') {
+        return loadEquipment(matches.character)
       }
 
-      return loadEquipment(matches[0])
+      return { name: query.characterName, matches: matches.characters }
     }
   })
 
-  function load(query: CharacterSearchQuery | SearchedCharacter) {
+  function load(query: CharacterSearchQuery | CharacterIdentity) {
     if (search.isPending) {
       return
     }
@@ -64,8 +70,14 @@ export function CharacterSearch({
     })
   }
 
-  function selectCharacter(match: SearchedCharacter) {
-    return () => load(match)
+  function selectCharacter(match: CharacterIdentity) {
+    field.current?.focus({ preventScroll: true })
+    load(match)
+  }
+
+  function closeResults() {
+    search.reset()
+    field.current?.focus({ preventScroll: true })
   }
 
   function reset() {
@@ -85,18 +97,24 @@ export function CharacterSearch({
           )}
         </div>
         <div className="w-[384px] max-w-full max-md:w-full" aria-busy={search.isPending}>
-          <CharacterSearchBox size="large" onCharacterSearch={load} onQueryChange={search.reset} />
+          <CharacterSearchBox
+            size="large"
+            searchInput={field}
+            onCharacterSearch={load}
+            onCharacterSelect={load}
+            onQueryChange={search.reset}
+          />
         </div>
       </div>
       {search.isPending && <div className="loading-line loading-line-animated" />}
       {search.data && 'matches' in search.data && (
-        <div role="group" aria-label="서버" className="flex flex-wrap justify-end gap-2 px-4 pb-4">
-          {search.data.matches.map((match) => (
-            <Button key={match.serverId} size="sm" onClick={selectCharacter(match)}>
-              {match.serverName}
-            </Button>
-          ))}
-        </div>
+        <CharacterResultsDialog
+          name={search.data.name}
+          current={current}
+          characters={search.data.matches}
+          select={selectCharacter}
+          close={closeResults}
+        />
       )}
       {search.isError && (
         <div role="alert" className="px-4 pb-4 text-fg-danger">

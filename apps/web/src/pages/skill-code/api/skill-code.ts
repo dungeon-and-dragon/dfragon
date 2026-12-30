@@ -6,18 +6,17 @@ import {
   type SearchedCharacter
 } from '#entities/character'
 import { requestCharacterJson } from '#entities/character-detail'
-import { characterSearchQuery } from '#features/character-search'
+import { characterNameMatches, characterSearchQuery } from '#features/character-search'
 import { API_BASE_URL, dfragonHttp } from '#shared/api/dfragon-api'
 import { ALL_CHARACTER_SERVERS } from '#shared/config/server-options'
 import type { CharacterFilter } from '#pages/skill-code/model/character-filter'
-import type { RosterCharacter } from '#widgets/character-table'
 
 const MIN_CODE_LENGTH = 20
 const MAX_CODE_LENGTH = 800
 const INVALID_CODE = '잘못된 스킬 트리 코드'
 const LOAD_ERROR = '스킬 창을 받지 못했습니다.'
 
-export type SkillCharacter = Pick<RosterCharacter, 'serverId' | 'characterId' | 'characterName'>
+export type SkillCharacter = Pick<SearchedCharacter, 'serverId' | 'characterId' | 'characterName'>
 
 type LoadedCode = {
   status: 'loaded'
@@ -27,16 +26,10 @@ type LoadedCode = {
   character: SkillCharacter | undefined
 }
 
-export type SearchResults = { status: 'results'; text: string; matches: RosterCharacter[] }
+export type SearchResults = { status: 'results'; text: string; matches: SearchedCharacter[] }
 type InputError = { status: 'error'; text: string; message: string }
 type LoadResult = LoadedCode | InputError
 export type CodeInput = { status: 'draft' | 'loading'; text: string } | LoadResult
-
-function rosterCharacterOf(row: SearchedCharacter): RosterCharacter {
-  const role = row.score?.calculator === 'buff' ? 'buffer' : null
-
-  return { ...row, role, level: null, jobId: null, jobGrowId: null }
-}
 
 async function decode(
   code: string,
@@ -101,19 +94,16 @@ export async function loadInput(
     const candidates = await queryFn()
     signal.throwIfAborted()
     const rows = characterFilter ? candidates.filter(characterFilter.matches) : candidates
-    const exact = rows.filter(({ characterName }) => characterName === text)
-    const matches = exact.length
-      ? exact
-      : rows.filter(({ characterName }) => characterName.startsWith(text))
-    if (matches.length === 0) {
+    const matches = characterNameMatches(rows, text)
+    if (matches.status === 'empty') {
       return { status: 'error', text, message: '캐릭터를 찾지 못했습니다.' }
     }
 
-    if (matches.length === 1) {
-      return await loadCharacter(rosterCharacterOf(matches[0]), signal)
+    if (matches.status === 'single') {
+      return await loadCharacter(matches.character, signal)
     }
 
-    return { status: 'results', text, matches: matches.map(rosterCharacterOf) }
+    return { status: 'results', text, matches: matches.characters }
   } catch {
     return { status: 'error', text, message: LOAD_ERROR }
   }
