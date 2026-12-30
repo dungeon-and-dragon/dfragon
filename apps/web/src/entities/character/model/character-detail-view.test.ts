@@ -3,6 +3,24 @@ import { characterDetailResponse } from '#entities/character/api/character-detai
 import { characterDetailViewSchema } from './character-detail-view'
 
 describe('캐릭터 상세 화면 응답', () => {
+  it('스킬 목록을 배열로 유지하면서 누락된 목록과 실제 빈 목록을 구분한다', () => {
+    const { character, freshness } = characterDetailResponse('dealer')
+    const detail = characterDetailViewSchema.parse({
+      character,
+      freshness,
+      skillStyle: { style: { passive: [], evolution: null, enhancement: [] } }
+    })
+
+    expect(detail.skillStyle?.style).toEqual({
+      active: [],
+      passive: [],
+      evolution: [],
+      enhancement: [],
+      chain: null,
+      missingSections: ['active', 'evolution']
+    })
+  })
+
   it.each([
     {
       role: 'dealer',
