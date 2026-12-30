@@ -2,6 +2,7 @@ export {
   calculateUpgrade,
   compareTicket,
   contradictionPrice,
+  CUBES_PER_CRYSTAL,
   type Budget,
   type Calculation,
   type Passage,
