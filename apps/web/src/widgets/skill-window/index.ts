@@ -17,4 +17,5 @@ export {
   UPGRADE_ROW_BODY,
   UPGRADE_ROWS
 } from './ui/skill-classes'
+export { downloadSkillWindow } from './lib/download-skill-window'
 export { ENHANCEMENT_LABELS } from './lib/upgrade-labels'

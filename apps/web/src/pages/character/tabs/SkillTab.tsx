@@ -29,6 +29,7 @@ import {
   useSkillWindowCatalog
 } from '#entities/catalog'
 import {
+  downloadSkillWindow,
   type SkillAdoptionSource,
   SkillChainSection,
   SkillUpgradeSections,
@@ -38,7 +39,6 @@ import {
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import type { CharacterTabProps } from './character-tab-props'
 import { detailTabClasses as layout } from './detail-tab-classes'
-import { downloadSkillWindow } from './skill/download-skill-window'
 import { SkillTreeDownloadButton } from './skill/SkillTreeDownloadButton'
 import { SkillTreeCode, SkillTreeCopy } from './skill/SkillTreeCode'
 

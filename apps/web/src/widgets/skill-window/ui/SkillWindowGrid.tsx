@@ -102,11 +102,15 @@ function SkillIconImage({
   )
 }
 
+type LevelRenderer = (icon: SkillWindowIcon) => React.ReactNode
+
 function SkillIcon({
   icon,
+  renderLevel,
   source
 }: {
   icon: SkillWindowIcon
+  renderLevel: LevelRenderer | undefined
   source: SkillAdoptionSource
 }): React.JSX.Element {
   const picked = icon.evolution !== null || icon.enhancement !== null
@@ -120,9 +124,11 @@ function SkillIcon({
       }
     >
       <SkillIconImage icon={icon} marks={source.marks} selected={picked} dim={!icon.learned} />
-      <span className="num h-[12px] shrink-0 text-xs leading-[12px] font-normal whitespace-nowrap text-fg select-none">
-        {icon.learned && icon.level !== null ? formatNumber(icon.level) : ''}
-      </span>
+      {renderLevel?.(icon) ?? (
+        <span className="num h-[12px] shrink-0 text-xs leading-[12px] font-normal whitespace-nowrap text-fg select-none">
+          {icon.learned && icon.level !== null ? formatNumber(icon.level) : ''}
+        </span>
+      )}
     </SkillAdoptionHover>
   )
 }
@@ -185,10 +191,12 @@ function SkillWindowFrame({
 export function SkillWindowGrid({
   skillWindow,
   source,
+  renderLevel,
   framed = true
 }: {
   skillWindow: SkillWindow
   source: SkillAdoptionSource
+  renderLevel?: LevelRenderer
   framed?: boolean
 }): React.JSX.Element {
   const layout = framed
@@ -198,7 +206,12 @@ export function SkillWindowGrid({
   return (
     <SkillWindowFrame skillWindow={skillWindow} layout={layout} framed={framed}>
       {skillWindow.icons.map((icon) => (
-        <SkillIcon key={`${icon.col},${icon.row}`} icon={icon} source={source} />
+        <SkillIcon
+          key={`${icon.col},${icon.row}`}
+          icon={icon}
+          source={source}
+          renderLevel={renderLevel}
+        />
       ))}
     </SkillWindowFrame>
   )

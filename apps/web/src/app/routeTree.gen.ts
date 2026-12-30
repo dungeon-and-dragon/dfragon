@@ -24,6 +24,7 @@ import { Route as RankingsRouteImport } from './routes/rankings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SimulatorRouteImport } from './routes/simulator'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SkillCodeRouteImport } from './routes/skill-code'
 import { Route as SoulPricesRouteImport } from './routes/soul-prices'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AccountIndexRouteImport } from './routes/account.index'
@@ -137,6 +138,11 @@ const SimulatorRoute = SimulatorRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SkillCodeRoute = SkillCodeRouteImport.update({
+  id: '/skill-code',
+  path: '/skill-code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SoulPricesRoute = SoulPricesRouteImport.update({
@@ -362,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/skill-code': typeof SkillCodeRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/account/adventure-verification': typeof AccountAdventureVerificationRoute
@@ -418,6 +425,7 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/skill-code': typeof SkillCodeRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/account/adventure-verification': typeof AccountAdventureVerificationRoute
@@ -474,6 +482,7 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/simulator': typeof SimulatorRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/skill-code': typeof SkillCodeRoute
   '/soul-prices': typeof SoulPricesRoute
   '/terms': typeof TermsRoute
   '/account/adventure-verification': typeof AccountAdventureVerificationRoute
@@ -532,6 +541,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/simulator'
     | '/sitemap.xml'
+    | '/skill-code'
     | '/soul-prices'
     | '/terms'
     | '/account/adventure-verification'
@@ -588,6 +598,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/simulator'
     | '/sitemap.xml'
+    | '/skill-code'
     | '/soul-prices'
     | '/terms'
     | '/account/adventure-verification'
@@ -643,6 +654,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/simulator'
     | '/sitemap.xml'
+    | '/skill-code'
     | '/soul-prices'
     | '/terms'
     | '/account/adventure-verification'
@@ -700,6 +712,7 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   SimulatorRoute: typeof SimulatorRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SkillCodeRoute: typeof SkillCodeRoute
   SoulPricesRoute: typeof SoulPricesRoute
   TermsRoute: typeof TermsRoute
   AccountAdventureVerificationRoute: typeof AccountAdventureVerificationRoute
@@ -839,6 +852,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/skill-code': {
+      id: '/skill-code'
+      path: '/skill-code'
+      fullPath: '/skill-code'
+      preLoaderRoute: typeof SkillCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/soul-prices': {
@@ -1180,6 +1200,7 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   SimulatorRoute: SimulatorRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SkillCodeRoute: SkillCodeRoute,
   SoulPricesRoute: SoulPricesRoute,
   TermsRoute: TermsRoute,
   AccountAdventureVerificationRoute: AccountAdventureVerificationRoute,

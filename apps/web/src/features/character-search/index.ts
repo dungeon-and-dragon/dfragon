@@ -13,7 +13,8 @@ const requestJson = createJsonRequest(dfragonHttp, API_BASE_URL)
 const CHARACTER_SEARCH_LIMIT = '20'
 
 async function requestSearchedCharacters(
-  query: CharacterSearchQuery
+  query: CharacterSearchQuery,
+  signal?: AbortSignal
 ): Promise<readonly SearchedCharacter[]> {
   validateSearchQuery(query)
 
@@ -31,6 +32,7 @@ async function requestSearchedCharacters(
         serverId: query.serverId,
         limit: CHARACTER_SEARCH_LIMIT
       },
+      signal,
       details: false
     }
   )
@@ -38,9 +40,9 @@ async function requestSearchedCharacters(
   return rows
 }
 
-export function characterSearchQuery(query: CharacterSearchQuery) {
+export function characterSearchQuery(query: CharacterSearchQuery, signal?: AbortSignal) {
   return {
     queryKey: ['character-search', query.serverId, query.characterName],
-    queryFn: () => requestSearchedCharacters(query)
+    queryFn: () => requestSearchedCharacters(query, signal)
   }
 }

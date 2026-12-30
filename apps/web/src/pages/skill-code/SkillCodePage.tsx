@@ -1,0 +1,142 @@
+import { Button, StatusChip } from '@dfragon/ui'
+import { formatNumber } from '@dfragon/lib/number-format'
+import { useState } from 'react'
+import { skillTreeDiffOf, useSkillWindowCatalog } from '#entities/catalog'
+import { StateMessage } from '#shared/ui/StateMessage'
+import type { CodeInput } from './api/skill-code'
+import { skillViewOf } from './model/skill-view'
+import type { CodeSide, ViewMode } from './ui/code-sides'
+import { CodeForm } from './ui/CodeForm'
+import { ViewSwitch } from './ui/ViewSwitch'
+import { SkillViewer } from './ui/SkillViewer'
+
+type Viewer = {
+  a: CodeInput
+  b: CodeInput
+  latest: CodeSide
+  mode: ViewMode
+}
+
+const EMPTY: Viewer = {
+  a: { status: 'draft', text: '' },
+  b: { status: 'draft', text: '' },
+  latest: 'a',
+  mode: 'a'
+}
+
+function replaceInput(viewer: Viewer, side: CodeSide, next: CodeInput): Viewer {
+  const opposite = side === 'a' ? 'b' : 'a'
+  const other = viewer[opposite]
+  if (next.status !== 'loaded') {
+    return { ...viewer, [side]: next, mode: opposite }
+  }
+
+  if (other.status !== 'loaded') {
+    return { ...viewer, [side]: next, latest: side, mode: side }
+  }
+
+  if (
+    next.decoded.jobId !== other.decoded.jobId ||
+    next.decoded.growtype !== other.decoded.growtype
+  ) {
+    const failure: CodeInput = {
+      status: 'error',
+      text: next.text,
+      message: '직업 또는 전직 불일치'
+    }
+
+    return { ...viewer, [side]: failure, mode: opposite }
+  }
+
+  return { ...viewer, [side]: next, latest: side, mode: 'compare' }
+}
+
+export function SkillCodePage(): React.JSX.Element {
+  const [viewer, setViewer] = useState(EMPTY)
+  const [revision, setRevision] = useState(0)
+  const { a, b, latest } = viewer
+  const loaded = [a, b].find((input) => input.status === 'loaded')
+  const catalog = useSkillWindowCatalog(loaded ? { jobId: loaded.decoded.jobId } : null)
+  const data = catalog.status === 'success' ? catalog.value : null
+  const first = skillViewOf(a, data)
+  const second = skillViewOf(b, data)
+  const diff = first && second ? skillTreeDiffOf(first.tree, second.tree) : null
+  const comparison = diff?.status === 'compared' && diff.levels !== null ? diff : null
+  const mode = viewer.mode === 'compare' && !comparison ? latest : viewer.mode
+  const active = mode === 'a' ? first : second
+  const before = mode === 'compare' ? first : null
+  const loading =
+    a.status === 'loading' || b.status === 'loading' || (loaded && catalog.status === 'loading')
+  const legacy = [active, before].some(
+    (view) => view && (view.tree.evolutions === null || view.tree.enhancements === null)
+  )
+
+  function changeInput(side: CodeSide, next: CodeInput): void {
+    setViewer((state) => replaceInput(state, side, next))
+  }
+
+  function selectMode(value: ViewMode): void {
+    setViewer((state) => ({ ...state, mode: value }))
+  }
+
+  function reset(): void {
+    setRevision((value) => value + 1)
+    setViewer(EMPTY)
+  }
+
+  return (
+    <div className={`site-panels ${!active ? 'site-panel-fill' : ''}`}>
+      <header className="site-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <h1 className="screen-title">스킬 트리 코드</h1>
+        {(a.text || b.text) && (
+          <Button type="button" variant="ghost" size="sm" onClick={reset}>
+            초기화
+          </Button>
+        )}
+      </header>
+      <section className={`site-panel flex flex-col ${!active ? 'flex-1' : ''}`}>
+        <div
+          key={revision}
+          className="grid grid-cols-1 gap-4 border-b border-line px-3 py-4 sm:px-4"
+        >
+          <CodeForm side="a" input={a} onChange={changeInput} />
+          <CodeForm side="b" input={b} onChange={changeInput} />
+        </div>
+        {!active && (
+          <div className="my-auto">
+            {loading && <StateMessage kind="pending">코드 불러오는 중</StateMessage>}
+            {!loading && loaded && (
+              <StateMessage kind="error">스킬 창을 받지 못했습니다.</StateMessage>
+            )}
+            {!loading && !loaded && a.status !== 'error' && b.status !== 'error' && (
+              <StateMessage kind="empty">스킬 트리 코드 없음</StateMessage>
+            )}
+          </div>
+        )}
+        {active && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-fg-muted">{active.jobName}</span>
+                <strong className="font-semibold text-fg">{active.advancement}</strong>
+                <span className="badge bg-inset num text-fg-muted">{`Lv ${formatNumber(active.level)}`}</span>
+                {active.warning && <StatusChip tone="warning">{active.warning}</StatusChip>}
+                {legacy && <StatusChip tone="warning">구버전 코드</StatusChip>}
+              </div>
+              {first && second && (
+                <ViewSwitch canCompare={comparison !== null} value={mode} onChange={selectMode} />
+              )}
+            </div>
+            <SkillViewer
+              key={mode}
+              active={active}
+              before={before}
+              diff={before ? comparison : null}
+              mode={mode}
+            />
+          </>
+        )}
+      </section>
+    </div>
+  )
+}
