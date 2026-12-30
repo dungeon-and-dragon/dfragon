@@ -63,7 +63,7 @@ function empty(): Budget {
   return { gold: 0, total: 0, materials: {} }
 }
 
-const CUBES_PER_CRYSTAL = 1000
+export const CUBES_PER_CRYSTAL = 1000
 
 export function contradictionPrice(prices: Prices) {
   const direct = prices.contradiction != null ? amount(prices.contradiction, 'contradiction') : null

@@ -28,6 +28,10 @@ const screens: Page[] = [
     description: '제작법, 재료 획득처, NPC 상점, 작물 수익'
   },
   {
+    path: '/amplify',
+    title: '강화, 증폭 기댓값 계산기'
+  },
+  {
     path: '/professions',
     title: '전문직업 계산기',
     description: '전문직업 제작법별 재료와 제작 비용 비교'

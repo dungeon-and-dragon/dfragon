@@ -50,6 +50,7 @@ import { enchantOptionsHandlers } from '#pages/character-simulator/api/enchant-o
 import { simulatorStoryHandlers } from '#pages/character-simulator/api/simulation.handlers'
 import { skillRatesHandlers } from '#pages/character-simulator/api/skill-rates.handlers'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
+import { amplifyHandlers } from '#pages/amplify/api/prices.handlers'
 import { soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
 import { clearStatsHandlers } from '#pages/clears/api/clears.handlers'
 import { nightmareRankingHandlers } from '#pages/clears/nightmare/api/nightmare-ranking.handlers'
@@ -3890,6 +3891,73 @@ it.each(['/?characterName=', '/?serverId=prey'])(
     expect(searchRequests()).toEqual([])
   }
 )
+
+it('첫 화면 배너와 장비 메뉴가 같은 공개 계산기로 이동하고 시세를 공유한다', async () => {
+  server.use(amplifyHandlers.prices)
+  window.history.replaceState(null, '', '/')
+  await act(async () => root.render(<WebApp host={host} />))
+  expect(requestedPaths('/items/amplify-prices')).toEqual([])
+  const banner = container.querySelector<HTMLAnchorElement>('main a[href="/amplify"]')!
+  await act(async () => banner.click())
+  await waitForPath('/amplify')
+  await vi.waitFor(() => expect(container.querySelector('main input[type="range"]')).not.toBeNull())
+  expect(document.title).toBe('강화, 증폭 기댓값 계산기 - DFragon')
+  expect(currentMenu()).toBe('강화, 증폭 기댓값 계산기')
+  await openHome()
+  const menu = siteMenu().querySelector<HTMLAnchorElement>('a[href="/amplify"]')!
+  await act(async () => menu.click())
+  await waitForPath('/amplify')
+  expect(container.querySelector('main h1')?.textContent).toBe('강화, 증폭 기댓값 계산기')
+  expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
+})
+
+it('계산기 메뉴 재진입과 뒤로, 앞으로 이동에 맞춰 같은 경로의 탭과 장비를 복원한다', async () => {
+  server.use(amplifyHandlers.prices)
+  window.history.replaceState(null, '', '/amplify')
+  await act(async () => root.render(<WebApp host={host} />))
+  await clickText('main [role="tab"]', '강화')
+  await clickText('main button', '방어구')
+  await vi.waitFor(() => expect(window.location.search).toContain('kind=reinforce'))
+  const menu = siteMenu().querySelector<HTMLAnchorElement>('a[href="/amplify"]')!
+  await act(async () => menu.click())
+  await vi.waitFor(() => expect(window.location.search).toBe(''))
+  expect(container.querySelector('main [aria-selected="true"]')?.textContent).toBe('증폭')
+  expect(container.querySelector('main')?.textContent).toContain('방어구 +0 → +11')
+  await act(async () => window.history.back())
+  await vi.waitFor(() =>
+    expect(container.querySelector('main')?.textContent).toContain('방어구 +10 → +12')
+  )
+  await act(async () => window.history.forward())
+  await vi.waitFor(() =>
+    expect(container.querySelector('main')?.textContent).toContain('방어구 +0 → +11')
+  )
+})
+
+it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소와 소식 목록을 한 번만 갱신한다', async () => {
+  server.use(amplifyHandlers.prices)
+  window.history.replaceState(null, '', '/amplify?slot=other:0:1')
+  await act(async () => root.render(<WebApp host={host} />))
+  const input = await vi.waitFor(() => {
+    const field = container.querySelector<HTMLInputElement>(
+      'main input[aria-label="모순의 결정체 단가"]'
+    )
+    expect(field).not.toBeNull()
+
+    return field!
+  })
+  const before = requestedPaths('/site-posts').length
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  for (const value of ['1', '12', '123', '1234', '12345']) {
+    await act(async () => {
+      setValue.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  expect(container.querySelector('main')?.textContent).toContain('27만 1,065 골드')
+  await vi.waitFor(() => expect(window.location.search).toContain('12345'))
+  expect(requestedPaths('/site-posts')).toHaveLength(before + 1)
+  expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
+})
 
 it('소울 결정 가격은 전용 주소에서만 보이고 첫 화면을 다녀와도 가격 캐시를 유지한다', async () => {
   window.history.replaceState(null, '', '/soul-prices')
