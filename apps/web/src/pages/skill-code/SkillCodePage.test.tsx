@@ -194,7 +194,10 @@ it('파랑부터 불러오고 비교, 단일 전환과 개별 지우기에서 �
   expect(cell(1)?.querySelector('[role="group"]')?.ariaLabel).toBe(
     '첫 번째 코드(빨강) 10레벨, 두 번째 코드(파랑) 13레벨'
   )
+  expect(cell(1)?.hasAttribute('data-muted')).toBe(false)
   expect(cell(2)?.textContent).toBe('9')
+  expect(cell(2)?.hasAttribute('data-muted')).toBe(true)
+  expect(cell(3)?.hasAttribute('data-muted')).toBe(false)
   expect(container.querySelectorAll('section[aria-label="스킬 개화"] li')).toHaveLength(10)
   expect(container.querySelectorAll('section[aria-label="스킬 강화"] li')).toHaveLength(6)
   expect(
@@ -208,6 +211,7 @@ it('파랑부터 불러오고 비교, 단일 전환과 개별 지우기에서 �
     container.querySelector('button[aria-label$="PNG 다운로드"] .text-fg-danger')
   ).not.toBeNull()
   expect(cell(1)?.textContent).toBe('10')
+  expect(cell(2)?.hasAttribute('data-muted')).toBe(false)
   await press('button[aria-label*="파랑) 복사"]')
   expect(copy).toHaveBeenCalledWith(BLUE)
   await press('button[aria-label*="빨강) 검색어 지우기"]')
@@ -503,9 +507,45 @@ async function capturedResult(): Promise<HTMLElement> {
   return capture
 }
 
+it('비교 화면과 PNG에서 한쪽만 배운 스킬도 컬러로 표시하고 양쪽 레벨을 유지한다', async () => {
+  const first = decoded(1, { evolutions: [], enhancements: [] })
+  const second = {
+    ...first,
+    skills: [
+      { id: 1, level: 0 },
+      { id: 2, level: 9 },
+      { id: 3, level: 1 }
+    ]
+  }
+  server.use(http.post(DECODE, () => HttpResponse.json(first)))
+  await submit(0, RED)
+  await waitForText('진 웨펀마스터')
+  expect(cell(3)?.querySelector('[role="img"]')?.classList.contains('grayscale')).toBe(true)
+  server.use(http.post(DECODE, () => HttpResponse.json(second)))
+  await submit(1, BLUE)
+  await waitForText('비교 PNG 다운로드')
+  for (const result of [container, await capturedResult()]) {
+    for (const [id, red, blue] of [
+      [1, '1', '0'],
+      [3, '0', '1']
+    ] as const) {
+      const skill = result.querySelector(`[data-skill-id="${id}"]`)
+      expect(skill?.querySelector('[role="img"]')?.classList.contains('grayscale')).toBe(false)
+      expect(skill?.hasAttribute('data-muted')).toBe(false)
+      expect(skill?.querySelector('.text-fg-danger')?.textContent).toBe(red)
+      expect(skill?.querySelector('.text-signal')?.textContent).toBe(blue)
+    }
+    expect(result.querySelector('[data-skill-id="2"][data-muted]')?.textContent).toBe('9')
+    expect(result.querySelector('[data-skill-id="4"] .grayscale')).not.toBeNull()
+  }
+  await press('button[aria-label*="파랑) 보기"]')
+  expect(cell(1)?.querySelector('[role="img"]')?.classList.contains('grayscale')).toBe(true)
+  expect(cell(1)?.textContent).toBe('')
+})
+
 it('보정 상한이 없는 칸만 비교 불가로 표시하고 다른 칸의 레벨 차이를 화면과 PNG에 유지한다', async () => {
   const advancement = catalog.job.advancements[0]
-  const partial = { ...advancement, levelCaps: { 2: 60, 3: 60, 4: 60, 5: 60 } }
+  const partial = { ...advancement, levelCaps: { 2: 60, 3: 60, 4: 60 } }
   server.use(
     ...skillWindowHandlers([{ ...catalog, job: { ...catalog.job, advancements: [partial] } }])
   )
@@ -529,7 +569,12 @@ it('보정 상한이 없는 칸만 비교 불가로 표시하고 다른 칸의 �
   for (const result of [container, await capturedResult()]) {
     const unknown = result.querySelector('[data-skill-id="1"]')
     expect(unknown?.textContent).toBe('-')
+    expect(unknown?.hasAttribute('data-muted')).toBe(false)
     expect(unknown?.querySelector('[aria-label="비교 불가"]')).not.toBeNull()
+    const missing = result.querySelector('[data-skill-id="5"]')
+    expect(missing?.textContent).toBe('-')
+    expect(missing?.hasAttribute('data-muted')).toBe(false)
+    expect(missing?.querySelector('[role="img"]')?.classList.contains('grayscale')).toBe(false)
     expect(result.querySelector('[data-skill-id="2"] [role="group"]')?.ariaLabel).toBe(
       '첫 번째 코드(빨강) 9레벨, 두 번째 코드(파랑) 11레벨'
     )
