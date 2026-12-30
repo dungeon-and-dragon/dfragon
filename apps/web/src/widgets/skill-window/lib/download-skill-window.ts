@@ -28,11 +28,19 @@ function cloneSkillTree(tree: HTMLElement): HTMLDivElement {
   return column
 }
 
-function clonePickedUpgrades(upgrades: HTMLElement | null): HTMLDivElement {
+function cloneUpgrades(
+  upgrades: HTMLElement | null,
+  selection: 'picked' | 'visible'
+): HTMLDivElement {
   const column = document.createElement('div')
   for (const section of upgrades?.querySelectorAll('section') ?? []) {
     const copy = section.cloneNode(true)
     if (!(copy instanceof HTMLElement)) {
+      continue
+    }
+
+    if (selection === 'visible') {
+      column.append(copy)
       continue
     }
     for (const row of copy.querySelectorAll('li')) {
@@ -48,10 +56,14 @@ function clonePickedUpgrades(upgrades: HTMLElement | null): HTMLDivElement {
   return column
 }
 
-function captureOf(tree: HTMLElement, upgrades: HTMLElement | null): HTMLDivElement {
+function captureOf(
+  tree: HTMLElement,
+  upgrades: HTMLElement | null,
+  selection: 'picked' | 'visible'
+): HTMLDivElement {
   const capture = document.createElement('div')
   const treeColumn = cloneSkillTree(tree)
-  const upgradesColumn = clonePickedUpgrades(upgrades)
+  const upgradesColumn = cloneUpgrades(upgrades, selection)
   const hasUpgrades = upgradesColumn.childElementCount > 0
   const logo = document.createElement('img')
   logo.src = '/icons/dfragon-logo.svg'
@@ -63,7 +75,7 @@ function captureOf(tree: HTMLElement, upgrades: HTMLElement | null): HTMLDivElem
   logo.style.marginTop = `${LOGO_GAP}px`
 
   capture.className = 'text-sm'
-  capture.style.backgroundColor = '#fff'
+  capture.style.backgroundColor = 'var(--color-canvas)'
   capture.style.boxSizing = 'border-box'
   capture.style.colorScheme = 'only light'
   capture.style.display = 'grid'
@@ -103,10 +115,11 @@ function savePng(png: Blob): void {
 
 export async function downloadSkillWindow(
   tree: HTMLElement,
-  upgrades: HTMLElement | null
+  upgrades: HTMLElement | null,
+  selection: 'picked' | 'visible' = 'picked'
 ): Promise<void> {
+  const capture = captureOf(tree, upgrades, selection)
   const { toBlob } = await import('html-to-image')
-  const capture = captureOf(tree, upgrades)
   const holder = document.createElement('div')
   holder.inert = true
   holder.setAttribute('aria-hidden', 'true')

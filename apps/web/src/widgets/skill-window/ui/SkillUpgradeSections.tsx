@@ -143,15 +143,21 @@ function EnhancementSection({
 
 export function SkillUpgradeSections({
   board,
-  source
+  source,
+  kind
 }: {
+  kind?: keyof SkillMarks
   board: SkillUpgradeBoard
   source: SkillAdoptionSource
 }): React.JSX.Element {
   return (
     <>
-      <EvolutionSection rows={board.evolutions} marks={board.marks} source={source} />
-      <EnhancementSection rows={board.enhancements} marks={board.marks} source={source} />
+      {kind !== 'enhancement' && (
+        <EvolutionSection rows={board.evolutions} marks={board.marks} source={source} />
+      )}
+      {kind !== 'evolution' && (
+        <EnhancementSection rows={board.enhancements} marks={board.marks} source={source} />
+      )}
     </>
   )
 }
