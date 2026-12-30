@@ -1,5 +1,11 @@
 import { DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useState } from 'react'
+import {
+  rankingPortrait,
+  worldBossRankingsFixture
+} from '#entities/ranking/api/world-boss-rankings.handlers'
+import { WorldBossRankingRow } from './WorldBossRankingRow'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
@@ -340,4 +346,32 @@ export const 좁은폭가로스크롤: Story = {
       </ListBox>
     </div>
   )
+}
+
+export const 월드보스캐릭터선택: Story = {
+  name: '월드보스 Top 10',
+  parameters: { publicWebTheme: true, msw: [rankingPortrait] },
+  render: function RankingPicker() {
+    const [name, setName] = useState('')
+
+    function select({ characterName }: { characterName: string }): void {
+      setName(characterName)
+    }
+
+    return (
+      <div className="max-w-[640px]">
+        <output>{name}</output>
+        <ol className="m-0 list-none p-0">
+          {worldBossRankingsFixture.entries.map((entry, index) => (
+            <WorldBossRankingRow
+              key={entry.characterName}
+              entry={entry}
+              rank={index + 1}
+              onSelect={select}
+            />
+          ))}
+        </ol>
+      </div>
+    )
+  }
 }

@@ -1,4 +1,5 @@
 import {
+  type WorldBossRankingJob,
   type WorldBossRankingsResponse,
   worldBossRankingsResponseSchema
 } from '@dfragon/lib/world-boss-rankings'
@@ -8,8 +9,13 @@ import { type LoadedResult, useLoadedResult } from '#shared/lib/useLoadedResult'
 
 const requestJson = createJsonRequest(dfragonHttp, API_BASE_URL)
 
-export function useWorldBossRankings(): LoadedResult<WorldBossRankingsResponse> {
-  return useLoadedResult(['world-boss-rankings'], ({ signal }) =>
-    requestJson('/world-boss/rankings', worldBossRankingsResponseSchema, { signal })
+export function useWorldBossRankings(
+  job?: WorldBossRankingJob
+): LoadedResult<WorldBossRankingsResponse> {
+  return useLoadedResult(['world-boss-rankings', job], ({ signal }) =>
+    requestJson('/world-boss/rankings', worldBossRankingsResponseSchema, {
+      signal,
+      searchParams: job
+    })
   )
 }

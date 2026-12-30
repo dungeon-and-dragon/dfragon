@@ -1,5 +1,5 @@
 import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
-import { CloseIcon, Popover } from '@dfragon/ui'
+import { CloseIcon, Popover, Tabs } from '@dfragon/ui'
 import {
   CHARACTER_PAGE_PATHS,
   type CharacterPage,
@@ -11,7 +11,7 @@ import {
   CardImage
 } from '#entities/character'
 import { Link } from '@tanstack/react-router'
-import { type KeyboardEvent, type RefObject, useId } from 'react'
+import { type KeyboardEvent, type ReactNode, type RefObject, useId } from 'react'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import { useFavoriteCharacterStore, FavoriteToggle } from '#features/favorite-character'
@@ -26,6 +26,8 @@ const listClass = 'm-0 list-none p-0'
 // 높이 48px인 다섯 행과 그 사이 구분선 네 개만큼 표시한다.
 const recentListClass = `${listClass} max-h-[calc(5*var(--spacing-12)+4px)] overflow-y-auto`
 
+type RecentAlternative = { label: string; content: ReactNode }
+
 type ItemAction = { onClose: () => void } & (
   | { characterPage: CharacterPage; openInNewTab?: boolean }
   | { onSelect: (character: CharacterDisplay) => void }
@@ -35,6 +37,7 @@ export function RecentCharacterList({
   open,
   size = 'medium',
   characterFilter,
+  recentAlternative,
   anchor,
   input,
   popup,
@@ -43,6 +46,7 @@ export function RecentCharacterList({
   open: boolean
   size?: 'medium' | 'large'
   characterFilter?: ((character: CharacterDisplay) => boolean) | undefined
+  recentAlternative?: RecentAlternative
   anchor: RefObject<HTMLElement | null>
   input: RefObject<HTMLInputElement | null>
   popup: RefObject<HTMLDivElement | null>
@@ -69,7 +73,7 @@ export function RecentCharacterList({
 
       return
     }
-    moveItemFocus(event, 'a, [data-search-history-item]')
+    moveItemFocus(event, 'a, [data-search-history-item], [role="tab"][aria-selected="true"]')
   }
 
   function remove(character: CharacterDisplay): void {
@@ -100,6 +104,7 @@ export function RecentCharacterList({
           <div className="max-h-[calc(var(--available-height)-2px)] w-[calc(var(--anchor-width)-2px)] overflow-y-auto rounded-[calc(var(--radius-panel)-1px)]">
             <SavedCharacterSections
               recentCharacters={recentCharacters}
+              recentAlternative={recentAlternative}
               favoriteCharacters={favoriteCharacters}
               action={action}
               onFavoriteToggle={focusInput}
@@ -145,12 +150,14 @@ export function RecentCharacterList({
 
 function SavedCharacterSections({
   recentCharacters,
+  recentAlternative,
   favoriteCharacters,
   action,
   onFavoriteToggle,
   onRemove
 }: {
   recentCharacters: CharacterDisplay[]
+  recentAlternative?: RecentAlternative
   favoriteCharacters: CharacterDisplay[]
   action: ItemAction
   onFavoriteToggle: () => void
@@ -162,6 +169,7 @@ function SavedCharacterSections({
         title="최근 본 캐릭터"
         emptyMessage="최근 본 캐릭터가 없습니다."
         characters={recentCharacters}
+        alternative={recentAlternative}
         action={action}
         onRemove={onRemove}
       />
@@ -178,6 +186,7 @@ function SavedCharacterSections({
 
 function SavedCharacterSection({
   title,
+  alternative,
   emptyMessage,
   characters,
   action,
@@ -185,6 +194,7 @@ function SavedCharacterSection({
   onRemove
 }: {
   title: string
+  alternative?: RecentAlternative
   emptyMessage: string
   characters: CharacterDisplay[]
   action: ItemAction
@@ -194,29 +204,49 @@ function SavedCharacterSection({
   const titleId = useId()
   const rowListClass = onRemove === undefined ? listClass : recentListClass
 
+  const content =
+    characters.length === 0 ? (
+      <p className="m-0 flex h-12 items-center px-4 text-sm">{emptyMessage}</p>
+    ) : (
+      <ul className={rowListClass}>
+        {characters.map((character) => (
+          <li
+            key={`${character.serverId}/${character.characterId}`}
+            className="flex items-center gap-2 border-b border-line pr-4 transition-colors last:border-b-0 hover:bg-inset"
+          >
+            <RecentItem character={character} action={action} large />
+            <FavoriteToggle character={character} onToggle={onFavoriteToggle} />
+            {onRemove !== undefined && (
+              <RemoveButton character={character} onRemove={onRemove} inline />
+            )}
+          </li>
+        ))}
+      </ul>
+    )
+
+  if (alternative) {
+    return (
+      <section aria-label="캐릭터 검색">
+        <Tabs.Root defaultValue="recent">
+          <Tabs.List aria-label="캐릭터 검색" activateOnFocus>
+            <Tabs.Tab value="recent">{title}</Tabs.Tab>
+            <Tabs.Tab value="alternative">{alternative.label}</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="recent">{content}</Tabs.Panel>
+          <Tabs.Panel value="alternative" className={recentListClass}>
+            {alternative.content}
+          </Tabs.Panel>
+        </Tabs.Root>
+      </section>
+    )
+  }
+
   return (
     <section aria-labelledby={titleId} className="border-t border-line first:border-t-0">
       <h3 id={titleId} className={`${titleClass} bg-surface`}>
         {title}
       </h3>
-      {characters.length === 0 ? (
-        <p className="m-0 flex h-12 items-center px-4 text-sm">{emptyMessage}</p>
-      ) : (
-        <ul className={rowListClass}>
-          {characters.map((character) => (
-            <li
-              key={`${character.serverId}/${character.characterId}`}
-              className="flex items-center gap-2 border-b border-line pr-4 transition-colors last:border-b-0 hover:bg-inset"
-            >
-              <RecentItem character={character} action={action} large />
-              <FavoriteToggle character={character} onToggle={onFavoriteToggle} />
-              {onRemove !== undefined && (
-                <RemoveButton character={character} onRemove={onRemove} inline />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {content}
     </section>
   )
 }

@@ -100,7 +100,7 @@ export async function loadInput(
     )
     const candidates = await queryFn()
     signal.throwIfAborted()
-    const rows = characterFilter ? candidates.filter(characterFilter) : candidates
+    const rows = characterFilter ? candidates.filter(characterFilter.matches) : candidates
     const exact = rows.filter(({ characterName }) => characterName === text)
     const matches = exact.length
       ? exact

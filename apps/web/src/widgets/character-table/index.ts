@@ -29,3 +29,4 @@ export type {
 } from './ui/CharacterTable'
 export { RankNumber } from './ui/RankNumber'
 export { ScoreValue } from './ui/ScoreValue'
+export { WorldBossRankingRow } from './ui/WorldBossRankingRow'

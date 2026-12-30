@@ -1,3 +1,4 @@
+export { useWorldBossRankings } from './api/useWorldBossRankings'
 export { fameRankingQuery, useFameRanking } from './api/useFameRanking'
 export type { FameRankingPage } from './api/useFameRanking'
 export { useFilterVisibility } from './api/useFilterVisibility'

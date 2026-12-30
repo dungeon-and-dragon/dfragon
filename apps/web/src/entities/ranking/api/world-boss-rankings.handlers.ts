@@ -35,3 +35,16 @@ export const worldBossRankingsFixture: WorldBossRankingsResponse = {
 export const worldBossRankingsHandler = http.get(WORLD_BOSS_RANKINGS_URL, () =>
   HttpResponse.json(worldBossRankingsFixture)
 )
+
+export const rankingPortrait = http.get(
+  'https://img-api.neople.co.kr/df/servers/:serverId/characters/:characterId',
+  ({ params }) => {
+    const number = Number(params.characterId)
+
+    if (Number.isInteger(number) && number >= 1 && number <= 12) {
+      return fetch(`./boards/adventure2978/${String(number).padStart(2, '0')}.png`)
+    }
+
+    return new HttpResponse(null, { status: 404 })
+  }
+)

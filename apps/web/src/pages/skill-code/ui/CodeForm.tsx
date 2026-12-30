@@ -16,6 +16,7 @@ import { useClipboardCopy } from '#shared/lib/useClipboardCopy'
 import type { CharacterFilter } from '#pages/skill-code/model/character-filter'
 import { CODE_NAMES, type CodeSide } from './code-sides'
 import { CodeMarker } from './CodeMarker'
+import { WorldBossCharacters } from './WorldBossCharacters'
 import {
   type CodeInput,
   loadInput,
@@ -169,6 +170,17 @@ export function CodeForm({
       event.preventDefault()
     }
     recent.onInputKeyDown(event)
+    if (
+      !event.nativeEvent.isComposing &&
+      !event.defaultPrevented &&
+      (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+    ) {
+      const tab = popup.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      if (tab) {
+        event.preventDefault()
+        tab.focus()
+      }
+    }
   }
 
   function clearInput(): void {
@@ -237,7 +249,13 @@ export function CodeForm({
       {characterFilter !== null && (
         <RecentCharacterList
           open={recent.open && !results}
-          characterFilter={characterFilter}
+          characterFilter={characterFilter?.matches}
+          recentAlternative={{
+            label: '월드보스 Top 10',
+            content: (
+              <WorldBossCharacters job={characterFilter?.rankingJob} onSelect={selectCharacter} />
+            )
+          }}
           size="large"
           anchor={anchor}
           input={field}
