@@ -27,6 +27,7 @@ import {
 } from '#entities/catalog'
 import type { MaleCrusaderRole } from '#entities/character'
 import {
+  formatFewSamplesMessage,
   type FameRankingFilter,
   type ItemStats,
   type SetStats,
@@ -74,7 +75,6 @@ import {
 import { skillStatsGrowOf } from './skill-stats-board'
 
 const SKILL_FAILED = '스킬 통계를 받지 못했습니다.'
-const FEW_SAMPLES = '표본이 20명 미만입니다.'
 const NO_AFTER = '패치 후 통계가 아직 없습니다.'
 const VIEW_LABEL = '보기'
 const VIEW_ITEMS: readonly ChipGroupItem<PatchViewKind>[] = [
@@ -628,7 +628,7 @@ function PatchBody({
         case 'no-after':
           return <p className="section state">{NO_AFTER}</p>
         case 'few-samples':
-          return <p className="section state">{FEW_SAMPLES}</p>
+          return <p className="section state">{formatFewSamplesMessage()}</p>
         case 'rates': {
           const hover = hoverOf(result.value, role, now)
 

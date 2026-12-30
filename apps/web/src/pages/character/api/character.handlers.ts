@@ -11,6 +11,7 @@ import {
   storySkillWindowCatalog
 } from './character.fixture'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
+import { statsSettingsHandler } from '#entities/ranking/api/stats-settings.handlers'
 import { SKILL_STATS_URL } from '#entities/ranking/api/skill-stats.handlers'
 
 function identityOf({ character }: CharacterDetailView): CharacterIdentity {
@@ -26,6 +27,7 @@ export function characterDetailHandlers(
   return [
     http.get(characterUrl(identity), () => HttpResponse.json(detail)),
     http.get(characterUrl(identity, '/history'), () => HttpResponse.json(history)),
+    statsSettingsHandler(),
     http.get(SKILL_STATS_URL, loadingResponse),
     ...skillWindowHandlers([storySkillWindowCatalog, storyBuffSkillWindowCatalog])
   ]

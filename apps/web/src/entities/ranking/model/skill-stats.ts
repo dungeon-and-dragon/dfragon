@@ -1,3 +1,5 @@
+import { formatNumber } from '@dfragon/lib/number-format'
+import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
 import { adoptedCountOf } from '@dfragon/lib/patch-skills'
 import { z } from 'zod'
 import type { MaleCrusaderRole } from '#entities/character/@x/ranking'
@@ -38,8 +40,11 @@ export type SkillStatsJob = Readonly<{
   role: MaleCrusaderRole | null
 }>
 
-// 저장소 소유자가 계획 승인 때 받아들인 기본값이다(구현 문서 11). 표본이 이보다 적으면 수치를 숨긴다.
-export const SKILL_STATS_MIN_SAMPLE = 20
+export const SKILL_STATS_MIN_SAMPLE = DEFAULT_STATS_SETTINGS.minSample
+
+export function formatFewSamplesMessage(minSample = SKILL_STATS_MIN_SAMPLE): string {
+  return `표본이 ${formatNumber(minSample)}명 미만입니다.`
+}
 
 type SkillLevels = SkillStats['skills'][number]['levels']
 
@@ -144,10 +149,11 @@ function upgradeRates(
 
 export function skillAdoptionOf(
   stats: SkillStats,
-  { name, level, maxLevel, evolutionNames, hasEnhancement }: SkillAdoptionTarget
+  { name, level, maxLevel, evolutionNames, hasEnhancement }: SkillAdoptionTarget,
+  minSample = SKILL_STATS_MIN_SAMPLE
 ): SkillAdoption | null {
   const { sampleSize, computedAt } = stats
-  if (sampleSize < SKILL_STATS_MIN_SAMPLE) {
+  if (sampleSize < minSample) {
     return null
   }
   const skill = stats.skills.find((candidate) => candidate.name === name)

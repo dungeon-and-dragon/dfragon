@@ -1,6 +1,7 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import { useDataTable } from '@dfragon/ui'
 import type { ReactNode } from 'react'
+import { formatFewSamplesMessage } from '#entities/ranking'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import {
   type EquipmentPatchBoard,
@@ -23,7 +24,6 @@ import { formatChange, TREND_BAR, TREND_TEXT } from './patch-change'
 import { FULL_SHARE, formatShare } from './set-stats-bars'
 
 const EQUIPMENT_FAILED = '장비 통계를 받지 못했습니다.'
-const FEW_SAMPLES = '표본이 20명 미만입니다.'
 const NO_AFTER = '패치 후 통계가 아직 없습니다.'
 const ROW = 'box-border border-b border-line px-4'
 
@@ -266,7 +266,7 @@ export function EquipmentPatchBody({
         case 'no-after':
           return <p className="section state">{NO_AFTER}</p>
         case 'few-samples':
-          return <p className="section state">{FEW_SAMPLES}</p>
+          return <p className="section state">{formatFewSamplesMessage()}</p>
         case 'rates':
           return (
             <>
