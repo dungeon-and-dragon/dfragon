@@ -12,6 +12,14 @@
 @source '../../web/src';
 @source '../../internal/src';
 
+@media (width < 768px), (pointer: coarse) {
+  :root[data-theme='public-web'] .field-input,
+  :root[data-theme='public-web'] .field-inline,
+  :root[data-theme='public-web'] .number-field-input {
+    font-size: max(16px, 1rem);
+  }
+}
+
 /* 같은 CSS를 쓰는 미리보기에서 공용, 운영 화면은 원래 sm, md 기준을 유지한다. */
 @custom-variant max-md {
   @media (width < 768px) {

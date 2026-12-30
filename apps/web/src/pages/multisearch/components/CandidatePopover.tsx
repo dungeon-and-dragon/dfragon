@@ -63,7 +63,7 @@ export function CandidatePopover({
           role="group"
           aria-label={`${formatNumber(slot)}번 같은 이름 후보`}
           onKeyDown={moveTileFocus}
-          className="box-border flex w-max max-w-[calc(var(--available-width)-2px)] gap-2 overflow-x-auto p-2"
+          className="box-border flex w-max max-w-[calc(var(--available-width)-2px)] gap-2 p-2 max-sm:max-h-[calc(var(--available-height)-2px)] max-sm:flex-wrap max-sm:justify-center max-sm:overflow-y-auto sm:overflow-x-auto"
         >
           {picker.choices.map((choice) => {
             const shown = choice.serverId === picker.shownServerId
