@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { get } from 'node:http'
 import test from 'node:test'
+import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
+import type { StatsSetting } from '@dfragon/database'
 import type { LabCurrencyRepository } from '../src/application/lab-currencies/repository.js'
 import type { LabCandidateRepository } from '../src/application/lab-candidates/repository.js'
 import type { LabItemDetailRepository } from '../src/application/lab-item-details/repository.js'
@@ -717,4 +719,106 @@ test('허용하지 않은 글 필드와 주소, 96KiB를 넘는 요청을 저장
     400
   )
   assert.equal((await send('/1/visibility', 'PATCH', { shown: true })).status, 400)
+})
+
+const statsPath = '/api/stats-settings'
+const statsChange = {
+  skillTopCount: 1000,
+  setTopCount: 1,
+  minFame: 0,
+  minSample: 1000,
+  skillChainTopCount: 20,
+  lastPatchStartedAt: '2025-12-02T20:00:00.000Z',
+  nightmareMergedRankingSize: 1,
+  updatedAt: null
+}
+
+function patchStats(body: unknown): RequestInit {
+  return { method: 'PATCH', headers: json, body: JSON.stringify(body) }
+}
+
+test('통계 설정은 처음에 기본값을 반환하고 저장한 설정과 수정 시각을 다시 읽는다', async (t) => {
+  let stored: StatsSetting = { ...DEFAULT_STATS_SETTINGS, updatedAt: null }
+  const updatedAt = new Date('2026-12-21T09:00:00.123Z')
+  const request = await startOpsApp(t, {
+    statsSettings: {
+      read: async () => stored,
+      update: async (setting) => {
+        stored = { ...setting, updatedAt }
+
+        return stored
+      }
+    }
+  })
+
+  const initial = await request(statsPath)
+  assert.equal(initial.status, 200)
+  assert.deepEqual(await initial.json(), {
+    ...DEFAULT_STATS_SETTINGS,
+    lastPatchStartedAt: '2026-12-02T20:00:00.000Z',
+    updatedAt: null
+  })
+
+  const saved = await request(statsPath, patchStats(statsChange))
+  const expected = { ...statsChange, updatedAt: updatedAt.toISOString() }
+  assert.equal(saved.status, 200)
+  assert.deepEqual(await saved.json(), expected)
+  assert.deepEqual(stored.lastPatchStartedAt, new Date(statsChange.lastPatchStartedAt))
+  assert.deepEqual(await (await request(statsPath)).json(), expected)
+})
+
+test('통계 설정은 범위와 항목 간 조건을 어기거나 시각이 잘못되면 저장 전에 400으로 거절한다', async (t) => {
+  const update = t.mock.fn(async () => null)
+  const request = await startOpsApp(t, {
+    statsSettings: { read: async () => assert.fail(), update }
+  })
+
+  for (const invalid of [
+    { skillTopCount: 0 },
+    { skillTopCount: 1001 },
+    { setTopCount: 0 },
+    { setTopCount: 1001 },
+    { minFame: -1 },
+    { minFame: 0.1 },
+    { minSample: 0 },
+    { minSample: 1001 },
+    { skillChainTopCount: 0 },
+    { skillChainTopCount: 21 },
+    { skillTopCount: 19, minSample: 19, skillChainTopCount: 20 },
+    { nightmareMergedRankingSize: 0 },
+    { nightmareMergedRankingSize: 101 },
+    { lastPatchStartedAt: '2999-01-01T00:00:00Z' },
+    { lastPatchStartedAt: '2026-02-30T00:00:00Z' },
+    { lastPatchStartedAt: null },
+    { updatedAt: 'invalid' },
+    { updatedAt: undefined },
+    { extra: 1 }
+  ]) {
+    const response = await request(statsPath, patchStats({ ...statsChange, ...invalid }))
+    assert.equal(response.status, 400, JSON.stringify(invalid))
+    assert.equal((await response.json()).error.code, 'INVALID_OPS_REQUEST')
+  }
+  assert.equal(update.mock.callCount(), 0)
+})
+
+test('통계 설정은 최초 저장 경쟁과 이전 수정 시각으로 저장할 때의 충돌을 409로 알린다', async (t) => {
+  const versions: (Date | null)[] = []
+  const request = await startOpsApp(t, {
+    statsSettings: {
+      read: async () => assert.fail(),
+      update: async ({ updatedAt }) => {
+        versions.push(updatedAt)
+
+        return null
+      }
+    }
+  })
+  const stale = '2026-12-20T01:00:00.123Z'
+
+  for (const updatedAt of [null, stale]) {
+    const response = await request(statsPath, patchStats({ ...statsChange, updatedAt }))
+    assert.equal(response.status, 409)
+    assert.equal((await response.json()).error.code, 'STATS_SETTING_CONFLICT')
+  }
+  assert.deepEqual(versions, [null, new Date(stale)])
 })
