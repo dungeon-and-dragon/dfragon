@@ -1,4 +1,4 @@
-import { useHydrated, useLocation } from '@tanstack/react-router'
+import { Link, useHydrated, useLocation } from '@tanstack/react-router'
 import type { CharacterSearchQuery } from '#entities/character'
 import { TitleBox, TitleStat } from '#shared/ui/TitleBox'
 import { searchScopeOptions } from '#shared/config/server-options'
@@ -28,6 +28,12 @@ export function CharacterSearchScreen({
     return (
       <SearchPanel showLogo>
         <CharacterSearchBox key={draft} size="large" adventureDraft={draft} />
+        <Link
+          to="/amplify"
+          className="focus-ring-inset mt-4 flex min-h-control-md w-full max-w-[640px] items-center justify-center rounded-control bg-canvas px-4 py-2 font-semibold text-signal hover:bg-control-hover"
+        >
+          강화, 증폭 기댓값 계산기
+        </Link>
         <div className="world-boss-slot w-full max-w-[640px]">
           {hydrated && <WorldBossRankings />}
         </div>
