@@ -72,7 +72,7 @@ it('분석이 없는 응답은 마을 수치만 표시하고 속도와 효율 �
   expect(container.querySelector('input')).toBeNull()
   expect(container.textContent).not.toContain('100 증가하면')
   expect(container.textContent).not.toContain('마을')
-  expect(container.textContent).not.toContain('평상시 +')
+  expect(container.textContent).not.toContain('평상시')
   expect(container.textContent).not.toContain('아포 추가')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '물리 크리티컬89.5%/ 100%',
@@ -237,9 +237,9 @@ it('남 크루세이더는 체력과 정신력 중 분석 대상에만 버프점
   expect(container.textContent).not.toContain('파티')
 })
 
-const OBSOLETE_PARTY_LABELS = /마을|던전 예상|평상시 \+|아포 추가/
-const UNEXPECTED_SOLO_LABELS = /마을|던전 예상|평상시|아포|본인 습득 레벨 기준/
-const PARTY_BUFF_LABELS = /평상시|아포/
+const OBSOLETE_PARTY_LABELS = /마을|던전 예상|평상시|아포 추가/
+const UNEXPECTED_SOLO_LABELS = /마을|던전 예상|평상시|버퍼 있음|아포|본인 습득 레벨 기준/
+const PARTY_BUFF_LABELS = /평상시|버퍼 있음|아포/
 
 const museCombat = {
   crit: { physical: null, magical: 125.5 },
@@ -284,9 +284,9 @@ it('뮤즈는 파티와 솔플의 전투 항목을 나란히 표시하고 버프
   expect([...party!.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '마법 크리티컬125.5%/ 100%',
     '최종 쿨타임 감소율15%/ 70%',
-    '공격 속도111%/ 200%평상시 126.4%아포 178.8%',
-    '캐스팅 속도126.3%/ 300%평상시 141.7%아포 194.1%',
-    '이동 속도108%/ 300%평상시 123.4%아포 175.8%'
+    '공격 속도111%/ 200%버퍼 있음 126.4%아포 178.8%',
+    '캐스팅 속도126.3%/ 300%버퍼 있음 141.7%아포 194.1%',
+    '이동 속도108%/ 300%버퍼 있음 123.4%아포 175.8%'
   ])
   expect([...solo!.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '마법 크리티컬130.5%/ 100%',
@@ -348,14 +348,14 @@ it('딜러의 속도는 분석값을 사용하고 조건 버튼이나 범례를 
   expect(container.textContent).not.toContain('퀵슬롯')
   expect(container.textContent).not.toContain('던전 예상')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
-    '공격 속도145.5%/ 200%평상시 160.9%아포 213.3%',
-    '캐스팅 속도146.5%/ 300%평상시 161.9%아포 214.3%',
-    '이동 속도135%/ 300%평상시 150.4%아포 202.8%'
+    '공격 속도145.5%/ 200%버퍼 있음 160.9%아포 213.3%',
+    '캐스팅 속도146.5%/ 300%버퍼 있음 161.9%아포 214.3%',
+    '이동 속도135%/ 300%버퍼 있음 150.4%아포 202.8%'
   ])
   expect(container.querySelector<HTMLElement>('li .bg-chart-base')?.style.width).toBe('72.75%')
 })
 
-it('속도 막대는 상한에서 잘라도 평상시와 아포 수치는 누적값을 유지한다', async () => {
+it('속도 막대는 상한에서 잘라도 버퍼 있음과 아포 수치는 누적값을 유지한다', async () => {
   const detail = characterDetailFixture('dealer')
   detail.status.status = []
   detail.statusAnalysis = {
@@ -374,7 +374,7 @@ it('속도 막대는 상한에서 잘라도 평상시와 아포 수치는 누적
   )
 
   expect(widths).toEqual(['95%', '5%', '0%'])
-  expect(container.textContent).toContain('평상시 205.4%아포 257.8%')
+  expect(container.textContent).toContain('버퍼 있음 205.4%아포 257.8%')
 })
 
 it('컨버전은 물리와 마법 수치를 같은 순서로 묶고 크리티컬은 각각 던전 값을 확인한다', async () => {
