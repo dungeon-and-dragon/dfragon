@@ -7,7 +7,16 @@ const MOBILE_QUERY = '(width < 768px)'
 
 const TOOL_LINKS = [
   { label: 'Grafana', href: '/grafana/' },
-  { label: 'Semaphore', href: '/semaphore/' }
+  { label: 'Semaphore', href: '/semaphore/' },
+  {
+    label: 'Clarity 녹화',
+    href: 'https://clarity.microsoft.com/projects/view/10108tcjelp/impressions'
+  },
+  {
+    label: 'Clarity 히트맵',
+    href: 'https://clarity.microsoft.com/projects/view/10108tcjelp/heatmaps'
+  },
+  { label: 'PostHog 방문 통계', href: 'https://us.posthog.com/project/856510/web' }
 ] as const
 
 function Brand(): React.JSX.Element {
