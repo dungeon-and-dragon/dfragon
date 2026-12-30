@@ -347,6 +347,76 @@ it('일반 강화의 단일 단계 분포가 기하 분포의 백분위와 일�
   expect(distribution.materials.clearCube?.[98]).toBe(7 * 80)
 })
 
+it('일반 +5 증폭 네 부위의 모든 백분위가 네 번 성공하기까지의 실패 횟수 분포와 일치한다', () => {
+  const result = calculateUpgrade(Array<Slot>(4).fill(other(4, 5)), {
+    ...amplify,
+    prices: { contradiction: 50000, clearCube: 60 }
+  })
+  const distribution = estimatePercentiles(result)
+  // 실패가 k번이면 마지막 성공 앞에 성공 3번과 실패 k번을 배치한다.
+  const cumulative: number[] = []
+  let probability = 0
+  for (let k = 0; probability < 0.99; k++) {
+    const combinations = ((k + 1) * (k + 2) * (k + 3)) / 6
+    probability += combinations * 0.8 ** 4 * 0.2 ** k
+    cumulative.push(probability)
+  }
+  const failures = Array.from({ length: 99 }, (_, i) =>
+    cumulative.findIndex((p) => p >= (i + 1) / 100)
+  )
+  expect(distribution.total).toEqual(failures.map((k) => 4 * 508720 + k * 967440))
+  expect(distribution.gold).toEqual(failures.map((k) => (4 + 2 * k) * 258720))
+  expect(distribution.materials.contradiction).toEqual(failures.map((k) => 20 + 9 * k))
+})
+
+it('안전 증폭 두 부위에서 첫 성공 확률의 곱이 49%이고 다음 시도에는 보정이 붙는다', () => {
+  const { total } = estimatePercentiles(calculateUpgrade([other(4, 5), other(4, 5)], safeAmplify))
+  // 두 부위가 3회 안에 끝날 확률은 0.49 + 2 × 0.7 × 0.3 × 0.8 = 0.826이다.
+  expect(total.slice(48, 50)).toEqual([2 * 490750, 3 * 490750])
+  expect(total.slice(81, 83)).toEqual([3 * 490750, 4 * 490750])
+})
+
+it('일반 +6 증폭 실패 후 +5 복구 중의 실패와 +6 재도전 실패를 비용순으로 합친다', () => {
+  const result = calculateUpgrade([other(5, 6)], { ...amplify, prices: { contradiction: 50000 } })
+  const { total, materials } = estimatePercentiles(result)
+  // 첫 성공, 한 번 하락, 복구 중 한 번 더 하락, 두 번 하락의 누적확률은 70, 86.8, 90.16, 94.192%다.
+  expect(total.slice(89, 91)).toEqual([558720 + 1067440 + 967440, 558720 + 2 * 1067440])
+  expect(materials.contradiction?.slice(89, 91)).toEqual([26, 28])
+  // +6 실패 두 번과 +5 실패 세 번을 포함하면 누적확률이 98.9024512%에서 99.0314752%가 된다.
+  expect(total[98]).toBe(558720 + 2 * 1067440 + 3 * 967440)
+})
+
+it('12부위의 +5 증폭에서 무기 한 번 실패가 방어구 두 번 실패보다 저렴한 경계를 구분한다', () => {
+  const slots = [weapon(4, 5), ...Array<Slot>(11).fill(other(4, 5))]
+  const result = calculateUpgrade(slots, { ...amplify, prices: { contradiction: 50000 } })
+  const { total, materials } = estimatePercentiles(result)
+  const minimum = 989200 + 11 * 508720
+  // 방어구 한 번 실패까지는 0.8^12 × (1 + 11 × 0.2) ≈ 21.99%, 무기 한 번까지는 약 23.36%다.
+  expect(total.slice(20, 24)).toEqual([
+    minimum + 967440,
+    minimum + 1928400,
+    minimum + 1928400,
+    minimum + 2 * 967440
+  ])
+  expect(materials.contradiction?.slice(20, 24)).toEqual([69, 69, 69, 78])
+})
+
+it('0원인 시도가 동률이어도 가능한 재료 수량을 골드와 함께 반환한다', () => {
+  const result = calculateUpgrade([other(4, 5), weapon(4, 5)], {
+    ...safeAmplify,
+    amplifyRush: { chancePoints: {}, discountPercent: { safe: { 5: 100 } } }
+  })
+  const distribution = estimatePercentiles(result)
+  expect(distribution.total).toEqual(Array(99).fill(0))
+  expect(distribution.gold).toEqual(distribution.total)
+  const possible = [1, 2, 3, 4].flatMap((i) => [1, 2, 3, 4].map((j) => 46 * i + 55 * j))
+  expect(distribution.materials.harmony).toHaveLength(99)
+  for (const quantity of distribution.materials.harmony ?? []) {
+    expect(possible).toContain(quantity)
+  }
+  expect(estimatePercentiles(result)).toEqual(distribution)
+})
+
 it('다른 현재 단계와 목표를 가진 12부위의 백분위를 합산하고 재계산해도 결과가 같다', () => {
   const slots = [weapon(4, 5), other(2, 5), ...Array<Slot>(10).fill(other(0, 4))]
   const result = calculateUpgrade(slots, amplify)
@@ -356,7 +426,8 @@ it('다른 현재 단계와 목표를 가진 12부위의 백분위를 합산하�
   const minimumTotal = minimumGold + (5 + 12 + 10 * 10) * 20
   expect(distribution.total[0]).toBe(minimumTotal)
   expect(distribution.gold[0]).toBe(minimumGold)
-  expect(distribution.total[59]).toBe(minimumTotal)
+  expect(distribution.total[63]).toBe(minimumTotal)
+  expect(distribution.total[64]).toBe(minimumTotal + 2 * 258720 + 9 * 20)
   expect(distribution.total[70]).toBe(minimumTotal + 2 * 258720 + 9 * 20)
   expect(distribution.total[98]).toBeGreaterThan(distribution.total[70])
   expect(distribution.total).toEqual(distribution.total.toSorted((a, b) => a - b))
@@ -434,4 +505,12 @@ it('12부위 +15 증폭에서 반복 파괴를 포함한 분포가 평균 양쪽
   expect(distribution.total[98]).toBeGreaterThan(result.expected.total)
   expect(distribution.total).toEqual(distribution.total.toSorted((a, b) => a - b))
   expect(distribution.materials.amplifyProtection?.[0]).toBeGreaterThan(0)
+  const { contradiction, amplifyProtection } = distribution.materials
+  if (!contradiction || !amplifyProtection) {
+    throw new Error('증폭 재료 누락')
+  }
+  expect(distribution.total).toEqual(
+    distribution.gold.map((gold, i) => gold + 20 * contradiction[i] + 500 * amplifyProtection[i])
+  )
+  expect(estimatePercentiles(result)).toEqual(distribution)
 })
