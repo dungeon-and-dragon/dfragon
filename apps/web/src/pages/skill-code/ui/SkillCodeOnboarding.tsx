@@ -34,7 +34,7 @@ export function SkillCodeOnboarding({ onDismiss }: { onDismiss: () => void }): R
           muted
           playsInline
           aria-label="캐릭터명과 스킬 트리 코드 입력 예시 영상"
-          className="block aspect-[12/5] w-full object-cover"
+          className="block aspect-video w-full object-cover"
         />
       </div>
     </section>
