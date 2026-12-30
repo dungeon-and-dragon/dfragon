@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ListScore } from '#entities/character'
 import type { GrowRanking, NightmareRanking } from './nightmare-ranking'
-import {
-  type GrowTop,
-  growTopsOf,
-  MERGED_RANKING_SIZE,
-  rankingRowsOf,
-  rankingWithTrials,
-  trendOf
-} from './ranking-rows'
+import { type GrowTop, growTopsOf, rankingRowsOf, rankingWithTrials, trendOf } from './ranking-rows'
 
 const WEAPON_MASTER = {
   jobId: '41f1cdc2ff58bb5fdc287be0db2a8df3',
@@ -77,7 +70,20 @@ describe('rankingRowsOf', () => {
       growOf(SOUL_BRINGER, '소울', actionPoints)
     ])
 
-    expect(rankingRowsOf(ranking, {})).toHaveLength(MERGED_RANKING_SIZE)
+    expect(rankingRowsOf(ranking, {})).toHaveLength(100)
+  })
+
+  it('설정한 인원은 전직을 합쳐 정렬한 뒤에만 적용한다', () => {
+    const ranking = rankingOf([
+      growOf(WEAPON_MASTER, '웨펀', [300, 200, 100]),
+      growOf(SOUL_BRINGER, '소울', [400, 150])
+    ])
+
+    expect(rankingRowsOf(ranking, {}, 2).map((row) => row.characterName)).toEqual([
+      '소울1',
+      '웨펀1'
+    ])
+    expect(rankingRowsOf(ranking, WEAPON_MASTER, 2)).toHaveLength(3)
   })
 
   it('전직을 고르면 게임 랭킹의 그 전직 순위를 그대로 쓴다', () => {
