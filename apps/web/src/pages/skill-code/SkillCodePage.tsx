@@ -85,58 +85,53 @@ export function SkillCodePage(): React.JSX.Element {
   }
 
   return (
-    <div className={`site-panels ${!active ? 'site-panel-fill' : ''}`}>
-      <header className="site-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <h1 className="screen-title">스킬 트리 코드</h1>
+    <div className={`flex min-w-0 flex-col ${!active ? 'site-panel-fill' : ''}`}>
+      <h1 className="sr-only">스킬 비교</h1>
+      <div className="flex flex-col items-end gap-2 border-b border-line px-3 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-4">
+        <div key={revision} className="grid w-full min-w-0 grid-cols-1 gap-4">
+          <CodeForm side="a" input={a} onChange={changeInput} />
+          <CodeForm side="b" input={b} onChange={changeInput} />
+        </div>
         {(a.text || b.text) && (
           <Button type="button" variant="ghost" size="sm" onClick={reset}>
             초기화
           </Button>
         )}
-      </header>
-      <section className={`site-panel flex flex-col ${!active ? 'flex-1' : ''}`}>
-        <div
-          key={revision}
-          className="grid grid-cols-1 gap-4 border-b border-line px-3 py-4 sm:px-4"
-        >
-          <CodeForm side="a" input={a} onChange={changeInput} />
-          <CodeForm side="b" input={b} onChange={changeInput} />
+      </div>
+      {!active && (
+        <div className="my-auto">
+          {loading && <StateMessage kind="pending">코드 불러오는 중</StateMessage>}
+          {!loading && loaded && (
+            <StateMessage kind="error">스킬 창을 받지 못했습니다.</StateMessage>
+          )}
+          {!loading && !loaded && a.status !== 'error' && b.status !== 'error' && (
+            <StateMessage kind="empty">스킬 트리 코드 없음</StateMessage>
+          )}
         </div>
-        {!active && (
-          <div className="my-auto">
-            {loading && <StateMessage kind="pending">코드 불러오는 중</StateMessage>}
-            {!loading && loaded && (
-              <StateMessage kind="error">스킬 창을 받지 못했습니다.</StateMessage>
-            )}
-            {!loading && !loaded && a.status !== 'error' && b.status !== 'error' && (
-              <StateMessage kind="empty">스킬 트리 코드 없음</StateMessage>
+      )}
+      {active && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-fg-muted">{active.jobName}</span>
+              <strong className="font-semibold text-fg">{active.advancement}</strong>
+              <span className="badge bg-inset num text-fg-muted">{`Lv ${formatNumber(active.level)}`}</span>
+              {active.warning && <StatusChip tone="warning">{active.warning}</StatusChip>}
+              {legacy && <StatusChip tone="warning">구버전 코드</StatusChip>}
+            </div>
+            {first && second && (
+              <ViewSwitch canCompare={comparison !== null} value={mode} onChange={selectMode} />
             )}
           </div>
-        )}
-        {active && (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-fg-muted">{active.jobName}</span>
-                <strong className="font-semibold text-fg">{active.advancement}</strong>
-                <span className="badge bg-inset num text-fg-muted">{`Lv ${formatNumber(active.level)}`}</span>
-                {active.warning && <StatusChip tone="warning">{active.warning}</StatusChip>}
-                {legacy && <StatusChip tone="warning">구버전 코드</StatusChip>}
-              </div>
-              {first && second && (
-                <ViewSwitch canCompare={comparison !== null} value={mode} onChange={selectMode} />
-              )}
-            </div>
-            <SkillViewer
-              key={mode}
-              active={active}
-              before={before}
-              diff={before ? comparison : null}
-              mode={mode}
-            />
-          </>
-        )}
-      </section>
+          <SkillViewer
+            key={mode}
+            active={active}
+            before={before}
+            diff={before ? comparison : null}
+            mode={mode}
+          />
+        </>
+      )}
     </div>
   )
 }

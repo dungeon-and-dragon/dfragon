@@ -81,7 +81,7 @@ const MENU_GROUPS: readonly MenuGroup[] = [
         ]
       },
       { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon },
-      { label: '스킬 트리 코드', to: '/skill-code', Icon: CopyIcon }
+      { label: '스킬 비교', to: '/skill-code', Icon: CopyIcon }
     ]
   },
   {

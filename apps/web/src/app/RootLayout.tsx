@@ -1,5 +1,5 @@
 import { sitePostsQuery } from '#entities/blog'
-import { Outlet, useRouter, useRouterState } from '@tanstack/react-router'
+import { Outlet, useRouter } from '@tanstack/react-router'
 import { AccountSessionProvider } from '#entities/account'
 import { use, useEffect, useEffectEvent, useState } from 'react'
 import {
@@ -60,9 +60,6 @@ function LiveSiteFrame({
   footerDetails: React.ReactNode
 }) {
   const router = useRouter()
-  const standalone = useRouterState({
-    select: ({ matches }) => matches.some(({ routeId }) => routeId === '/skill-code')
-  })
   const { blogPosts, refetch } = useSitePosts()
 
   useEffect(() => {
@@ -81,7 +78,7 @@ function LiveSiteFrame({
   }, [router, refetch])
 
   return (
-    <SiteFrame standalone={standalone} blogPosts={blogPosts} footerDetails={footerDetails}>
+    <SiteFrame blogPosts={blogPosts} footerDetails={footerDetails}>
       {children}
     </SiteFrame>
   )
