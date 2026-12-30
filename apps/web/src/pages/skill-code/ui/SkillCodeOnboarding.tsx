@@ -1,72 +1,50 @@
-import { formatNumber } from '@dfragon/lib/number-format'
 import { Button } from '@dfragon/ui'
-import { useMemo, useState } from 'react'
-import { useSkillWindowCatalog } from '#entities/catalog'
-import { StateMessage } from '#shared/ui/StateMessage'
-import { ONBOARDING_JOB_NAME, onboardingSampleOf } from '#pages/skill-code/model/onboarding-sample'
-import type { ViewMode } from './code-sides'
-import { SkillViewer } from './SkillViewer'
-import { ViewSwitch } from './ViewSwitch'
+import { CODE_COLORS } from './code-sides'
+import { CodeMarker } from './CodeMarker'
 
 export function SkillCodeOnboarding({ onDismiss }: { onDismiss: () => void }): React.JSX.Element {
-  const [mode, setMode] = useState<ViewMode>('compare')
-  const catalog = useSkillWindowCatalog(ONBOARDING_JOB_NAME)
-  const sample = useMemo(() => {
-    if (catalog.status !== 'success') {
-      return null
-    }
-
-    return onboardingSampleOf(catalog.value)
-  }, [catalog])
-
-  if (catalog.status === 'error' || (catalog.status === 'success' && !sample)) {
-    return (
-      <div className="my-auto">
-        <StateMessage kind="empty">스킬 트리 코드 없음</StateMessage>
-      </div>
-    )
-  }
-
-  const active = mode === 'a' ? (sample?.first ?? null) : (sample?.second ?? null)
-  const before = sample && mode === 'compare' ? sample.first : null
-
   return (
-    <section aria-label="스킬 비교 예시" className="flex min-w-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="badge bg-inset font-medium text-signal">예시</span>
-          <p className="m-0 text-sm text-fg-muted">
-            캐릭터명이나 코드를 두 칸에 입력해 스킬 차이를 비교해 보세요.
-          </p>
-        </div>
+    <section
+      aria-label="스킬 비교 사용법"
+      className="mx-auto my-auto flex w-full max-w-[760px] flex-col gap-3 px-4 py-6 sm:px-6"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="m-0 text-sm font-semibold text-fg">스킬 비교 사용법</h2>
         <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
           다시 보지 않음
         </Button>
       </div>
-      {catalog.status === 'loading' && (
-        <div className="my-auto">
-          <StateMessage kind="pending">예시 불러오는 중</StateMessage>
-        </div>
-      )}
-      {sample && active && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <strong className="font-semibold text-fg">{active.jobName}</strong>
-              <span className="badge bg-inset num text-fg-muted">{`Lv ${formatNumber(active.level)}`}</span>
-            </div>
-            <ViewSwitch canCompare value={mode} onChange={setMode} />
+      <ol className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-3">
+        <li className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3">
+          <strong className="text-sm font-semibold text-fg">1. 캐릭터나 코드 입력</strong>
+          <p className="m-0 text-xs text-fg-muted">
+            검색창을 누르면 월드보스 Top 10도 바로 고를 수 있어요.
+          </p>
+        </li>
+        <li className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3">
+          <strong className="text-sm font-semibold text-fg">2. 레벨 차이 확인</strong>
+          <div className="inline-flex w-fit flex-wrap items-center gap-2 rounded-badge border border-line bg-canvas px-2 py-1 text-xs">
+            <span className="num flex items-center gap-1 font-semibold">
+              <span className={CODE_COLORS.a}>36</span>
+              <span className={CODE_COLORS.b}>41</span>
+            </span>
+            <span className="text-fg-muted">다른 스킬만 강조</span>
           </div>
-          <SkillViewer
-            key={mode}
-            active={active}
-            before={before}
-            diff={before ? sample.diff : null}
-            mode={mode}
-            showDownload={false}
-          />
-        </>
-      )}
+        </li>
+        <li className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3">
+          <strong className="text-sm font-semibold text-fg">3. 개화, 강화 비교</strong>
+          <div className="inline-flex w-fit flex-wrap items-center gap-2 rounded-badge border border-line bg-canvas px-2 py-1 text-xs text-fg">
+            <span className="inline-flex items-center gap-1">
+              <CodeMarker side="a" />
+              <span>발도 1</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <CodeMarker side="b" />
+              <span>발도 2</span>
+            </span>
+          </div>
+        </li>
+      </ol>
     </section>
   )
 }
