@@ -92,8 +92,14 @@ vi.mock('#app/RootDocument', async () => {
 const API_BASE_URL = 'https://site.example.test/api'
 
 // 브라우저 진입점(client.tsx)처럼 host를 router 위에 둔다.
-function WebApp({ host }: { host: BrowserHost }): React.JSX.Element {
-  const [router] = useState(getRouter)
+function WebApp({
+  host,
+  router: initialRouter
+}: {
+  host: BrowserHost
+  router?: ReturnType<typeof getRouter>
+}): React.JSX.Element {
+  const [router] = useState(initialRouter ?? getRouter)
 
   return (
     <BrowserHostContext value={host}>
@@ -3898,34 +3904,35 @@ it.each(['/?characterName=', '/?serverId=prey'])(
   }
 )
 
-it('첫 화면 배너와 장비 메뉴가 같은 공개 계산기로 이동하고 시세를 공유한다', async () => {
+it('계산기는 메뉴에 표시하지 않고 첫 화면 배너로 다시 열면 시세 캐시를 유지한다', async () => {
   server.use(amplifyHandlers.prices)
   window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
   expect(requestedPaths('/items/amplify-prices')).toEqual([])
-  const banner = container.querySelector<HTMLAnchorElement>('main a[href="/amplify"]')!
-  await act(async () => banner.click())
+  const banner = () => container.querySelector<HTMLAnchorElement>('main a[href="/amplify"]')!
+  await act(async () => banner().click())
   await waitForPath('/amplify')
   await vi.waitFor(() => expect(container.querySelector('main input[type="range"]')).not.toBeNull())
   expect(document.title).toBe('강화, 증폭 기댓값 계산기 - DFragon')
-  expect(currentMenu()).toBe('강화, 증폭 기댓값 계산기')
+  expect(siteMenu().querySelector('a[href="/amplify"]')).toBeNull()
+  expect(currentMenu()).toBeNull()
+  expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
   await openHome()
-  const menu = siteMenu().querySelector<HTMLAnchorElement>('a[href="/amplify"]')!
-  await act(async () => menu.click())
+  await act(async () => banner().click())
   await waitForPath('/amplify')
   expect(container.querySelector('main h1')?.textContent).toBe('강화, 증폭 기댓값 계산기')
   expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
 })
 
-it('계산기 메뉴 재진입과 뒤로, 앞으로 이동에 맞춰 같은 경로의 탭과 장비를 복원한다', async () => {
+it('계산기 기본 주소로 이동한 뒤 뒤로, 앞으로 가면 같은 경로의 탭과 장비를 복원한다', async () => {
   server.use(amplifyHandlers.prices)
   window.history.replaceState(null, '', '/amplify')
-  await act(async () => root.render(<WebApp host={host} />))
+  const router = getRouter()
+  await act(async () => root.render(<WebApp host={host} router={router} />))
   await clickText('main [role="tab"]', '강화')
   await clickText('main button', '방어구')
   await vi.waitFor(() => expect(window.location.search).toContain('kind=reinforce'))
-  const menu = siteMenu().querySelector<HTMLAnchorElement>('a[href="/amplify"]')!
-  await act(async () => menu.click())
+  await act(async () => router.navigate({ to: '/amplify' }))
   await vi.waitFor(() => expect(window.location.search).toBe(''))
   expect(container.querySelector('main [aria-selected="true"]')?.textContent).toBe('증폭')
   expect(container.querySelector('main')?.textContent).toContain('방어구 +0 → +11')
