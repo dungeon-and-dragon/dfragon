@@ -176,9 +176,11 @@ export function MultisearchBoard({
       <div
         role="status"
         aria-hidden={!shareNoticeOpen}
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-popover rounded-t-panel border-t border-line-strong bg-canvas px-4 pt-4 pb-[calc(var(--spacing-4)+env(safe-area-inset-bottom))] text-center text-sm font-semibold text-fg shadow-popover transition-[translate,visibility] duration-state ease-standard aria-hidden:invisible aria-hidden:translate-y-full sm:hidden"
+        className="pointer-events-none fixed inset-x-4 bottom-0 z-popover flex justify-center pb-[calc(var(--spacing-6)+env(safe-area-inset-bottom))] transition-[translate,visibility] duration-state ease-standard aria-hidden:invisible aria-hidden:translate-y-full sm:hidden"
       >
-        멀티서치는 PC에서만 이용할 수 있어요.
+        <span className="rounded-panel border border-line-strong bg-canvas px-4 py-3 text-center text-sm font-semibold text-fg shadow-popover">
+          멀티서치는 PC에서만 이용할 수 있어요.
+        </span>
       </div>
     </div>
   )
