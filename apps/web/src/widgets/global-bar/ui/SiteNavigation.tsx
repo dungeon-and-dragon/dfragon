@@ -93,7 +93,6 @@ const MENU_GROUPS: readonly MenuGroup[] = [
       },
       { label: '마법부여', to: '/lab/enchants', Icon: EnchantIcon },
       { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon },
-      { label: '강화, 증폭 기댓값 계산기', to: '/amplify', Icon: PlusIcon },
       { label: '전문직업 계산기', to: '/professions', currentOn: PROFESSIONS_PATH, Icon: PlusIcon }
     ]
   }
