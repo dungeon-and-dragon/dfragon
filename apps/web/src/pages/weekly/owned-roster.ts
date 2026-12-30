@@ -3,6 +3,7 @@ import type { ClearName } from '#entities/adventure-guild'
 import type { AdventureRosterRow, RosterColumn } from './AdventureRosterTable'
 import { characterKey } from './api/owned-management'
 import type { AdventureGroup } from './api/useOwnedManagement'
+import { clearKey } from './roster-filter'
 
 export const ADVENTURE_COLORS = {
   blue: 'bg-chart-1',
@@ -78,7 +79,7 @@ export function rosterColumns(groups: readonly AdventureGroup[]): RosterColumn[]
   const indexed = new Map<string, ClearName>()
   for (const group of groups) {
     for (const clear of group.weekly?.clearNames ?? []) {
-      indexed.set(`${clear.kind}/${clear.name}`, clear)
+      indexed.set(clearKey(clear), clear)
     }
   }
 
