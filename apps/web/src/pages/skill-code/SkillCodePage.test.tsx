@@ -485,6 +485,18 @@ async function openRankings(side: number): Promise<HTMLElement> {
   return popup
 }
 
+function expectRanker(popup: HTMLElement, rank: number, name: string): HTMLButtonElement {
+  const button = popup.querySelector<HTMLButtonElement>('ol button:enabled')
+  if (!button) {
+    throw new Error('선택할 수 있는 랭커가 없습니다.')
+  }
+  const place = button.closest('li')?.querySelector('.world-boss-place')
+  expect(place?.textContent?.trim()).toBe(`순위 ${rank}`)
+  expect(button.textContent?.trim()).toBe(name)
+
+  return button
+}
+
 it.each([0, 1])(
   '빈 목록의 %i번 칸에서 전체 순위로 캐릭터를 고르면 반대쪽은 해당 전직 순위를 받는다',
   async (side) => {
@@ -512,9 +524,8 @@ it.each([0, 1])(
     expect(rankingQueries().map(String)).toEqual([''])
     expect(popup.querySelectorAll('ol button:disabled')).toHaveLength(2)
     expect(popup.querySelector('ol a')).toBeNull()
-    const button = popup.querySelector<HTMLButtonElement>('ol button:enabled')
-    expect(button?.closest('li')?.textContent).toContain('순위 3랭커')
-    await act(async () => button?.click())
+    const button = expectRanker(popup, 3, '랭커')
+    await act(async () => button.click())
     await waitForText('진 웨펀마스터')
     expect(field(side).value).toBe('랭커')
     expect(field(1 - side).value).toBe('')
@@ -522,7 +533,7 @@ it.each([0, 1])(
       requests.filter((url) => url.includes('/characters')).map((url) => new URL(url).pathname)
     ).toEqual([`/api/characters/cain/${ranker.characterId}`])
     const other = await openRankings(1 - side)
-    await vi.waitFor(() => expect(other.textContent).toContain('순위 7전직랭커'))
+    await vi.waitFor(() => expectRanker(other, 7, '전직랭커'))
     expect(Object.fromEntries(rankingQueries()[1])).toEqual({
       jobName: '귀검사(남)',
       jobGrowName: '웨펀마스터'
@@ -557,11 +568,11 @@ it.each([0, 1])(
     })
     expect(popup.querySelector('[aria-busy="true"]')).not.toBeNull()
     await fill(side, '')
-    await vi.waitFor(() => expect(popup.textContent).toContain('순위 1랭커'))
+    await vi.waitFor(() => expectRanker(popup, 1, '랭커'))
     expect(signal.aborted).toBe(true)
     expect(rankingQueries()[1].size).toBe(0)
     await act(async () => pending.resolve(HttpResponse.json({ weekStart: null, entries: [] })))
-    expect(popup.textContent).toContain('순위 1랭커')
+    expectRanker(popup, 1, '랭커')
     expectNoCodeExposure()
   }
 )
@@ -582,6 +593,7 @@ it('저장 목록과 빈 월드보스 순위를 전환해도 즐겨찾기를 유
   expect(popup.querySelector('[aria-label$="최근 목록에서 지우기"]')).toBeNull()
   await act(async () => recent.click())
   expect(popup.querySelector('[aria-label$="최근 목록에서 지우기"]')).not.toBeNull()
+  expect(popup.textContent).toContain('즐겨찾기1')
 })
 
 it('순위 요청 실패 시 응답 본문을 노출하지 않고 최근 목록으로 돌아갈 수 있다', async () => {
