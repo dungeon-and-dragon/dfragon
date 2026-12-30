@@ -24,7 +24,7 @@ export function SnapshotAdventureField({
       title={notice || undefined}
       value={value}
       onChange={handleChange}
-      className="field-inline h-6 w-full max-w-[130px] border-dashed px-2 py-0 text-sm text-fg-adventure focus:border-solid"
+      className="field-inline w-full border-dashed px-2 py-0 text-sm text-fg-adventure focus:border-solid max-sm:h-8 sm:h-6 sm:max-w-[130px]"
     />
   )
 }

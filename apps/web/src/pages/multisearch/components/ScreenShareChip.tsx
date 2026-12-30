@@ -55,7 +55,7 @@ export function ScreenShareChip({ host }: { host: BrowserHost }): React.JSX.Elem
 
   return (
     // 보드 헤더 끝의 도구 간격(4px)에 더해 마지막 캡처 시각, 스냅샷과 12px씩 띄운다.
-    <span className="mr-2 inline-flex">
+    <span className="inline-flex max-sm:mr-auto sm:mr-2">
       <HeaderTooltip label={status} disabled={status.length === 0}>
         <span className={tooltipTriggerClass}>
           {sharePrompt ? (

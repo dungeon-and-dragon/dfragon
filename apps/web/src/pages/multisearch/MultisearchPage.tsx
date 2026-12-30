@@ -1,6 +1,7 @@
 import { useBlocker } from '@tanstack/react-router'
 import { useEffect, useEffectEvent, useState, type KeyboardEvent } from 'react'
 import { isMultisearchPath } from '#shared/lib/navigation'
+import { BoardFrame } from './components/BoardFrame'
 import { GameBar } from './components/GameBar'
 import { MultisearchEmptyStage } from './components/MultisearchEmptyStage'
 import {
@@ -146,13 +147,10 @@ export function MultisearchBoard({
     <div onKeyDown={keepSeatMoveKeys} className="section">
       <PastedFrameRounds host={host} />
       <AutoRounds host={host} />
-      {/* 좌석 표는 화면 상자 폭(양옆 세로 선 안쪽)보다 좁아지면 배치가 깨지므로, 좁은 창에서는 구획 안에서 가로로 스크롤한다. */}
-      <div className="overflow-x-auto">
-        <div className="flex min-w-[1078px] flex-col">
-          <GameBar trailing={<MultisearchGuideButton onClick={openGuide} />} />
-          <SearchScreen captureSource={<ScreenShareChip host={host} />} emptyStage={emptyStage} />
-        </div>
-      </div>
+      <BoardFrame>
+        <GameBar trailing={<MultisearchGuideButton onClick={openGuide} />} />
+        <SearchScreen captureSource={<ScreenShareChip host={host} />} emptyStage={emptyStage} />
+      </BoardFrame>
       <MultisearchOnboardingDialog open={guideOpen} onOpenChange={handleGuideOpenChange} />
     </div>
   )
