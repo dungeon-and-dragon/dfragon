@@ -1,6 +1,7 @@
 import { createRequestHandler, defaultRenderHandler } from '@tanstack/react-router/ssr/server'
 import { http, HttpResponse } from 'msw'
 import { fameRankingFixture } from '#entities/ranking/api/fame-ranking.fixture'
+import { forestBand } from '#testing/test-support/site-posts'
 import { afterAll, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
 import { getRouter } from './router'
@@ -117,6 +118,34 @@ it.each(['/find?utm_source=share', '/find?foo=bar'])(
     expect(head).toContain('<title>조건 검색 - DFragon</title>')
     expect(head).not.toContain('"@type":"ItemList"')
     expect(ranking).not.toHaveBeenCalled()
+  }
+)
+
+it.each([
+  ['blog', 'blog', 'BlogPosting'],
+  ['notices', 'notice', 'Article']
+])(
+  '%s 상세는 글 요약과 발행일을 메타 태그와 구조화 데이터에 넣는다',
+  async (section, kind, type) => {
+    const post = { ...forestBand, kind, analysisKey: null, bodyMarkdown: '본문' }
+    server.use(http.get(`*/site-posts/${kind}/${post.slug}`, () => HttpResponse.json(post)))
+    const path = `/${section}/${post.slug}`
+    const response = await renderPath(path)
+    const [head] = (await response.text()).split('</head>')
+
+    expect(response.status).toBe(200)
+    expect(head).toContain(`name="description" content="${post.summary}"`)
+    expect(head).toContain(`property="og:description" content="${post.summary}"`)
+    expect(head?.split('name="description"')).toHaveLength(2)
+    expect(head?.split('property="og:description"')).toHaveLength(2)
+    expect(head).toContain('property="og:type" content="article"')
+    expect(head).not.toContain('property="og:type" content="website"')
+    expect(head).toContain(`property="article:published_time" content="${post.publishedAt}"`)
+    expect(head).toContain(`"@type":"${type}"`)
+    expect(head).toContain(`"headline":"${post.title}"`)
+    expect(head).toContain(`"description":"${post.summary}"`)
+    expect(head).toContain(`"datePublished":"${post.publishedAt}"`)
+    expect(head).toContain(`"url":"https://dfragon.com${path}"`)
   }
 )
 
