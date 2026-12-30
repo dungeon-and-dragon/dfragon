@@ -341,8 +341,10 @@ it('안전 무기 강화의 천장과 같은 표본의 재료를 표시하고 �
 it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 개별 목표를 익명으로 복원한다', async () => {
   await render()
   await ready()
-  await fill('캐릭터명', '캐릭터1')
-  await click('불러오기')
+  const input = field('캐릭터 이름')
+  await act(async () => input.focus())
+  await fill('캐릭터 이름', '캐릭터1')
+  await click('검색')
   await vi.waitFor(() => expect(container.textContent).toContain('12부위 합산'))
   expect(field('보조장비 목표').closest('tr')?.cells[1].textContent).toBe('+6')
   expect(field('칭호 목표')).toBeNull()
@@ -355,6 +357,7 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   expect(field('무기 목표').closest('tr')?.querySelector('img')).not.toBeNull()
   await click('초기화')
   await fill('일괄 목표', '3')
+  expect(document.activeElement).not.toBe(input)
   await click('적용')
   expect(container.textContent).toContain('10부위 합산')
   expect(field('보조장비 목표').value).toBe('6')
@@ -383,12 +386,59 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
 
 it('이름 검색 결과 없음과 장비 요청 오류를 구분한다', async () => {
   await render()
-  await fill('캐릭터명', '다른이름')
-  await click('불러오기')
+  await fill('캐릭터 이름', '다른이름')
+  await click('검색')
   await vi.waitFor(() => expect(container.textContent).toContain('검색 결과가 없어요'))
   server.use(handlers.detailFailure)
-  await fill('캐릭터명', '캐릭터1')
-  await click('불러오기')
+  await fill('캐릭터 이름', '캐릭터1')
+  await click('검색')
   await vi.waitFor(() => expect(container.textContent).toContain('캐릭터를 불러오지 못했어요'))
   expect(container.textContent).not.toContain('검색 결과가 없어요')
+})
+
+it('전체 서버에 동명이인이 있으면 서버를 선택한 뒤에만 장비를 불러온다', async () => {
+  server.use(handlers.namesakes)
+  await render()
+  expect(control('검색 대상').textContent).toBe('전체 서버')
+  await fill('캐릭터 이름', '캐릭터1')
+  const submit = control('검색')
+  submit.focus()
+  await click('검색')
+  await vi.waitFor(() => expect(control('프레이').textContent).toBe('프레이'))
+  expect(document.activeElement).not.toBe(submit)
+  expect(field('무기 목표')).toBeNull()
+  await click('카인')
+  await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
+  expect(container.querySelector('[role="group"][aria-label="서버"]')).toBeNull()
+})
+
+it('현재 수치의 강화, 증폭 색은 계산 탭과 무관하며 익명 공유 주소에서도 유지된다', async () => {
+  function checkColors() {
+    expect(field('무기 목표').closest('tr')?.querySelector('.text-game-enhance')?.textContent).toBe(
+      '+0'
+    )
+    expect(
+      field('보조장비 목표').closest('tr')?.querySelector('.text-game-amplify')?.textContent
+    ).toBe('+6')
+  }
+
+  await render()
+  await fill('캐릭터 이름', '캐릭터1')
+  await click('검색')
+  await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
+  checkColors()
+  await click('강화')
+  checkColors()
+  await render(href())
+  await ready()
+  checkColors()
+})
+
+it('분류를 저장하지 않은 공유 주소의 현재 수치에는 색을 지정하지 않는다', async () => {
+  const equipment = [{ id: 'WEAPON', current: 7, amplify: 10, reinforce: 12 }]
+  await render('/amplify?equipment=' + encodeURIComponent(JSON.stringify(equipment)))
+  await ready()
+  const row = field('무기 목표').closest('tr')!
+  expect(row.cells[1].textContent).toBe('+7')
+  expect(row.querySelector('.text-game-amplify, .text-game-enhance')).toBeNull()
 })
