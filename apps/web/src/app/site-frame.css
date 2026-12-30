@@ -222,7 +222,7 @@
   cursor: pointer;
 }
 
-.site-nav-group:has([aria-current='page']) > .site-nav-heading {
+.site-nav-group:has(a[aria-current='page']) > .site-nav-heading {
   color: var(--color-fg);
 }
 
