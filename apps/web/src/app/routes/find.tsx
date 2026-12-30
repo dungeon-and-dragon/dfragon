@@ -43,7 +43,7 @@ export const Route = createFileRoute('/find')({
     })
     const structuredData = characters.length > 0 ? { '@type': 'ItemList', itemListElement } : null
 
-    return pageHead({ title: '검색', path: '/find', structuredData })
+    return pageHead({ title: '조건 검색', path: '/find', structuredData })
   },
   component: RankingsPage
 })
