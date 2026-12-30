@@ -3,7 +3,7 @@ import { HttpResponse, http } from 'msw'
 import { RouterProvider } from '@tanstack/react-router'
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import neopleOpenApiColorLogo from '#shared/assets/neople-open-api-color.png'
 import { useRecentAdventureStore } from '#features/adventure-search'
 import { useFavoriteCharacterStore } from '#features/favorite-character'
@@ -3592,10 +3592,17 @@ it('계산기 메뉴 재진입과 뒤로, 앞으로 이동에 맞춰 같은 경�
   )
 })
 
-it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소와 소식 목록을 한 번만 갱신한다', async () => {
+it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소를 한 번만 갱신한다', async () => {
   server.use(amplifyHandlers.prices)
   window.history.replaceState(null, '', '/amplify?slot=other:0:1')
-  await act(async () => root.render(<WebApp host={host} />))
+  const router = getRouter()
+  await act(async () =>
+    root.render(
+      <BrowserHostContext value={host}>
+        <RouterProvider router={router} />
+      </BrowserHostContext>
+    )
+  )
   const input = await vi.waitFor(() => {
     const field = container.querySelector<HTMLInputElement>(
       'main input[aria-label="모순의 결정체 단가"]'
@@ -3604,7 +3611,9 @@ it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소와 �
 
     return field!
   })
-  const before = requestedPaths('/site-posts').length
+  const navigate = vi.fn()
+  const unsubscribe = router.subscribe('onBeforeNavigate', navigate)
+  onTestFinished(unsubscribe)
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
   for (const value of ['1', '12', '123', '1234', '12345']) {
     await act(async () => {
@@ -3614,7 +3623,8 @@ it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소와 �
   }
   expect(container.querySelector('main')?.textContent).toContain('27만 1,065 골드')
   await vi.waitFor(() => expect(window.location.search).toContain('12345'))
-  expect(requestedPaths('/site-posts')).toHaveLength(before + 1)
+  expect(navigate).toHaveBeenCalledTimes(1)
+  expect(requestedPaths('/site-posts')).toEqual([])
   expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
 })
 
