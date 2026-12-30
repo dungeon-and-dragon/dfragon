@@ -33,8 +33,9 @@ import {
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import type { CharacterTabProps } from './character-tab-props'
 import { detailTabClasses as layout } from './detail-tab-classes'
+import { downloadSkillWindow } from './skill/download-skill-window'
 import { SkillTreeDownloadButton } from './skill/SkillTreeDownloadButton'
-import { SkillTreeCode } from './skill/SkillTreeCode'
+import { SkillTreeCode, SkillTreeCopy } from './skill/SkillTreeCode'
 
 const SIDE_GRID = 'grid min-w-0 grid-cols-1 gap-x-4 @min-[1380px]:grid-cols-2'
 const LIST = 'm-0 flex list-none flex-col gap-1 p-0'
@@ -125,31 +126,34 @@ function skillStatsJobOf({ character, card }: CharacterDetailView): SkillStatsJo
 
 function SkillSideColumn({
   detail,
+  hash,
   style,
   catalog,
   board,
   source,
   upgradesRef
 }: CharacterTabProps & {
+  hash: string | null
   style: SkillStyle
   catalog: SkillWindowCatalog | null
   board: SkillUpgradeBoard | null
   source: SkillAdoptionSource | null
   upgradesRef: RefObject<HTMLDivElement | null>
 }): React.JSX.Element {
-  const hash = detail.skillStyle?.hash ?? null
-
-  const showChain = showsSkillChain(detail.character.jobName)
+  const code = hash !== null ? <SkillTreeCode hash={hash} /> : null
+  const chain = showsSkillChain(detail.character.jobName) ? (
+    <SkillChainSection chain={skillChainOf(catalog, detail.character, style)} />
+  ) : null
 
   return (
     <>
-      {(hash !== null || showChain) && (
-        <div className={hash !== null && showChain ? SIDE_GRID : 'min-w-0'}>
-          {hash !== null && <SkillTreeCode hash={hash} />}
-          {showChain && (
-            <SkillChainSection chain={skillChainOf(catalog, detail.character, style)} />
-          )}
+      {code !== null && chain !== null ? (
+        <div className={SIDE_GRID}>
+          {code}
+          {chain}
         </div>
+      ) : (
+        (code ?? chain)
       )}
       {board !== null && source !== null ? (
         <div ref={upgradesRef} className={SIDE_GRID}>
@@ -163,6 +167,43 @@ function SkillSideColumn({
       )}
     </>
   )
+}
+
+type DownloadPosition = 'top' | 'belowTree'
+
+function useSkillWindowDownload() {
+  const treeRef = useRef<HTMLDivElement>(null)
+  const upgradesRef = useRef<HTMLDivElement>(null)
+  const pending = useRef(false)
+  const [downloading, setDownloading] = useState(false)
+  const [failedAt, setFailedAt] = useState<DownloadPosition | null>(null)
+
+  async function download(position: DownloadPosition): Promise<void> {
+    if (pending.current) {
+      return
+    }
+    pending.current = true
+    setDownloading(true)
+    setFailedAt(null)
+    try {
+      const tree = treeRef.current?.querySelector<HTMLElement>('[role="group"]')
+      if (tree == null) {
+        throw new Error('Could not find the skill window')
+      }
+      await downloadSkillWindow(tree, upgradesRef.current)
+    } catch {
+      setFailedAt(position)
+    } finally {
+      pending.current = false
+      setDownloading(false)
+    }
+  }
+
+  function buttonProps(position: DownloadPosition) {
+    return { downloading, failed: failedAt === position, onDownload: () => download(position) }
+  }
+
+  return { treeRef, upgradesRef, buttonProps }
 }
 
 type SkillColumnsProps = CharacterTabProps & {
@@ -183,22 +224,32 @@ function SkillColumns({
   role: MaleCrusaderRole | null
 }): React.JSX.Element {
   const [now] = useState(Date.now)
-  const treeRef = useRef<HTMLDivElement>(null)
-  const upgradesRef = useRef<HTMLDivElement>(null)
+  const { treeRef, upgradesRef, buttonProps } = useSkillWindowDownload()
+  const hash = detail.skillStyle?.hash ?? null
   const source =
     catalog !== null ? { stats, role, marks: catalog.marks, now, pointsOwnLevel: true } : null
   const board = catalog !== null ? skillUpgradeBoardOf(catalog, detail.character, style) : null
 
+  const canDownload = skillWindow !== null && source !== null
+
   return (
     <SkillWindowColumns
+      top={
+        (hash !== null || canDownload) && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 @min-[62rem]:hidden">
+            {hash !== null && <SkillTreeCopy hash={hash} top />}
+            {canDownload && <SkillTreeDownloadButton {...buttonProps('top')} />}
+          </div>
+        )
+      }
       main={
-        skillWindow !== null && source !== null ? (
+        canDownload ? (
           <>
             <div ref={treeRef} className="contents">
               <SkillWindowGrid skillWindow={skillWindow} source={source} framed={false} />
             </div>
-            <div className="mt-2">
-              <SkillTreeDownloadButton treeRef={treeRef} upgradesRef={upgradesRef} />
+            <div className="mt-2 flex flex-wrap items-center gap-2 @max-[62rem]:hidden">
+              <SkillTreeDownloadButton {...buttonProps('belowTree')} />
             </div>
           </>
         ) : (
@@ -212,6 +263,7 @@ function SkillColumns({
       side={
         <SkillSideColumn
           detail={detail}
+          hash={hash}
           style={style}
           catalog={catalog}
           board={board}

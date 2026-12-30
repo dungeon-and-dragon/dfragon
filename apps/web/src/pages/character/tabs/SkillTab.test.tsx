@@ -271,11 +271,90 @@ function iconTexts(): string[][] {
   )
 }
 
-function downloadButton(): HTMLButtonElement | undefined {
-  return [...container.querySelectorAll('button')].find(
+function downloadButtons(): HTMLButtonElement[] {
+  return [...container.querySelectorAll('button')].filter(
     (button) => button.textContent === 'PNG 다운로드'
   )
 }
+
+function detailWithoutCode(): CharacterDetailView {
+  const detail = characterDetailFixture('dealer')
+  if (detail.skillStyle === null) {
+    throw new Error('딜러 fixture에 스킬 스타일이 없다')
+  }
+
+  return { ...detail, skillStyle: { ...detail.skillStyle, hash: null } }
+}
+
+function topActions(): Element {
+  const actions = container.firstElementChild?.firstElementChild
+  if (actions == null) {
+    throw new Error('스킬 창 상단이 없다')
+  }
+
+  expect(actions.classList).toContain('@min-[62rem]:hidden')
+  expect(actions.nextElementSibling?.classList).toContain('@max-[62rem]:grid-cols-1')
+
+  return actions
+}
+
+it('1열에서는 스킬 창 위에 코드와 두 버튼을 두고 2열에서는 코드 구획과 트리 아래 버튼을 쓴다', async () => {
+  respondSkillWindow(CATALOG)
+  const detail = characterDetailFixture('dealer')
+  await render(detail)
+
+  const actions = topActions()
+  expect(actions.parentElement?.classList).toContain('@container')
+  expect(actions.nextElementSibling?.querySelector('[aria-label="스킬 창"]')).toBeTruthy()
+  expect(actions.querySelector('code')?.classList).toContain('max-[600px]:hidden')
+  expect(actions.querySelector('code')?.textContent).toBe(detail.skillStyle?.hash)
+  expect([...actions.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+    '코드 복사',
+    'PNG 다운로드'
+  ])
+  const sections = container.querySelectorAll('section[aria-label="스킬 트리 코드"]')
+  expect(sections).toHaveLength(1)
+  expect(sections[0]?.classList).toContain('@max-[62rem]:hidden')
+  expect(sections[0]?.nextElementSibling?.getAttribute('aria-label')).toBe('스킬 체인')
+  const buttons = downloadButtons()
+  expect(buttons).toHaveLength(2)
+  expect(buttons[1]?.parentElement?.classList).toContain('@max-[62rem]:hidden')
+})
+
+it('스킬 창이 없으면 상단에서 코드만 복사한다', async () => {
+  const detail = characterDetailFixture('dealer')
+  await render(detail)
+  const actions = topActions()
+  expect(actions.querySelectorAll('button')).toHaveLength(1)
+  const copy = actions.querySelector('button')
+  expect(copy?.textContent).toBe('코드 복사')
+  const writeText = vi.fn<Clipboard['writeText']>().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  try {
+    await act(async () => copy?.click())
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(detail.skillStyle?.hash)
+  } finally {
+    Reflect.deleteProperty(navigator, 'clipboard')
+  }
+})
+
+it('코드가 없으면 상단에 PNG 다운로드만 둔다', async () => {
+  respondSkillWindow(CATALOG)
+  await render(detailWithoutCode())
+
+  expect(topActions().textContent).toBe('PNG 다운로드')
+  expect(container.querySelector('code')).toBeNull()
+  expect(container.querySelector('section[aria-label="스킬 트리 코드"]')).toBeNull()
+})
+
+it('코드와 스킬 창이 모두 없으면 상단 바 없이 목록부터 보인다', async () => {
+  await render(detailWithoutCode())
+
+  const columns = container.firstElementChild
+  expect(columns?.childElementCount).toBe(1)
+  expect(columns?.firstElementChild?.classList).toContain('@max-[62rem]:grid-cols-1')
+  expect(columns?.querySelector('[aria-label="배운 스킬"]')).toBeTruthy()
+})
 
 it('스킬 창 데이터가 있는 전직은 배치에 아이콘을 두고 배운 스킬에만 레벨을 보인다', async () => {
   respondSkillWindow(MALE_CRUSADER_CATALOG, CATALOG)
@@ -291,7 +370,7 @@ it('스킬 창 데이터가 있는 전직은 배치에 아이콘을 두고 배�
   expect(container.querySelector('[aria-label="배운 스킬"]')).toBeNull()
 })
 
-async function captureDownload(): Promise<HTMLElement> {
+async function captureDownload(button = downloadButtons()[0]): Promise<HTMLElement> {
   const fontsReady = Promise.resolve()
   Object.defineProperty(document, 'fonts', {
     configurable: true,
@@ -302,7 +381,6 @@ async function captureDownload(): Promise<HTMLElement> {
     value: () => Promise.resolve()
   })
   try {
-    const button = downloadButton()
     expect(button).toBeDefined()
     await act(async () => button?.click())
     await vi.waitFor(() => expect(toBlob).toHaveBeenCalledTimes(1))
@@ -391,6 +469,8 @@ it('PNG에는 선택한 스킬의 두 갈래를 남기고 마지막 강화 섹�
   expect(logo?.previousElementSibling?.getAttribute('aria-label')).toBe('스킬 강화')
   expect(logo?.style.marginTop).toBe('8px')
   expect(logo?.style.marginLeft).toBe('auto')
+  expect(capture.querySelector('code')).toBeNull()
+  expect(capture.textContent).not.toContain('코드 복사')
   expect(capture.textContent).not.toContain('PNG 다운로드')
   expect(capture.textContent).not.toContain('스킬 체인')
   expect(container.querySelector('section[aria-label="스킬 개화"]')?.textContent).toContain('성화')
@@ -436,7 +516,8 @@ it('스킬 아이콘을 받지 못하면 누락된 PNG를 저장하지 않고 �
     await captureDownload()
 
     expect(createObjectURL).not.toHaveBeenCalled()
-    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1)
+    expect(topActions().querySelector('[role="status"]')?.textContent).toBe(
       '스킬 트리 이미지를 저장하지 못했습니다.'
     )
   } finally {
@@ -444,12 +525,35 @@ it('스킬 아이콘을 받지 못하면 누락된 PNG를 저장하지 않고 �
   }
 })
 
+it('트리 아래에서 저장하는 동안 두 버튼을 잠그고 실패하면 누른 버튼 옆에만 알린다', async () => {
+  respondSkillWindow(CATALOG)
+  await render(characterDetailFixture('dealer'))
+  const buttons = downloadButtons()
+  const [, desktop] = buttons
+  const pending: boolean[] = []
+  vi.mocked(toBlob).mockImplementationOnce(async () => {
+    pending.push(...buttons.map((button) => button.disabled))
+    buttons[0]?.click()
+
+    return null
+  })
+
+  await captureDownload(desktop)
+
+  expect(pending).toEqual([true, true])
+  expect(buttons.map((button) => button.disabled)).toEqual([false, false])
+  expect(container.querySelectorAll('[role="status"]')).toHaveLength(1)
+  expect(desktop?.parentElement?.querySelector('[role="status"]')?.textContent).toBe(
+    '스킬 트리 이미지를 저장하지 못했습니다.'
+  )
+})
+
 it('스킬 창 데이터가 없으면 배운 스킬을 습득 레벨 줄로 나눈 목록으로 보인다', async () => {
   await render(characterDetailFixture('dealer'))
 
   const rows = container.querySelectorAll('[aria-label="배운 스킬"] section')
   expect(container.querySelector('[aria-label="스킬 창"]')).toBeNull()
-  expect(downloadButton()).toBeUndefined()
+  expect(downloadButtons()).toHaveLength(0)
   expect(rows[0]?.querySelector('h3')?.textContent).toBe('1레벨')
   const commonSkills = [...(rows[0]?.querySelectorAll('li') ?? [])].map((row) => row.textContent)
   expect(commonSkills).toContain('기본기 숙련Lv 115')
@@ -600,7 +704,9 @@ it.each(['크리에이터', '다크나이트'])(
     const detail = characterDetailFixture('dealer')
     await render({ ...detail, character: { ...detail.character, jobName } })
 
-    expect(container.querySelector('section[aria-label="스킬 트리 코드"]')).not.toBeNull()
+    const code = container.querySelector('section[aria-label="스킬 트리 코드"]')
+    expect(code?.classList).toContain('@max-[62rem]:hidden')
+    expect(code?.nextElementSibling?.querySelector('[aria-label="스킬 개화"]')).toBeTruthy()
     expect(container.querySelector('section[aria-label="스킬 체인"]')).toBeNull()
     expect(container.textContent).not.toContain('스킬 체인 없음')
   }
