@@ -60,6 +60,7 @@ import {
   RankingStatsService,
   emptyRankingStatsRepository
 } from '#application/ranking-stats/index.js'
+import { AmplifyPriceService } from '#application/amplify-prices/index.js'
 import { ConversionPriceService } from '#application/conversion-prices/index.js'
 import { PackagePricesService } from '#application/package-prices/index.js'
 import type { PackagePriceDependencies } from '#application/package-prices/ports.js'
@@ -74,6 +75,7 @@ import type { FetchShopGrade } from '#application/today-grade/ports.js'
 import { TodayGradeService } from '#application/today-grade/index.js'
 import { CharacterFetched } from '#domain/character-events.js'
 import { type EnchantCardRow, indexEnchantCards } from '#domain/equipment-simulation/index.js'
+import { AmplifyPriceFailure } from '#domain/amplify-prices/index.js'
 import { ConversionPriceFailure } from '#domain/conversion-prices/index.js'
 import { SoulPriceFailure } from '#domain/soul-prices/index.js'
 import { readApiBuildInfo } from '#infrastructure/build-info.js'
@@ -140,6 +142,7 @@ export interface ApiServicesOptions {
   readonly clearStats?: ClearStatsRepository
   readonly todayGrade: { readonly fetchShopGrade: FetchShopGrade }
   readonly soulPrices?: { readonly fetchLowestListing: FetchLowestListing }
+  readonly amplifyPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly conversionPrices?: { readonly fetchLowestListing: FetchLowestListing }
   readonly readRecipeVisibility?: ReadRecipeVisibility
   readonly packagePrices?: PackagePriceDependencies
@@ -170,6 +173,10 @@ const noGameItem: FindGameItem = async () => null
 // 경매장 조회를 넘기지 않은 실행에서는 Neople을 부를 수 없으므로 조회할 수 없음으로 답한다.
 const noLowestListing: FetchLowestListing = async () => {
   throw new SoulPriceFailure('unavailable')
+}
+
+const noAmplifyListing: FetchLowestListing = async () => {
+  throw new AmplifyPriceFailure('unavailable')
 }
 
 const noConversionListing: FetchLowestListing = async () => {
@@ -377,6 +384,9 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
   const itemDetail = new ItemDetailService(options.details.catalog)
   const todayGrade = new TodayGradeService(options.todayGrade.fetchShopGrade)
   const soulPrices = new SoulPriceService(options.soulPrices?.fetchLowestListing ?? noLowestListing)
+  const amplifyPrices = new AmplifyPriceService(
+    options.amplifyPrices?.fetchLowestListing ?? noAmplifyListing
+  )
   const conversionPrices = new ConversionPriceService(
     options.conversionPrices?.fetchLowestListing ?? noConversionListing
   )
@@ -444,6 +454,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       itemDetail,
       todayGrade,
       soulPrices,
+      amplifyPrices,
       conversionPrices,
       packagePrices,
       professions,

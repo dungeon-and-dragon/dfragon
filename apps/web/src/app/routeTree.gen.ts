@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AmplifyRouteImport } from './routes/amplify'
 import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as DungeonLifeRouteImport } from './routes/dungeon-life'
 import { Route as FavoritesRouteImport } from './routes/favorites'
@@ -63,6 +64,11 @@ import { Route as CServerIdCharacterIdSkillRatesRouteImport } from './routes/c.$
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AmplifyRoute = AmplifyRouteImport.update({
+  id: '/amplify',
+  path: '/amplify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArchiveRoute = ArchiveRouteImport.update({
@@ -324,6 +330,7 @@ const CServerIdCharacterIdSkillRatesRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/amplify': typeof AmplifyRoute
   '/archive': typeof ArchiveRoute
   '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
@@ -376,6 +383,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/amplify': typeof AmplifyRoute
   '/archive': typeof ArchiveRoute
   '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
@@ -428,6 +436,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/amplify': typeof AmplifyRoute
   '/archive': typeof ArchiveRoute
   '/dungeon-life': typeof DungeonLifeRoute
   '/favorites': typeof FavoritesRoute
@@ -482,6 +491,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/amplify'
     | '/archive'
     | '/dungeon-life'
     | '/favorites'
@@ -534,6 +544,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/amplify'
     | '/archive'
     | '/dungeon-life'
     | '/favorites'
@@ -585,6 +596,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/amplify'
     | '/archive'
     | '/dungeon-life'
     | '/favorites'
@@ -638,6 +650,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AmplifyRoute: typeof AmplifyRoute
   ArchiveRoute: typeof ArchiveRoute
   DungeonLifeRoute: typeof DungeonLifeRoute
   FavoritesRoute: typeof FavoritesRoute
@@ -689,6 +702,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/amplify': {
+      id: '/amplify'
+      path: '/amplify'
+      fullPath: '/amplify'
+      preLoaderRoute: typeof AmplifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/archive': {
@@ -1086,6 +1106,7 @@ const CServerIdCharacterIdRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AmplifyRoute: AmplifyRoute,
   ArchiveRoute: ArchiveRoute,
   DungeonLifeRoute: DungeonLifeRoute,
   FavoritesRoute: FavoritesRoute,
