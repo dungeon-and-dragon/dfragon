@@ -3904,13 +3904,14 @@ it.each(['/?characterName=', '/?serverId=prey'])(
   }
 )
 
-it('계산기는 메뉴에 표시하지 않고 첫 화면 배너로 다시 열면 시세 캐시를 유지한다', async () => {
+it('첫 화면에 계산기 링크와 시세 요청이 없고 주소로 다시 열면 시세 캐시를 유지한다', async () => {
   server.use(amplifyHandlers.prices)
   window.history.replaceState(null, '', '/')
-  await act(async () => root.render(<WebApp host={host} />))
+  const router = getRouter()
+  await act(async () => root.render(<WebApp host={host} router={router} />))
+  expect(container.querySelector('a[href^="/amplify"]')).toBeNull()
   expect(requestedPaths('/items/amplify-prices')).toEqual([])
-  const banner = () => container.querySelector<HTMLAnchorElement>('main a[href="/amplify"]')!
-  await act(async () => banner().click())
+  await act(async () => router.navigate({ to: '/amplify' }))
   await waitForPath('/amplify')
   await vi.waitFor(() => expect(container.querySelector('main input[type="range"]')).not.toBeNull())
   expect(document.title).toBe('강화, 증폭 기댓값 계산기 - DFragon')
@@ -3918,7 +3919,8 @@ it('계산기는 메뉴에 표시하지 않고 첫 화면 배너로 다시 열�
   expect(currentMenu()).toBeNull()
   expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
   await openHome()
-  await act(async () => banner().click())
+  expect(container.querySelector('a[href^="/amplify"]')).toBeNull()
+  await act(async () => router.navigate({ to: '/amplify' }))
   await waitForPath('/amplify')
   expect(container.querySelector('main h1')?.textContent).toBe('강화, 증폭 기댓값 계산기')
   expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)

@@ -12,7 +12,10 @@ import {
 import type { CharacterDetailView } from '#entities/character'
 import { AUCTION_NAMES, MAX_PRICE, type Overrides, TICKETS } from './market'
 
-export const RUSH: EventRules | undefined = undefined
+export const RUSH: EventRules = {
+  discountPercent: {},
+  chancePoints: { safe: { 5: 30, 6: 40, 7: 50, 8: 10, 9: 10, 10: 10 } }
+}
 export const BONUSES = { costume: '코스튬', secret: '강화의 비밀', title: '칭호' }
 export type Bonus = keyof typeof BONUSES
 const DEFAULTS: Record<UpgradeKind, Slot> = {
@@ -80,7 +83,8 @@ const names = [
     .flat()
     .map((t) => t.name)
 ]
-const overrides = z.partialRecord(z.enum(names), z.int().min(0).max(MAX_PRICE).nullable())
+const price = z.int().min(0).max(MAX_PRICE).nullable().optional()
+const overrides = z.object(Object.fromEntries(names.map((name) => [name, price])))
 const bonuses = z.array(z.enum(Object.keys(BONUSES) as Bonus[])).max(3)
 const extras = z.object({
   prices: overrides.catch({}),
@@ -100,14 +104,13 @@ export type CalculatorState = {
 export function readState(searchStr: string, search: unknown): CalculatorState {
   const kind = new URLSearchParams(searchStr).get('kind') === 'reinforce' ? 'reinforce' : 'amplify'
   const settings = parseSettings(searchStr, { kind, preset: 'normal', slots: [DEFAULTS[kind]] })
-  const preset = RUSH && kind === 'amplify' ? settings.preset : 'normal'
   const extra = extras.parse(search)
 
   return {
     ...extra,
     bonuses: [...new Set(extra.bonuses)],
     kind,
-    preset,
+    preset: settings.preset,
     slots: { ...DEFAULTS, [kind]: settings.slots[0] }
   }
 }

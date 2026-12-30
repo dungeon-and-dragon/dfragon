@@ -1,4 +1,4 @@
-import { useLocation, useRouter } from '@tanstack/react-router'
+import { type ParsedLocation, useLocation, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { CharacterDetailView } from '#entities/character'
 import { type CalculatorState, readState, searchOf } from './settings'
@@ -9,17 +9,23 @@ type Form = {
   state: CalculatorState
   detail?: CharacterDetailView
   revision: number
-  source: 'location' | 'price' | 'control'
+  source: 'location' | 'price' | 'control' | 'legacy'
+}
+
+function readForm({ searchStr, search }: ParsedLocation, revision: number): Form {
+  const state = readState(searchStr, search)
+  const prices = 'prices' in search ? search.prices : undefined
+  const hasRemovedPrice =
+    prices && typeof prices === 'object' && Object.hasOwn(prices, '90프로 +7 장비 증폭권')
+  const source = hasRemovedPrice ? 'legacy' : 'location'
+
+  return { state, revision, source }
 }
 
 export function useCalculatorState() {
   const router = useRouter()
   const location = useLocation()
-  const [form, setForm] = useState<Form>(() => ({
-    state: readState(location.searchStr, location.search),
-    revision: 0,
-    source: 'location'
-  }))
+  const [form, setForm] = useState(() => readForm(location, 0))
 
   useEffect(() => {
     let timer: number | undefined
@@ -47,15 +53,14 @@ export function useCalculatorState() {
       }
 
       if (!pathChanged) {
-        const state = readState(toLocation.searchStr, toLocation.search)
-        setForm({ state, revision: form.revision + 1, source: 'location' })
+        setForm(readForm(toLocation, form.revision + 1))
       }
     })
 
     if (form.source === 'price') {
       timer = window.setTimeout(write, PRICE_DELAY_MS)
       window.addEventListener('blur', write)
-    } else if (form.source === 'control') {
+    } else if (form.source === 'control' || form.source === 'legacy') {
       write()
     }
 
