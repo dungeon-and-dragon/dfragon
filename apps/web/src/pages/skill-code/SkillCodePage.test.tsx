@@ -564,6 +564,14 @@ it('반대쪽 코드가 먼저 도착하면 이전 이름 검색을 취소하고
 })
 
 it('카탈로그가 늦거나 실패해도 이름과 저장 목록으로 다른 전직을 고를 수 없다', async () => {
+  async function expectNameSearchBlocked(): Promise<void> {
+    const form = field(1).form
+    expect(form?.querySelector('button')?.disabled).toBe(true)
+    expect(historyPopup()).toBeNull()
+    await act(async () => form?.requestSubmit())
+    expect(requests.some((url) => url.includes('/characters'))).toBe(false)
+  }
+
   const pending = Promise.withResolvers<Response>()
   server.use(http.get('*/skilltab/skilltab.v3.json', () => pending.promise))
   await submit(0, RED)
@@ -572,12 +580,10 @@ it('카탈로그가 늦거나 실패해도 이름과 저장 목록으로 다른 
   )
   await fill(1, sharedName)
   await act(async () => field(1).focus())
-  expect(historyPopup()).toBeNull()
-  expect(field(1).form?.querySelector('button')?.disabled).toBe(true)
+  await expectNameSearchBlocked()
   await act(async () => pending.resolve(new HttpResponse(null, { status: 404 })))
   await waitForText('스킬 창을 받지 못했습니다.')
-  expect(field(1).form?.querySelector('button')?.disabled).toBe(true)
-  expect(historyPopup()).toBeNull()
+  await expectNameSearchBlocked()
   await submit(1, BLUE)
   await vi.waitFor(() => expect(posted).toEqual([{ code: RED }, { code: BLUE }]))
   expect(requests.some((url) => url.includes('/characters'))).toBe(false)
@@ -601,10 +607,11 @@ it('저장 목록은 전직을 먼저 걸러 즐겨찾기 다섯 행을 채우�
   await submit(1, RED)
   await waitForText('진 웨펀마스터')
   const popup = await openHistory(0)
+  const characterNamePattern = /캐릭터\d+/u
   const names = () =>
     [...popup.querySelectorAll('section')].map((section) =>
       [...section.querySelectorAll('[data-search-history-item]')].map(
-        (item) => item.querySelector('.truncate')?.textContent
+        (item) => item.textContent?.match(characterNamePattern)?.[0]
       )
     )
   const filtered = ['캐릭터5', '캐릭터4', '캐릭터3', '캐릭터2', '캐릭터1']
