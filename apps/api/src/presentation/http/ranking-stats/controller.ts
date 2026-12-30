@@ -39,6 +39,8 @@ export class RankingStatsController {
       return c.json({ choices })
     })
 
+    routes.get('/stats/settings', async (c) => c.json(await this.service.statsSettings()))
+
     routes.get('/stats/skills', async (c) => {
       const job = skillStatsQuery.safeParse(readQuery(c))
 
@@ -47,12 +49,12 @@ export class RankingStatsController {
       }
 
       const { jobId, jobGrowId } = job.data
-      const [snapshot, levelCaps] = await Promise.all([
+      const [{ snapshot, topCount }, levelCaps] = await Promise.all([
         this.service.skillStats(job.data),
         this.service.skillLevelCaps({ jobId, jobGrowId })
       ])
 
-      return c.json(toSkillStatsResponse(snapshot, levelCaps))
+      return c.json(toSkillStatsResponse(snapshot, levelCaps, topCount))
     })
 
     routes.get('/stats/skills/patch-visibility', async (c) => {
