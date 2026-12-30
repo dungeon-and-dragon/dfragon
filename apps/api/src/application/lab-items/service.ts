@@ -38,8 +38,9 @@ import {
   neopleCardEntry,
   ownerCardEntry
 } from '#domain/lab-enchant-options/index.js'
-import type { FindGameItem, LoadItemDetails } from './ports.js'
+import type { AuctionSale, FetchLastAuctionSale, FindGameItem, LoadItemDetails } from './ports.js'
 import type { LabItemRepository } from './repository.js'
+import { LabItemSales, type SaleTarget } from './sales.js'
 
 export interface LabItemCurrencyCost {
   currencyName: string
@@ -65,6 +66,7 @@ export interface LabItemPrice {
   tooltip: LabItemTooltip | null
   fame: number | null
   unitPrice: number | null
+  lastSale?: { unitPrice: number; soldDate: string }
   checkedAt: Date | null
   cost: LabItemCurrencyCost | null
   performanceKey: string | null
@@ -302,6 +304,49 @@ function toPrice(
   }
 }
 
+function saleTargetsOf(row: LabItemPriceRow): SaleTarget[] {
+  const { auctionItemIds, unitPrice, checkedAt, cost, category, itemName } = row
+  if (auctionItemIds === undefined || unitPrice !== null || checkedAt === null || cost !== null) {
+    return []
+  }
+
+  const targets: SaleTarget[] = auctionItemIds.map((key) => ({ key }))
+  // 매물이 사라지면 저장된 ID가 오라 상자나 크리쳐 알 대신 본체를 가리킬 수 있다.
+  const names: string[] = []
+  if (category === 'AURA' && !itemName.endsWith(' 오라 상자')) {
+    names.push(`${itemName} 오라 상자`)
+  }
+
+  if (category === 'CREATURE' && !itemName.endsWith(' 알')) {
+    names.push(`${itemName} 알`, `${itemName}의 알`)
+  }
+
+  for (const name of names) {
+    targets.push({ key: `name:${name}`, itemName: name })
+  }
+
+  return targets
+}
+
+function lastSaleOf(
+  row: LabItemPriceRow,
+  sales: ReadonlyMap<string, AuctionSale> | undefined
+): LabItemPrice['lastSale'] {
+  let latest: AuctionSale | undefined
+
+  for (const { key } of saleTargetsOf(row)) {
+    const sale = sales?.get(key)
+
+    if (sale !== undefined && (latest === undefined || sale.soldAt > latest.soldAt)) {
+      latest = sale
+    }
+  }
+
+  if (latest !== undefined) {
+    return { unitPrice: latest.unitPrice, soldDate: latest.soldAt.slice(0, 10) }
+  }
+}
+
 function enchantEntryOf(
   row: LabItemPriceRow,
   details: ReadonlyMap<string, CatalogDetail>
@@ -513,14 +558,20 @@ export class LabItemService {
 
   // 같은 이름의 Neople id는 어느 것이든 같은 아이템이라 고른 id와 찾지 못한 결과까지 process 동안 둔다. 조회가 실패한 이름만 다음 요청이 다시 찾는다.
   private readonly gameItemIds = new Map<string, Promise<string | null>>()
+  private readonly sales?: LabItemSales
 
   constructor(
     private readonly repository: LabItemRepository,
     private readonly loadItemDetails: LoadItemDetails,
     private readonly findGameItem: FindGameItem,
     private readonly iconCacheScope?: LabIconCacheScope,
-    private readonly prices?: Pick<AuctionPriceService, 'refresh'>
-  ) {}
+    private readonly prices?: Pick<AuctionPriceService, 'refresh'>,
+    fetchSale?: FetchLastAuctionSale
+  ) {
+    if (fetchSale !== undefined) {
+      this.sales = new LabItemSales(fetchSale, findGameItem)
+    }
+  }
 
   // Neople 아이템 검색은 크리쳐, 오라를 찾지 못해 운영 캐릭터가 착용한 id를 먼저 쓰고, 아무도 끼지 않은 아이템만 검색한다.
   private async resolveGameItemId(
@@ -782,10 +833,24 @@ export class LabItemService {
 
   async get(signal: AbortSignal): Promise<LabItems> {
     await this.prices?.refresh()
-    const rows = await this.withGameItemIds(await this.repository.readLabItemPrices())
-    const fames = await this.neopleFames(rows, signal)
-    const toItem = (row: LabItemPriceRow) =>
-      toPrice(row, fameOf(row, fames), row.candidate, this.iconCacheScope)
+    const storedRows = await this.repository.readLabItemPrices({
+      includeAuctionItemIds: this.sales !== undefined
+    })
+    const [rows, fames, sales] = await Promise.all([
+      this.withGameItemIds(storedRows),
+      this.neopleFames(storedRows, signal),
+      this.sales?.get(storedRows.flatMap(saleTargetsOf), signal)
+    ])
+    const toItem = (row: LabItemPriceRow) => {
+      const item = toPrice(row, fameOf(row, fames), row.candidate, this.iconCacheScope)
+      const lastSale = lastSaleOf(row, sales)
+
+      if (lastSale !== undefined) {
+        return { ...item, lastSale }
+      }
+
+      return item
+    }
     const keys = LAB_ITEM_CATEGORIES.flatMap((category) =>
       labItemRolesOf(category).flatMap((role) =>
         LAB_ITEM_TIERS.map((tier) => ({ category, role, tier }))
@@ -802,6 +867,10 @@ export class LabItemService {
     const filled = groups.filter(({ items }) => items.length > 0)
 
     return { groups: filled }
+  }
+
+  async close(): Promise<void> {
+    await this.sales?.close()
   }
 
   private async cachedIcon(key: string, read: IconRead): Promise<LabCurrencyIcon | null> {

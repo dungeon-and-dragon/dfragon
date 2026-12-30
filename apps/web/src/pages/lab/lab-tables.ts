@@ -31,13 +31,21 @@ export type LabCategoryRows = Readonly<{
   tiers: readonly LabTierRows[]
 }>
 
-// 같은 성능 아이템은 구매 방법도 같아 경매장 최저가끼리, 또는 같은 재화의 개수끼리 비교한다.
-function priceOf({ cost, unitPrice }: LabItem): number | null {
-  if (cost !== null) {
-    return cost.count
+function goldPriceOf({ unitPrice, lastSale }: LabItem): number | null {
+  if (unitPrice === null && lastSale) {
+    return lastSale.unitPrice
   }
 
   return unitPrice
+}
+
+// 같은 성능 아이템은 구매 방법도 같아 경매장 최저가끼리, 또는 같은 재화의 개수끼리 비교한다.
+function priceOf(item: LabItem): number | null {
+  if (item.cost !== null) {
+    return item.cost.count
+  }
+
+  return goldPriceOf(item)
 }
 
 function isCheaper(item: LabItem, than: LabItem): boolean {
@@ -141,7 +149,9 @@ function cheapestGoldOf({ tiers }: LabCategoryRows): number | null {
 
   for (const { items } of tiers) {
     for (const { item, others } of items) {
-      for (const { unitPrice } of [item, ...others]) {
+      for (const candidate of [item, ...others]) {
+        const unitPrice = goldPriceOf(candidate)
+
         if (unitPrice !== null && (cheapest === null || unitPrice < cheapest)) {
           cheapest = unitPrice
         }

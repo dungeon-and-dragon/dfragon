@@ -116,11 +116,12 @@ export type LabItemPriceRow = {
   cost: LabItemPriceCost | null
   detail: LabItemPriceDetail | null
   candidate: LabItemPriceCandidate | null
+  auctionItemIds?: string[]
 }
 
 type StoredLabItemPriceRow = Omit<
   LabItemPriceRow,
-  'unitPrice' | 'cost' | 'detail' | 'candidate'
+  'unitPrice' | 'cost' | 'detail' | 'candidate' | 'auctionItemIds'
 > & {
   candidateName: string | null
   candidateDescription: string | null
@@ -222,7 +223,10 @@ function toPriceCandidate(row: StoredLabItemPriceRow): LabItemPriceCandidate | n
 // 가격은 foreign key 없이 아이템 이름으로만 잇고, 재화는 currency_id로 잇는다.
 // 오라 상자, 크리쳐 알처럼 후보에 없는 이름은 경매장 item_id가 같은 후보를 이어 같은 성능으로 묶이게 한다.
 // 아이콘 route는 이름으로만 아이콘을 찾으므로 이렇게 이은 후보의 아이콘 시각은 비워 Neople 아이콘을 쓰게 한다.
-export async function readLabItemPrices(client: DatabaseClient): Promise<LabItemPriceRow[]> {
+export async function readLabItemPrices(
+  client: DatabaseClient,
+  { includeAuctionItemIds = false }: { includeAuctionItemIds?: boolean } = {}
+): Promise<LabItemPriceRow[]> {
   const rows = await client.$queryRaw<StoredLabItemPriceRow[]>`
     SELECT
       i."category", i."role", i."tier", i."item_name" AS "itemName",
@@ -261,6 +265,11 @@ export async function readLabItemPrices(client: DatabaseClient): Promise<LabItem
     ORDER BY i."id"`
 
   const variantGroups = await readCandidateVariantGroups(client)
+  const exchangedNames = new Set(
+    includeAuctionItemIds
+      ? rows.flatMap(({ currencyId, itemName }) => (currencyId !== null ? [itemName] : []))
+      : []
+  )
 
   return rows.map((row) => {
     const { category, role, tier, itemName } = row
@@ -288,6 +297,13 @@ export async function readLabItemPrices(client: DatabaseClient): Promise<LabItem
     const cost = toPriceCost(row)
     const detail = toPriceDetail(row)
     const candidate = toPriceCandidate(row) ?? variantCandidateOf(itemName, variants)
+    const auctionItemIds =
+      includeAuctionItemIds && unitPrice === null && !exchangedNames.has(itemName)
+        ? [own, ...currentVariants.filter(({ kind }) => kind === category)].flatMap(
+            ({ itemName, itemId, checkedAt }) =>
+              checkedAt !== null && itemId !== null && !exchangedNames.has(itemName) ? [itemId] : []
+          )
+        : []
 
     return {
       category,
@@ -300,12 +316,14 @@ export async function readLabItemPrices(client: DatabaseClient): Promise<LabItem
       checkedAt,
       cost,
       detail,
-      candidate
+      candidate,
+      ...(includeAuctionItemIds ? { auctionItemIds } : {})
     }
   })
 }
 
 type CandidateVariantPrice = {
+  kind: string
   itemName: string
   itemId: string | null
   itemRarity: string | null
@@ -337,7 +355,7 @@ async function readCandidateVariantGroups(
 ): Promise<Map<string, CandidateVariantPrice[]>> {
   const rows = await client.$queryRaw<StoredCandidateVariantPrice[]>`
     SELECT
-      c."item_name" AS "itemName", p."item_id" AS "itemId", p."item_rarity" AS "itemRarity",
+      c."item_name" AS "itemName", c."kind", p."item_id" AS "itemId", p."item_rarity" AS "itemRarity",
       p."unit_price" AS "unitPrice", p."checked_at" AS "checkedAt",
       c."description", c."item_rarity" AS "candidateRarity",
       CASE WHEN c."icon" IS NULL THEN NULL ELSE c."icon_updated_at" END AS "iconUpdatedAt",
@@ -351,6 +369,7 @@ async function readCandidateVariantGroups(
     const unitPrice = row.unitPrice !== null ? Number(row.unitPrice) : null
 
     return {
+      kind: row.kind,
       itemName: row.itemName,
       itemId: row.itemId,
       itemRarity: row.itemRarity,

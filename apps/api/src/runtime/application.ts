@@ -54,6 +54,7 @@ import {
   createNeopleCharacterSearch,
   createNeopleAmplifyListing,
   createNeopleConversionListing,
+  createNeopleLastAuctionSale,
   createNeopleLowestListing,
   createNeopleShopGrade,
   createNeopleVerificationEquipment,
@@ -127,6 +128,7 @@ function createDatabaseSubscribers(
   | 'readRecipeVisibility'
   | 'labItems'
   | 'createLabPrices'
+  | 'fetchLabItemSale'
   | 'clearStats'
 > &
   Pick<
@@ -222,6 +224,7 @@ function createDatabaseSubscribers(
     worldBossRankings: new DatabaseWorldBossRankingsRepository(client),
     readRecipeVisibility: () => readProfessionRecipeVisibility(client),
     labItems: new DatabaseLabItemRepository(client),
+    fetchLabItemSale: createNeopleLastAuctionSale(neople),
     createLabPrices: (reportSaveFailure) =>
       new AuctionPriceService(
         new DatabaseAuctionPriceRepository(client),
