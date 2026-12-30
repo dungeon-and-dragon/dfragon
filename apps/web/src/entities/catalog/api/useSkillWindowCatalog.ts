@@ -56,16 +56,20 @@ async function requestSkillWindowJob(jobUrl: string): Promise<SkillWindowJob> {
 // index와 직업 파일은 받은 뒤 페이지를 닫을 때까지 다시 받지 않고, 실패하면 캐시에 남지 않아 다음에 탭을 열 때 다시 받는다.
 const KEEP_UNTIL_RELOAD = { staleTime: Infinity, gcTime: Infinity } as const
 
+export type SkillWindowJobLookup = string | Readonly<{ jobId: string }>
+
 async function loadSkillWindowCatalog(
   queryClient: QueryClient,
-  jobName: string
+  lookup: SkillWindowJobLookup
 ): Promise<SkillWindowCatalog | null> {
   const index = await queryClient.fetchQuery({
     queryKey: ['skill-window-index'],
     queryFn: requestSkillWindowIndex,
     ...KEEP_UNTIL_RELOAD
   })
-  const entry = index?.jobs.find((job) => job.jobName === jobName)
+  const entry = index?.jobs.find((job) =>
+    typeof lookup === 'string' ? job.jobName === lookup : job.jobId === lookup.jobId
+  )
   if (index === null || entry === undefined) {
     return null
   }
@@ -80,15 +84,15 @@ async function loadSkillWindowCatalog(
 }
 
 export function useSkillWindowCatalog(
-  jobName: string | null
+  lookup: SkillWindowJobLookup | null
 ): LoadedResult<SkillWindowCatalog | null> {
   const queryClient = useQueryClient()
 
-  return useLoadedResult(['skill-window', jobName], async () => {
-    if (jobName === null) {
+  return useLoadedResult(['skill-window', lookup], async () => {
+    if (lookup === null) {
       return null
     }
 
-    return loadSkillWindowCatalog(queryClient, jobName)
+    return loadSkillWindowCatalog(queryClient, lookup)
   })
 }
