@@ -53,7 +53,7 @@ export function SkillViewer({
       <span
         role="group"
         aria-label={`${CODE_NAMES.a} ${levelA}레벨, ${CODE_NAMES.b} ${levelB}레벨`}
-        className="num flex h-3 shrink-0 items-center gap-1 text-xs leading-none font-semibold whitespace-nowrap select-none sm:gap-2"
+        className="num flex h-3 shrink-0 items-center gap-1 text-xs leading-none font-semibold whitespace-nowrap select-none sm:gap-2 @max-[386px]:gap-[var(--skill-cell-gap)] @max-[386px]:[transform:scaleX(var(--skill-scale))]"
       >
         <span aria-hidden="true" className={CODE_COLORS.a}>
           {levelA}
