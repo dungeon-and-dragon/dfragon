@@ -13,6 +13,7 @@ import { useFavoriteCharacterStore } from '#features/favorite-character'
 import { useRecentCharacterStore } from '#features/recent-characters'
 import { server } from '#testing/test-support/msw-server'
 import * as skillCodeApi from './api/skill-code'
+import { SKILL_CODE_ONBOARDING_STORAGE_KEY } from './model/onboarding-storage'
 import { SkillCodePage } from './SkillCodePage'
 
 vi.mock('html-to-image', () => ({ toBlob: vi.fn().mockResolvedValue(null) }))
@@ -81,6 +82,7 @@ function record({ request }: { request: Request }): void {
 }
 
 beforeEach(async () => {
+  localStorage.setItem(SKILL_CODE_ONBOARDING_STORAGE_KEY, '1')
   vi.stubGlobal('gtag', analytics.mockClear())
   vi.stubGlobal('dataLayer', [])
   requests = []
@@ -120,6 +122,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   client.clear()
+  localStorage.clear()
   server.events.removeListener('request:start', record)
   Reflect.deleteProperty(navigator, 'clipboard')
   vi.unstubAllGlobals()
