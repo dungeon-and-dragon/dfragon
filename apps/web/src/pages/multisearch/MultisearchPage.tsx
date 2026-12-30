@@ -1,3 +1,4 @@
+import { CloseIcon, Dialog, IconButton } from '@dfragon/ui'
 import { useBlocker } from '@tanstack/react-router'
 import { useEffect, useEffectEvent, useState, type KeyboardEvent } from 'react'
 import { isMultisearchPath } from '#shared/lib/navigation'
@@ -110,6 +111,7 @@ export function MultisearchBoard({
   initialManualEntry?: boolean
 }): React.JSX.Element {
   const { partyCapture } = useScreenCaptureContext()
+  const [shareNoticeOpen, setShareNoticeOpen] = useState(false)
   const seen = useMultisearchOnboardingSeen()
   const [manualGuideOpen, setManualGuideOpen] = useState<boolean | undefined>(initialGuideOpen)
   const storedManualEntry = useMultisearchViewStore((state) => state.manualEntry)
@@ -128,7 +130,14 @@ export function MultisearchBoard({
     }
   }
 
+  // getDisplayMedia는 사용자 제스처 안에서만 열리므로 클릭 처리에서 바로 요청한다.
   async function connectScreenShare(): Promise<void> {
+    if (window.matchMedia('(width < 768px)').matches) {
+      setShareNoticeOpen(true)
+
+      return
+    }
+
     const sourceId = await host.requestScreenShare()
     if (sourceId !== null) {
       partyCapture.source.selectSource(sourceId)
@@ -149,9 +158,31 @@ export function MultisearchBoard({
       <AutoRounds host={host} />
       <BoardFrame>
         <GameBar trailing={<MultisearchGuideButton onClick={openGuide} />} />
-        <SearchScreen captureSource={<ScreenShareChip host={host} />} emptyStage={emptyStage} />
+        <SearchScreen
+          captureSource={<ScreenShareChip onShare={connectScreenShare} />}
+          emptyStage={emptyStage}
+        />
       </BoardFrame>
       <MultisearchOnboardingDialog open={guideOpen} onOpenChange={handleGuideOpenChange} />
+      <Dialog.Root open={shareNoticeOpen} onOpenChange={setShareNoticeOpen}>
+        <Dialog.Popup>
+          <div className="flex items-center gap-3 p-4">
+            <Dialog.Title className="m-0 text-sm font-semibold text-fg">
+              멀티서치는 PC에서만 이용할 수 있어요.
+            </Dialog.Title>
+            <Dialog.Close
+              render={
+                <IconButton
+                  type="button"
+                  size="sm"
+                  aria-label="닫기"
+                  icon={<CloseIcon className="size-icon-sm" />}
+                />
+              }
+            />
+          </div>
+        </Dialog.Popup>
+      </Dialog.Root>
     </div>
   )
 }

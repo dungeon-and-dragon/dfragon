@@ -5,8 +5,7 @@ import {
   useSearchModeStore,
   type CapturePhase,
   getCaptureControlState,
-  type SearchMode,
-  type BrowserHost
+  type SearchMode
 } from '#features/capture-search'
 import { WEB_SCREEN_WATCH_TEXTS } from './web-capture-texts'
 
@@ -30,8 +29,7 @@ function getScreenShareStatus(
   return status
 }
 
-// getDisplayMedia는 사용자 제스처 안에서만 열리므로 클릭 처리에서 바로 요청한다.
-export function ScreenShareChip({ host }: { host: BrowserHost }): React.JSX.Element {
+export function ScreenShareChip({ onShare }: { onShare: () => void }): React.JSX.Element {
   const { partyCapture, controls } = useScreenCaptureContext()
   const { selectSource, sourceReady } = partyCapture.source
   const searchMode = useSearchModeStore((store) => store.searchMode)
@@ -40,13 +38,6 @@ export function ScreenShareChip({ host }: { host: BrowserHost }): React.JSX.Elem
   // 검색 연결 실패는 단계를 그대로 두고 문구만 바꾸므로 자동 인식 안내로 덮지 않는다.
   const watching = sourceReady && !partyCapture.search.connectionFailed
   const status = getScreenShareStatus(controls, watching, searchMode)
-
-  async function connect(): Promise<void> {
-    const sourceId = await host.requestScreenShare()
-    if (sourceId !== null) {
-      selectSource(sourceId)
-    }
-  }
 
   // 빈 선택은 브라우저에서 공유를 멈췄을 때처럼 공유 track과 마을 자동 인식을 함께 멈춘다.
   function disconnect(): void {
@@ -63,7 +54,7 @@ export function ScreenShareChip({ host }: { host: BrowserHost }): React.JSX.Elem
               variant="primary"
               size="sm"
               aria-label={`화면 공유, ${state.label}`}
-              onClick={connect}
+              onClick={onShare}
             >
               <MonitorIcon className="size-icon-sm" />
               화면 공유
@@ -74,7 +65,7 @@ export function ScreenShareChip({ host }: { host: BrowserHost }): React.JSX.Elem
               aria-label={
                 sourceReady ? `화면 공유 중지, ${state.label}` : `화면 공유, ${state.label}`
               }
-              onClick={sourceReady ? disconnect : connect}
+              onClick={sourceReady ? disconnect : onShare}
               className="inline-flex cursor-pointer rounded-badge focus-ring"
             >
               <StatusChip tone={state.tone} busy={state.busy} size="md">
