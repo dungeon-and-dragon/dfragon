@@ -75,7 +75,7 @@ function AccountMenu({ pathname }: { pathname: string }): React.JSX.Element | nu
               aria-label="계정 메뉴"
               icon={
                 <span className="grid min-w-0 place-content-center">
-                  <ProfileAvatar profile={account} />
+                  <ProfileAvatar profile={account} large />
                 </span>
               }
             />
