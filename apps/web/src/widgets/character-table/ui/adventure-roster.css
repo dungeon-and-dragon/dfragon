@@ -134,6 +134,17 @@
   text-align: center;
 }
 
+@media (width >= 768px) {
+  .adventure-roster-dialog[data-compact-pair] {
+    inline-size: fit-content;
+  }
+
+  .adventure-roster-dialog[data-compact-pair] .adventure-roster-grid {
+    grid-template-columns: repeat(2, calc(var(--container-page) / 6));
+    grid-template-rows: auto;
+  }
+}
+
 @media (width < 768px) {
   .adventure-roster-dialog {
     inline-size: calc(100% - 2 * var(--spacing-3));

@@ -61,7 +61,12 @@ export function AmplifyPage() {
   return (
     <Tabs.Root key={revision} value={kind} onValueChange={changeMode} className="site-panels">
       <div className="site-panel">
-        <CharacterSearch loaded={!!equipment} onLoad={loadCharacter} onReset={resetCharacter} />
+        <CharacterSearch
+          loaded={!!equipment}
+          current={detail?.character}
+          onLoad={loadCharacter}
+          onReset={resetCharacter}
+        />
         <Tabs.List aria-label="계산기">
           <Tabs.Tab value="amplify">증폭</Tabs.Tab>
           <Tabs.Tab value="reinforce">강화</Tabs.Tab>

@@ -101,6 +101,7 @@ export function AdventureRosterDialog({
   retry,
   close,
   select,
+  compactPair = false,
   openInNewTab = false
 }: {
   name: string
@@ -110,6 +111,7 @@ export function AdventureRosterDialog({
   retry: () => void
   close: () => void
   select: (character: RosterCharacter) => void
+  compactPair?: boolean
   openInNewTab?: boolean | undefined
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
@@ -142,7 +144,19 @@ export function AdventureRosterDialog({
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen} onOpenChangeComplete={finishChange}>
-      <Dialog.Popup initialFocus={title} render={<div className="adventure-roster-dialog" />}>
+      <Dialog.Popup
+        initialFocus={title}
+        render={
+          <div
+            className="adventure-roster-dialog"
+            data-compact-pair={
+              compactPair && roster.status === 'ready' && roster.characters.length === 2
+                ? ''
+                : undefined
+            }
+          />
+        }
+      >
         <div className="adventure-roster-shell">
           <header className="adventure-roster-header">
             <Dialog.Title ref={title} tabIndex={-1} className="adventure-roster-title">

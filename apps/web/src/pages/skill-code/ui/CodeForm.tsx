@@ -9,7 +9,7 @@ import {
   useState
 } from 'react'
 import { CHARACTER_SERVER_NAMES, isSearchableCharacterName } from '#entities/character'
-import { AdventureRosterDialog } from '#widgets/character-table'
+import { CharacterResultsDialog } from '#widgets/character-table'
 import { RecentCharacterList } from '#widgets/global-bar'
 import { useSearchHistoryPopup } from '#shared/ui/useSearchHistoryPopup'
 import { useClipboardCopy } from '#shared/lib/useClipboardCopy'
@@ -23,7 +23,6 @@ import {
   type SearchResults,
   type SkillCharacter
 } from '#pages/skill-code/api/skill-code'
-import './skill-code.css'
 
 function CodeCopyButton({ side, text }: { side: CodeSide; text: string }): React.JSX.Element {
   const clipboard = useClipboardCopy(text)
@@ -189,11 +188,7 @@ export function CodeForm({
   }
 
   return (
-    <div
-      className="flex min-w-0 grow flex-col gap-2"
-      data-skill-code-results={results?.matches.length}
-      onBlur={handleBlur}
-    >
+    <div className="flex min-w-0 grow flex-col gap-2" onBlur={handleBlur}>
       <div ref={anchor} className="flex min-w-0 items-center gap-1 sm:gap-2">
         <form
           role="search"
@@ -265,13 +260,12 @@ export function CodeForm({
         />
       )}
       {results && (
-        <AdventureRosterDialog
+        <CharacterResultsDialog
           name={results.text}
           current={current}
-          roster={{ status: 'ready', characters: results.matches }}
+          characters={results.matches}
           select={selectCharacter}
           close={closeResults}
-          retry={closeResults}
         />
       )}
       {feedback.status === 'error' && (

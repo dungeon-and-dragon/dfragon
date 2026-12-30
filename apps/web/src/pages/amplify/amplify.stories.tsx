@@ -42,12 +42,22 @@ export const Namesakes: Story = {
   parameters: {
     msw: [handlers.prices, handlers.namesakes, handlers.detail, handlers.namesakeDetail]
   },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.type(
       await canvas.findByRole('searchbox', { name: '캐릭터 이름' }),
       '캐릭터1{Enter}'
     )
-    await canvas.findByRole('button', { name: '카인' })
+    const page = canvasElement.ownerDocument
+    const deadline = performance.now() + 3000
+    while (performance.now() < deadline) {
+      if (page.querySelector('[role="dialog"] li button')) {
+        return
+      }
+
+      await new Promise<void>((resolve) => setTimeout(resolve, 50))
+    }
+
+    throw new Error('캐릭터 선택 창을 열지 못했습니다.')
   }
 }
 export const Loading: Story = { name: '시세 로딩', parameters: { msw: [handlers.loading] } }

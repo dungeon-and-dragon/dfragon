@@ -2,8 +2,16 @@ import { Select as BaseSelect } from '@base-ui/react/select'
 import { MotionChevron, CloseIcon, SearchIcon, Select } from '@dfragon/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { type NavigateOptions, type RegisteredRouter, useRouter } from '@tanstack/react-router'
-import { type ChangeEvent, type FormEvent, useLayoutEffect, useRef, useState } from 'react'
 import {
+  type ChangeEvent,
+  type FormEvent,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react'
+import {
+  type CharacterDisplay,
   type CharacterPage,
   type CharacterSearchQuery,
   isSearchableCharacterName
@@ -69,7 +77,9 @@ export function CharacterSearchBox({
   adventureDraft,
   openInNewTab = false,
   onCharacterSearch,
-  onQueryChange
+  onCharacterSelect,
+  onQueryChange,
+  searchInput
 }: {
   adventureDraft?: string | undefined
   size?: keyof typeof SIZE_CLASSES
@@ -77,7 +87,9 @@ export function CharacterSearchBox({
   initialQuery?: CharacterSearchQuery | { adventureName: string } | undefined
   openInNewTab?: boolean
   onCharacterSearch?: (query: CharacterSearchQuery) => void
+  onCharacterSelect?: (character: CharacterDisplay) => void
   onQueryChange?: () => void
+  searchInput?: RefObject<HTMLInputElement | null>
 }): React.JSX.Element {
   const sizeClasses = SIZE_CLASSES[size]
   const historySize = size === 'large' ? 'large' : 'medium'
@@ -115,14 +127,15 @@ export function CharacterSearchBox({
   const isAdventure = supportsAdventures && scope === ADVENTURE_SEARCH_SCOPE
   const inputLabel = isAdventure ? '모험단 이름' : '캐릭터 이름'
   const boxRef = useRef<HTMLFormElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const localInput = useRef<HTMLInputElement>(null)
+  const inputRef = searchInput ?? localInput
   const popupRef = useRef<HTMLDivElement>(null)
   const recent = useSearchHistoryPopup(inputRef, popupRef)
   useLayoutEffect(() => {
     if (adventureDraft !== undefined) {
       inputRef.current?.focus({ preventScroll: true })
     }
-  }, [adventureDraft])
+  }, [adventureDraft, inputRef])
 
   async function openSearch(
     options: NavigateOptions<RegisteredRouter, string, (typeof SEARCH_PATHS)[CharacterPage]>
@@ -168,6 +181,10 @@ export function CharacterSearchBox({
 
   function handleNameChange(event: ChangeEvent<HTMLInputElement>): void {
     setName(event.target.value)
+    if (onCharacterSelect) {
+      recent.close()
+    }
+
     onQueryChange?.()
   }
 
@@ -198,6 +215,17 @@ export function CharacterSearchBox({
       onQueryChange?.()
       recent.close()
     }
+  }
+
+  function selectRecentCharacter(character: CharacterDisplay): void {
+    setName(character.characterName)
+    inputRef.current?.focus({ preventScroll: true })
+    recent.close()
+    onCharacterSelect?.(character)
+  }
+
+  function matchesScope(character: CharacterDisplay): boolean {
+    return character.serverId === scope
   }
 
   return (
@@ -268,16 +296,21 @@ export function CharacterSearchBox({
           onPick={searchAdventure}
         />
       )}
-      {!isAdventure && !onCharacterSearch && (
+      {!isAdventure && (!onCharacterSearch || onCharacterSelect) && (
         <RecentCharacterList
           open={recent.open && name === ''}
           size={historySize}
-          characterPage={characterPage}
-          openInNewTab={openInNewTab}
+          characterFilter={
+            onCharacterSelect && scope !== ALL_CHARACTER_SERVERS ? matchesScope : undefined
+          }
           anchor={boxRef}
           input={inputRef}
           popup={popupRef}
+          focusOnOpen={!onCharacterSelect}
           onClose={recent.close}
+          {...(onCharacterSelect
+            ? { onSelect: selectRecentCharacter }
+            : { characterPage, openInNewTab })}
         />
       )}
     </form>

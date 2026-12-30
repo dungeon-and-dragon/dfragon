@@ -41,6 +41,7 @@ export function RecentCharacterList({
   anchor,
   input,
   popup,
+  focusOnOpen = true,
   ...action
 }: ItemAction & {
   open: boolean
@@ -50,6 +51,7 @@ export function RecentCharacterList({
   anchor: RefObject<HTMLElement | null>
   input: RefObject<HTMLInputElement | null>
   popup: RefObject<HTMLDivElement | null>
+  focusOnOpen?: boolean
 }): React.JSX.Element {
   const large = size === 'large'
   const recent = useRecentCharacterStore((state) => state.recentCharacters)
@@ -95,7 +97,7 @@ export function RecentCharacterList({
         sideOffset={6}
         ref={popup}
         aria-label="최근 본 캐릭터와 즐겨찾기"
-        initialFocus={input}
+        initialFocus={focusOnOpen ? input : false}
         finalFocus={false}
         onKeyDown={handleListKeyDown}
       >
