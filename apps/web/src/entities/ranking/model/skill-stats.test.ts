@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { type SkillStats, skillAdoptionOf, skillLevelStepOf, skillStatsSchema } from './skill-stats'
+import {
+  type SkillStats,
+  formatFewSamplesMessage,
+  skillAdoptionOf,
+  skillLevelStepOf,
+  skillStatsSchema
+} from './skill-stats'
 
 // 합성 응답이다. 스킬, 갈래 이름은 응답 형태만 맞춘 값이다.
 function statsOf(overrides: Partial<SkillStats> = {}): SkillStats {
@@ -35,7 +41,22 @@ const BALDO = {
   hasEnhancement: true
 } as const
 
+it('표본 부족 문구에 기본 인원 또는 설정한 인원을 표시한다', () => {
+  expect(formatFewSamplesMessage()).toBe('표본이 20명 미만입니다.')
+  expect(formatFewSamplesMessage(1000)).toBe('표본이 1,000명 미만입니다.')
+})
+
 describe('skillAdoptionOf', () => {
+  it('설정한 최소 인원부터 채택률을 표시한다', () => {
+    expect(skillAdoptionOf(statsOf(), BALDO, 41)).toBeNull()
+    expect(skillAdoptionOf(statsOf(), BALDO, 40)?.adoption).toBe(0.25)
+    const small = statsOf({
+      sampleSize: 10,
+      skills: [{ name: '발도', learned: 5, levels: [[13, 5]] }]
+    })
+    expect(skillAdoptionOf(small, BALDO, 10)?.adoption).toBe(0.5)
+  })
+
   it('채택률은 가장 높게 찍힌 레벨의 절반 이상을 찍은 캐릭터를, 레벨 분포는 레벨마다 찍은 캐릭터를 표본으로 나누고, 개화와 강화 비율은 그 스킬을 배운 캐릭터로 나눈다', () => {
     expect(skillAdoptionOf(statsOf(), BALDO)).toEqual({
       adoption: 0.25,
