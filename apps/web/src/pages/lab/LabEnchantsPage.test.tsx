@@ -133,6 +133,25 @@ function slotOf(itemName: string): HTMLButtonElement {
   )!
 }
 
+it.each(['프로스트의 전설', '멸절의 폭룡왕 바칼 카드'])(
+  '좁은 화면에서 %s 슬롯의 툴팁은 위나 아래에 열린다',
+  async (name) => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), { matches: true, media: query, onchange: null })
+    )
+    server.use(labItemsHandlers.items, itemDetailHandlers.detail)
+    await render()
+    await vi.waitFor(() => expect(slotOf(name)).toBeDefined())
+
+    await hover(slotOf(name))
+
+    await vi.waitFor(() => {
+      const tooltip = document.querySelector('[role="tooltip"]')
+      expect(['top', 'bottom']).toContain(tooltip?.getAttribute('data-side'))
+    })
+  }
+)
+
 it('장비창이 기본이고 대표 카드의 옵션, 명성, 정확한 가격과 다른 후보를 펼쳐 보인다', async () => {
   server.use(labItemsHandlers.items, itemDetailHandlers.detail)
   await render()
