@@ -480,6 +480,9 @@ it('두 칸에서 동명이인을 각각 즐겨찾기와 최근 목록에서 고
   expect(field(0).value).toBe(sharedName)
   expect(field(1).value).toBe(sharedName)
   expect(posted).toEqual([{ code: RED }, { code: BLUE }])
+  expect(cell(1)?.querySelector('[role="group"]')?.ariaLabel).toBe(
+    '첫 번째 코드(빨강) 13레벨, 두 번째 코드(파랑) 10레벨'
+  )
   expect(
     requests
       .map((url) => new URL(url).pathname)
