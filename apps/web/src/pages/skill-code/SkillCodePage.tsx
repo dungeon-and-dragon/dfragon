@@ -5,9 +5,14 @@ import { skillTreeDiffOf, useSkillWindowCatalog } from '#entities/catalog'
 import { StateMessage } from '#shared/ui/StateMessage'
 import type { CodeInput } from './api/skill-code'
 import { characterFilterOf } from './model/character-filter'
+import {
+  dismissSkillCodeOnboarding,
+  useSkillCodeOnboardingDismissed
+} from './model/onboarding-storage'
 import { skillViewOf } from './model/skill-view'
 import type { CodeSide, ViewMode } from './ui/code-sides'
 import { CodeForm } from './ui/CodeForm'
+import { SkillCodeOnboarding } from './ui/SkillCodeOnboarding'
 import { ViewSwitch } from './ui/ViewSwitch'
 import { SkillViewer } from './ui/SkillViewer'
 
@@ -55,6 +60,7 @@ function replaceInput(viewer: Viewer, side: CodeSide, next: CodeInput): Viewer {
 export function SkillCodePage(): React.JSX.Element {
   const [viewer, setViewer] = useState(EMPTY)
   const [revision, setRevision] = useState(0)
+  const onboardingDismissed = useSkillCodeOnboardingDismissed()
   const { a, b, latest } = viewer
   const loaded = [a, b].find((input) => input.status === 'loaded')
   const catalog = useSkillWindowCatalog(loaded ? { jobId: loaded.decoded.jobId } : null)
@@ -80,6 +86,8 @@ export function SkillCodePage(): React.JSX.Element {
   const legacy = [active, before].some(
     (view) => view && (view.tree.evolutions === null || view.tree.enhancements === null)
   )
+  const showEmpty = !active && !loading && !loaded && a.status !== 'error' && b.status !== 'error'
+  const showOnboarding = showEmpty && !onboardingDismissed
 
   function changeInput(side: CodeSide, next: CodeInput): void {
     setViewer((state) => replaceInput(state, side, next))
@@ -118,15 +126,14 @@ export function SkillCodePage(): React.JSX.Element {
           </Button>
         )}
       </div>
-      {!active && (
+      {!active && showOnboarding && <SkillCodeOnboarding onDismiss={dismissSkillCodeOnboarding} />}
+      {!active && !showOnboarding && (
         <div className="my-auto">
           {loading && <StateMessage kind="pending">코드 불러오는 중</StateMessage>}
           {!loading && loaded && (
             <StateMessage kind="error">스킬 창을 받지 못했습니다.</StateMessage>
           )}
-          {!loading && !loaded && a.status !== 'error' && b.status !== 'error' && (
-            <StateMessage kind="empty">스킬 트리 코드 없음</StateMessage>
-          )}
+          {showEmpty && <StateMessage kind="empty">스킬 트리 코드 없음</StateMessage>}
         </div>
       )}
       {active && (
