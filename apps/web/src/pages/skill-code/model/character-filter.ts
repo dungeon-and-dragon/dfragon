@@ -1,10 +1,12 @@
 import { skillWindowAdvancementOf } from '@dfragon/lib/skill-window'
+import type { WorldBossRankingJob } from '@dfragon/lib/world-boss-rankings'
 import type { DecodedSkillCode, SkillWindowCatalog } from '#entities/catalog'
 import { type CharacterDisplay, formatJobName } from '#entities/character'
 
-export type CharacterFilter = (
-  character: Pick<CharacterDisplay, 'jobName' | 'jobGrowName'>
-) => boolean
+export type CharacterFilter = {
+  rankingJob: WorldBossRankingJob
+  matches: (character: Pick<CharacterDisplay, 'jobName' | 'jobGrowName'>) => boolean
+}
 
 const KOREAN_AWAKENING_PREFIX = /^진\s+/u
 
@@ -34,11 +36,14 @@ export function characterFilterOf(
     names.add('자각2')
   }
 
-  return ({ jobName, jobGrowName }) => {
-    if (jobName !== job.jobName || !jobGrowName?.trim()) {
-      return false
-    }
+  return {
+    rankingJob: { jobName: job.jobName, jobGrowName: selected.name },
+    matches({ jobName, jobGrowName }) {
+      if (jobName !== job.jobName || !jobGrowName?.trim()) {
+        return false
+      }
 
-    return names.has(advancementName(jobGrowName))
+      return names.has(advancementName(jobGrowName))
+    }
   }
 }

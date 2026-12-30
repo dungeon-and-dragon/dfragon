@@ -20,7 +20,7 @@ import {
   WORLD_BOSS_RANKINGS_URL,
   worldBossRankingsFixture,
   worldBossRankingsHandler
-} from './api/world-boss-rankings.handlers'
+} from '#entities/ranking/api/world-boss-rankings.handlers'
 import { CharacterSearchScreen } from './CharacterSearchScreen'
 
 let container: HTMLDivElement

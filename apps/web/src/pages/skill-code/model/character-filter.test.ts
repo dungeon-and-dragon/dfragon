@@ -13,12 +13,13 @@ it('같은 전직 이름도 직업과 전직 번호가 지정한 카탈로그 �
     ]
   }
   const catalog = { ...storyWeaponMasterCatalog, job }
-  const matches = characterFilterOf({ jobId: job.jobId, growtype: 1 }, catalog)
+  const filter = characterFilterOf({ jobId: job.jobId, growtype: 1 }, catalog)
+  expect(filter?.rankingJob).toEqual({ jobName: '프리스트(남)', jobGrowName: '크루세이더' })
   const character = { jobName: job.jobName, jobGrowName: '眞 크루세이더' }
-  expect(matches?.(character)).toBe(true)
-  expect(matches?.({ ...character, jobName: '프리스트(여)' })).toBe(false)
-  expect(matches?.({ ...character, jobName: null })).toBe(false)
-  expect(matches?.({ ...character, jobGrowName: '갓핸드' })).toBe(false)
+  expect(filter?.matches(character)).toBe(true)
+  expect(filter?.matches({ ...character, jobName: '프리스트(여)' })).toBe(false)
+  expect(filter?.matches({ ...character, jobName: null })).toBe(false)
+  expect(filter?.matches({ ...character, jobGrowName: '갓핸드' })).toBe(false)
   expect(characterFilterOf({ jobId: 'priest_f', growtype: 1 }, catalog)).toBeNull()
   expect(characterFilterOf({ jobId: job.jobId, growtype: 3 }, catalog)).toBeNull()
 })
@@ -35,11 +36,12 @@ it.each(['다크나이트', '크리에이터'])('%s는 자각 단계가 달라�
   }
   const catalog = { ...storyWeaponMasterCatalog, job }
   for (const growtype of [0, 1]) {
-    const matches = characterFilterOf({ jobId: job.jobId, growtype }, catalog)
+    const filter = characterFilterOf({ jobId: job.jobId, growtype }, catalog)
+    expect(filter?.rankingJob).toEqual({ jobName, jobGrowName: jobName })
     for (const jobGrowName of [jobName, '자각1', '자각2', `眞 ${jobName}`]) {
-      expect(matches?.({ jobName, jobGrowName })).toBe(true)
+      expect(filter?.matches({ jobName, jobGrowName })).toBe(true)
     }
-    expect(matches?.({ jobName: '귀검사(남)', jobGrowName: '자각1' })).toBe(false)
-    expect(matches?.({ jobName, jobGrowName: '검신' })).toBe(false)
+    expect(filter?.matches({ jobName: '귀검사(남)', jobGrowName: '자각1' })).toBe(false)
+    expect(filter?.matches({ jobName, jobGrowName: '검신' })).toBe(false)
   }
 })

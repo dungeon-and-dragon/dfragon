@@ -388,6 +388,7 @@ it('큰 검색창은 최근 본 캐릭터 10명과 즐겨찾기 5명을 저장 �
 
   const dropdown = await openSavedDropdown()
 
+  expect(dropdown.querySelector('[role="tab"]')).toBeNull()
   const recent = section(dropdown, '최근 본 캐릭터')
   const recentLinks = [...recent.querySelectorAll('li a')]
   expect(rowTexts(recent)).toEqual(

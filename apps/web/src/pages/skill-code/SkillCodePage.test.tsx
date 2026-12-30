@@ -458,6 +458,158 @@ function candidate(characterId: string, jobGrowName: string | null, characterNam
   }
 }
 
+const RANKINGS = '*/api/world-boss/rankings'
+const ranker = {
+  jobName: '귀검사(남)',
+  jobGrowName: '웨펀마스터',
+  rank: 7,
+  score: 5000000,
+  serverId: 'cain',
+  characterId: 'a'.repeat(32),
+  characterName: '랭커'
+}
+
+function rankingQueries(): URLSearchParams[] {
+  return requests
+    .filter((url) => url.includes('/world-boss/rankings'))
+    .map((url) => new URL(url).searchParams)
+}
+
+async function openRankings(side: number): Promise<HTMLElement> {
+  const popup = await openHistory(side)
+  const [recent, rankings] = popup.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+  expect(recent.getAttribute('aria-selected')).toBe('true')
+  expect(rankings.textContent).toBe('월드보스 Top 10')
+  await act(async () => rankings.click())
+
+  return popup
+}
+
+function expectRanker(popup: HTMLElement, rank: number, name: string): HTMLButtonElement {
+  const button = popup.querySelector<HTMLButtonElement>('ol button:enabled')
+  if (!button) {
+    throw new Error('선택할 수 있는 랭커가 없습니다.')
+  }
+  const place = button.closest('li')?.querySelector('.world-boss-place')
+  expect(place?.textContent?.trim()).toBe(`순위 ${rank}`)
+  expect(button.textContent?.trim()).toBe(name)
+
+  return button
+}
+
+it.each([0, 1])(
+  '빈 목록의 %i번 칸에서 전체 순위로 캐릭터를 고르면 반대쪽은 해당 전직 순위를 받는다',
+  async (side) => {
+    const match = candidate(ranker.characterId, '검신', ranker.characterName)
+    const entries = [
+      { ...ranker, characterId: null, characterName: '미연결', rank: 2 },
+      { ...ranker, serverId: 'unknown', characterName: '서버없음', rank: 3 },
+      ranker
+    ]
+    server.use(
+      http.get(RANKINGS, ({ request }) =>
+        HttpResponse.json({
+          weekStart: '2026-12-24',
+          entries: new URL(request.url).search
+            ? [{ ...ranker, characterName: '전직랭커' }]
+            : entries
+        })
+      ),
+      http.get(`*/api/characters/cain/${ranker.characterId}`, () =>
+        HttpResponse.json({ character: match, skillStyle: { hash: BLUE } })
+      )
+    )
+    const popup = await openRankings(side)
+    await vi.waitFor(() => expect(popup.querySelectorAll('ol li')).toHaveLength(3))
+    expect(rankingQueries().map(String)).toEqual([''])
+    expect(popup.querySelectorAll('ol button:disabled')).toHaveLength(2)
+    expect(popup.querySelector('ol a')).toBeNull()
+    const button = expectRanker(popup, 3, '랭커')
+    await act(async () => button.click())
+    await waitForText('진 웨펀마스터')
+    expect(field(side).value).toBe('랭커')
+    expect(field(1 - side).value).toBe('')
+    expect(
+      requests.filter((url) => url.includes('/characters')).map((url) => new URL(url).pathname)
+    ).toEqual([`/api/characters/cain/${ranker.characterId}`])
+    const other = await openRankings(1 - side)
+    await vi.waitFor(() => expectRanker(other, 7, '전직랭커'))
+    expect(Object.fromEntries(rankingQueries()[1])).toEqual({
+      jobName: '귀검사(남)',
+      jobGrowName: '웨펀마스터'
+    })
+    expectNoCodeExposure()
+  }
+)
+
+it.each([0, 1])(
+  '코드가 있는 %i번 칸을 지우면 반대쪽의 늦은 전직 순위가 전체 목록을 덮지 않는다',
+  async (side) => {
+    const pending = Promise.withResolvers<Response>()
+    const started = Promise.withResolvers<AbortSignal>()
+    server.use(
+      http.get(RANKINGS, ({ request }) => {
+        if (new URL(request.url).search) {
+          started.resolve(request.signal)
+
+          return pending.promise
+        }
+
+        return HttpResponse.json({ weekStart: '2026-12-24', entries: [ranker] })
+      })
+    )
+    await submit(side, RED)
+    await waitForText('진 웨펀마스터')
+    const popup = await openRankings(1 - side)
+    const signal = await started.promise
+    expect(Object.fromEntries(rankingQueries()[0])).toEqual({
+      jobName: '귀검사(남)',
+      jobGrowName: '웨펀마스터'
+    })
+    expect(popup.querySelector('[aria-busy="true"]')).not.toBeNull()
+    await fill(side, '')
+    await vi.waitFor(() => expectRanker(popup, 1, '랭커'))
+    expect(signal.aborted).toBe(true)
+    expect(rankingQueries()[1].size).toBe(0)
+    await act(async () => pending.resolve(HttpResponse.json({ weekStart: null, entries: [] })))
+    expectRanker(popup, 1, '랭커')
+    expectNoCodeExposure()
+  }
+)
+
+it('저장 목록과 빈 월드보스 순위를 전환해도 즐겨찾기를 유지한다', async () => {
+  await act(async () => {
+    useRecentCharacterStore.getState().addRecentCharacter(savedCharacter)
+    useFavoriteCharacterStore
+      .getState()
+      .addFavoriteCharacter({ ...savedCharacter, characterName: '즐겨찾기1' })
+  })
+  const popup = await openHistory(0)
+  expect(rankingQueries()).toEqual([])
+  const [recent, rankings] = popup.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+  await act(async () => rankings.click())
+  await vi.waitFor(() => expect(popup.textContent).toContain('랭킹 데이터가 없습니다.'))
+  expect(popup.textContent).toContain('즐겨찾기1')
+  expect(popup.querySelector('[aria-label$="최근 목록에서 지우기"]')).toBeNull()
+  await act(async () => recent.click())
+  expect(popup.querySelector('[aria-label$="최근 목록에서 지우기"]')).not.toBeNull()
+  expect(popup.textContent).toContain('즐겨찾기1')
+})
+
+it('순위 요청 실패 시 응답 본문을 노출하지 않고 최근 목록으로 돌아갈 수 있다', async () => {
+  server.use(http.get(RANKINGS, () => new HttpResponse(RED, { status: 503 })))
+  const popup = await openRankings(1)
+  await vi.waitFor(() =>
+    expect(popup.querySelector('[role="alert"]')?.textContent).toContain(
+      '캐릭터 목록을 불러오지 못했습니다'
+    )
+  )
+  expect(popup.textContent).not.toContain(RED)
+  await act(async () => popup.querySelector<HTMLButtonElement>('[role="tab"]')?.click())
+  expect(popup.textContent).toContain('최근 본 캐릭터가 없습니다.')
+  expectNoCodeExposure()
+})
+
 it.each([0, 1])(
   '코드를 %i번 칸에 넣으면 반대쪽에서 같은 전직의 동명이인만 보여 준다',
   async (side) => {
