@@ -1,11 +1,11 @@
 import { Button, CloseIcon, IconButton, WarningIcon } from '@dfragon/ui'
-import { type ChangeEvent, type FormEvent, useEffect, useRef } from 'react'
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
 import { CHARACTER_SERVER_NAMES, isSearchableCharacterName } from '#entities/character'
 import { AdventureRosterDialog, type RosterCharacter } from '#widgets/character-table'
 import { useClipboardCopy } from '#shared/lib/useClipboardCopy'
 import { CODE_NAMES, type CodeSide } from './code-sides'
 import { CodeMarker } from './CodeMarker'
-import { type CodeInput, loadInput } from '#pages/skill-code/api/skill-code'
+import { type CodeInput, loadInput, type SearchResults } from '#pages/skill-code/api/skill-code'
 import './skill-code.css'
 
 function CodeCopyButton({ side, text }: { side: CodeSide; text: string }): React.JSX.Element {
@@ -32,6 +32,8 @@ function CodeCopyButton({ side, text }: { side: CodeSide; text: string }): React
   )
 }
 
+type SearchState = SearchResults | { status: 'loading' } | { status: 'error'; message: string }
+
 export function CodeForm({
   side,
   input,
@@ -43,10 +45,14 @@ export function CodeForm({
 }): React.JSX.Element {
   const field = useRef<HTMLInputElement>(null)
   const request = useRef<AbortController | null>(null)
+  const [search, setSearch] = useState<SearchState | null>(null)
+  const [copyRevision, setCopyRevision] = useState(0)
   useEffect(() => () => request.current?.abort(), [])
-  const results = input.status === 'results' ? input : null
+  const results = search?.status === 'results' ? search : null
+  const loading = input.status === 'loading' || search?.status === 'loading'
   const text = input.text.trim()
-  const invalid = input.status === 'error'
+  const feedback = search ?? input
+  const invalid = feedback.status === 'error'
   const current = input.status === 'loaded' ? input.character : undefined
   const server = current ? CHARACTER_SERVER_NAMES[current.serverId] : undefined
   const submitLabel = text && !isSearchableCharacterName(text) ? '불러오기' : '검색'
@@ -55,22 +61,42 @@ export function CodeForm({
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
-    onChange(side, { status: 'loading', text: value })
-    const result = await loadInput(value, controller.signal, selected)
-    if (!controller.signal.aborted) {
-      onChange(side, result)
+    const searchingAgain = current !== undefined && !selected
+    if (searchingAgain) {
+      setSearch({ status: 'loading' })
+    } else {
+      setSearch(null)
+      onChange(side, { status: 'loading', text: value })
     }
+    const result = await loadInput(value, controller.signal, selected)
+    if (controller.signal.aborted) {
+      return
+    }
+
+    if (result.status === 'results' || (searchingAgain && result.status === 'error')) {
+      setSearch(result)
+      if (!searchingAgain) {
+        onChange(side, { status: 'draft', text: value })
+      }
+
+      return
+    }
+    setSearch(null)
+    if (searchingAgain) {
+      setCopyRevision((revision) => revision + 1)
+    }
+    onChange(side, result)
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    if (text && input.status !== 'loading') {
+    if (text && !loading) {
       submit(text)
     }
   }
 
   function closeResults(): void {
-    onChange(side, { status: 'draft', text })
+    setSearch(null)
     field.current?.focus({ preventScroll: true })
   }
 
@@ -79,14 +105,18 @@ export function CodeForm({
     field.current?.focus({ preventScroll: true })
   }
 
-  function handleChange(event: ChangeEvent<HTMLInputElement>): void {
+  function edit(value: string): void {
     request.current?.abort()
-    onChange(side, { status: 'draft', text: event.target.value })
+    setSearch(null)
+    onChange(side, { status: 'draft', text: value })
+  }
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>): void {
+    edit(event.target.value)
   }
 
   function clearInput(): void {
-    request.current?.abort()
-    onChange(side, { status: 'draft', text: '' })
+    edit('')
     field.current?.focus()
   }
 
@@ -126,13 +156,15 @@ export function CodeForm({
             aria-label={`${CODE_NAMES[side]} ${submitLabel}`}
             size="sm"
             variant={input.status === 'loaded' ? 'secondary' : 'primary'}
-            loading={input.status === 'loading'}
+            loading={loading}
             disabled={!text}
           >
             {submitLabel}
           </Button>
         </form>
-        {input.status === 'loaded' && <CodeCopyButton side={side} text={input.code} />}
+        {input.status === 'loaded' && (
+          <CodeCopyButton key={copyRevision} side={side} text={input.code} />
+        )}
         {input.text !== '' && (
           <IconButton
             size="sm"
@@ -145,17 +177,18 @@ export function CodeForm({
       {results && (
         <AdventureRosterDialog
           name={results.text}
+          current={current}
           roster={{ status: 'ready', characters: results.matches }}
           select={selectCharacter}
           close={closeResults}
           retry={closeResults}
         />
       )}
-      {input.status === 'error' && (
+      {feedback.status === 'error' && (
         <div role="alert" className="flex items-center gap-2 text-xs font-medium text-fg-danger">
           <WarningIcon className="size-icon-sm shrink-0" />
           <span className="sr-only">{CODE_NAMES[side]}</span>
-          <span>{input.message}</span>
+          <span>{feedback.message}</span>
         </div>
       )}
     </div>
