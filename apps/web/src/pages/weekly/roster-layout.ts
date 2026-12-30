@@ -9,6 +9,7 @@ import {
   useRosterPreferences
 } from '#shared/ui/table-preferences'
 import type { RosterColumn } from './AdventureRosterTable'
+import { clearKey } from './roster-filter'
 
 const COMPACT_METRICS = ['fame', 'score']
 const COMPACT_STATS = ['adventure', ...COMPACT_METRICS]
@@ -28,10 +29,6 @@ const EMPTY: RosterColumns = {
   columnVisibility: {},
   columnSizing: {},
   pinned: []
-}
-
-export function clearKey(clear: RosterColumn['clear']): string {
-  return `${clear.kind}/${clear.name}`
 }
 
 function columnSize(id: string, compact: boolean, characterMin: number, characterMax: number) {

@@ -34,6 +34,41 @@ export const ROSTER_CLEAR_OPTIONS = [
 
 export type FilterOption = Readonly<{ value: string; label: string }>
 
+export function clearKey(clear: RosterColumn['clear']): string {
+  return `${clear.kind}/${clear.name}`
+}
+
+export function visibleRosterColumns(
+  columns: readonly RosterColumn[],
+  visibility: Readonly<Record<string, boolean>> | undefined
+): readonly RosterColumn[] {
+  if (visibility === undefined) {
+    return columns
+  }
+
+  return columns.filter(({ clear }) => visibility[clearKey(clear)] !== false)
+}
+
+export function hiddenRosterClearColumnsKey(
+  status: RosterClearStatus,
+  columns: readonly RosterColumn[],
+  visibility: Readonly<Record<string, boolean>> | undefined
+): string {
+  if (status === '' || status === 'unknown' || visibility === undefined) {
+    return ''
+  }
+
+  const hiddenKeys = columns
+    .map(({ clear }) => clearKey(clear))
+    .filter((id) => visibility[id] === false)
+
+  if (hiddenKeys.length === 0) {
+    return ''
+  }
+
+  return JSON.stringify(hiddenKeys.sort())
+}
+
 export function parseRosterClearStatus(value: unknown): RosterClearStatus {
   if (value === 'all' || value === 'pending' || value === 'none' || value === 'unknown') {
     return value

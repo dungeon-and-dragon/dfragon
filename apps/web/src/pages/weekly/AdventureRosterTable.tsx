@@ -42,16 +42,19 @@ import { rosterRowKey, type VisibilityDraft } from './useVisibilityDraft'
 import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
+  clearKey,
   hasActiveRosterFilters,
+  hiddenRosterClearColumnsKey,
   matchesRosterClearStatus,
   matchesRosterFilter,
   matchesRosterMinFame,
   matchesRosterRole,
   matchesRosterSearch,
   parseRosterClearStatus,
-  toRosterColumnFilters
+  toRosterColumnFilters,
+  visibleRosterColumns
 } from './roster-filter'
-import { clearKey, useRosterLayout } from './roster-layout'
+import { useRosterLayout } from './roster-layout'
 import { RosterFilterBar } from './RosterFilterBar'
 import { SetupWarnings } from './SetupWarnings'
 
@@ -96,7 +99,7 @@ const ROSTER_PAGE_SIZE_ITEMS = ROSTER_PAGE_SIZES.map((size) => {
 export function AdventureRosterTable({
   rows,
   columns,
-  columnsByAdventure,
+  visibleColumnsByAdventure,
   draft,
   showAdventure = false,
   filter,
@@ -112,7 +115,7 @@ export function AdventureRosterTable({
 }: {
   rows: readonly AdventureRosterRow[]
   columns: readonly RosterColumn[]
-  columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
+  visibleColumnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   draft: VisibilityDraft
   showAdventure?: boolean
   filter?: RosterFilterState
@@ -137,8 +140,25 @@ export function AdventureRosterTable({
     pageSize: pageSize ?? localPagination.pageSize
   }
   const activeFilter = filter ?? localFilter
-  const filterKey = JSON.stringify(activeFilter)
+  const { frameWidth, onMeasure } = useTableScroll()
+  const { viewportRef, getHeader } = useTableColumnSettingsViewport()
+  const touchPointer = useTouchPointer()
+  const layout = useRosterLayout(columns, showAdventure, frameWidth)
+  const visibleColumns = visibleRosterColumns(columns, layout.columnVisibility)
+  const filterKey = JSON.stringify([
+    activeFilter,
+    hiddenRosterClearColumnsKey(activeFilter.clearStatus, columns, layout.columnVisibility)
+  ])
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey)
+
+  function clearColumnsForRow(row: AdventureRosterRow): readonly RosterColumn[] {
+    const groupColumns = visibleColumnsByAdventure?.get(row.adventureId)
+    if (groupColumns !== undefined) {
+      return groupColumns
+    }
+
+    return visibleColumns
+  }
 
   function updatePagination(next: TablePaginationState): void {
     if (onPaginationChange !== undefined) {
@@ -170,10 +190,6 @@ export function AdventureRosterTable({
     onSortingChange?.(next)
   }
 
-  const { frameWidth, onMeasure } = useTableScroll()
-  const { viewportRef, getHeader } = useTableColumnSettingsViewport()
-  const touchPointer = useTouchPointer()
-  const layout = useRosterLayout(columns, showAdventure, frameWidth)
   const showFame = layout.showInline('fame')
   const showScore = layout.showInline('score')
   const showLabel = showAdventure && layout.showInline('adventure')
@@ -336,9 +352,8 @@ export function AdventureRosterTable({
         enableSorting: false,
         filterFn: (row, value) => {
           const status = parseRosterClearStatus(value)
-          const rowColumns = columnsByAdventure?.get(row.adventureId) ?? columns
 
-          return matchesRosterClearStatus(row, rowColumns, status)
+          return matchesRosterClearStatus(row, clearColumnsForRow(row), status)
         }
       }
     ]
@@ -382,11 +397,7 @@ export function AdventureRosterTable({
   }
 
   const filteredRows = hasActiveRosterFilters(activeFilter)
-    ? rows.filter((row) => {
-        const rowColumns = columnsByAdventure?.get(row.adventureId) ?? columns
-
-        return matchesRosterFilter(row, rowColumns, activeFilter)
-      })
+    ? rows.filter((row) => matchesRosterFilter(row, clearColumnsForRow(row), activeFilter))
     : rows
 
   const showPagination =

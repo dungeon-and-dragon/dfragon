@@ -55,7 +55,9 @@ import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
   hasActiveRosterFilters,
-  matchesRosterFilter
+  hiddenRosterClearColumnsKey,
+  matchesRosterFilter,
+  visibleRosterColumns
 } from './roster-filter'
 import { VisibilityActions } from './RosterVisibility'
 import { useVisibilityDraft, type VisibilityDraft } from './useVisibilityDraft'
@@ -328,17 +330,16 @@ function AllAdventuresView({
     return () => setChangedGroupCount((count) => count - 1)
   }, [])
   const allRows = orderedRosterRows(groups)
-  const columnsByAdventure = new Map<string, readonly RosterColumn[]>(
-    groups.map((group) => [group.adventure.adventureId, rosterColumns([group])])
+  const columnVisibility = preferences.columns?.columnVisibility
+  const visibleColumnsByAdventure = new Map(
+    groups.map((group) => [
+      group.adventure.adventureId,
+      visibleRosterColumns(rosterColumns([group]), columnVisibility)
+    ])
   )
-  const filteredCount = groups.reduce((count, group) => {
-    const groupColumns = columnsByAdventure.get(group.adventure.adventureId) ?? []
-    const matched = rosterRows(group).filter((row) =>
-      matchesRosterFilter(row, groupColumns, filter)
-    ).length
-
-    return count + matched
-  }, 0)
+  const filteredCount = allRows.filter((row) =>
+    matchesRosterFilter(row, visibleColumnsByAdventure.get(row.adventureId) ?? [], filter)
+  ).length
   const hasSorting = view === 'combined' && combinedSorting.length > 0
   const groupPageCount = Math.ceil(groups.length / groupPageSize)
   const safeGroupPage = groupPageCount > 0 ? Math.min(Math.max(1, groupPage), groupPageCount) : 1
@@ -347,7 +348,17 @@ function AllAdventuresView({
   }
   const combinedPageCount = Math.ceil(filteredCount / pageSize)
   const combinedMaxIndex = Math.max(0, combinedPageCount - 1)
-  if (combinedPageIndex > combinedMaxIndex) {
+  const hiddenClearColumnsKey = hiddenRosterClearColumnsKey(
+    filter.clearStatus,
+    rosterColumns(groups),
+    columnVisibility
+  )
+  const [previousHiddenClearColumnsKey, setPreviousHiddenClearColumnsKey] =
+    useState(hiddenClearColumnsKey)
+  if (previousHiddenClearColumnsKey !== hiddenClearColumnsKey) {
+    setPreviousHiddenClearColumnsKey(hiddenClearColumnsKey)
+    setCombinedPageIndex(0)
+  } else if (combinedPageIndex > combinedMaxIndex) {
     setCombinedPageIndex(combinedMaxIndex)
   }
   const safeCombinedPageIndex = Math.min(combinedPageIndex, combinedMaxIndex)
@@ -463,7 +474,7 @@ function AllAdventuresView({
             <Roster
               key={`${accountId}:${resetVersion}`}
               groupList={groups}
-              columnsByAdventure={columnsByAdventure}
+              visibleColumnsByAdventure={visibleColumnsByAdventure}
               draft={draft}
               showAdventure
               filter={filter}
@@ -481,6 +492,7 @@ function AllAdventuresView({
             key={`${accountId}:${group.adventure.adventureId}`}
             rosterKey={`${accountId}:${group.adventure.adventureId}:${resetVersion}`}
             group={group}
+            visibleClearColumns={visibleColumnsByAdventure.get(group.adventure.adventureId) ?? []}
             defaultOpen={index === 0}
             registerChangedGroup={registerChangedGroup}
             filter={filter}
@@ -531,7 +543,7 @@ type RosterActions = {
 
 function Roster({
   groupList,
-  columnsByAdventure,
+  visibleColumnsByAdventure,
   draft,
   registerChangedGroup,
   showAdventure,
@@ -543,7 +555,7 @@ function Roster({
   onPageIndexChange
 }: RosterActions & {
   groupList: readonly AdventureGroup[]
-  columnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
+  visibleColumnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   showAdventure?: boolean
   filter?: RosterFilterState
   renderLayout?: RosterLayout
@@ -570,7 +582,7 @@ function Roster({
     <AdventureRosterTable
       rows={rows}
       columns={rosterColumns(groupList)}
-      columnsByAdventure={columnsByAdventure}
+      visibleColumnsByAdventure={visibleColumnsByAdventure}
       showAdventure={showAdventure}
       draft={draft}
       filter={filter}
@@ -590,6 +602,7 @@ function Roster({
 function GroupCard({
   rosterKey,
   group,
+  visibleClearColumns,
   defaultOpen,
   filter,
   onNavigate,
@@ -597,6 +610,7 @@ function GroupCard({
 }: RosterActions & {
   rosterKey: string
   group: AdventureGroup
+  visibleClearColumns: readonly RosterColumn[]
   defaultOpen: boolean
   filter: RosterFilterState
   onNavigate: (selection: ManagementSelection) => void
@@ -616,9 +630,8 @@ function GroupCard({
   let countText = `${formatNumber(totalCount)}명`
 
   if (filtered) {
-    const groupColumns = rosterColumns([group])
     const matchedCount = groupRows.filter((row) =>
-      matchesRosterFilter(row, groupColumns, filter)
+      matchesRosterFilter(row, visibleClearColumns, filter)
     ).length
 
     countText = `${formatNumber(matchedCount)} / ${formatNumber(totalCount)}명`
