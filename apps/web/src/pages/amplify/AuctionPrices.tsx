@@ -1,5 +1,6 @@
-import { Button, MotionChevron, NumericInput } from '@dfragon/ui'
-import { useId, useState } from 'react'
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
+import { Button, Collapsible, MotionChevron, NumericInput } from '@dfragon/ui'
+import { useState } from 'react'
 import {
   contradictionPrice,
   CUBES_PER_CRYSTAL,
@@ -55,7 +56,8 @@ export function AuctionPrices({
   onChange: (overrides: Overrides) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const panelId = useId()
+  const desktop = useMediaQuery('(width >= 768px)', {})
+  const open = desktop || expanded
   const keys: Supply[] =
     kind === 'amplify'
       ? ['contradiction', 'clearCube', 'harmony', 'amplifyProtection', 'purifier']
@@ -73,10 +75,6 @@ export function AuctionPrices({
     }
   }
 
-  function toggle() {
-    setExpanded((open) => !open)
-  }
-
   function reset() {
     onChange({})
   }
@@ -86,20 +84,18 @@ export function AuctionPrices({
   }
 
   return (
-    <section className="site-panel grid gap-3 p-4" aria-busy={query.isPending}>
+    <Collapsible.Root
+      open={open}
+      onOpenChange={setExpanded}
+      render={<section className="site-panel p-4" aria-busy={query.isPending} />}
+    >
       <div className="flex items-center justify-between">
         <h2 className="m-0 text-base font-semibold">
           <span className="max-md:hidden">경매장 단가</span>
-          <button
-            type="button"
-            className="flex h-control-sm cursor-pointer items-center gap-2 focus-ring-inset md:hidden"
-            aria-expanded={expanded}
-            aria-controls={panelId}
-            onClick={toggle}
-          >
+          <Collapsible.Trigger className="flex h-control-sm cursor-pointer items-center gap-2 focus-ring-inset md:hidden">
             경매장 단가
-            <MotionChevron variant="flip" open={expanded} className="size-icon-sm" />
-          </button>
+            <MotionChevron variant="flip" className="size-icon-sm" />
+          </Collapsible.Trigger>
         </h2>
         {query.isError && (
           <Button size="sm" onClick={retry}>
@@ -113,34 +109,40 @@ export function AuctionPrices({
         )}
         <span className="text-xs text-fg-muted">골드</span>
       </div>
-      <div id={panelId} className={expanded ? 'grid gap-3' : 'hidden gap-3 md:grid'}>
-        {items.map((item) => (
-          <div key={item.key} className="grid grid-cols-2 items-center gap-2">
-            <span className="flex min-w-0 items-center gap-2">
-              <ItemIcon itemId={item.itemId} rarity={itemRarityOfGrade(item.rarity)} size="sm" />
-              <span className="break-keep" title={item.key}>
-                {item.name}
+      <Collapsible.Panel
+        keepMounted
+        inert={!open}
+        render={<div className="md:block md:h-auto md:opacity-100" />}
+      >
+        <div className="grid gap-3 pt-3">
+          {items.map((item) => (
+            <div key={item.key} className="grid grid-cols-2 items-center gap-2">
+              <span className="flex min-w-0 items-center gap-2">
+                <ItemIcon itemId={item.itemId} rarity={itemRarityOfGrade(item.rarity)} size="sm" />
+                <span className="break-keep" title={item.key}>
+                  {item.name}
+                </span>
               </span>
-            </span>
-            {query.isPending ? (
-              <span className="skeleton h-control-sm rounded-control" />
-            ) : (
-              <NumericInput
-                aria-label={`${item.name} 단가`}
-                min={0}
-                max={MAX_PRICE}
-                value={item.price ?? ''}
-                onValueChange={changePrice(item.key)}
-                placeholder={query.isError ? '미확인' : '매물 없음'}
-                render={
-                  <input className="field-inline h-control-sm w-full min-w-0 px-2 text-sm tabular-nums" />
-                }
-              />
-            )}
-          </div>
-        ))}
-        {kind === 'amplify' && !query.isPending && <PriceComparison market={market} />}
-      </div>
-    </section>
+              {query.isPending ? (
+                <span className="skeleton h-control-sm rounded-control" />
+              ) : (
+                <NumericInput
+                  aria-label={`${item.name} 단가`}
+                  min={0}
+                  max={MAX_PRICE}
+                  value={item.price ?? ''}
+                  onValueChange={changePrice(item.key)}
+                  placeholder={query.isError ? '미확인' : '매물 없음'}
+                  render={
+                    <input className="field-inline h-control-sm w-full min-w-0 px-2 text-sm tabular-nums" />
+                  }
+                />
+              )}
+            </div>
+          ))}
+          {kind === 'amplify' && !query.isPending && <PriceComparison market={market} />}
+        </div>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   )
 }

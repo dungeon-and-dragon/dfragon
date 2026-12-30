@@ -140,6 +140,32 @@ it('현재와 목표에 소수를 입력하면 숫자 필드에서 반올림한 
   expect(cost('일반')).toBe('92만 7,440 골드')
 })
 
+it('거지증폭 비용이 미확인이어도 계산 방법을 열 수 있고 목표를 +10으로 낮추면 도움말도 사라진다', async () => {
+  server.use(handlers.failure)
+  await render()
+  await ready()
+  expect(cost('거지증폭')).toBe('미확인')
+  expect(container.textContent).not.toContain('마법부여 재구매')
+  const help = control('거지증폭 계산 방법')
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    help.focus()
+  })
+  await vi.waitFor(() => {
+    const tooltip = document.querySelector('[role="tooltip"]')
+    expect(tooltip?.textContent).toContain('+11 이상 증폭 시 보호권을 사용하지 않아요.')
+    expect(tooltip?.textContent).toContain(
+      '장비가 파괴되면 이계 기운의 정화서 1개를 사용하고 +0부터 다시 증폭하는 비용으로 계산해요.'
+    )
+    expect(tooltip?.textContent).toContain('마법부여 재구매, 변이된 왜곡서, 초월 비용은 제외돼요.')
+    expect(help.getAttribute('aria-describedby')).toBe(tooltip?.id)
+  })
+  await fill('목표', '10')
+  expect(cost('거지증폭')).toBeUndefined()
+  expect(container.querySelector('[aria-label="거지증폭 계산 방법"]')).toBeNull()
+  expect(document.querySelector('[role="tooltip"]')).toBeNull()
+})
+
 it('보호권 매물이 없어도 +11 거지증폭은 평균 파괴 횟수 1.5회만큼 정화서 단가 변동을 반영한다', async () => {
   server.use(handlers.missing)
   await render()
@@ -239,11 +265,14 @@ it('경매장 단가를 다시 펼치면 수동 단가가 남고 초기화로 �
   await ready()
   const toggle = control('경매장 단가')
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(field('모순의 결정체 단가').closest('[inert]')).not.toBeNull()
   await click('경매장 단가')
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(field('모순의 결정체 단가').closest('[inert]')).toBeNull()
   await fill('모순의 결정체 단가', '70000')
   await click('경매장 단가')
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(field('모순의 결정체 단가').closest('[inert]')).not.toBeNull()
   await click('경매장 단가')
   expect(field('모순의 결정체 단가').value).toBe('70,000')
   await click('초기화')
@@ -315,9 +344,12 @@ it('선택한 방법과 구간을 함께 표시하고 추천 행을 선택했을
   expect(container.querySelectorAll('ol li')).toHaveLength(4)
   expect(container.querySelector('tbody')?.textContent).toContain('안전 (+10까지)')
   expect(
-    [...container.querySelectorAll('tbody button')].map((button) => button.textContent)
+    [...container.querySelectorAll('tbody button[aria-pressed]')].map(
+      (button) => button.textContent
+    )
   ).toEqual(['일반', '최적 루트', '거지증폭'])
   await click('일반')
+  await click('거지증폭 계산 방법')
   expect(container.querySelector('h3')?.textContent).toBe('일반')
   expect(routeLines()).toEqual(['+1~11 일반'])
   await click('거지증폭')
@@ -407,6 +439,7 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   expect(document.activeElement).not.toBe(input)
   expect(field('보조장비 목표').closest('tr')?.cells[1].textContent).toBe('+6')
   expect(field('칭호 목표')).toBeNull()
+  await click('경매장 단가')
   const price = field('모순의 결정체 단가')
   price.focus()
   await fill('모순의 결정체 단가', '81000')
