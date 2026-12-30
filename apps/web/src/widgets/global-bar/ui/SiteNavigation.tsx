@@ -6,6 +6,7 @@ import {
   Collapsible,
   MotionChevron,
   CloseIcon,
+  CopyIcon,
   Drawer,
   EnchantIcon,
   EnchantStatusIcon,
@@ -79,7 +80,8 @@ const MENU_GROUPS: readonly MenuGroup[] = [
           { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon }
         ]
       },
-      { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
+      { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon },
+      { label: '스킬 트리 코드', to: '/skill-code', Icon: CopyIcon }
     ]
   },
   {

@@ -53,7 +53,7 @@ it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR
   expect(html).toMatch(SEARCH_FORM)
   expect(html).not.toMatch(SELECTED_ALL_TAB)
   expect(html).not.toContain('href="/blog/forest-band"')
-  expect(html).not.toContain('href="/skill-code"')
+  expect(html).toContain('href="/skill-code"')
 })
 
 it('스킬 트리 코드는 메뉴 없이 독립된 검색창 두 개를 SSR한다', async () => {
@@ -62,6 +62,7 @@ it('스킬 트리 코드는 메뉴 없이 독립된 검색창 두 개를 SSR한�
 
   expect(response.status).toBe(200)
   expect(html).toContain('<title>스킬 트리 코드 - DFragon</title>')
+  expect(html).toContain('name="robots" content="noindex"')
   expect(html.split('placeholder="캐릭터명 또는 스킬 트리 코드"')).toHaveLength(3)
   expect(html).not.toMatch(MENU_DIALOG)
   expect(html).not.toContain('site-sidebar')
@@ -81,6 +82,7 @@ it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 �
   expect(closer).toContain('aria-label="사이트 메뉴 닫기"')
   expect(closer).toContain(commandTarget)
   expect(dialog?.[0]).toContain('href="/find"')
+  expect(dialog?.[0]).toContain('href="/skill-code"')
   expect(dialog?.[0]).toContain('href="/lab/enchants"')
   expect(dialog?.[0]).not.toContain('aria-expanded="false"')
   expect(dialog?.[0]).not.toContain(' inert=')

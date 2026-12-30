@@ -132,7 +132,8 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
         ['숨은 에소찾기', '/lab/epic-souls'],
         ['마부 현황', '/lab/auction-orbs'],
         ['활동 기록', '/lab/activity'],
-        ['멀티서치', '/lab/multisearch']
+        ['멀티서치', '/lab/multisearch'],
+        ['스킬 트리 코드', '/skill-code']
       ]
     ],
     [
@@ -231,7 +232,7 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
       (link) => !link.pathname.startsWith('/blog/')
     )
-    expect(links).toHaveLength(15)
+    expect(links).toHaveLength(16)
     expect(links.map((link) => link.pathname)).not.toContain('/amplify')
     expect(links.slice(-4).map((link) => [link.textContent, link.pathname])).toEqual([
       ['던전앤라이프', '/dungeon-life'],
