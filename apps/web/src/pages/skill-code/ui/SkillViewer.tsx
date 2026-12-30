@@ -13,12 +13,14 @@ export function SkillViewer({
   active,
   before,
   mode,
-  diff
+  diff,
+  showDownload = true
 }: {
   active: SkillView
   before: SkillView | null
   mode: ViewMode
   diff: Extract<SkillTreeDiff, { status: 'compared' }> | null
+  showDownload?: boolean
 }): React.JSX.Element {
   const grid = useRef<HTMLDivElement>(null)
   const upgrades = useRef<HTMLDivElement>(null)
@@ -115,25 +117,27 @@ export function SkillViewer({
               toneOf={before ? toneOf : undefined}
             />
           </div>
-          <div className="mx-auto mt-3 flex max-w-[576px] flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              loading={downloadState === 'pending'}
-              disabled={downloadState === 'pending'}
-              onClick={download}
-              aria-label={`${pngLabel} PNG 다운로드`}
-            >
-              {mode !== 'compare' && <CodeMarker side={mode} />}
-              {before ? '비교 PNG 다운로드' : 'PNG 다운로드'}
-            </Button>
-            {downloadState === 'failed' && (
-              <span role="status" className="text-xs text-fg-danger">
-                스킬 트리 이미지를 저장하지 못했습니다.
-              </span>
-            )}
-          </div>
+          {showDownload && (
+            <div className="mx-auto mt-3 flex max-w-[576px] flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={downloadState === 'pending'}
+                disabled={downloadState === 'pending'}
+                onClick={download}
+                aria-label={`${pngLabel} PNG 다운로드`}
+              >
+                {mode !== 'compare' && <CodeMarker side={mode} />}
+                {before ? '비교 PNG 다운로드' : 'PNG 다운로드'}
+              </Button>
+              {downloadState === 'failed' && (
+                <span role="status" className="text-xs text-fg-danger">
+                  스킬 트리 이미지를 저장하지 못했습니다.
+                </span>
+              )}
+            </div>
+          )}
         </>
       }
       side={
