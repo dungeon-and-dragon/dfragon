@@ -11,12 +11,46 @@ const character = searchedCharacterRow({
   characterId: 'story-buffer',
   characterName: '캐릭터1'
 })
-const DETAIL_URL = API_BASE_URL + '/characters/cain/story-buffer'
+const namesake = searchedCharacterRow({
+  serverId: 'prey',
+  characterId: 'story-namesake',
+  characterName: character.characterName
+})
+function searchCharacters(...characters: (typeof character)[]) {
+  return http.get(CHARACTER_SEARCH_URL, ({ request }) => {
+    const params = new URL(request.url).searchParams
+    const server = params.get('serverId')
+    const rows = characters.filter(
+      (row) =>
+        (server === 'all' || server === row.serverId) &&
+        params.get('characterName') === row.characterName
+    )
+
+    return HttpResponse.json({ rows })
+  })
+}
+
+function detailUrl(row: typeof character) {
+  return API_BASE_URL + '/characters/' + row.serverId + '/' + row.characterId
+}
+
+function characterDetail(row: typeof character) {
+  return http.get(detailUrl(row), () => {
+    const detail = storyCharacterDetail('buffer')
+    const { characterName, characterId, serverId, serverName } = row
+
+    return HttpResponse.json({
+      ...detail,
+      character: { ...detail.character, characterName, characterId, serverId, serverName }
+    })
+  })
+}
+
 export const amplifyHandlers = {
   prices: http.get(PRICES_URL, () => HttpResponse.json(pricesFixture)),
   missing: http.get(PRICES_URL, () => {
     const items = pricesFixture.items.map((item) => {
-      if (item.itemName === '증폭 보호권' || item.itemName === '90프로 +7 장비 증폭권') {
+      if (item.itemName === '증폭 보호권') {
         return { ...item, itemId: null, itemRarity: null, unitPrice: null }
       }
 
@@ -29,22 +63,9 @@ export const amplifyHandlers = {
     await delay('infinite')
   }),
   failure: http.get(PRICES_URL, () => HttpResponse.error()),
-  search: http.get(CHARACTER_SEARCH_URL, ({ request }) => {
-    const params = new URL(request.url).searchParams
-    const rows =
-      params.get('serverId') === 'cain' && params.get('characterName') === character.characterName
-        ? [character]
-        : []
-
-    return HttpResponse.json({ rows })
-  }),
-  detailFailure: http.get(DETAIL_URL, () => HttpResponse.error()),
-  detail: http.get(DETAIL_URL, () => {
-    const detail = storyCharacterDetail('buffer')
-
-    return HttpResponse.json({
-      ...detail,
-      character: { ...detail.character, characterName: character.characterName }
-    })
-  })
+  search: searchCharacters(character),
+  namesakes: searchCharacters(namesake, character),
+  detailFailure: http.get(detailUrl(character), () => HttpResponse.error()),
+  detail: characterDetail(character),
+  namesakeDetail: characterDetail(namesake)
 }

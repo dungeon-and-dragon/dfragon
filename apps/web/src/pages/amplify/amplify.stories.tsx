@@ -32,9 +32,22 @@ export const Armor: Story = {
 export const Character: Story = {
   name: '내 캐릭터',
   play: async ({ canvas, userEvent }) => {
-    await userEvent.type(await canvas.findByRole('textbox', { name: '캐릭터명' }), '캐릭터1')
-    await userEvent.click(await canvas.findByRole('button', { name: '불러오기' }))
+    await userEvent.type(await canvas.findByRole('searchbox', { name: '캐릭터 이름' }), '캐릭터1')
+    await userEvent.click(await canvas.findByRole('button', { name: '검색' }))
     await canvas.findByRole('heading', { name: '12부위 합산' })
+  }
+}
+export const Namesakes: Story = {
+  name: '동명이인',
+  parameters: {
+    msw: [handlers.prices, handlers.namesakes, handlers.detail, handlers.namesakeDetail]
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(
+      await canvas.findByRole('searchbox', { name: '캐릭터 이름' }),
+      '캐릭터1{Enter}'
+    )
+    await canvas.findByRole('button', { name: '카인' })
   }
 }
 export const Loading: Story = { name: '시세 로딩', parameters: { msw: [handlers.loading] } }
@@ -45,16 +58,16 @@ export const CharacterFailure: Story = {
   name: '조회 실패',
   parameters: { msw: [handlers.prices, handlers.search, handlers.detailFailure] },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.type(await canvas.findByRole('textbox', { name: '캐릭터명' }), '캐릭터1')
-    await userEvent.click(await canvas.findByRole('button', { name: '불러오기' }))
+    await userEvent.type(await canvas.findByRole('searchbox', { name: '캐릭터 이름' }), '캐릭터1')
+    await userEvent.click(await canvas.findByRole('button', { name: '검색' }))
     await canvas.findByText('캐릭터를 불러오지 못했어요')
   }
 }
 export const Empty: Story = {
   name: '검색 결과 없음',
   play: async ({ canvas, userEvent }) => {
-    await userEvent.type(await canvas.findByRole('textbox', { name: '캐릭터명' }), '캐릭터2')
-    await userEvent.click(await canvas.findByRole('button', { name: '불러오기' }))
+    await userEvent.type(await canvas.findByRole('searchbox', { name: '캐릭터 이름' }), '캐릭터2')
+    await userEvent.click(await canvas.findByRole('button', { name: '검색' }))
     await canvas.findByText('검색 결과가 없어요')
   }
 }

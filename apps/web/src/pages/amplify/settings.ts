@@ -10,7 +10,7 @@ import {
   type UpgradeKind
 } from '#entities/amplify'
 import type { CharacterDetailView } from '#entities/character'
-import { AUCTION_NAMES, MAX_PRICE, type Overrides, TICKETS } from './market'
+import { AUCTION_NAMES, MAX_PRICE, type Overrides } from './market'
 
 export const RUSH: EventRules = {
   discountPercent: {},
@@ -43,6 +43,7 @@ const part = z
   .object({
     id: z.enum(Object.keys(PARTS) as (keyof typeof PARTS)[]),
     current: level,
+    currentKind: z.enum(['amplify', 'reinforce']).optional().catch(undefined),
     amplify: level,
     reinforce: level
   })
@@ -69,6 +70,7 @@ export function equipmentOf(detail: CharacterDetailView) {
     rows.push({
       id,
       current,
+      currentKind: item.amplificationName != null ? 'amplify' : 'reinforce',
       amplify: Math.max(current, DEFAULTS.amplify.target),
       reinforce: Math.max(current, DEFAULTS.reinforce.target)
     })
@@ -77,14 +79,10 @@ export function equipmentOf(detail: CharacterDetailView) {
   return rows
 }
 
-const names = [
-  ...Object.values(AUCTION_NAMES),
-  ...Object.values(TICKETS)
-    .flat()
-    .map((t) => t.name)
-]
 const price = z.int().min(0).max(MAX_PRICE).nullable().optional()
-const overrides = z.object(Object.fromEntries(names.map((name) => [name, price])))
+const overrides = z.object(
+  Object.fromEntries(Object.values(AUCTION_NAMES).map((name) => [name, price]))
+)
 const bonuses = z.array(z.enum(Object.keys(BONUSES) as Bonus[])).max(3)
 const extras = z.object({
   prices: overrides.catch({}),

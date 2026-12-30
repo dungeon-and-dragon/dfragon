@@ -1,15 +1,13 @@
-import { Button, TextField, TextFieldInput } from '@dfragon/ui'
+import { Button } from '@dfragon/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type ChangeEvent, type FormEvent, useState } from 'react'
-import {
-  isSearchableCharacterName,
-  type CharacterSearchQuery,
-  type CharacterDetailView
+import type {
+  CharacterDetailView,
+  CharacterSearchQuery,
+  SearchedCharacter
 } from '#entities/character'
 import { characterDetailQuery } from '#entities/character-detail'
 import { characterSearchQuery } from '#features/character-search'
-import { serverOptions } from '#shared/config/server-options'
-import { ServerSelect } from '#shared/ui/ServerSelect'
+import { CharacterSearchBox } from '#widgets/global-bar'
 import { equipmentOf, type Equipment } from './settings'
 
 export function CharacterSearch({
@@ -21,52 +19,53 @@ export function CharacterSearch({
   onLoad: (detail: CharacterDetailView, equipment: Equipment) => void
   onReset: () => void
 }) {
-  const [server, setServer] = useState('cain')
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
   const client = useQueryClient()
+
+  async function loadEquipment(match: SearchedCharacter) {
+    const detail = await client.fetchQuery(characterDetailQuery(match))
+    const equipment = equipmentOf(detail)
+
+    if (equipment.length === 0) {
+      return null
+    }
+
+    return { detail, equipment }
+  }
+
   const search = useMutation({
-    mutationFn: async (query: CharacterSearchQuery) => {
-      const rows = await client.fetchQuery(characterSearchQuery(query))
-      const match = rows.find((row) => row.characterName === query.characterName)
-      if (!match) {
-        return null
+    mutationFn: async (query: CharacterSearchQuery | SearchedCharacter) => {
+      if ('characterId' in query) {
+        return loadEquipment(query)
       }
-      const detail = await client.fetchQuery(characterDetailQuery(match))
-      const equipment = equipmentOf(detail)
-      if (equipment.length === 0) {
+      const rows = await client.fetchQuery(characterSearchQuery(query))
+      const matches = rows.filter((row) => row.characterName === query.characterName)
+      if (!matches.length) {
         return null
       }
 
-      return { detail, equipment }
+      if (matches.length > 1) {
+        return { matches }
+      }
+
+      return loadEquipment(matches[0])
     }
   })
 
-  function load(event: FormEvent) {
-    event.preventDefault()
-    const characterName = name.trim()
-    if (!loaded && !search.isPending && isSearchableCharacterName(characterName)) {
-      search.mutate(
-        { characterName, serverId: server },
-        {
-          onSuccess(result) {
-            if (result) {
-              onLoad(result.detail, result.equipment)
-            }
-          }
-        }
-      )
+  function load(query: CharacterSearchQuery | SearchedCharacter) {
+    if (search.isPending) {
+      return
     }
+    search.mutate(query, {
+      onSuccess(result) {
+        if (result && 'detail' in result) {
+          onLoad(result.detail, result.equipment)
+        }
+      }
+    })
   }
 
-  function changeName(event: ChangeEvent<HTMLInputElement>) {
-    setName(event.currentTarget.value)
-    search.reset()
-  }
-
-  function changeServer(value: string) {
-    setServer(value)
-    search.reset()
+  function selectCharacter(match: SearchedCharacter) {
+    return () => load(match)
   }
 
   function reset() {
@@ -77,47 +76,28 @@ export function CharacterSearch({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <h1 className="m-0 text-xl font-semibold">강화, 증폭 기댓값 계산기</h1>
-        <form
-          className="flex min-w-0 items-center gap-2 max-md:w-full"
-          aria-busy={search.isPending}
-          onSubmit={load}
-        >
-          <div className="shrink-0">
-            <ServerSelect
-              label="서버"
-              value={server}
-              options={serverOptions}
-              open={open}
-              onOpenChange={setOpen}
-              onValueChange={changeServer}
-            />
-          </div>
-          <TextField size="sm">
-            <TextFieldInput
-              aria-label="캐릭터명"
-              placeholder="캐릭터명"
-              value={name}
-              onChange={changeName}
-            />
-          </TextField>
-          {loaded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 max-md:w-full">
+          <h1 className="m-0 text-xl font-semibold">강화, 증폭 기댓값 계산기</h1>
+          {loaded && (
             <Button type="button" size="sm" onClick={reset}>
               직접 입력
             </Button>
-          ) : (
-            <Button
-              type="submit"
-              size="sm"
-              variant="primary"
-              disabled={search.isPending || !isSearchableCharacterName(name.trim())}
-            >
-              불러오기
-            </Button>
           )}
-        </form>
+        </div>
+        <div className="w-[384px] max-w-full max-md:w-full" aria-busy={search.isPending}>
+          <CharacterSearchBox size="large" onCharacterSearch={load} onQueryChange={search.reset} />
+        </div>
       </div>
       {search.isPending && <div className="loading-line loading-line-animated" />}
+      {search.data && 'matches' in search.data && (
+        <div role="group" aria-label="서버" className="flex flex-wrap justify-end gap-2 px-4 pb-4">
+          {search.data.matches.map((match) => (
+            <Button key={match.serverId} size="sm" onClick={selectCharacter(match)}>
+              {match.serverName}
+            </Button>
+          ))}
+        </div>
+      )}
       {search.isError && (
         <div role="alert" className="px-4 pb-4 text-fg-danger">
           캐릭터를 불러오지 못했어요

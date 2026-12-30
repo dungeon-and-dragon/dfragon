@@ -28,6 +28,9 @@ const SEARCH_PATHS = {
   simulator: '/simulator'
 } as const satisfies Record<CharacterPage, string>
 const MAX_CHARACTER_NAME_LENGTH = 12
+const serverSearchOptions = searchScopeOptions.filter(
+  (option) => option.id !== ADVENTURE_SEARCH_SCOPE
+)
 
 const iconButton =
   'inline-flex h-full shrink-0 cursor-pointer items-center justify-center text-fg-muted focus-ring-inset transition-colors hover:text-fg'
@@ -64,18 +67,23 @@ export function CharacterSearchBox({
   characterPage = 'detail',
   initialQuery,
   adventureDraft,
-  openInNewTab = false
+  openInNewTab = false,
+  onCharacterSearch,
+  onQueryChange
 }: {
   adventureDraft?: string | undefined
   size?: keyof typeof SIZE_CLASSES
   characterPage?: CharacterPage
   initialQuery?: CharacterSearchQuery | { adventureName: string } | undefined
   openInNewTab?: boolean
+  onCharacterSearch?: (query: CharacterSearchQuery) => void
+  onQueryChange?: () => void
 }): React.JSX.Element {
   const sizeClasses = SIZE_CLASSES[size]
   const historySize = size === 'large' ? 'large' : 'medium'
-  const supportsAdventures = characterPage === 'detail'
-  const scopeOptions = supportsAdventures ? searchScopeOptions : characterSearchServerOptions
+  const supportsAdventures = characterPage === 'detail' && !onCharacterSearch
+  const serverOptions = onCharacterSearch ? serverSearchOptions : characterSearchServerOptions
+  const scopeOptions = supportsAdventures ? searchScopeOptions : serverOptions
   const router = useRouter()
   const queryClient = useQueryClient()
   const initialAdventureName =
@@ -143,15 +151,24 @@ export function CharacterSearchBox({
     }
 
     if (isSearchableCharacterName(searchName)) {
-      await openSearch({
-        to: SEARCH_PATHS[characterPage],
-        search: { characterName: searchName, serverId: scope }
-      })
+      const search = { characterName: searchName, serverId: scope }
+      if (onCharacterSearch) {
+        recent.close()
+        const active = document.activeElement
+        if (active instanceof HTMLElement && event.currentTarget.contains(active)) {
+          active.blur()
+        }
+        onCharacterSearch(search)
+
+        return
+      }
+      await openSearch({ to: SEARCH_PATHS[characterPage], search })
     }
   }
 
   function handleNameChange(event: ChangeEvent<HTMLInputElement>): void {
     setName(event.target.value)
+    onQueryChange?.()
   }
 
   async function searchAdventure(searchName: string): Promise<void> {
@@ -171,12 +188,14 @@ export function CharacterSearchBox({
 
   function clearName(): void {
     setName('')
+    onQueryChange?.()
     recent.focusAndOpen()
   }
 
   function handleScopeChange(next: string | null): void {
     if (next != null) {
       setScope(next)
+      onQueryChange?.()
       recent.close()
     }
   }
@@ -238,7 +257,7 @@ export function CharacterSearchBox({
       <button type="submit" aria-label="검색" className={`${iconButton} ${sizeClasses.submit}`}>
         <SearchIcon className={sizeClasses.icon} />
       </button>
-      {isAdventure ? (
+      {isAdventure && (
         <RecentAdventureList
           open={recent.open && name === ''}
           size={historySize}
@@ -248,7 +267,8 @@ export function CharacterSearchBox({
           onClose={recent.close}
           onPick={searchAdventure}
         />
-      ) : (
+      )}
+      {!isAdventure && !onCharacterSearch && (
         <RecentCharacterList
           open={recent.open && name === ''}
           size={historySize}
