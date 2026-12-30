@@ -2106,6 +2106,7 @@ it('옛 검색 주소는 기록을 늘리지 않고 검색 조건을 그대로 �
   await act(async () => root.render(<WebApp host={host} />))
 
   await waitForPath('/find')
+  await vi.waitFor(() => expect(document.title).toBe('조건 검색 - DFragon'))
   expect(window.history.length).toBe(historyLength)
   expect(new URLSearchParams(window.location.search).get('jobId')).toBe(job!.jobId)
   expect(new URLSearchParams(window.location.search).get('fameFrom')).toBe('136000')

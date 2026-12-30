@@ -1,7 +1,10 @@
 import { createRequestHandler, defaultRenderHandler } from '@tanstack/react-router/ssr/server'
+import { http, HttpResponse } from 'msw'
+import { fameRankingFixture } from '#entities/ranking/api/fame-ranking.fixture'
 import { afterAll, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
 import { getRouter } from './router'
+import { startInstance } from './start'
 
 const SELECTED_ALL_TAB = /<button[^>]*aria-selected="true"[^>]*>전체<\/button>/
 const MENU_SIDEBAR = /<aside\b[^>]*class="[^"]*\bsite-sidebar\b[^"]*"[^>]*>[\s\S]*?<\/aside>/
@@ -22,27 +25,100 @@ afterAll(() => {
   vi.unstubAllEnvs()
 })
 
-function renderPath(path: string): Promise<Response> {
+async function renderPath(path: string): Promise<Response> {
   const request = new Request(`http://localhost${path}`)
-  const handler = createRequestHandler({ createRouter: getRouter, request })
+  const { defaultSsr } = await startInstance.getOptions()
+  const handler = createRequestHandler({
+    createRouter: () => {
+      const router = getRouter()
+      router.options.defaultSsr = defaultSsr
+
+      return router
+    },
+    request
+  })
 
   return handler(defaultRenderHandler)
 }
 
 it.each([
-  '/amplify',
-  '/professions',
-  '/professions/alchemist',
-  '/professions/doll-controller',
-  '/professions/enchanter'
-])('%s에는 해당 화면의 대표 주소만 둔다', async (path) => {
+  ['/amplify', '강화, 증폭 기댓값 계산기'],
+  ['/professions', '전문직업 계산기'],
+  ['/professions/alchemist', '연금술사 계산기'],
+  ['/professions/doll-controller', '인형사 계산기'],
+  ['/professions/enchanter', '마법부여가 계산기']
+])('%s의 서버 HTML에는 해당 화면의 제목과 대표 주소만 둔다', async (path, title) => {
   const response = await renderPath(path)
-  const html = await response.text()
+  const [head] = (await response.text()).split('</head>')
 
   expect(response.status).toBe(200)
-  expect(html.split('rel="canonical"')).toHaveLength(2)
-  expect(html).toContain(`<link rel="canonical" href="https://dfragon.com${path}"/>`)
+  expect(head).toContain(`<title>${title} - DFragon</title>`)
+  expect(head).toContain(`property="og:title" content="${title} - DFragon"`)
+  expect(head).toContain(`property="og:url" content="https://dfragon.com${path}"`)
+  expect(head?.split('rel="canonical"')).toHaveLength(2)
+  expect(head).toContain(`<link rel="canonical" href="https://dfragon.com${path}"/>`)
 })
+
+it.each([
+  ['/c/prey/sample/simulator', '장비 시뮬레이터'],
+  ['/adventures/owned/sample', '모험단 활동'],
+  ['/adventures/owned/sample/equipment', '모험단 장비'],
+  ['/adventures/owned/sample/timeline', '모험단 타임라인'],
+  ['/skill-code', '스킬 비교']
+])('%s는 서버에서 API 조회 없이 제목과 noindex를 낸다', async (path, title) => {
+  const requested = vi.fn()
+  server.events.on('request:start', requested)
+
+  try {
+    const response = await renderPath(path)
+    const [head] = (await response.text()).split('</head>')
+
+    expect(response.status).toBe(200)
+    expect(head).toContain(`<title>${title} - DFragon</title>`)
+    expect(head).toContain('name="robots" content="noindex"')
+    expect(head).not.toContain('rel="canonical"')
+    expect(requested).not.toHaveBeenCalled()
+  } finally {
+    server.events.removeListener('request:start', requested)
+  }
+})
+
+it.each([
+  '/c/invalid/sample',
+  '/c/prey/sample%21',
+  '/c/invalid/sample/simulator',
+  '/c/prey/sample%21/simulator'
+])('%s는 API 조회 없이 404와 noindex를 낸다', async (path) => {
+  const requested = vi.fn()
+  server.events.on('request:start', requested)
+
+  try {
+    const response = await renderPath(path)
+    const [head] = (await response.text()).split('</head>')
+
+    expect(response.status).toBe(404)
+    expect(head).toContain('name="robots" content="noindex"')
+    expect(head).not.toContain('rel="canonical"')
+    expect(requested).not.toHaveBeenCalled()
+  } finally {
+    server.events.removeListener('request:start', requested)
+  }
+})
+
+it.each(['/find?utm_source=share', '/find?foo=bar'])(
+  '%s는 랭킹 조회와 ItemList를 생략한다',
+  async (path) => {
+    const ranking = vi.fn(() => HttpResponse.json(fameRankingFixture.firstPage))
+    server.use(http.get('*/rankings/fame', ranking))
+    const response = await renderPath(path)
+    const [head] = (await response.text()).split('</head>')
+
+    expect(response.status).toBe(200)
+    expect(head).toContain('<title>조건 검색 - DFragon</title>')
+    expect(head).not.toContain('"@type":"ItemList"')
+    expect(ranking).not.toHaveBeenCalled()
+  }
+)
 
 it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR한다', async () => {
   const response = await renderPath('/')
@@ -61,19 +137,6 @@ it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR
     expect(html.match(MENU_SIDEBAR)?.[0]).not.toContain(href)
     expect(html.match(MENU_DIALOG)?.[0]).not.toContain(href)
   }
-})
-
-it('스킬 비교는 공통 메뉴, 화면 읽기용 제목과 검색창 두 개를 SSR한다', async () => {
-  const response = await renderPath('/skill-code')
-  const html = await response.text()
-
-  expect(response.status).toBe(200)
-  expect(html).toContain('<title>스킬 비교 - DFragon</title>')
-  expect(html).toContain('name="robots" content="noindex"')
-  expect(html).toContain('<h1 class="sr-only">스킬 비교</h1>')
-  expect(html.split('placeholder="캐릭터명 또는 스킬 트리 코드"')).toHaveLength(3)
-  expect(html.match(MENU_SIDEBAR)?.[0]).toContain('href="/skill-code"')
-  expect(html.match(MENU_DIALOG)?.[0]).toContain('href="/skill-code"')
 })
 
 it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 가리키고 두 그룹의 링크가 열려 있다', async () => {
