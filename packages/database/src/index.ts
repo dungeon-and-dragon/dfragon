@@ -238,6 +238,8 @@ export type {
   LegionClearWeek,
   StoredClearPopulation
 } from './content-clear.js'
+export { readStatsSetting, updateStatsSetting } from './stats-setting.js'
+export type { StatsSetting } from './stats-setting.js'
 export { changeContentClearSetting, readContentClearSettings } from './content-clear-setting.js'
 export {
   readPatchSkillVisibility,
