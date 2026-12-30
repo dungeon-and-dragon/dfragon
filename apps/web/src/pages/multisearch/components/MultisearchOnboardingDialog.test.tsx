@@ -56,6 +56,7 @@ afterEach(async () => {
   useSearchModeStore.setState({ searchMode: 'party' })
   resetMultisearchManualEntry()
   localStorage.clear()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -158,7 +159,8 @@ it('빈 상태에서는 예시 화면과 안내 문구, 화면 공유, 사용 �
   expect(container.querySelectorAll('tr[aria-label*="번 자리"]')).toHaveLength(4)
 })
 
-it('모바일에서 시작 화면과 상단의 화면 공유를 누르면 공유를 요청하지 않고 PC 전용 안내를 연다', async () => {
+it('모바일 화면 공유는 마지막으로 누른 뒤 2초 동안 PC 전용 안내만 표시한다', async () => {
+  vi.useFakeTimers()
   localStorage.setItem(MULTISEARCH_ONBOARDING_STORAGE_KEY, '1')
   const matchMedia = window.matchMedia.bind(window)
   vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
@@ -173,10 +175,20 @@ it('모바일에서 시작 화면과 상단의 화면 공유를 누르면 공유
     (button) => button.textContent === '화면 공유'
   )!
   const notice = '멀티서치는 PC에서만 이용할 수 있어요.'
+  function visibleNotice() {
+    return container.querySelector('[role="status"]:not([aria-hidden="true"])')?.textContent
+  }
+
+  expect(visibleNotice()).toBeUndefined()
   await act(async () => share.click())
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(notice)
-  await act(async () => findButton('닫기')!.click())
+  expect(visibleNotice()).toBe(notice)
   expect(document.querySelector('[role="dialog"]')).toBeNull()
+  await act(async () => vi.advanceTimersByTime(1_000))
+  await act(async () => share.click())
+  await act(async () => vi.advanceTimersByTime(1_000))
+  expect(visibleNotice()).toBe(notice)
+  await act(async () => vi.advanceTimersByTime(1_000))
+  expect(visibleNotice()).toBeUndefined()
 
   await act(async () => findButton('직접 입력하기')!.click())
   expect(container.querySelector('table[aria-label="파티"]')).not.toBeNull()
@@ -184,6 +196,8 @@ it('모바일에서 시작 화면과 상단의 화면 공유를 누르면 공유
     'button[aria-label^="화면 공유,"]'
   )!
   await act(async () => headerShare.click())
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(notice)
+  expect(visibleNotice()).toBe(notice)
+  await act(async () => vi.advanceTimersByTime(2_000))
+  expect(visibleNotice()).toBeUndefined()
   expect(requestScreenShare).not.toHaveBeenCalled()
 })
