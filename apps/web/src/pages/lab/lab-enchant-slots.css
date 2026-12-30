@@ -286,7 +286,16 @@ button.lab-enchant-slot[data-popup-open] {
     font-weight: var(--font-weight-normal);
   }
 
+  .tooltip-positioner:has(.lab-enchant-slot-details) {
+    min-width: calc(100vw - 32px);
+  }
+
+  :root .tooltip:has(.lab-enchant-slot-details) {
+    width: min(368px, 100%);
+    margin-inline: auto;
+  }
+
   .tooltip-item:has(> .lab-enchant-slot-details) {
-    width: 366px;
+    width: 100%;
   }
 }

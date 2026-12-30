@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import { Tooltip } from '@dfragon/ui'
 import type { ReactElement, ReactNode } from 'react'
 import { ItemDetailTooltip, ItemTooltip } from '#widgets/item-tooltip'
@@ -17,10 +18,12 @@ export function LabItemTooltip({
   withDetail?: boolean
   children: ReactElement
 }): React.JSX.Element {
+  const mobile = useMediaQuery('(width < 768px)', { defaultMatches: false })
+  const side = withDetail && mobile ? 'top' : 'right'
   const hasCardDetails = withDetail && item.tooltip?.card != null
   if (item.itemId !== null && !hasCardDetails) {
     return (
-      <ItemTooltip itemId={item.itemId} role={role} footer={footer}>
+      <ItemTooltip itemId={item.itemId} role={role} footer={footer} side={side}>
         {children}
       </ItemTooltip>
     )
@@ -56,7 +59,7 @@ export function LabItemTooltip({
   }
 
   return (
-    <ItemDetailTooltip item={detail} role={role} footer={footer}>
+    <ItemDetailTooltip item={detail} role={role} footer={footer} side={side}>
       {children}
     </ItemDetailTooltip>
   )
