@@ -22,10 +22,13 @@ export function StoryFrame({
     <ClientHostContext value={storyHost}>
       <TestQueryClient>
         <TestRouter path={path}>
-          <div className="font-sans text-sm text-fg">
+          <div className="group/story font-sans text-sm text-fg">
             <TopLoadingProvider>
               <PageNoteTarget value={noteTarget}>{children}</PageNoteTarget>
-              <div ref={setNoteTarget} className="px-4 py-2 text-2xs text-fg-subtle" />
+              <div
+                ref={setNoteTarget}
+                className="px-4 py-2 text-2xs text-fg-subtle group-has-[.site-viewport-fill]/story:empty:hidden"
+              />
             </TopLoadingProvider>
           </div>
         </TestRouter>

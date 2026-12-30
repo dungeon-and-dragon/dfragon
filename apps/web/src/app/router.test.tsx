@@ -3,7 +3,7 @@ import { HttpResponse, http } from 'msw'
 import { RouterProvider } from '@tanstack/react-router'
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import neopleOpenApiColorLogo from '#shared/assets/neople-open-api-color.png'
 import { useRecentAdventureStore } from '#features/adventure-search'
 import { useFavoriteCharacterStore } from '#features/favorite-character'
@@ -22,11 +22,7 @@ import { getRouter } from './router'
 import { CHARACTER_SERVER_NAMES, type CharacterCandidate, RANKING_JOBS } from '#entities/character'
 import { DUNGEON_LIFE_CATALOG_PATH } from '#pages/dungeon-life'
 import { dungeonLifeFixture } from '#pages/dungeon-life/api/catalog.fixture'
-import {
-  MULTISEARCH_ONBOARDING_STORAGE_KEY,
-  resetMultisearchManualEntry,
-  WEB_SCREEN_WATCH_TEXTS
-} from '#pages/multisearch'
+import { MULTISEARCH_ONBOARDING_STORAGE_KEY, WEB_SCREEN_WATCH_TEXTS } from '#pages/multisearch'
 import { API_BASE_URL as SITE_API_URL } from '#shared/api/dfragon-api'
 import {
   adventureHandlers,
@@ -177,13 +173,22 @@ function nameOf(seat: HTMLTableRowElement): string | undefined {
   return seat.querySelector<HTMLInputElement>('input[aria-label$="번 캐릭터 이름"]')?.value
 }
 
-async function openManualSeats(): Promise<void> {
-  const button = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-    (item) => item.textContent?.trim() === '직접 입력하기'
+async function shareGameWindow(): Promise<void> {
+  const track = Object.assign(new EventTarget(), { label: 'Dungeon & Fighter', stop: vi.fn() })
+  vi.stubGlobal('navigator', {
+    mediaDevices: { getDisplayMedia: vi.fn(async () => ({ getVideoTracks: () => [track] })) }
+  })
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  onTestFinished(() => {
+    track.dispatchEvent(new Event('ended'))
+  })
+
+  await clickText('section[aria-label="멀티서치 시작"] button', '화면 공유')
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('button[aria-label="화면 공유 중지, 게임 연결됨"]')
+    ).not.toBeNull()
   )
-  if (button !== undefined) {
-    await act(async () => button.click())
-  }
 }
 
 function siteMenu(): HTMLElement {
@@ -334,7 +339,6 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
   useSearchModeStore.setState({ searchMode: 'party' })
-  resetMultisearchManualEntry()
   localStorage.clear()
 })
 
@@ -363,8 +367,8 @@ it('브라우저 host만으로 사이트 메뉴의 오늘의 등급과 파티 �
   )
   expect(container.querySelector('header [aria-label^="오늘의 등급"]')).toBeNull()
   expect(container.querySelector('section[aria-label="멀티서치 시작"]')).not.toBeNull()
-  await openManualSeats()
-  expect(container.querySelectorAll('tr[aria-label*="번 자리"]')).toHaveLength(4)
+  await act(async () => pasteImage())
+  await vi.waitFor(() => expect(seats()).toHaveLength(4))
   expect(requested.map(String)).toContain(`${SITE_API_URL}/items/today-grade`)
 })
 
@@ -406,7 +410,7 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(boardTitle.textContent).toBe('파티')
   expect(tabs.compareDocumentPosition(boardTitle) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
   expect(main.querySelector('section[aria-label="멀티서치 시작"]')).not.toBeNull()
-  await openManualSeats()
+  await shareGameWindow()
   expect(seats()).toHaveLength(4)
 })
 
@@ -2082,7 +2086,7 @@ it('옛 멀티서치 주소는 기록을 늘리지 않고 실험실 멀티서치
   await vi.waitFor(() =>
     expect(container.querySelector('section[aria-label="멀티서치 시작"]')).not.toBeNull()
   )
-  await openManualSeats()
+  await act(async () => pasteImage())
   await vi.waitFor(() => expect(seats()).toHaveLength(4))
 })
 
@@ -2991,7 +2995,7 @@ it('멀티서치 전체 비우기는 파티와 공대의 검색 결과, 입력 �
     )
   )
   await act(async () => root.render(<WebApp host={host} />))
-  await openManualSeats()
+  await shareGameWindow()
   const pin = () =>
     container.querySelector<HTMLButtonElement>('button[aria-label$="모험단 순번 스냅샷"]')!
 
@@ -3075,7 +3079,7 @@ it.each(['party', 'raid'] as const)(
 
 it('멀티서치에서 고친 이름과 맞바꾼 자리는 메인 화면에 다녀와도 남는다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
-  await openManualSeats()
+  await shareGameWindow()
   await typeSeatName(seats()[0], '남는이름')
   await act(async () =>
     seats()[0].dispatchEvent(
@@ -3171,9 +3175,9 @@ it('창을 고르기 전에는 붙여넣기 안내를 보이고, 이미지를 �
 
 it('멀티서치 자리 행의 Alt+방향키는 브라우저에 넘기지 않고 이름 칸에서는 막지 않는다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
-  await openManualSeats()
+  await shareGameWindow()
   const seat = container.querySelector<HTMLElement>('tr[aria-label*="번 자리"]')!
-  const nameField = container.querySelector('input')!
+  const nameField = seat.querySelector('input[aria-label$="번 캐릭터 이름"]')!
 
   const onSeat = new KeyboardEvent('keydown', {
     key: 'ArrowLeft',
@@ -3200,10 +3204,10 @@ it('공대 화면에서 붙여 넣으면 공대 회차가 host의 공대 프레�
   const readRaidFrame = vi.spyOn(host.raid, 'readCaptureFrame')
   const readPartyFrame = vi.spyOn(host.party, 'readCaptureFrame')
   await act(async () => root.render(<WebApp host={host} />))
-  await openManualSeats()
-  expect(container.querySelectorAll('tr[aria-label*="번 자리"]')).toHaveLength(12)
+  expect(container.querySelector('section[aria-label="멀티서치 시작"]')).not.toBeNull()
 
   await act(async () => pasteImage())
+  await vi.waitFor(() => expect(seats()).toHaveLength(12))
 
   // 템플릿을 받지 못하면 공대 프레임 읽기가 거절돼 그 회차가 웹의 읽기 실패 문구로 끝난다.
   await vi.waitFor(async () => expect(await captureStatus()).toBe(WEB_CAPTURE_TEXTS.disconnected))

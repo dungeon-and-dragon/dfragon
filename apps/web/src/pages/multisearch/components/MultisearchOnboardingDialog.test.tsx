@@ -13,7 +13,6 @@ import { createStoryMultisearchHost } from '#pages/multisearch/api/multisearch.f
 import { MultisearchBoard } from '#pages/multisearch/MultisearchPage'
 import { mockMotionPreference } from '#testing/test-support/motion-preference'
 import { MULTISEARCH_ONBOARDING_STORAGE_KEY } from './multisearch-onboarding-storage'
-import { resetMultisearchManualEntry } from './multisearch-view-store'
 
 let root: Root
 let container: HTMLDivElement
@@ -55,7 +54,6 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   useSearchModeStore.setState({ searchMode: 'party' })
-  resetMultisearchManualEntry()
   localStorage.clear()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -123,7 +121,7 @@ it('localStorage 접근이 막힌 환경에서도 오류 없이 온보딩을 열
   expect(onboardingDialog()).toBeNull()
 })
 
-it('빈 상태에서는 예시 영상을 자동 재생하고 직접 입력하기를 누르면 표로 전환한다', async () => {
+it('시작 화면은 예시 영상을 자동 재생하고 화면 공유와 사용 방법만 제공한다', async () => {
   localStorage.setItem(MULTISEARCH_ONBOARDING_STORAGE_KEY, '1')
   const host = createStoryMultisearchHost()
   const requestScreenShare = vi.fn().mockResolvedValue(null)
@@ -146,14 +144,14 @@ it('빈 상태에서는 예시 영상을 자동 재생하고 직접 입력하기
   expect(container.querySelectorAll('tr[aria-label*="번 자리"]')).toHaveLength(0)
 
   const stageButtons = [...(stage?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-  await act(async () => {
-    stageButtons.find((button) => button.textContent?.includes('화면 공유'))?.click()
-  })
+  expect(stageButtons.map((button) => button.textContent?.trim())).toEqual([
+    '화면 공유',
+    '사용 방법'
+  ])
+  await act(async () => stageButtons[0].click())
   expect(requestScreenShare).toHaveBeenCalledOnce()
 
-  await act(async () => {
-    stageButtons.find((button) => button.textContent?.trim() === '사용 방법')?.click()
-  })
+  await act(async () => stageButtons[1].click())
   expect(onboardingDialog()?.textContent).toContain('멀티서치 사용 방법')
 
   await act(async () => {
@@ -161,11 +159,8 @@ it('빈 상태에서는 예시 영상을 자동 재생하고 직접 입력하기
   })
   expect(onboardingDialog()).toBeNull()
 
-  await act(async () => {
-    stageButtons.find((button) => button.textContent?.trim() === '직접 입력하기')?.click()
-  })
-  expect(container.querySelector('section[aria-label="멀티서치 시작"]')).toBeNull()
-  expect(container.querySelectorAll('tr[aria-label*="번 자리"]')).toHaveLength(4)
+  expect(container.querySelector('section[aria-label="멀티서치 시작"]')).not.toBeNull()
+  expect(container.querySelector('table[aria-label="파티"]')).toBeNull()
 })
 
 it('동작 줄이기를 켜면 시작 화면의 예시 영상을 자동 재생하지 않고 포스터를 보여 준다', async () => {
@@ -212,8 +207,6 @@ it('모바일 화면 공유는 마지막으로 누른 뒤 2초 동안 PC 전용 
   await act(async () => vi.advanceTimersByTime(1_000))
   expect(visibleNotice()).toBeUndefined()
 
-  await act(async () => findButton('직접 입력하기')!.click())
-  expect(container.querySelector('table[aria-label="파티"]')).not.toBeNull()
   const headerShare = container.querySelector<HTMLButtonElement>(
     'button[aria-label^="화면 공유,"]'
   )!
