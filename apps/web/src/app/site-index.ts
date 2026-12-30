@@ -36,6 +36,9 @@ const screens: Page[] = [
     title: '전문직업 계산기',
     description: '전문직업 제작법별 재료와 제작 비용 비교'
   },
+  { path: '/professions/alchemist', title: '연금술사 계산기' },
+  { path: '/professions/doll-controller', title: '인형사 계산기' },
+  { path: '/professions/enchanter', title: '마법부여가 계산기' },
   {
     path: '/lab/activity',
     title: '활동 기록',
