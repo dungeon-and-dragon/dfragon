@@ -12,7 +12,6 @@ import {
   markMultisearchOnboardingSeen,
   useMultisearchOnboardingSeen
 } from './components/multisearch-onboarding-storage'
-import { useMultisearchViewStore } from './components/multisearch-view-store'
 import { ScreenShareChip } from './components/ScreenShareChip'
 import {
   useBrowserHost,
@@ -102,22 +101,17 @@ export function MultisearchPage({
 export function MultisearchBoard({
   host,
   initialGuideOpen,
-  autoOpenGuide = true,
-  initialManualEntry = false
+  autoOpenGuide = true
 }: {
   host: BrowserHost
   initialGuideOpen?: boolean
   autoOpenGuide?: boolean
-  initialManualEntry?: boolean
 }): React.JSX.Element {
   const { partyCapture } = useScreenCaptureContext()
   const [shareNoticeOpen, setShareNoticeOpen] = useState(false)
   const shareNoticeTimer = useRef<number | undefined>(undefined)
   const seen = useMultisearchOnboardingSeen()
   const [manualGuideOpen, setManualGuideOpen] = useState<boolean | undefined>(initialGuideOpen)
-  const storedManualEntry = useMultisearchViewStore((state) => state.manualEntry)
-  const openManualEntry = useMultisearchViewStore((state) => state.openManualEntry)
-  const manualEntry = initialManualEntry || storedManualEntry
   const guideOpen = manualGuideOpen ?? (autoOpenGuide && !seen)
 
   useEffect(() => {
@@ -151,23 +145,20 @@ export function MultisearchBoard({
     }
   }
 
-  const emptyStage = manualEntry ? undefined : (
-    <MultisearchEmptyStage
-      onShare={connectScreenShare}
-      onOpenGuide={openGuide}
-      onManualEntry={openManualEntry}
-    />
-  )
-
   return (
-    <div onKeyDown={keepSeatMoveKeys} className="section">
+    <div
+      onKeyDown={keepSeatMoveKeys}
+      className="section has-[.multisearch-empty-stage]:grid has-[.multisearch-empty-stage]:min-w-0 has-[.multisearch-empty-stage]:flex-1 has-[.multisearch-empty-stage]:pb-0"
+    >
       <PastedFrameRounds host={host} />
       <AutoRounds host={host} />
       <BoardFrame>
         <GameBar trailing={<MultisearchGuideButton onClick={openGuide} />} />
         <SearchScreen
           captureSource={<ScreenShareChip onShare={connectScreenShare} />}
-          emptyStage={emptyStage}
+          emptyStage={
+            <MultisearchEmptyStage onShare={connectScreenShare} onOpenGuide={openGuide} />
+          }
         />
       </BoardFrame>
       <MultisearchOnboardingDialog open={guideOpen} onOpenChange={handleGuideOpenChange} />
