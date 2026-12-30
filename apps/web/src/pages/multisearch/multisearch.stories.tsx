@@ -85,12 +85,10 @@ function FilledSeats({
 
 function Board({
   mode,
-  initialGuideOpen,
-  initialManualEntry
+  initialGuideOpen
 }: {
   mode: SearchMode
   initialGuideOpen?: boolean
-  initialManualEntry?: boolean
 }): React.JSX.Element {
   // 화면 방식은 전역 store가 가지므로 story를 고를 때마다 그 story의 방식으로 맞춘 뒤 그린다.
   const [host] = useState(() => {
@@ -103,12 +101,7 @@ function Board({
     <StoryFrame host={host}>
       <ScreenCaptureProvider texts={WEB_CAPTURE_TEXTS}>
         <StoryScreen>
-          <MultisearchBoard
-            host={host}
-            autoOpenGuide={false}
-            initialGuideOpen={initialGuideOpen}
-            initialManualEntry={initialManualEntry}
-          />
+          <MultisearchBoard host={host} autoOpenGuide={false} initialGuideOpen={initialGuideOpen} />
         </StoryScreen>
       </ScreenCaptureProvider>
     </StoryFrame>
@@ -117,10 +110,6 @@ function Board({
 
 export const 파티: Story = {
   render: () => <Board mode="party" />
-}
-
-export const 파티직접입력: Story = {
-  render: () => <Board mode="party" initialManualEntry />
 }
 
 export const 파티검색결과: Story = {

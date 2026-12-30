@@ -39,7 +39,7 @@ export function SiteFrame({
 
   return (
     <div ref={frame} className="site-frame">
-      <div className="site-workspace">
+      <div className="site-workspace has-[.site-viewport-fill]:min-h-dvh">
         <SiteNavigation main={main} blogPosts={blogPosts} />
         <div className="site-content">
           <main className="site-main" ref={main} tabIndex={-1}>

@@ -14,11 +14,9 @@ export function SearchScreen({
   const isRaidMode = useIsRaidMode()
 
   return (
-    <div className="shrink-0 pb-1">
-      <div className="flex flex-col">
-        {isPartyMode && <PartyPage captureSource={captureSource} emptyStage={emptyStage} />}
-        {isRaidMode && <RaidPage captureSource={captureSource} emptyStage={emptyStage} />}
-      </div>
+    <div className="flex shrink-0 flex-col has-[.multisearch-empty-stage]:flex-1 has-[table]:pb-1">
+      {isPartyMode && <PartyPage captureSource={captureSource} emptyStage={emptyStage} />}
+      {isRaidMode && <RaidPage captureSource={captureSource} emptyStage={emptyStage} />}
     </div>
   )
 }

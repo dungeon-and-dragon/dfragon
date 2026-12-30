@@ -28,7 +28,7 @@ export function PartyPage({
     !cards.some((card) => card.loading === true || (card.nickname ?? '') !== '')
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 has-[.multisearch-empty-stage]:flex-1">
       {renderBoardHeader(
         <BoardHeader
           onClearAll={clearAll}
