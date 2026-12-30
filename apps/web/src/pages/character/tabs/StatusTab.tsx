@@ -1,5 +1,6 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { NumericInput } from '@dfragon/ui'
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
+import { NumericInput, Popover } from '@dfragon/ui'
 import { useState } from 'react'
 import { formatStatValue, type StatusLayout, toStatusLayout } from '#entities/character'
 import type { CharacterTabProps } from './character-tab-props'
@@ -159,6 +160,34 @@ function partySpeedTotals({ normal, awakening, cap }: Gauge) {
   return { normal, awakening, normalEnd, awakeningEnd }
 }
 
+function SpeedPercent({
+  label,
+  value,
+  className
+}: {
+  label: string
+  value: number
+  className: string
+}): React.JSX.Element {
+  const mobile = useMediaQuery('(width < 768px)', {})
+  const percent = formatPercent(value)
+
+  if (!mobile) {
+    return <span className={className}>{`${label} ${percent}`}</span>
+  }
+
+  return (
+    <Popover.Root>
+      <Popover.Trigger aria-label={`${label} ${percent}`} className={`min-h-8 ${className}`}>
+        {percent}
+      </Popover.Trigger>
+      <Popover.Popup side="top" align="center" aria-label={label}>
+        <span className="block px-2 py-1 text-xs">{label}</span>
+      </Popover.Popup>
+    </Popover.Root>
+  )
+}
+
 function GaugeRow({
   item,
   kind,
@@ -191,11 +220,13 @@ function GaugeRow({
     <li
       className={`flex flex-col gap-1 border-b border-line py-3 last:border-b-0 ${soloSpeed ? 'md:pb-8' : ''}`}
     >
-      <div className="flex flex-wrap items-center gap-2 sm:grid sm:grid-cols-[120px_minmax(0,1fr)_120px] sm:gap-x-3 sm:gap-y-1">
-        <span className="truncate text-sm text-fg-muted max-sm:grow">{item.label}</span>
+      <div
+        className={`flex flex-wrap items-center gap-2 ${partySpeed ? '' : 'sm:grid sm:grid-cols-[120px_minmax(0,1fr)_120px] sm:gap-x-3 sm:gap-y-1'}`}
+      >
+        <span className="truncate text-sm text-fg-muted grow">{item.label}</span>
         <span
           aria-hidden="true"
-          className="relative flex h-[10px] overflow-hidden bg-inset max-sm:order-last max-sm:basis-full"
+          className={`relative flex h-[10px] overflow-hidden bg-inset ${partySpeed ? 'order-last basis-full' : 'max-sm:order-last max-sm:basis-full'}`}
         >
           <span className={`block h-full ${barTone}`} style={{ width: `${basePercent}%` }} />
           {partySpeed && (
@@ -227,16 +258,22 @@ function GaugeRow({
             </>
           )}
         </span>
-        <span className={`num shrink-0 text-right text-sm font-semibold ${textTone}`}>
-          {formatPercent(item.value)}
-          <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${formatNumber(item.cap)}%`}</span>
-        </span>
-        {partySpeed && (
-          <div className="num col-span-full flex items-center justify-end gap-2 whitespace-nowrap text-xs max-[414px]:basis-full sm:gap-3">
-            <span className="text-fg-success">{`버퍼 있음 ${formatPercent(partySpeed.normal)}`}</span>
-            <span className="text-fg-warning">{`아포 ${formatPercent(partySpeed.awakening)}`}</span>
-          </div>
-        )}
+        <div className="ml-auto flex items-center gap-2 whitespace-nowrap sm:gap-3">
+          {partySpeed && (
+            <div className="num flex items-center gap-2 text-xs sm:gap-3">
+              <SpeedPercent
+                label="버퍼 있음"
+                value={partySpeed.normal}
+                className="text-fg-success"
+              />
+              <SpeedPercent label="아포" value={partySpeed.awakening} className="text-fg-warning" />
+            </div>
+          )}
+          <span className={`num shrink-0 text-right text-sm font-semibold ${textTone}`}>
+            {formatPercent(item.value)}
+            <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${formatNumber(item.cap)}%`}</span>
+          </span>
+        </div>
       </div>
       {detail && <span className="num text-right text-xs text-fg-subtle">{detail}</span>}
       {hasCooldownModes && (
