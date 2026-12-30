@@ -1055,7 +1055,11 @@ it('같은 성능 재화 아이템은 재화 개수가 가장 작은 아이템 �
       } satisfies LabItemsResponse)
     )
   )
-  await renderList()
+  await render()
+  await vi.waitFor(() => expect(slotOf('합성 보주 B')).toBeDefined())
+  expect(slotOf('합성 보주 B').querySelector('img[alt="합성 주화"]')).not.toBeNull()
+
+  await act(async () => chipOf('보기', '리스트').click())
   await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
 
   expect(cellTexts(enchantTable())).toEqual([['무기', '종결', '합성 보주 B', '-', '2']])
