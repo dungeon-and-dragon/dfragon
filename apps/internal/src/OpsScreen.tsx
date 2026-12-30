@@ -20,6 +20,7 @@ import { ProfessionRecipesPanel } from '#ops-components/ProfessionRecipesPanel'
 import { QueuePanel } from '#ops-components/QueuePanel'
 import { RunHistory } from '#ops-components/RunHistory'
 import { SearchFiltersPanel } from '#ops-components/SearchFiltersPanel'
+import { StatsSettingsPanel } from '#ops-components/StatsSettingsPanel'
 import { useJobs } from './ops-queries'
 import type { OpsPageId } from './pages'
 
@@ -111,6 +112,8 @@ function PageContent({ page }: { page: OpsPageId }): React.JSX.Element {
       return <SitePostsPanel />
     case 'search-filters':
       return <SearchFiltersPanel />
+    case 'stats-settings':
+      return <StatsSettingsPanel />
     case 'members':
       return <MembersPanel />
     case 'ops':

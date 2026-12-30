@@ -24,6 +24,7 @@ const JOBS_KEY = ['jobs'] as const
 const MEMBERS_KEY = ['members'] as const
 const QUEUES_KEY = ['queues'] as const
 const COLLECTION_KEY = ['collection'] as const
+const STATS_SETTING_KEY = ['stats-settings'] as const
 const CONTENT_CLEAR_SETTINGS_KEY = ['content-clear-settings'] as const
 const LAB_ITEMS_KEY = ['lab-items'] as const
 const LAB_CURRENCIES_KEY = ['lab-currencies'] as const
@@ -95,6 +96,22 @@ export function useCollection() {
     queryFn: client.readCollection,
     refetchInterval: REFRESH_INTERVAL_MS
   })
+}
+
+export function useStatsSetting() {
+  const client = useOpsClient()
+  const queryClient = useQueryClient()
+  const setting = useQuery({ queryKey: STATS_SETTING_KEY, queryFn: client.readStatsSetting })
+  const save = useMutation({
+    mutationFn: client.updateStatsSetting,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(STATS_SETTING_KEY, saved)
+
+      return queryClient.invalidateQueries({ queryKey: STATS_SETTING_KEY })
+    }
+  })
+
+  return { setting, save }
 }
 
 export function useContentClearSettings() {
