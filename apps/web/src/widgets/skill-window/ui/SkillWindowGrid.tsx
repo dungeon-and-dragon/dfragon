@@ -103,13 +103,16 @@ function SkillIconImage({
 }
 
 type LevelRenderer = (icon: SkillWindowIcon) => React.ReactNode
+type SkillTone = 'normal' | 'muted' | 'unlearned'
 
 function SkillIcon({
   icon,
+  tone = icon.learned ? 'normal' : 'unlearned',
   renderLevel,
   source
 }: {
   icon: SkillWindowIcon
+  tone?: SkillTone
   renderLevel: LevelRenderer | undefined
   source: SkillAdoptionSource
 }): React.JSX.Element {
@@ -120,10 +123,20 @@ function SkillIcon({
       skill={icon}
       source={source}
       trigger={
-        <span data-skill-id={icon.skillId} className={SKILL_CELL} style={cellPlacement(icon)} />
+        <span
+          data-skill-id={icon.skillId}
+          data-muted={tone === 'muted' || undefined}
+          className={`${SKILL_CELL} data-muted:[&_[role=img]]:opacity-45 data-muted:[&>.num]:opacity-70`}
+          style={cellPlacement(icon)}
+        />
       }
     >
-      <SkillIconImage icon={icon} marks={source.marks} selected={picked} dim={!icon.learned} />
+      <SkillIconImage
+        icon={icon}
+        marks={source.marks}
+        selected={picked}
+        dim={tone === 'unlearned'}
+      />
       {renderLevel?.(icon) ?? (
         <span className="num h-[12px] shrink-0 text-xs leading-[12px] font-normal whitespace-nowrap text-fg select-none">
           {icon.learned && icon.level !== null ? formatNumber(icon.level) : ''}
@@ -192,11 +205,13 @@ export function SkillWindowGrid({
   skillWindow,
   source,
   renderLevel,
+  toneOf,
   framed = true
 }: {
   skillWindow: SkillWindow
   source: SkillAdoptionSource
   renderLevel?: LevelRenderer
+  toneOf?: (icon: SkillWindowIcon) => SkillTone
   framed?: boolean
 }): React.JSX.Element {
   const layout = framed
@@ -209,6 +224,7 @@ export function SkillWindowGrid({
         <SkillIcon
           key={`${icon.col},${icon.row}`}
           icon={icon}
+          tone={toneOf?.(icon)}
           source={source}
           renderLevel={renderLevel}
         />

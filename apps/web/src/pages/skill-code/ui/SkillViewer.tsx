@@ -28,6 +28,20 @@ export function SkillViewer({
   const changes = new Map(diff?.levels?.map((change) => [change.skillId, change]))
   const unavailable = new Set(diff?.unavailableSkillIds)
 
+  function toneOf({ skillId }: SkillWindowIcon) {
+    const levelA = before?.tree.skills.get(skillId)?.level
+    const levelB = active.tree.skills.get(skillId)?.level
+    if (levelA === 0 && levelB === 0) {
+      return 'unlearned'
+    }
+
+    if (levelA != null && levelA === levelB && !unavailable.has(skillId)) {
+      return 'muted'
+    }
+
+    return 'normal'
+  }
+
   function levelOf(icon: SkillWindowIcon): React.ReactNode {
     if (unavailable.has(icon.skillId)) {
       return (
@@ -86,7 +100,12 @@ export function SkillViewer({
       main={
         <>
           <div ref={grid}>
-            <SkillWindowGrid skillWindow={active.grid} source={source} renderLevel={levelOf} />
+            <SkillWindowGrid
+              skillWindow={active.grid}
+              source={source}
+              renderLevel={levelOf}
+              toneOf={before ? toneOf : undefined}
+            />
           </div>
           <div className="mx-auto mt-3 flex max-w-[576px] flex-wrap items-center gap-2">
             <Button
