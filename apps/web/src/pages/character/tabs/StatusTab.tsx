@@ -1,5 +1,4 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import { NumericInput, Popover } from '@dfragon/ui'
 import { useState } from 'react'
 import { formatStatValue, type StatusLayout, toStatusLayout } from '#entities/character'
@@ -169,16 +168,16 @@ function SpeedPercent({
   value: number
   className: string
 }): React.JSX.Element {
-  const mobile = useMediaQuery('(width < 768px)', {})
   const percent = formatPercent(value)
-
-  if (!mobile) {
-    return <span className={className}>{`${label} ${percent}`}</span>
-  }
 
   return (
     <Popover.Root>
-      <Popover.Trigger aria-label={`${label} ${percent}`} className={`min-h-8 ${className}`}>
+      <Popover.Trigger
+        aria-label={`${label} ${percent}`}
+        openOnHover
+        delay={0}
+        className={`min-h-8 cursor-pointer ${className}`}
+      >
         {percent}
       </Popover.Trigger>
       <Popover.Popup side="top" align="center" aria-label={label}>

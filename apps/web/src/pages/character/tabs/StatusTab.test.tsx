@@ -284,9 +284,9 @@ it('뮤즈는 파티와 솔플의 전투 항목을 나란히 표시하고 버프
   expect([...party!.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '마법 크리티컬125.5%/ 100%',
     '최종 쿨타임 감소율15%/ 70%',
-    '공격 속도버퍼 있음 126.4%아포 178.8%111%/ 200%',
-    '캐스팅 속도버퍼 있음 141.7%아포 194.1%126.3%/ 300%',
-    '이동 속도버퍼 있음 123.4%아포 175.8%108%/ 300%'
+    '공격 속도126.4%178.8%111%/ 200%',
+    '캐스팅 속도141.7%194.1%126.3%/ 300%',
+    '이동 속도123.4%175.8%108%/ 300%'
   ])
   expect([...solo!.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
     '마법 크리티컬130.5%/ 100%',
@@ -318,9 +318,10 @@ it('솔플 쿨타임이 없으면 속도는 그대로 표시하고 쿨타임은 
   expect(solo?.textContent).toContain('공격 속도126.4%')
   expect(solo?.textContent).toContain('최종 쿨타임 감소율—')
   expect(solo?.textContent).not.toMatch(PARTY_BUFF_LABELS)
+  expect(solo?.querySelector('button')).toBeNull()
 })
 
-it('딜러의 속도는 분석값을 사용하고 조건 버튼이나 범례를 표시하지 않는다', async () => {
+it('딜러의 속도는 분석값을 사용하고 조건 선택이나 범례를 표시하지 않는다', async () => {
   const detail = characterDetailViewSchema.parse({
     ...characterDetailResponse('dealer'),
     status: { status: [{ name: '공격 속도', value: 125.5 }] },
@@ -344,22 +345,20 @@ it('딜러의 속도는 분석값을 사용하고 조건 버튼이나 범례를 
 
   expect(container.textContent).not.toContain('PC방')
   expect(container.textContent).not.toContain('해방의 계약')
-  expect(container.querySelector('button, [role="checkbox"]')).toBeNull()
+  expect(container.querySelector('[role="checkbox"]')).toBeNull()
+  expect(container.querySelectorAll('button[aria-label^="버퍼 있음 "]')).toHaveLength(3)
+  expect(container.querySelectorAll('button[aria-label^="아포 "]')).toHaveLength(3)
   expect(container.textContent).not.toContain('퀵슬롯')
   expect(container.textContent).not.toContain('던전 예상')
   expect([...container.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
-    '공격 속도버퍼 있음 160.9%아포 213.3%145.5%/ 200%',
-    '캐스팅 속도버퍼 있음 161.9%아포 214.3%146.5%/ 300%',
-    '이동 속도버퍼 있음 150.4%아포 202.8%135%/ 300%'
+    '공격 속도160.9%213.3%145.5%/ 200%',
+    '캐스팅 속도161.9%214.3%146.5%/ 300%',
+    '이동 속도150.4%202.8%135%/ 300%'
   ])
   expect(container.querySelector<HTMLElement>('li .bg-chart-base')?.style.width).toBe('72.75%')
 })
 
-it('모바일 속도는 퍼센트만 표시하고 누른 수치의 조건을 보여준다', async () => {
-  const matchMedia = window.matchMedia.bind(window)
-  vi.stubGlobal('matchMedia', (query: string) =>
-    Object.assign(matchMedia(query), { matches: query === '(width < 768px)' })
-  )
+it('파티 속도는 퍼센트만 표시하고 누르거나 마우스를 올리면 조건을 보여준다', async () => {
   const detail = characterDetailFixture('buffer')
   await render({
     ...detail,
@@ -375,6 +374,13 @@ it('모바일 속도는 퍼센트만 표시하고 누른 수치의 조건을 보
     expect(document.querySelector('[role="dialog"]')?.textContent).toBe(label)
     await act(async () => trigger!.click())
   }
+
+  const normal = attack.querySelector<HTMLButtonElement>('button[aria-label="버퍼 있음 126.4%"]')!
+  await act(async () => {
+    normal.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }))
+    normal.dispatchEvent(new MouseEvent('mouseenter'))
+  })
+  expect(document.querySelector('[role="dialog"]')?.textContent).toBe('버퍼 있음')
 })
 
 it('속도 막대는 상한에서 잘라도 버퍼 있음과 아포 수치는 누적값을 유지한다', async () => {
@@ -396,7 +402,7 @@ it('속도 막대는 상한에서 잘라도 버퍼 있음과 아포 수치는 �
   )
 
   expect(widths).toEqual(['95%', '5%', '0%'])
-  expect(container.textContent).toContain('버퍼 있음 205.4%아포 257.8%')
+  expect(container.textContent).toContain('205.4%257.8%')
 })
 
 it('컨버전은 물리와 마법 수치를 같은 순서로 묶고 크리티컬은 각각 던전 값을 확인한다', async () => {
