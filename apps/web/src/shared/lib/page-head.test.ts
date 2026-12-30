@@ -46,3 +46,29 @@ it('색인하지 않는 화면은 구조화 데이터를 내지 않는다', () =
 
   expect(scripts).toEqual([])
 })
+
+it('설명이 없으면 공통 설명을 덮어쓰지 않는다', () => {
+  const { meta } = pageHead({ title: '검색', path: '/', description: null })
+
+  expect(meta).not.toContainEqual(expect.objectContaining({ name: 'description' }))
+  expect(meta).not.toContainEqual(expect.objectContaining({ property: 'og:description' }))
+})
+
+it('색인하지 않는 글에도 설명과 발행일을 내고 구조화 데이터는 생략한다', () => {
+  const publishedAt = '2026-12-27T11:56:24.248Z'
+  const { meta, scripts } = pageHead({
+    title: '공지사항',
+    path: '/notices/sample',
+    description: '글 요약',
+    ogType: 'article',
+    publishedAt,
+    indexed: false,
+    structuredData: { '@type': 'Article' }
+  })
+
+  expect(meta).toContainEqual({ name: 'description', content: '글 요약' })
+  expect(meta).toContainEqual({ property: 'og:description', content: '글 요약' })
+  expect(meta).toContainEqual({ property: 'og:type', content: 'article' })
+  expect(meta).toContainEqual({ property: 'article:published_time', content: publishedAt })
+  expect(scripts).toEqual([])
+})

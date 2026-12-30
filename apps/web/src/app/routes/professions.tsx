@@ -3,6 +3,7 @@ import { parseProfessionSearch, ProfessionsPage } from '#pages/professions'
 import { pageHead } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/professions')({
+  ssr: 'data-only',
   validateSearch: parseProfessionSearch,
   head: ({ matches, match }) => {
     if (matches.at(-1)?.routeId !== match.routeId) {

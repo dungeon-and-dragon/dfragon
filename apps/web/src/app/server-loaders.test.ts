@@ -12,6 +12,7 @@ const LAB_ITEMS_URL = `${API_ORIGIN}/lab/items`
 
 type Loader = (match: {
   context: { queryClient: QueryClient }
+  location?: { pathname: string }
   params: Record<string, string>
   deps: Record<string, unknown>
 }) => Promise<unknown>
@@ -37,13 +38,16 @@ afterEach(() => {
   vi.resetModules()
 })
 
-async function loadCharacter(): Promise<unknown> {
+async function loadCharacter(
+  params = { serverId: 'prey', characterId: 'buffer-1' }
+): Promise<unknown> {
   const { Route } = await import('./routes/c.$serverId.$characterId')
   const loader = Route.options.loader as Loader
 
   return loader({
     context: { queryClient },
-    params: { serverId: 'prey', characterId: 'buffer-1' },
+    params,
+    location: { pathname: `/c/${params.serverId}/${params.characterId}` },
     deps: {}
   })
 }
@@ -70,6 +74,22 @@ it('캐릭터 loader는 서버에서 상세를 받아 캐시에 두고 제목에
   expect(queryClient.getQueryData(['character', 'prey', 'buffer-1', 'detail'])).toMatchObject({
     character: { characterName: '하늘' }
   })
+})
+
+it.each([
+  { serverId: 'invalid', characterId: 'sample' },
+  { serverId: 'prey', characterId: 'sample!' }
+])('캐릭터 loader는 잘못된 주소 $serverId/$characterId를 조회 전에 거절한다', async (params) => {
+  const failure = await loadCharacter(params).catch((error: unknown) => error)
+
+  expect(isNotFound(failure)).toBe(true)
+  expect(requested).toEqual([])
+})
+
+it('캐릭터 loader는 네트워크 오류가 나면 이름 없이 화면을 그리게 둔다', async () => {
+  server.use(http.get(CHARACTER_URL, () => HttpResponse.error()))
+
+  await expect(loadCharacter()).resolves.toEqual({ characterName: null })
 })
 
 it('캐릭터 loader는 API가 없는 캐릭터라고 답하면 없는 주소로 처리한다', async () => {
@@ -188,18 +208,18 @@ it('랭킹 loader는 주소의 필터로 첫 쪽을 서버에서 받아 캐시�
   expect(queryClient.getQueryData(queryKey)).toEqual({ ...fameRankingFixture.firstPage, page: 1 })
 })
 
-it('랭킹 loader는 검색 조건이 없거나 검색 기준만 있는 주소면 목록을 받지 않는다', async () => {
-  const { Route } = await import('./routes/find')
-  const loader = Route.options.loader as Loader
+it.each([{}, { sort: 'equipmentScore' }, { utm_source: 'share' }, { foo: 'bar' }])(
+  '랭킹 loader는 검색 조건이 없는 %j에서 목록을 받지 않는다',
+  async (deps) => {
+    const { Route } = await import('./routes/find')
+    const loader = Route.options.loader as Loader
 
-  await expect(loader({ context: { queryClient }, params: {}, deps: {} })).resolves.toEqual({
-    characters: []
-  })
-  await expect(
-    loader({ context: { queryClient }, params: {}, deps: { sort: 'equipmentScore' } })
-  ).resolves.toEqual({ characters: [] })
-  expect(requestedSearches()).toEqual([])
-})
+    await expect(loader({ context: { queryClient }, params: {}, deps })).resolves.toEqual({
+      characters: []
+    })
+    expect(requestedSearches()).toEqual([])
+  }
+)
 
 it('서버에서 아카이브 주소를 열면 통계 API나 정적 파일을 미리 요청하지 않는다', async () => {
   const { getRouter } = await import('./router')

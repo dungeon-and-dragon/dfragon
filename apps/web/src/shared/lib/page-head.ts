@@ -9,6 +9,9 @@ type StructuredData = Readonly<{ '@type': string } & Record<string, unknown>>
 type PageHeadOptions = Readonly<{
   title: string | null
   path: string
+  description?: string | null
+  ogType?: 'website' | 'article'
+  publishedAt?: string | null
   indexed?: boolean
   structuredData?: StructuredData | null
 }>
@@ -39,6 +42,9 @@ export function siteUrl(path: string): string {
 export function pageHead({
   title,
   path,
+  description,
+  ogType,
+  publishedAt,
   indexed = true,
   structuredData = null
 }: PageHeadOptions): PageHead {
@@ -50,6 +56,21 @@ export function pageHead({
     { property: 'og:url', content: url }
   ]
 
+  if (description) {
+    meta.push(
+      { name: 'description', content: description },
+      { property: 'og:description', content: description }
+    )
+  }
+
+  if (ogType) {
+    meta.push({ property: 'og:type', content: ogType })
+  }
+
+  if (ogType === 'article' && publishedAt) {
+    meta.push({ property: 'article:published_time', content: publishedAt })
+  }
+
   if (!indexed) {
     const noindexMeta = [...meta, { name: 'robots', content: 'noindex' }]
 
@@ -59,4 +80,36 @@ export function pageHead({
   const scripts = structuredData !== null ? [structuredDataScript(structuredData)] : []
 
   return { meta, links: [{ rel: 'canonical', href: url }], scripts }
+}
+
+export function articleHead({
+  title,
+  path,
+  description,
+  publishedAt,
+  indexed,
+  type
+}: {
+  title: string
+  path: string
+  description: string
+  publishedAt: string
+  indexed: boolean
+  type: 'BlogPosting' | 'Article'
+}): PageHead {
+  return pageHead({
+    title,
+    path,
+    description,
+    publishedAt,
+    indexed,
+    ogType: 'article',
+    structuredData: {
+      '@type': type,
+      headline: title,
+      description,
+      datePublished: publishedAt,
+      url: siteUrl(path)
+    }
+  })
 }

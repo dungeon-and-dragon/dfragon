@@ -196,17 +196,9 @@ export function parseRankingSearch(search: Record<string, unknown>): RankingSear
   return { ...jobFilter, ...setFilter, ...items, ...evolutionFilter, ...rangeFilter }
 }
 
-export function rankingFilterOf({
-  itemIds,
-  evolutions,
-  ...rest
-}: RankingSearch): FameRankingFilter {
-  const itemIdList = itemIds?.split(',')
-  const items = itemIdList !== undefined ? { itemIds: itemIdList } : {}
-  const parsedEvolutions = evolutionsSchema.parse(evolutions)
-  const evolutionFilter = parsedEvolutions !== undefined ? { evolutions: parsedEvolutions } : {}
-
-  return { ...rest, ...items, ...evolutionFilter }
+export function rankingFilterOf(search: RankingSearch): FameRankingFilter {
+  // Router가 검증 결과에 원래 쿼리도 합치므로 API 필터에 쓸 필드만 다시 읽는다.
+  return searchSchema.parse(search)
 }
 
 export function rankingSearchOf({

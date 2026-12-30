@@ -11,7 +11,7 @@ import {
 import { useSitePosts } from '#app/use-site-posts'
 import { BlogArticlePage } from '#pages/blog'
 import { isDevelopmentSite } from '#shared/config/development-site'
-import { pageHead } from '#shared/lib/page-head'
+import { articleHead } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/blog/$slug')({
   ssr: true,
@@ -30,20 +30,22 @@ export const Route = createFileRoute('/blog/$slug')({
       const analysis = post?.analysisKey === 'forest-band' ? forestBandAnalysis : example?.analysis
       const ended = analysis !== undefined && Date.parse(analysis.saleEndsAt) <= Date.now()
 
-      const title = post?.title ?? example?.title
-
-      return { post, ended, title }
+      return { post, ended }
     }
   },
   head: ({ params: { slug }, loaderData }) => {
-    if (!loaderData?.title) {
+    const article = loaderData?.post ?? publishedBlogPosts.find((post) => post.slug === slug)
+    if (!article) {
       return {}
     }
 
     const path = blogPostPath(slug)
 
-    return pageHead({
-      title: loaderData.title,
+    return articleHead({
+      type: 'BlogPosting',
+      title: article.title,
+      description: 'summary' in article ? article.summary : article.lead,
+      publishedAt: article.publishedAt,
       path,
       indexed: !isDevelopmentSite
     })
