@@ -54,6 +54,7 @@ import { soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
 import { clearStatsHandlers } from '#pages/clears/api/clears.handlers'
 import { nightmareRankingHandlers } from '#pages/clears/nightmare/api/nightmare-ranking.handlers'
 import { patchSkillVisibilityHandler } from '#pages/stats/api/skill-patch.handlers'
+import { statsSettingsHandler } from '#entities/ranking/api/stats-settings.handlers'
 import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { server } from '#testing/test-support/msw-server'
@@ -2917,7 +2918,11 @@ it('사이트 메뉴로 아카이브를 열면 기록 네 종류의 링크를 �
 it.each(['/clears/astaroth', '/clears/engraved-nightmare-2'])(
   '공유한 %s에서 2차의 주차를 유지하고 1차 랭킹으로 전환한다',
   async (path) => {
-    server.use(...clearStatsHandlers.nightmare, nightmareRankingHandlers.ranking)
+    server.use(
+      ...clearStatsHandlers.nightmare,
+      nightmareRankingHandlers.ranking,
+      statsSettingsHandler()
+    )
     window.history.replaceState(null, '', `${path}?week=2026-12-03`)
     await act(async () => root.render(<WebApp host={host} />))
 
@@ -4255,6 +4260,7 @@ it('직업 통계 주소를 직접 열면 아카이브에서 주소의 전직 �
   )
   expect(currentMenu()).toBe('아카이브')
   expect(requestedPaths('/stats/skills')).toHaveLength(0)
+  expect(requestedPaths('/stats/settings')).toHaveLength(0)
   expect(window.location.search).toBe(jobSearch)
   expectArchiveMenu()
   await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon'))
@@ -4285,6 +4291,7 @@ it('패치 후 스킬 변화 주소를 직접 열면 아카이브에서 주소�
   )
   expect(currentMenu()).toBe('아카이브')
   expect(requestedPaths('/stats/skills')).toHaveLength(0)
+  expect(requestedPaths('/stats/settings')).toHaveLength(0)
   expect(window.location.search).toBe(jobSearch)
   expectArchiveMenu()
   await vi.waitFor(() => expect(document.title).toBe('패치 후 스킬 변화 - DFragon'))

@@ -1,3 +1,4 @@
+import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
 import {
   displayJobName,
   type MaleCrusaderRole,
@@ -14,7 +15,6 @@ import {
   TRIALS
 } from './nightmare-ranking'
 
-export const MERGED_RANKING_SIZE = 100
 // 클리어 집계의 각인된 악몽 그래프처럼 장비 점수 30만 미만은 클리어 뒤 사냥용 장비로 바꾼 점수로 보고 통계에서 뺀다.
 // 2026-12-03 랭킹 딜러 6,607명 가운데 24명이다.
 const MIN_EQUIPMENT_SCORE = 300_000
@@ -52,11 +52,11 @@ function rowsOfGrow(grow: GrowRanking): RankingRow[] {
 }
 
 // 여러 전직을 합친 순위는 액션 포인트가 같으면 같은 순위다.
-function mergedRows(grows: readonly GrowRanking[]): RankingRow[] {
+function mergedRows(grows: readonly GrowRanking[], size: number): RankingRow[] {
   const sorted = grows
     .flatMap(rowsOfGrow)
     .toSorted((left, right) => right.actionPoint - left.actionPoint)
-    .slice(0, MERGED_RANKING_SIZE)
+    .slice(0, size)
 
   let rank = 0
 
@@ -85,11 +85,15 @@ function rowsOfRole(rows: readonly RankingRow[], role: MaleCrusaderRole | undefi
   return rows.filter((row) => hasEquipmentScore(row) === isDealer)
 }
 
-export function rankingRowsOf(ranking: NightmareRanking, filter: FameRankingFilter): RankingRow[] {
+export function rankingRowsOf(
+  ranking: NightmareRanking,
+  filter: FameRankingFilter,
+  mergedSize = DEFAULT_STATS_SETTINGS.nightmareMergedRankingSize
+): RankingRow[] {
   const { jobId, jobGrowId, role } = filter
 
   if (jobId === undefined) {
-    return mergedRows(ranking.grows)
+    return mergedRows(ranking.grows, mergedSize)
   }
 
   const grow = ranking.grows.find(

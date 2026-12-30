@@ -4,6 +4,7 @@ import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { statsSettingsHandler } from '#entities/ranking/api/stats-settings.handlers'
 import { clearStatsHandlers } from '#pages/clears/api/clears.handlers'
 import { RANKING_JOBS } from '#entities/character'
 import { server } from '#testing/test-support/msw-server'
@@ -54,6 +55,7 @@ let root: Root
 let queryClient: QueryClient
 
 beforeEach(() => {
+  server.use(statsSettingsHandler())
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   container = document.createElement('div')
   document.body.append(container)
@@ -112,6 +114,17 @@ async function clickText(selector: string, text: string): Promise<void> {
   expect(target).toBeDefined()
   await act(async () => target!.click())
 }
+
+it('악몽 통합 순위 제목과 마지막 페이지에 설정한 인원을 반영한다', async () => {
+  server.use(statsSettingsHandler({ nightmareMergedRankingSize: 53 }))
+  await renderScreen(() => buildRanking(100))
+
+  await vi.waitFor(() =>
+    expect(rankingSection()?.querySelector('h2')?.textContent).toBe('전체 상위 53명')
+  )
+  await clickText('nav[aria-label="페이지"] button', '2')
+  expect(rowNames()).toEqual(['악몽051', '악몽052', '악몽053'])
+})
 
 it('악몽 랭킹은 필터 후 50명씩 나누고 필터를 바꾸면 첫 페이지로 돌아간다', async () => {
   await renderScreen(() => buildRanking(100))

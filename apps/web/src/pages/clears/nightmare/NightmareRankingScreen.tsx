@@ -2,7 +2,7 @@ import { formatNumber } from '@dfragon/lib/number-format'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { Pagination } from '@dfragon/ui'
 import { useState } from 'react'
-import type { FameRankingFilter } from '#entities/ranking'
+import { type FameRankingFilter, useStatsSettings } from '#entities/ranking'
 import { ListBox } from '#shared/ui/ListBox'
 import { RankingFilterBox } from '#widgets/ranking-filter'
 import { useNightmareRanking } from './api/useNightmareRanking'
@@ -15,10 +15,10 @@ import { NightmareRankingTable } from './NightmareRankingTable'
 import {
   ANY_TRIALS,
   growTopsOf,
-  MERGED_RANKING_SIZE,
   rankingJobGrowOf,
   rankingRowsOf,
   rankingWithTrials,
+  type RankingRow,
   type TrialPattern
 } from './ranking-rows'
 import { CLEAR_NOTICE, NoticeLine } from './ScoreNotice'
@@ -27,10 +27,10 @@ import { TrialFilter } from './TrialFilter'
 const PAGE_SIZE = 50
 const EMPTY_MESSAGE = '조건에 맞는 캐릭터가 없습니다.'
 
-function listNameOf({ jobId, jobGrowId }: FameRankingFilter): string {
+function listNameOf({ jobId, jobGrowId }: FameRankingFilter, mergedSize: number): string {
   const found = rankingJobGrowOf({ jobId, jobGrowId })
   if (found === undefined) {
-    return `전체 상위 ${formatNumber(MERGED_RANKING_SIZE)}명`
+    return `전체 상위 ${formatNumber(mergedSize)}명`
   }
 
   const { job, grow } = found
@@ -57,6 +57,7 @@ export function NightmareRankingScreen({
 
 function RankingSections(): React.JSX.Element {
   const result = useNightmareRanking()
+  const { nightmareMergedRankingSize } = useStatsSettings()
 
   switch (result.status) {
     case 'loading':
@@ -72,11 +73,17 @@ function RankingSections(): React.JSX.Element {
         return <p className="section state">랭킹 데이터가 없습니다.</p>
       }
 
-      return <Ranking ranking={result.value} />
+      return <Ranking ranking={result.value} mergedSize={nightmareMergedRankingSize} />
   }
 }
 
-function Ranking({ ranking }: { ranking: NightmareRanking }): React.JSX.Element {
+function Ranking({
+  ranking,
+  mergedSize
+}: {
+  ranking: NightmareRanking
+  mergedSize: number
+}): React.JSX.Element {
   const [filter, setFilter] = useState<FameRankingFilter>({})
   const [trialPattern, setTrialPattern] = useState<TrialPattern>(ANY_TRIALS)
   const trialed = rankingWithTrials(ranking, trialPattern)
@@ -91,14 +98,14 @@ function Ranking({ ranking }: { ranking: NightmareRanking }): React.JSX.Element 
         <TrialFilter pattern={trialPattern} onChange={setTrialPattern} />
       </section>
       <RankingFilterBox filter={filter} onChange={setFilter} growRequired allJobs />
-      <ListBox name={listNameOf(filter)}>
+      <ListBox name={listNameOf(filter, mergedSize)}>
         <p className="px-4 pt-3">
           <NoticeLine>{CLEAR_NOTICE}</NoticeLine>
         </p>
         <RankingPages
           key={`${filter.jobId}/${filter.jobGrowId}/${filter.role}/${trialPattern.join(',')}`}
-          ranking={trialed}
-          filter={filter}
+          rows={rankingRowsOf(trialed, filter, mergedSize)}
+          showsGrow={filter.jobGrowId === undefined}
         />
       </ListBox>
     </>
@@ -106,14 +113,13 @@ function Ranking({ ranking }: { ranking: NightmareRanking }): React.JSX.Element 
 }
 
 function RankingPages({
-  ranking,
-  filter
+  rows,
+  showsGrow
 }: {
-  ranking: NightmareRanking
-  filter: FameRankingFilter
+  rows: RankingRow[]
+  showsGrow: boolean
 }): React.JSX.Element {
   const [page, setPage] = useState(1)
-  const rows = rankingRowsOf(ranking, filter)
   const pageCount = Math.ceil(rows.length / PAGE_SIZE)
   if (pageCount > 0 && page > pageCount) {
     setPage(pageCount)
@@ -132,7 +138,7 @@ function RankingPages({
 
   return (
     <>
-      <NightmareRankingTable rows={shown} showsGrow={filter.jobGrowId === undefined} />
+      <NightmareRankingTable rows={shown} showsGrow={showsGrow} />
       {pageCount > 1 && (
         <Pagination page={currentPage} pageCount={pageCount} onPageChange={handlePageChange} />
       )}

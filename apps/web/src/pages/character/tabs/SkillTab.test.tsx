@@ -14,6 +14,10 @@ import {
   SKILL_WINDOW_INDEX_URL,
   skillWindowHandlers
 } from '#entities/catalog/api/skill-window.handlers'
+import {
+  STATS_SETTINGS_URL,
+  statsSettingsHandler
+} from '#entities/ranking/api/stats-settings.handlers'
 import { SKILL_STATS_URL } from '#entities/ranking/api/skill-stats.handlers'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
@@ -200,7 +204,11 @@ beforeEach(() => {
   requested = []
   fetching = 0
   server.events.on('request:start', recordRequest)
-  server.use(...skillWindowHandlers([]), http.get(SKILL_STATS_URL, loadingResponse))
+  server.use(
+    ...skillWindowHandlers([]),
+    statsSettingsHandler(),
+    http.get(SKILL_STATS_URL, loadingResponse)
+  )
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -928,15 +936,34 @@ it('개화, 강화 행의 스킬 아이콘과 이름은 스킬 창 아이콘과 
   expect(skillStatsQueries()).toHaveLength(1)
 })
 
-it('표본이 20명 미만이면 개화, 강화 행의 Tooltip은 스킬 이름 한 줄이다', async () => {
+it('설정 조회가 실패하면 표본 20명 미만인 스킬의 채택률을 숨긴다', async () => {
+  server.use(http.get(STATS_SETTINGS_URL, () => new HttpResponse(null, { status: 500 })))
   respondSkillWindow(CATALOG_WITH_UPGRADES)
-  respondSkillStats({ ...UPGRADE_STATS, sampleSize: 19 })
+  respondSkillStats({
+    ...UPGRADE_STATS,
+    sampleSize: 19,
+    skills: [],
+    evolutions: [],
+    enhancements: []
+  })
   await render(characterDetailFixture('dealer'))
   await waitSkillStats(1)
 
+  expect(await tooltipOf('참수')).toBe('참수표본이 20명 미만입니다.')
+})
+
+it('최소 인원을 높이면 스킬 창, 개화, 강화 Tooltip에서 채택률 대신 기준 인원을 알린다', async () => {
+  server.use(statsSettingsHandler({ minSample: 41 }))
+  respondSkillWindow(CATALOG_WITH_UPGRADES)
+  respondSkillStats(UPGRADE_STATS)
+  await render(characterDetailFixture('dealer'))
+  await waitSkillStats(1)
+
+  const message = '참수표본이 41명 미만입니다.'
+  expect(await tooltipOf('참수')).toBe(message)
   for (const label of ['스킬 개화', '스킬 강화']) {
     const { icon, title } = upgradeRowTriggers(label, '참수')
-    expect(await tooltipAt(icon)).toBe('참수')
-    expect(await tooltipAt(title)).toBe('참수')
+    expect(await tooltipAt(icon)).toBe(message)
+    expect(await tooltipAt(title)).toBe(message)
   }
 })

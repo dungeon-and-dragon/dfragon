@@ -14,6 +14,7 @@ import {
   type SkillStats,
   type SkillUpgradeRates,
   SKILL_LEVEL_STEP_COUNT,
+  formatFewSamplesMessage,
   skillAdoptionOf,
   skillLevelStepOf
 } from '#entities/ranking'
@@ -199,6 +200,7 @@ export function SkillAdoptionTooltip({
 
 export type SkillAdoptionSource = Readonly<{
   stats: SkillStats | null
+  minSample?: number
   role: MaleCrusaderRole | null
   marks: SkillMarks
   now: number
@@ -214,21 +216,46 @@ export type SkillAdoptionSkill = Readonly<{
   enhanceable: boolean
 }>
 
-function adoptionOf(
-  { stats, role, pointsOwnLevel }: SkillAdoptionSource,
+function adoptionTooltip(
+  { stats, minSample, role, pointsOwnLevel, marks, now }: SkillAdoptionSource,
   skill: SkillAdoptionSkill
-): SkillAdoption | null {
+): React.JSX.Element {
   if (stats === null || (role !== null && skill.name === MALE_CRUSADER_DEALER_SKILL)) {
-    return null
+    return <span className={SKILL_TOOLTIP}>{skill.name}</span>
   }
 
-  return skillAdoptionOf(stats, {
-    name: skill.name,
-    level: pointsOwnLevel ? skill.level : null,
-    maxLevel: skill.maxLevel,
-    evolutionNames: skill.evolutionNames,
-    hasEnhancement: skill.enhanceable
-  })
+  const adoption = skillAdoptionOf(
+    stats,
+    {
+      name: skill.name,
+      level: pointsOwnLevel ? skill.level : null,
+      maxLevel: skill.maxLevel,
+      evolutionNames: skill.evolutionNames,
+      hasEnhancement: skill.enhanceable
+    },
+    minSample
+  )
+
+  if (adoption === null) {
+    return (
+      <span className={SKILL_TOOLTIP}>
+        {skill.name}
+        {minSample !== undefined && (
+          <span className="block tabular-nums">{formatFewSamplesMessage(minSample)}</span>
+        )}
+      </span>
+    )
+  }
+
+  return (
+    <SkillAdoptionTooltip
+      name={skill.name}
+      adoption={adoption}
+      role={role}
+      marks={marks}
+      now={now}
+    />
+  )
 }
 
 export function SkillAdoptionHover({
@@ -244,27 +271,13 @@ export function SkillAdoptionHover({
   side?: TooltipPopupProps['side']
   children: React.ReactNode
 }): React.JSX.Element {
-  const adoption = adoptionOf(source, skill)
-
   return (
     // Tooltip이 옆 스킬과 아래 행을 덮으므로, 마우스가 Tooltip으로 옮겨 가면 닫아 다른 스킬을 볼 수 있게 한다.
     <Tooltip.Root disableHoverablePopup>
       <Tooltip.Trigger delay={0} closeDelay={0} render={trigger}>
         {children}
       </Tooltip.Trigger>
-      <Tooltip.Popup side={side}>
-        {adoption !== null ? (
-          <SkillAdoptionTooltip
-            name={skill.name}
-            adoption={adoption}
-            role={source.role}
-            marks={source.marks}
-            now={source.now}
-          />
-        ) : (
-          <span className={SKILL_TOOLTIP}>{skill.name}</span>
-        )}
-      </Tooltip.Popup>
+      <Tooltip.Popup side={side}>{adoptionTooltip(source, skill)}</Tooltip.Popup>
     </Tooltip.Root>
   )
 }

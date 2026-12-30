@@ -7,7 +7,12 @@ import {
   type MaleCrusaderRole,
   maleCrusaderRoleOf
 } from '#entities/character'
-import { type SkillStats, type SkillStatsJob, useSkillStats } from '#entities/ranking'
+import {
+  type SkillStats,
+  type SkillStatsJob,
+  useSkillStats,
+  useStatsSettings
+} from '#entities/ranking'
 import {
   type LearnedSkillRow,
   learnedSkillRowsOf,
@@ -218,16 +223,20 @@ function SkillColumns({
   catalog,
   skillWindow,
   stats,
+  minSample,
   role
 }: SkillColumnsProps & {
   stats: SkillStats | null
+  minSample?: number
   role: MaleCrusaderRole | null
 }): React.JSX.Element {
   const [now] = useState(Date.now)
   const { treeRef, upgradesRef, buttonProps } = useSkillWindowDownload()
   const hash = detail.skillStyle?.hash ?? null
   const source =
-    catalog !== null ? { stats, role, marks: catalog.marks, now, pointsOwnLevel: true } : null
+    catalog !== null
+      ? { stats, minSample, role, marks: catalog.marks, now, pointsOwnLevel: true }
+      : null
   const board = catalog !== null ? skillUpgradeBoardOf(catalog, detail.character, style) : null
 
   const canDownload = skillWindow !== null && source !== null
@@ -281,11 +290,13 @@ function SkillColumnsWithStats({
   ...props
 }: SkillColumnsProps & { job: SkillStatsJob }): React.JSX.Element {
   const stats = useSkillStats(job)
+  const { minSample } = useStatsSettings()
 
   return (
     <SkillColumns
       {...props}
       stats={stats.status === 'success' ? stats.value : null}
+      minSample={minSample}
       role={job.role}
     />
   )

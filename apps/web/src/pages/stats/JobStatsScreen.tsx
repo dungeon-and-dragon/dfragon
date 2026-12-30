@@ -11,6 +11,7 @@ import {
   useSkillWindowCatalog
 } from '#entities/catalog'
 import {
+  formatFewSamplesMessage,
   type SetStatsFilter,
   type SkillStats,
   useArchivedItemStats,
@@ -70,7 +71,6 @@ const SKILL_LEVEL_FORMATS = {
 }
 const SKILL_EMPTY = '스킬 통계가 없습니다.'
 const SKILL_FAILED = '스킬 통계를 받지 못했습니다.'
-const FEW_SAMPLES = '표본이 20명 미만입니다.'
 const NO_CHAINS = '스킬 체인 조합이 없습니다.'
 
 type SampledStats = Readonly<{ computedAt: string | null; sampleSize: number }>
@@ -163,7 +163,7 @@ function SkillChainContent({
   const chains = skillChainBoardOf(board, board.catalog, grow.grow)
   switch (chains.status) {
     case 'few-samples':
-      return <StateMessage kind="empty">{FEW_SAMPLES}</StateMessage>
+      return <StateMessage kind="empty">{formatFewSamplesMessage()}</StateMessage>
     case 'no-chains':
       return <StateMessage kind="empty">{NO_CHAINS}</StateMessage>
     case 'rates':

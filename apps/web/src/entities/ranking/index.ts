@@ -11,6 +11,7 @@ export {
   useArchivedSkillStats
 } from './api/useArchivedJobStats'
 export { useItemStats } from './api/useItemStats'
+export { useStatsSettings } from './api/useStatsSettings'
 export { useSetStats } from './api/useSetStats'
 export { skillStatsQueryKey, useSkillStats } from './api/useSkillStats'
 export {
@@ -74,6 +75,7 @@ export {
   SKILL_LEVEL_STEP_COUNT,
   SKILL_STATS_MIN_SAMPLE,
   adoptedCountOf,
+  formatFewSamplesMessage,
   skillAdoptionOf,
   skillLevelStepOf,
   skillStatsSchema
