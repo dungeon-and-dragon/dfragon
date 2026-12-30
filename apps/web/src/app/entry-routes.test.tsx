@@ -4,6 +4,7 @@ import { server } from '#testing/test-support/msw-server'
 import { getRouter } from './router'
 
 const SELECTED_ALL_TAB = /<button[^>]*aria-selected="true"[^>]*>전체<\/button>/
+const MENU_SIDEBAR = /<aside\b[^>]*class="[^"]*\bsite-sidebar\b[^"]*"[^>]*>[\s\S]*?<\/aside>/
 const MENU_DIALOG =
   /<dialog\b[^>]* id="([^"]+)"[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/dialog>/
 const MENU_OPEN = /<button\b[^>]*command="show-modal"[^>]*>/
@@ -65,7 +66,7 @@ it('스킬 비교는 공통 메뉴, 화면 읽기용 제목과 검색창 두 개
   expect(html).toContain('name="robots" content="noindex"')
   expect(html).toContain('<h1 class="sr-only">스킬 비교</h1>')
   expect(html.split('placeholder="캐릭터명 또는 스킬 트리 코드"')).toHaveLength(3)
-  expect(html).toContain('<aside class="site-sidebar">')
+  expect(html.match(MENU_SIDEBAR)?.[0]).toContain('href="/skill-code"')
   expect(html.match(MENU_DIALOG)?.[0]).toContain('href="/skill-code"')
 })
 
