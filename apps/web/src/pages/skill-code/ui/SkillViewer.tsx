@@ -26,6 +26,9 @@ export function SkillViewer({
   const pngLabel = mode === 'compare' ? COMPARISON_NAME : CODE_NAMES[mode]
   const source = { stats: null, role: null, marks: active.grid.marks, now: 0, pointsOwnLevel: true }
   const changes = new Map(diff?.levels?.map((change) => [change.skillId, change]))
+  const changedUpgrades = new Set(
+    [...(diff?.evolutions ?? []), ...(diff?.enhancements ?? [])].map(({ skillId }) => skillId)
+  )
   const unavailable = new Set(diff?.unavailableSkillIds)
 
   function toneOf({ skillId }: SkillWindowIcon) {
@@ -35,7 +38,11 @@ export function SkillViewer({
       return 'unlearned'
     }
 
-    if (levelA != null && levelA === levelB && !unavailable.has(skillId)) {
+    if (unavailable.has(skillId) || changedUpgrades.has(skillId)) {
+      return 'normal'
+    }
+
+    if (levelA != null && levelA === levelB) {
       return 'muted'
     }
 
@@ -103,6 +110,7 @@ export function SkillViewer({
             <SkillWindowGrid
               skillWindow={active.grid}
               source={source}
+              showMarks={false}
               renderLevel={levelOf}
               toneOf={before ? toneOf : undefined}
             />

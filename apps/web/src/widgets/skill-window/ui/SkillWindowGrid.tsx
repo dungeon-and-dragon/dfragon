@@ -86,7 +86,7 @@ function SkillIconImage({
   dim
 }: {
   icon: SkillWindowIcon
-  marks: SkillMarks
+  marks: SkillMarks | null
   selected: boolean
   dim: boolean
 }): React.JSX.Element {
@@ -97,7 +97,9 @@ function SkillIconImage({
       style={{ zoom: 'var(--skill-icon-scale, var(--skill-scale))' }}
     >
       <SkillSprite icon={icon.icon} label={icon.name} dim={dim} />
-      <SkillIconMarks marks={marks} evolution={icon.evolution} enhancement={icon.enhancement} />
+      {marks && (
+        <SkillIconMarks marks={marks} evolution={icon.evolution} enhancement={icon.enhancement} />
+      )}
     </span>
   )
 }
@@ -108,11 +110,13 @@ type SkillTone = 'normal' | 'muted' | 'unlearned'
 function SkillIcon({
   icon,
   tone = icon.learned ? 'normal' : 'unlearned',
+  showMarks,
   renderLevel,
   source
 }: {
   icon: SkillWindowIcon
   tone?: SkillTone
+  showMarks: boolean
   renderLevel: LevelRenderer | undefined
   source: SkillAdoptionSource
 }): React.JSX.Element {
@@ -133,7 +137,7 @@ function SkillIcon({
     >
       <SkillIconImage
         icon={icon}
-        marks={source.marks}
+        marks={showMarks ? source.marks : null}
         selected={picked}
         dim={tone === 'unlearned'}
       />
@@ -206,12 +210,14 @@ export function SkillWindowGrid({
   source,
   renderLevel,
   toneOf,
+  showMarks = true,
   framed = true
 }: {
   skillWindow: SkillWindow
   source: SkillAdoptionSource
   renderLevel?: LevelRenderer
   toneOf?: (icon: SkillWindowIcon) => SkillTone
+  showMarks?: boolean
   framed?: boolean
 }): React.JSX.Element {
   const layout = framed
@@ -225,6 +231,7 @@ export function SkillWindowGrid({
           key={`${icon.col},${icon.row}`}
           icon={icon}
           tone={toneOf?.(icon)}
+          showMarks={showMarks}
           source={source}
           renderLevel={renderLevel}
         />
