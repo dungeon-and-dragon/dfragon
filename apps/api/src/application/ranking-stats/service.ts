@@ -12,6 +12,12 @@ import type {
   SetAdoptionQuery,
   SkillLevelCap
 } from '@dfragon/database'
+import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import {
+  DEFAULT_STATS_SETTINGS,
+  type PublicStatsSettings,
+  publicStatsSettingsSchema
+} from '@dfragon/lib/stats-settings'
 import { NO_PATCH_SKILL_VISIBILITY, type PatchSkillVisibility } from '@dfragon/lib/patch-skills'
 import { FAME_RANKING_PAGE_SIZE } from '#domain/ranking-stats/index.js'
 import type { RankingStatsRepository } from './repository.js'
@@ -106,15 +112,29 @@ export class RankingStatsService {
     return { characters, pageCount }
   }
 
-  skillStats({
+  async statsSettings(): Promise<PublicStatsSettings> {
+    return publicStatsSettingsSchema.parse(await this.repository.readStatsSetting())
+  }
+
+  async skillStats({
     snapshotDate,
     ...job
-  }: JobSkillAdoptionQuery & { snapshotDate?: string }): Promise<JobSkillAdoptionSnapshot | null> {
+  }: JobSkillAdoptionQuery & { snapshotDate?: string }): Promise<{
+    snapshot: JobSkillAdoptionSnapshot | null
+    topCount: number
+  }> {
     if (snapshotDate !== undefined) {
-      return this.repository.readSkillAdoptionDateSnapshot({ ...job, snapshotDate })
+      const snapshot = await this.repository.readSkillAdoptionDateSnapshot({ ...job, snapshotDate })
+
+      return { snapshot, topCount: SKILL_STYLE_SAMPLE_TOP_COUNT }
     }
 
-    return this.repository.readJobSkillAdoptionSnapshot(job)
+    const [snapshot, settings] = await Promise.all([
+      this.repository.readJobSkillAdoptionSnapshot(job),
+      this.repository.readStatsSetting()
+    ])
+
+    return { snapshot, topCount: settings.skillTopCount }
   }
 
   setStats(query: AdoptionStatsQuery): Promise<SetAdoption> {
@@ -147,6 +167,7 @@ export class RankingStatsService {
 }
 
 export const emptyRankingStatsRepository: RankingStatsRepository = {
+  readStatsSetting: async () => ({ ...DEFAULT_STATS_SETTINGS, updatedAt: null }),
   readFameRanking: async () => [],
   countFameRanking: async () => 0,
   readJobSkillAdoptionSnapshot: async () => null,

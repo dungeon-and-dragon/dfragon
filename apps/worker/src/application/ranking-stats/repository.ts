@@ -1,4 +1,5 @@
 import type {
+  StatsSetting,
   JobSkillAdoption,
   JobSkillAdoptionQuery,
   JobSkillAdoptionSnapshot,
@@ -8,6 +9,7 @@ import type {
 } from '@dfragon/database'
 
 export interface StatsJobRepository {
+  readStatsSetting(): Promise<StatsSetting>
   readFamedJobGrows(): Promise<SkillStyleSampleJob[]>
   readJobSkillAdoption(
     job: JobSkillAdoptionQuery,

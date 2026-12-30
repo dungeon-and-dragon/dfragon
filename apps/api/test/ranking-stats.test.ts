@@ -14,6 +14,7 @@ import type {
   SetAdoptionQuery,
   SkillAdoptionDateQuery
 } from '@dfragon/database'
+import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
 import type { HttpAppHandle } from '@dfragon/http-server'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import { createApiHttpApp } from '../src/runtime/api-app.js'
@@ -76,6 +77,7 @@ function adoptionSnapshot(job: JobSkillAdoptionQuery): JobSkillAdoptionSnapshot 
 }
 
 const unusedReader: RankingStatsRepository = {
+  readStatsSetting: async () => ({ ...DEFAULT_STATS_SETTINGS, updatedAt: null }),
   readFameRanking: async () => assert.fail('랭킹을 읽으면 안 된다'),
   countFameRanking: async () => assert.fail('랭킹 수를 세면 안 된다'),
   readJobSkillAdoptionSnapshot: async () => assert.fail('스킬 채택률을 읽으면 안 된다'),
@@ -1037,6 +1039,38 @@ test('DB 설정이 없으면 랭킹은 비어 있고 세트, 아이템 통계의
   }
 })
 
+test('통계 설정은 공개 항목만 반환하고 재집계 전에도 스킬 응답에 변경된 상위 인원을 반영한다', async () => {
+  const settings = {
+    skillTopCount: 240,
+    setTopCount: 640,
+    minFame: 120000,
+    minSample: 30,
+    nightmareMergedRankingSize: 50
+  }
+  const { app, origin } = await listen({
+    ...unusedReader,
+    readStatsSetting: async () => ({
+      ...settings,
+      skillChainTopCount: 8,
+      lastPatchStartedAt: computedAt,
+      updatedAt: computedAt
+    }),
+    readJobSkillAdoptionSnapshot: async (job) => adoptionSnapshot(job)
+  })
+
+  try {
+    const path = '/stats/skills?jobId=synthetic-job&jobGrowId=synthetic-grow'
+    assert.deepEqual(await getJson(origin, '/stats/settings'), { status: 200, body: settings })
+    assert.equal((await getJson(origin, path)).body.topCount, 240)
+
+    settings.skillTopCount = 300
+    assert.deepEqual(await getJson(origin, '/stats/settings'), { status: 200, body: settings })
+    assert.equal((await getJson(origin, path)).body.topCount, 300)
+  } finally {
+    await app.close()
+  }
+})
+
 test('스킬 채택률은 요청마다 그 전직의 저장분을 읽어 저장된 값, 계산 시각과 topCount를 준다', async () => {
   const reads: JobSkillAdoptionQuery[] = []
   let sampleSize = adoption.sampleSize
@@ -1066,11 +1100,16 @@ test('스킬 채택률은 요청마다 그 전직의 저장분을 읽어 저장�
   }
 })
 
-test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 값과 상위 500명 표본 수를, 주지 않으면 최신 집계를 준다', async () => {
+test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 값과 기존 상위 500명을, 최신 조회에는 설정한 300명을 준다', async () => {
   const dateReads: SkillAdoptionDateQuery[] = []
   const snapshotComputedAt = new Date('2026-12-02T10:00:00.000Z')
   const { app, origin } = await listen({
     ...unusedReader,
+    readStatsSetting: async () => ({
+      ...DEFAULT_STATS_SETTINGS,
+      skillTopCount: 300,
+      updatedAt: computedAt
+    }),
     readJobSkillAdoptionSnapshot: async (job) => adoptionSnapshot(job),
     readSkillAdoptionDateSnapshot: async (query) => {
       dateReads.push(query)
@@ -1089,7 +1128,7 @@ test('스킬 채택률은 snapshotDate를 주면 그 날짜에 고정 저장한 
 
     assert.deepEqual(latest, {
       status: 200,
-      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 500, levelCaps: [], ...adoption }
+      body: { computedAt: '2026-11-06T15:00:00.000Z', topCount: 300, levelCaps: [], ...adoption }
     })
     assert.deepEqual(dated, {
       status: 200,

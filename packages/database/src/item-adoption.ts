@@ -78,9 +78,9 @@ const REPLACE_TIMEOUT_MS = 180_000
  */
 export async function replaceItemAdoption(
   client: DatabaseClient,
-  { computedAt, maleCrusader }: SetAdoptionReplacement
+  { computedAt, maleCrusader, ...filter }: SetAdoptionReplacement
 ): Promise<number> {
-  const sampled = sampledCharactersSql(maleCrusader)
+  const sampled = sampledCharactersSql(maleCrusader, filter)
 
   // TRUNCATE는 commit까지 읽기도 막으므로, 계산하는 동안 API가 이전 저장분을 읽도록 DELETE로 지운다.
 

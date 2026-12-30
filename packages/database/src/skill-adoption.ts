@@ -1,3 +1,4 @@
+import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
 import { awakenedSql } from './awakened.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
@@ -29,11 +30,12 @@ export type SkillChainCount = {
 
 export type JobSkillAdoptionQuery = SkillStyleSampleQuery
 
-/** 조건을 주지 않으면 매일 덮어쓰는 집계와 같은 표본을 센다. */
 export type SkillAdoptionSampleFilter = {
   activeOnly?: boolean
   /** 전직별 명성 상위 몇 명까지 표본에 넣을지다. */
   topCount?: number
+  minFame?: number
+  chainTopCount?: number
   /** 이 시각부터 받은 스킬 스타일만 센다. */
   fetchedFrom?: Date
   /** 이 시각보다 이르게 받은 스킬 스타일만 센다. */
@@ -51,8 +53,6 @@ export type JobSkillAdoption = {
   chains: SkillChainCount[]
 }
 
-const SKILL_CHAIN_TOP_COUNT = 5
-
 function selectionCountsSql(column: 'evolutions' | 'enhancements'): Prisma.Sql {
   const selections = Prisma.raw(column)
 
@@ -68,7 +68,7 @@ function selectionCountsSql(column: 'evolutions' | 'enhancements'): Prisma.Sql {
 }
 
 // 칸의 순서까지 같은 체인을 한 조합으로 센다. 수가 같으면 체인 값 순으로 놓아 실행마다 순위가 바뀌지 않게 한다.
-function chainCountsSql(): Prisma.Sql {
+function chainCountsSql(chainTopCount = DEFAULT_STATS_SETTINGS.skillChainTopCount): Prisma.Sql {
   return Prisma.sql`
     SELECT COALESCE(jsonb_agg(jsonb_build_object('skills', chain, 'count', count) ORDER BY count DESC, chain), '[]'::jsonb)
     FROM (
@@ -78,7 +78,7 @@ function chainCountsSql(): Prisma.Sql {
         AND EXISTS (SELECT 1 FROM jsonb_array_elements(chain) AS slot WHERE slot <> 'null'::jsonb)
       GROUP BY chain
       ORDER BY count DESC, chain
-      LIMIT ${SKILL_CHAIN_TOP_COUNT}
+      LIMIT ${chainTopCount}
     ) counted`
 }
 
@@ -128,7 +128,7 @@ export async function readJobSkillAdoption(
       (${selectionCountsSql('evolutions')}) AS evolutions,
       (${selectionCountsSql('enhancements')}) AS enhancements,
       (SELECT count(*)::int FROM styles WHERE chain IS NOT NULL) AS "chainSampleSize",
-      (${chainCountsSql()}) AS chains`
+      (${chainCountsSql(filter.chainTopCount)}) AS chains`
 
   return adoption
 }

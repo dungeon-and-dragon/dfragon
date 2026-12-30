@@ -1,5 +1,7 @@
 import {
   type DatabaseClient,
+  type StatsSetting,
+  readStatsSetting,
   type JobSkillAdoption,
   type JobSkillAdoptionQuery,
   type JobSkillAdoptionSnapshot,
@@ -17,6 +19,10 @@ import type { StatsJobRepository } from '#application/ranking-stats/repository.j
 
 export class DatabaseStatsJobRepository implements StatsJobRepository {
   constructor(private readonly client: DatabaseClient) {}
+
+  readStatsSetting(): Promise<StatsSetting> {
+    return readStatsSetting(this.client)
+  }
 
   readFamedJobGrows(): Promise<SkillStyleSampleJob[]> {
     return readFamedJobGrows(this.client)

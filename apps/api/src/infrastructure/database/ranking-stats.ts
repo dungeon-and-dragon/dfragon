@@ -1,5 +1,7 @@
 import {
   type DatabaseClient,
+  type StatsSetting,
+  readStatsSetting,
   type EquipmentAdoptionDateQuery,
   type FameRankingFilter,
   type ItemAdoption,
@@ -29,6 +31,10 @@ import type { RankingStatsRepository } from '#application/ranking-stats/reposito
 
 export class DatabaseRankingStatsRepository implements RankingStatsRepository {
   constructor(private readonly client: DatabaseClient) {}
+
+  readStatsSetting(): Promise<StatsSetting> {
+    return readStatsSetting(this.client)
+  }
 
   readFameRanking(
     filter: FameRankingFilter,

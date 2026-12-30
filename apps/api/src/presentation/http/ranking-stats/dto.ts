@@ -8,7 +8,7 @@ import type {
   SetAdoption,
   SkillLevelCap
 } from '@dfragon/database'
-import { SET_SAMPLES, SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
+import { SET_SAMPLES } from '@dfragon/lib'
 import { z } from 'zod'
 import { type CharacterRow, toCharacterRow } from '#domain/character-row.js'
 import { RANKING_SORTS } from '#domain/ranking-stats/index.js'
@@ -240,9 +240,9 @@ export function toFameRankingResponse({
 
 export function toSkillStatsResponse(
   snapshot: JobSkillAdoptionSnapshot | null,
-  caps: readonly SkillLevelCap[]
+  caps: readonly SkillLevelCap[],
+  topCount: number
 ): SkillStatsResponse {
-  const topCount = SKILL_STYLE_SAMPLE_TOP_COUNT
   const levelCaps = caps.map(({ skillName, maxLevel }) => ({ name: skillName, maxLevel }))
 
   if (snapshot === null) {
