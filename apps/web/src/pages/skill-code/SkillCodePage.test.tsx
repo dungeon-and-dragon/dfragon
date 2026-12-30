@@ -10,6 +10,7 @@ import { storyWeaponMasterCatalog } from '#entities/catalog/api/skill-window.fix
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { characterImageUrl } from '#entities/character'
 import { server } from '#testing/test-support/msw-server'
+import { stubModal } from '#testing/test-support/stub-modal'
 import * as skillCodeApi from './api/skill-code'
 import { SkillCodePage } from './SkillCodePage'
 
@@ -370,6 +371,7 @@ it('직업 ID에 원문이 섞인 응답은 카탈로그 요청과 캐시 등록
 const sharedName = '캐릭터'
 
 function respondWithNamesakes(): void {
+  stubModal()
   const matches = [
     { serverId: 'cain', characterId: 'one', serverName: '카인', score: null },
     {
@@ -403,8 +405,8 @@ it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드�
   const copy = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } })
   await submit(1, sharedName)
-  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull())
-  const cards = document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')
+  await vi.waitFor(() => expect(document.querySelector('dialog[open]')).not.toBeNull())
+  const cards = document.querySelectorAll<HTMLButtonElement>('dialog[open] li button')
   expect(cards).toHaveLength(2)
   expect(cards[1].textContent).toContain('버프 점수')
   expect(cards[1].textContent).toContain('12,345')
@@ -430,7 +432,7 @@ it('동명이인 재검색을 취소하면 서버와 비교, 복사 대상을 �
   await fill(1, sharedName)
   async function searchAgain(): Promise<NodeListOf<HTMLButtonElement>> {
     await act(async () => field(1).form?.requestSubmit())
-    const cards = () => document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')
+    const cards = () => document.querySelectorAll<HTMLButtonElement>('dialog[open] li button')
     await vi.waitFor(() => expect(cards()).toHaveLength(2))
 
     return cards()
@@ -442,11 +444,9 @@ it('동명이인 재검색을 취소하면 서버와 비교, 복사 대상을 �
   const second = await searchAgain()
   expect(second[1].getAttribute('aria-current')).toBe('true')
   expect(container.textContent).toContain('비교 PNG 다운로드')
-  const close = document.querySelector<HTMLButtonElement>(
-    '[role="dialog"] button[aria-label="닫기"]'
-  )
+  const close = document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="닫기"]')
   await act(async () => close?.click())
-  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+  await vi.waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull())
   expect(container.textContent).toContain('바칼')
   expect(cell(1)?.querySelector('[role="group"]')?.ariaLabel).toContain('10레벨')
   expect(posted).toEqual([{ code: BLUE }, { code: RED }])
@@ -502,6 +502,22 @@ async function capturedResult(): Promise<HTMLElement> {
 
   return capture
 }
+
+it('스킬 창 배치에 포함된 스킬 체인을 코드 화면과 PNG에서 제외한다', async () => {
+  const { job } = catalog
+  const advancement = job.advancements[0]
+  const slots = [...advancement.slots, { skillId: 6, col: 6, row: 0, nextSkills: [] }]
+  const skills = { ...job.skills, 6: { ...job.skills[2], name: '스킬 체인' } }
+  const withChain = { ...job, skills, advancements: [{ ...advancement, slots }] }
+  server.use(...skillWindowHandlers([{ ...catalog, job: withChain }]))
+  await submit(0, RED)
+  await waitForText('진 웨펀마스터')
+  for (const result of [container, await capturedResult()]) {
+    expect(result.querySelector('[data-skill-id="1"]')?.textContent).toBe('10')
+    expect(result.querySelector('[data-skill-id="6"]')).toBeNull()
+    expect(result.textContent).not.toContain('스킬 체인')
+  }
+})
 
 it('보정 상한이 없는 칸만 비교 불가로 표시하고 다른 칸의 레벨 차이를 화면과 PNG에 유지한다', async () => {
   const advancement = catalog.job.advancements[0]

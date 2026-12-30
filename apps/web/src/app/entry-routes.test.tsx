@@ -59,7 +59,7 @@ it('스킬 트리 코드는 메뉴 없이 독립된 검색창 두 개를 SSR한�
   expect(response.status).toBe(200)
   expect(html).toContain('<title>스킬 트리 코드 - DFragon</title>')
   expect(html.split('placeholder="캐릭터명 또는 스킬 트리 코드"')).toHaveLength(3)
-  expect(html).not.toMatch(MENU_DIALOG)
+  expect(html).not.toContain('aria-label="사이트 메뉴"')
   expect(html).not.toContain('site-sidebar')
 })
 
