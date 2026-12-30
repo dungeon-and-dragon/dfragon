@@ -34,6 +34,7 @@ type ItemAction = { onClose: () => void } & (
 export function RecentCharacterList({
   open,
   size = 'medium',
+  characterFilter,
   anchor,
   input,
   popup,
@@ -41,14 +42,17 @@ export function RecentCharacterList({
 }: ItemAction & {
   open: boolean
   size?: 'medium' | 'large'
+  characterFilter?: ((character: CharacterDisplay) => boolean) | undefined
   anchor: RefObject<HTMLElement | null>
   input: RefObject<HTMLInputElement | null>
   popup: RefObject<HTMLDivElement | null>
 }): React.JSX.Element {
   const large = size === 'large'
-  const recentCharacters = useRecentCharacterStore((state) => state.recentCharacters)
+  const recent = useRecentCharacterStore((state) => state.recentCharacters)
   const removeRecentCharacter = useRecentCharacterStore((state) => state.removeRecentCharacter)
-  const favoriteCharacters = useFavoriteCharacterStore((state) => state.favoriteCharacters)
+  const favorites = useFavoriteCharacterStore((state) => state.favoriteCharacters)
+  const recentCharacters = characterFilter ? recent.filter(characterFilter) : recent
+  const favoriteCharacters = characterFilter ? favorites.filter(characterFilter) : favorites
   const hasSavedCharacters = recentCharacters.length > 0 || favoriteCharacters.length > 0
 
   function handleOpenChange(next: boolean): void {
@@ -95,6 +99,8 @@ export function RecentCharacterList({
         {large ? (
           <div className="max-h-[calc(var(--available-height)-2px)] w-[calc(var(--anchor-width)-2px)] overflow-y-auto rounded-[calc(var(--radius-panel)-1px)]">
             <SavedCharacterSections
+              recentCharacters={recentCharacters}
+              favoriteCharacters={favoriteCharacters}
               action={action}
               onFavoriteToggle={focusInput}
               onRemove={remove}
@@ -138,17 +144,18 @@ export function RecentCharacterList({
 }
 
 function SavedCharacterSections({
+  recentCharacters,
+  favoriteCharacters,
   action,
   onFavoriteToggle,
   onRemove
 }: {
+  recentCharacters: CharacterDisplay[]
+  favoriteCharacters: CharacterDisplay[]
   action: ItemAction
   onFavoriteToggle: () => void
   onRemove: (character: CharacterDisplay) => void
 }): React.JSX.Element {
-  const recentCharacters = useRecentCharacterStore((state) => state.recentCharacters)
-  const favoriteCharacters = useFavoriteCharacterStore((state) => state.favoriteCharacters)
-
   return (
     <>
       <SavedCharacterSection

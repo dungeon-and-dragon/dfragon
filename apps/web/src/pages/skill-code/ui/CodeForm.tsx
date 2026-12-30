@@ -4,7 +4,7 @@ import {
   type FocusEvent,
   type FormEvent,
   type KeyboardEvent,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState
 } from 'react'
@@ -13,6 +13,7 @@ import { AdventureRosterDialog } from '#widgets/character-table'
 import { RecentCharacterList } from '#widgets/global-bar'
 import { useSearchHistoryPopup } from '#shared/ui/useSearchHistoryPopup'
 import { useClipboardCopy } from '#shared/lib/useClipboardCopy'
+import type { CharacterFilter } from '#pages/skill-code/model/character-filter'
 import { CODE_NAMES, type CodeSide } from './code-sides'
 import { CodeMarker } from './CodeMarker'
 import {
@@ -52,10 +53,12 @@ type SearchState = SearchResults | { status: 'loading' } | { status: 'error'; me
 export function CodeForm({
   side,
   input,
+  characterFilter,
   onChange
 }: {
   side: CodeSide
   input: CodeInput
+  characterFilter: CharacterFilter | null | undefined
   onChange: (side: CodeSide, input: CodeInput) => void
 }): React.JSX.Element {
   const field = useRef<HTMLInputElement>(null)
@@ -65,7 +68,23 @@ export function CodeForm({
   const request = useRef<AbortController | null>(null)
   const [search, setSearch] = useState<SearchState | null>(null)
   const [copyRevision, setCopyRevision] = useState(0)
-  useEffect(() => () => request.current?.abort(), [])
+  const previousFilter = useRef(characterFilter)
+  useLayoutEffect(() => () => request.current?.abort(), [])
+  useLayoutEffect(() => {
+    if (previousFilter.current === characterFilter) {
+      return
+    }
+    previousFilter.current = characterFilter
+    setSearch(null)
+    if (search?.status === 'loading') {
+      request.current?.abort()
+    }
+
+    if (input.status === 'loading' && isSearchableCharacterName(input.text)) {
+      request.current?.abort()
+      onChange(side, { status: 'draft', text: input.text })
+    }
+  }, [characterFilter, input, onChange, search, side])
   const results = search?.status === 'results' ? search : null
   const loading = input.status === 'loading' || search?.status === 'loading'
   const text = input.text.trim()
@@ -73,7 +92,9 @@ export function CodeForm({
   const invalid = feedback.status === 'error'
   const current = input.status === 'loaded' ? input.character : undefined
   const server = current ? CHARACTER_SERVER_NAMES[current.serverId] : undefined
-  const submitLabel = text && !isSearchableCharacterName(text) ? '불러오기' : '검색'
+  const isCode = text && !isSearchableCharacterName(text)
+  const submitLabel = isCode ? '불러오기' : '검색'
+  const canSubmit = text !== '' && (isCode || characterFilter !== null)
 
   async function submit(value: string, selected?: SkillCharacter): Promise<void> {
     recent.close()
@@ -87,7 +108,7 @@ export function CodeForm({
       setSearch(null)
       onChange(side, { status: 'loading', text: value })
     }
-    const result = await loadInput(value, controller.signal, selected)
+    const result = await loadInput(value, controller.signal, selected, characterFilter ?? undefined)
     if (controller.signal.aborted) {
       return
     }
@@ -109,7 +130,7 @@ export function CodeForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    if (text && !loading) {
+    if (canSubmit && !loading) {
       submit(text)
     }
   }
@@ -196,7 +217,7 @@ export function CodeForm({
             size="sm"
             variant={input.status === 'loaded' ? 'secondary' : 'primary'}
             loading={loading}
-            disabled={!text}
+            disabled={!canSubmit}
           >
             {submitLabel}
           </Button>
@@ -213,15 +234,18 @@ export function CodeForm({
           />
         )}
       </div>
-      <RecentCharacterList
-        open={recent.open && !results}
-        size="large"
-        anchor={anchor}
-        input={field}
-        popup={popup}
-        onClose={recent.close}
-        onSelect={selectCharacter}
-      />
+      {characterFilter !== null && (
+        <RecentCharacterList
+          open={recent.open && !results}
+          characterFilter={characterFilter}
+          size="large"
+          anchor={anchor}
+          input={field}
+          popup={popup}
+          onClose={recent.close}
+          onSelect={selectCharacter}
+        />
+      )}
       {results && (
         <AdventureRosterDialog
           name={results.text}

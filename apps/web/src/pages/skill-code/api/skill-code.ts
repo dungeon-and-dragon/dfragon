@@ -9,6 +9,7 @@ import { requestCharacterJson } from '#entities/character-detail'
 import { characterSearchQuery } from '#features/character-search'
 import { API_BASE_URL, dfragonHttp } from '#shared/api/dfragon-api'
 import { ALL_CHARACTER_SERVERS } from '#shared/config/server-options'
+import type { CharacterFilter } from '#pages/skill-code/model/character-filter'
 import type { RosterCharacter } from '#widgets/character-table'
 
 const MIN_CODE_LENGTH = 20
@@ -81,7 +82,8 @@ async function loadCharacter(character: SkillCharacter, signal: AbortSignal): Pr
 export async function loadInput(
   text: string,
   signal: AbortSignal,
-  selected?: SkillCharacter
+  selected?: SkillCharacter,
+  characterFilter?: CharacterFilter
 ): Promise<LoadResult | SearchResults> {
   try {
     if (selected) {
@@ -96,7 +98,9 @@ export async function loadInput(
       { serverId: ALL_CHARACTER_SERVERS, characterName: text },
       signal
     )
-    const rows = await queryFn()
+    const candidates = await queryFn()
+    signal.throwIfAborted()
+    const rows = characterFilter ? candidates.filter(characterFilter) : candidates
     const exact = rows.filter(({ characterName }) => characterName === text)
     const matches = exact.length
       ? exact
