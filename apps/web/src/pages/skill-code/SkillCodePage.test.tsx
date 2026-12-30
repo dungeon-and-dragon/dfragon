@@ -9,6 +9,8 @@ import type { DecodedSkillCode, SkillWindowCatalog } from '#entities/catalog'
 import { storyWeaponMasterCatalog } from '#entities/catalog/api/skill-window.fixture'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { characterImageUrl } from '#entities/character'
+import { useFavoriteCharacterStore } from '#features/favorite-character'
+import { useRecentCharacterStore } from '#features/recent-characters'
 import { server } from '#testing/test-support/msw-server'
 import * as skillCodeApi from './api/skill-code'
 import { SkillCodePage } from './SkillCodePage'
@@ -407,6 +409,119 @@ function respondWithNamesakes(): void {
     )
   )
 }
+
+const savedCharacter = {
+  serverId: 'cain',
+  characterId: 'one',
+  characterName: sharedName,
+  adventureName: null,
+  guildId: null,
+  guildName: null,
+  level: 115,
+  jobName: null,
+  jobGrowName: null,
+  fame: null,
+  role: null
+} as const
+
+function historyPopup(): HTMLElement | null {
+  return document.querySelector('[aria-label="최근 본 캐릭터와 즐겨찾기"]')
+}
+
+async function openHistory(side: number): Promise<HTMLElement> {
+  await act(async () => field(side).focus())
+
+  return vi.waitFor(() => {
+    const popup = historyPopup()
+    if (!popup) {
+      throw new Error('캐릭터 목록이 열리지 않았습니다.')
+    }
+
+    return popup
+  })
+}
+
+it('두 칸에서 동명이인을 각각 즐겨찾기와 최근 목록에서 고르면 이름 검색 없이 해당 서버의 코드를 비교한다', async () => {
+  respondWithNamesakes()
+  await act(async () => {
+    useRecentCharacterStore.getState().addRecentCharacter(savedCharacter)
+    useFavoriteCharacterStore.getState().addFavoriteCharacter({
+      ...savedCharacter,
+      serverId: 'bakal',
+      characterId: 'two'
+    })
+  })
+  const second = await openHistory(1)
+  expect(second.querySelector('a')).toBeNull()
+  const [recentItem, favorite] = second.querySelectorAll<HTMLButtonElement>(
+    '[data-search-history-item]'
+  )
+  for (const item of [recentItem, favorite]) {
+    await act(async () =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })
+      )
+    )
+    expect(document.activeElement).toBe(item)
+  }
+  expect(favorite.textContent).toContain('바칼')
+  await act(async () => favorite.click())
+  await waitForText('진 웨펀마스터')
+  expect(field(0).value).toBe('')
+  expect(field(1).value).toBe(sharedName)
+  expect(historyPopup()).toBeNull()
+  expect(posted).toEqual([{ code: RED }])
+
+  const first = await openHistory(0)
+  const recent = first.querySelector<HTMLButtonElement>('[data-search-history-item]')
+  expect(recent?.textContent).toContain('카인')
+  await act(async () => recent?.click())
+  await waitForText('비교 PNG 다운로드')
+  expect(field(0).value).toBe(sharedName)
+  expect(field(1).value).toBe(sharedName)
+  expect(posted).toEqual([{ code: RED }, { code: BLUE }])
+  expect(
+    requests
+      .map((url) => new URL(url).pathname)
+      .filter((path) => path.startsWith('/api/characters'))
+  ).toEqual(['/api/characters/bakal/two', '/api/characters/cain/one'])
+  expectNoCodeExposure()
+})
+
+it('두 칸 사이에 초점을 옮기면 현재 목록만 열고 Escape로 닫아도 입력을 유지한다', async () => {
+  await fill(1, sharedName)
+  const first = await openHistory(0)
+  expect(first.textContent).toContain('최근 본 캐릭터가 없습니다.')
+  await act(async () => field(1).focus())
+  await vi.waitFor(() => expect(first.isConnected).toBe(false))
+  expect(historyPopup()?.textContent).toContain('즐겨찾기한 캐릭터가 없습니다.')
+  const escapeKey = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  await act(async () => field(1).dispatchEvent(escapeKey))
+  expect(escapeKey.defaultPrevented).toBe(true)
+  expect(historyPopup()).toBeNull()
+  expect(field(1).value).toBe(sharedName)
+  expect(requests).toEqual([])
+})
+
+it('즐겨찾기 변경과 최근 목록 삭제는 캐릭터를 불러오지 않고 직접 입력하면 목록을 닫는다', async () => {
+  await act(async () => useRecentCharacterStore.getState().addRecentCharacter(savedCharacter))
+  const popup = await openHistory(0)
+  expect(popup.textContent).toContain('즐겨찾기한 캐릭터가 없습니다.')
+  await act(async () =>
+    popup.querySelector<HTMLButtonElement>('[aria-label="즐겨찾기에 더하기"]')?.click()
+  )
+  expect(useFavoriteCharacterStore.getState().favoriteCharacters).toHaveLength(1)
+  await act(async () =>
+    popup.querySelector<HTMLButtonElement>('[aria-label$="최근 목록에서 지우기"]')?.click()
+  )
+  expect(popup.textContent).toContain('최근 본 캐릭터가 없습니다.')
+  expect(field(0).value).toBe('')
+  expect(historyPopup()).toBe(popup)
+  await fill(0, RED)
+  await vi.waitFor(() => expect(historyPopup()).toBeNull())
+  expect(requests).toEqual([])
+  expectNoCodeExposure()
+})
 
 it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드를 복사한다', async () => {
   respondWithNamesakes()
