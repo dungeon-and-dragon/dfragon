@@ -452,20 +452,28 @@ export function normalizeSkillStyle(
   })
 }
 
-export function normalizedSkillWindowOf(tree: NormalizedSkillTree): SkillWindow {
-  return skillWindowForAdvancement(tree.catalog, tree.advancement, (_, id) => {
-    const level = tree.skills.get(id)?.level
-    if (level == null) {
-      return undefined
-    }
+export function normalizedSkillWindowOf(
+  tree: NormalizedSkillTree,
+  includeSkill?: (skillName: string) => boolean
+): SkillWindow {
+  return skillWindowForAdvancement(
+    tree.catalog,
+    tree.advancement,
+    (_, id) => {
+      const level = tree.skills.get(id)?.level
+      if (level == null) {
+        return undefined
+      }
 
-    if (level === 0) {
-      return null
-    }
+      if (level === 0) {
+        return null
+      }
 
-    const evolution = tree.evolutions?.get(id) ?? null
-    const enhancement = tree.enhancements?.get(id) ?? null
+      const evolution = tree.evolutions?.get(id) ?? null
+      const enhancement = tree.enhancements?.get(id) ?? null
 
-    return { level, evolution, enhancement }
-  })
+      return { level, evolution, enhancement }
+    },
+    includeSkill
+  )
 }

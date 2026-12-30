@@ -1,4 +1,4 @@
-import { Outlet } from '@tanstack/react-router'
+import { Outlet, useRouterState } from '@tanstack/react-router'
 import { AccountSessionProvider } from '#entities/account'
 import { use, useEffect, useEffectEvent, useState } from 'react'
 import {
@@ -49,13 +49,19 @@ function CaptureScope({ children }: { children: React.ReactNode }): React.ReactN
 }
 
 export function RootLayout(): React.JSX.Element {
+  const standalone = useRouterState({
+    select: ({ matches }) => matches.some(({ routeId }) => routeId === '/skill-code')
+  })
   const [noteTarget, setNoteTarget] = useState<HTMLElement | null>(null)
 
   return (
     <AccountSessionProvider>
       <PageNoteTarget value={noteTarget}>
         <TopLoadingProvider>
-          <SiteFrame footerDetails={<div className="site-footer-details" ref={setNoteTarget} />}>
+          <SiteFrame
+            standalone={standalone}
+            footerDetails={<div className="site-footer-details" ref={setNoteTarget} />}
+          >
             <CaptureScope>
               <Outlet />
             </CaptureScope>
