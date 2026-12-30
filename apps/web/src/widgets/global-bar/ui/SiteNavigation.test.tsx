@@ -100,7 +100,7 @@ async function openDrawer(): Promise<void> {
   trigger().focus()
   await act(async () => trigger().click())
   await vi.waitFor(() => expect(document.activeElement).toBe(closeButton()))
-  const current = 'nav a[aria-current="page"]'
+  const current = 'nav [aria-current="page"]'
   expect(drawer().querySelector(current)?.textContent).toBe(
     desktopMenu().querySelector(current)?.textContent
   )
@@ -228,20 +228,18 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
   await openDrawer()
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
-    const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
-      (link) => !link.pathname.startsWith('/blog/')
-    )
-    expect(links).toHaveLength(15)
-    expect(links.slice(-4).map((link) => [link.textContent, link.pathname])).toEqual([
+    const items = [...menu.querySelectorAll('.site-nav-item:not([href^="/blog/"])')]
+    expect(items).toHaveLength(15)
+    expect(items.slice(-4).map((item) => [item.textContent, item.getAttribute('href')])).toEqual([
       ['던전앤라이프', '/dungeon-life'],
       ['아카이브', '/archive'],
       ['공지사항', '/notices'],
       ['블로그', '/blog']
     ])
-    for (const link of links) {
+    for (const item of items) {
       expect(
-        link.querySelectorAll('svg.site-nav-icon[aria-hidden="true"]'),
-        link.textContent ?? ''
+        item.querySelectorAll('svg.site-nav-icon[aria-hidden="true"]'),
+        item.textContent ?? ''
       ).toHaveLength(1)
     }
   }
@@ -303,6 +301,34 @@ it.each(['.site-account-bar', '.site-mobile-header'])(
     expect(router.state.location.pathname).toBe('/')
   }
 )
+
+it('모바일 메뉴에서 멀티서치를 누르면 현재 화면에 머물고 PC 전용 안내를 보여 준다', async () => {
+  const router = await render('/find?jobId=test')
+  await openDrawer()
+  const menu = drawer().querySelector('nav')!
+  const button = [...menu.querySelectorAll('button')].find(
+    (item) => item.textContent === '멀티서치'
+  )!
+  const notice = '멀티서치는 PC에서만 이용할 수 있어요.'
+  expect(menu.textContent).not.toContain(notice)
+
+  await act(async () => button.click())
+  expect(router.state.location.href).toBe('/find?jobId=test')
+  expect(drawer().querySelector('[role="status"]')?.textContent).toBe(notice)
+
+  await act(async () => closeButton().click())
+  await expectClosed()
+  await openDrawer()
+  expect(drawer().textContent).not.toContain(notice)
+})
+
+it('PC 메뉴에서 멀티서치를 누르면 멀티서치 화면으로 이동한다', async () => {
+  const router = await render('/find')
+  const link = desktopMenu().querySelector<HTMLAnchorElement>('a[href="/lab/multisearch"]')!
+
+  await act(async () => link.click())
+  expect(router.state.location.pathname).toBe('/lab/multisearch')
+})
 
 it('멀티서치의 모바일 메뉴와 사이드바 링크는 현재 탭에서 이동한다', async () => {
   const router = await render('/lab/multisearch')
