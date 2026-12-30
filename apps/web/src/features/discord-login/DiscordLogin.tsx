@@ -15,7 +15,7 @@ export function ProfileAvatar({
   const className = `inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-signal font-semibold text-on-signal ${large ? 'size-8 text-sm' : 'size-6 text-xs'}`
 
   return (
-    <span aria-hidden="true" className={className}>
+    <span data-clarity-mask="true" aria-hidden="true" className={className}>
       <span className="[grid-area:1/1]">{Array.from(name)[0]}</span>
       {profile.avatarUrl !== null && (
         <img

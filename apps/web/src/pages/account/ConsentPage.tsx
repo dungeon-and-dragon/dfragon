@@ -159,7 +159,9 @@ function ConsentForm({
       <div className="flex items-center gap-3 rounded-panel border border-line bg-surface p-3">
         <ProfileAvatar profile={pending.profile} large />
         <div className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold text-fg">{profileName(pending.profile)}</span>
+          <span data-clarity-mask="true" className="truncate font-semibold text-fg">
+            {profileName(pending.profile)}
+          </span>
           <span className="text-xs text-fg-subtle">Discord 프로필</span>
         </div>
       </div>

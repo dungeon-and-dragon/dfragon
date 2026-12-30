@@ -1,5 +1,6 @@
 import { createRouter } from '@tanstack/react-router'
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
+import { startAnalytics } from '#app/analytics'
 import { createQueryClient } from '#app/query-client'
 import { routeTree } from '#app/routeTree.gen'
 import { ErrorPage } from '#pages/error'
@@ -13,6 +14,10 @@ export function getRouter() {
     defaultErrorComponent: ErrorPage
   })
   setupRouterSsrQueryIntegration({ router, queryClient })
+
+  if (typeof window !== 'undefined') {
+    startAnalytics(router)
+  }
 
   return router
 }
