@@ -984,7 +984,11 @@ it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸
   await waitForPath('/lab/enchants')
   expect(window.history.length).toBe(historyLength)
   expect(document.title).toBe('마법부여 - DFragon')
-  await vi.waitFor(() => expect(container.querySelector('main table')).not.toBeNull())
+  await vi.waitFor(() =>
+    expect(
+      container.querySelector('main section[aria-label="장비 마법부여"] button')
+    ).not.toBeNull()
+  )
   expect(currentMenu()).toBe('마법부여')
 })
 
