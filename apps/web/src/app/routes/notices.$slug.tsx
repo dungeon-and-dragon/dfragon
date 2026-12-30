@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { readSitePost } from '#entities/blog'
 import { NoticePage } from '#pages/home'
-import { pageHead } from '#shared/lib/page-head'
+import { articleHead } from '#shared/lib/page-head'
 import { isDevelopmentSite } from '#shared/config/development-site'
 
 export const Route = createFileRoute('/notices/$slug')({
@@ -24,7 +24,14 @@ export const Route = createFileRoute('/notices/$slug')({
     }
     const path = '/notices/' + encodeURIComponent(loaderData.slug)
 
-    return pageHead({ title: loaderData.title, path, indexed: !isDevelopmentSite })
+    return articleHead({
+      type: 'Article',
+      title: loaderData.title,
+      description: loaderData.summary,
+      publishedAt: loaderData.publishedAt,
+      path,
+      indexed: !isDevelopmentSite
+    })
   },
   component: NoticeRoute
 })
