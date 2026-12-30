@@ -1,18 +1,22 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import { ArrowRightIcon, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
+import { oathItemIconOf, useOathCatalog } from '#entities/catalog'
 import {
   ItemIcon,
+  type HistoryPoint,
   type HistoryChangeItem,
   type HistoryFieldChange,
   type HistoryNameChange,
   type ItemView,
+  itemRarityOfGrade,
   ItemName,
   toItemView,
+  tuneNumeral,
   enhancementKindClasses
 } from '#entities/character'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { itemTableClasses } from '#pages/character/tabs/equipment/item-classes'
-import { FIELD_LABELS, formatFieldValue, NAME_CHANGE_LABELS } from './history-format'
+import { FIELD_LABELS, formatFieldValue, NAME_CHANGE_LABELS, MISSING } from './history-format'
 
 const AFTER_TONES: Partial<Record<HistoryFieldChange['field'], string>> = {
   ...enhancementKindClasses,
@@ -35,18 +39,33 @@ export function Heading({ title, count }: { title: string; count: number }): Rea
   )
 }
 
-function ItemChip({ item, muted = false }: { item: ItemView; muted?: boolean }): React.JSX.Element {
+function ItemChip({
+  item,
+  muted = false,
+  icon,
+  tune = null
+}: {
+  item: ItemView
+  muted?: boolean
+  icon?: string | null
+  tune?: number | null
+}): React.JSX.Element {
+  const tuneText = tuneNumeral(tune)
+
   return (
     <span
       className={`inline-flex min-w-0 max-w-full items-center gap-2 ${muted ? 'opacity-70' : ''}`}
     >
-      <ItemIcon itemId={item.itemId} rarity={item.rarity} size="sm" />
+      {icon !== null && <ItemIcon itemId={item.itemId} src={icon} rarity={item.rarity} size="sm" />}
       {muted ? (
         <span className="truncate text-fg-subtle">{item.itemName}</span>
       ) : (
         <span className="truncate">
           <ItemName name={item.itemName} rarity={item.rarity} />
         </span>
+      )}
+      {tuneText !== null && (
+        <span className="num shrink-0 text-xs font-semibold text-fg-subtle">{tuneText}</span>
       )}
     </span>
   )
@@ -82,19 +101,40 @@ function ItemChange({ item }: { item: HistoryChangeItem }): React.JSX.Element {
     )
   }
 
-  const { replaced } = item
+  return (
+    <Replacement
+      before={item.replaced && toItemView(item.replaced)}
+      after={item.itemId !== null ? toItemView(item) : null}
+    />
+  )
+}
 
+function Replacement({
+  before,
+  after,
+  beforeIcon,
+  afterIcon,
+  beforeTune,
+  afterTune
+}: {
+  before: ItemView | null
+  after: ItemView | null
+  beforeIcon?: string | null
+  afterIcon?: string | null
+  beforeTune?: number | null
+  afterTune?: number | null
+}): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 max-sm:flex-col max-sm:items-start">
-      {replaced !== null ? (
-        <ItemChip item={toItemView(replaced)} muted />
+      {before !== null ? (
+        <ItemChip item={before} muted icon={beforeIcon} tune={beforeTune} />
       ) : (
         <span className={BADGE}>장착</span>
       )}
-      {item.itemId !== null ? (
+      {after !== null ? (
         <span className="inline-flex min-w-0 max-w-full items-center gap-2">
-          {replaced !== null && <ArrowRightIcon className="size-icon-sm shrink-0 text-fg-subtle" />}
-          <ItemChip item={toItemView(item)} />
+          {before !== null && <ArrowRightIcon className="size-icon-sm shrink-0 text-fg-subtle" />}
+          <ItemChip item={after} icon={afterIcon} tune={afterTune} />
         </span>
       ) : (
         <span className={BADGE}>해제</span>
@@ -125,27 +165,205 @@ function changeKey(item: HistoryChangeItem): string {
   }
 }
 
-export function HistoryChanges({
-  items
+type AvatarChange = HistoryPoint['avatarChanges'][number]
+type OathChange = HistoryPoint['oathChanges'][number]
+
+const UPGRADE_PREFIX = /^<묵언의 진의>\s*-\s*/
+const SET_LABELS = {
+  setName: '서약 세트',
+  setOptionName: '서약 선택 옵션',
+  setRarityName: '서약 등급',
+  point: '서약 포인트'
+} as const
+
+function ChangeRow({
+  label,
+  children
 }: {
-  items: readonly HistoryChangeItem[]
-}): React.JSX.Element | null {
-  if (items.length === 0) {
+  label: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <li className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 max-sm:items-start max-sm:gap-2">
+      <span className="w-[84px] shrink-0 text-xs whitespace-pre-line break-keep text-fg-subtle max-sm:w-[76px] max-sm:pt-1">
+        {label}
+      </span>
+      {children}
+    </li>
+  )
+}
+
+function TextChange({
+  before,
+  after
+}: {
+  before: string | null
+  after: string | null
+}): React.JSX.Element {
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-2 wrap-anywhere">
+      <span className="text-fg-subtle">{before ?? MISSING}</span>
+      <ArrowRightIcon className="size-icon-sm shrink-0 text-fg-subtle" />
+      <b>{after ?? MISSING}</b>
+    </span>
+  )
+}
+
+function AvatarRow({ change }: { change: AvatarChange }): React.JSX.Element {
+  const { slotName, kind } = change
+  if (kind === 'option') {
+    return (
+      <ChangeRow label={`${slotName}\n선택 옵션`}>
+        <TextChange {...change} />
+      </ChangeRow>
+    )
+  }
+  const { before, after } = change
+  const itemSuffix = kind === 'clone' ? ' 클론' : ''
+  const suffix = kind === 'emblem' ? ` 엠블렘 ${formatNumber(change.slotNo)}` : itemSuffix
+
+  return (
+    <ChangeRow label={slotName + suffix}>
+      <Replacement before={before && toItemView(before)} after={after && toItemView(after)} />
+    </ChangeRow>
+  )
+}
+
+function OathReplacement({
+  change
+}: {
+  change: Extract<OathChange, { kind: 'info' }>
+}): React.JSX.Element {
+  const catalog = useOathCatalog()
+  const loaded = catalog.status === 'success' ? catalog.value : null
+  const before = change.before && toItemView(change.before)
+  const after = change.after && toItemView(change.after)
+  const showRarity =
+    change.before?.itemName === change.after?.itemName &&
+    change.before?.itemRarity !== change.after?.itemRarity
+  const previous =
+    showRarity && before
+      ? { ...before, itemName: `${before.itemName} (${change.before?.itemRarity ?? MISSING})` }
+      : before
+  const current =
+    showRarity && after
+      ? { ...after, itemName: `${after.itemName} (${change.after?.itemRarity ?? MISSING})` }
+      : after
+
+  return (
+    <Replacement
+      before={previous}
+      after={current}
+      beforeIcon={loaded && before && oathItemIconOf(loaded, before)}
+      afterIcon={loaded && after && oathItemIconOf(loaded, after)}
+    />
+  )
+}
+
+function OathRow({ change }: { change: OathChange }): React.JSX.Element {
+  switch (change.kind) {
+    case 'info':
+      return (
+        <ChangeRow label="서약">
+          <OathReplacement change={change} />
+        </ChangeRow>
+      )
+    case 'crystal':
+      return (
+        <ChangeRow label={`서약 결정 ${formatNumber(change.slotNo + 1)}`}>
+          <Replacement
+            before={change.before && toItemView(change.before)}
+            after={change.after && toItemView(change.after)}
+            beforeTune={change.before?.tune}
+            afterTune={change.after?.tune}
+          />
+        </ChangeRow>
+      )
+    case 'tune':
+      return (
+        <ChangeRow label={`서약 결정 ${formatNumber(change.slotNo + 1)}`}>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+            <ItemChip item={toItemView(change.item)} />
+            <FieldChange
+              change={{ field: 'tune', name: null, before: change.before, after: change.after }}
+            />
+          </div>
+        </ChangeRow>
+      )
+    case 'upgrade':
+      return (
+        <ChangeRow label={change.stepName.replace(UPGRADE_PREFIX, '')}>
+          <TextChange {...change} />
+        </ChangeRow>
+      )
+    case 'point':
+      return (
+        <ChangeRow label={SET_LABELS.point}>
+          <TextChange
+            before={formatFieldValue('point', change.before)}
+            after={formatFieldValue('point', change.after)}
+          />
+        </ChangeRow>
+      )
+    case 'setRarityName':
+      return (
+        <ChangeRow label={SET_LABELS.setRarityName}>
+          <span className="flex min-w-0 flex-wrap items-center gap-2 wrap-anywhere">
+            <span className="text-fg-subtle">{change.before ?? MISSING}</span>
+            <ArrowRightIcon className="size-icon-sm shrink-0 text-fg-subtle" />
+            {change.after !== null ? (
+              <ItemName name={change.after} rarity={itemRarityOfGrade(change.after)} />
+            ) : (
+              <b>{MISSING}</b>
+            )}
+          </span>
+        </ChangeRow>
+      )
+    default:
+      return (
+        <ChangeRow label={SET_LABELS[change.kind]}>
+          <TextChange {...change} />
+        </ChangeRow>
+      )
+  }
+}
+
+function oathChangeKey(change: OathChange): string {
+  if ('slotNo' in change) {
+    return `${change.kind}-${change.slotNo}`
+  }
+
+  if (change.kind === 'upgrade') {
+    return `upgrade-${change.stepName}`
+  }
+
+  return change.kind
+}
+
+export function HistoryChanges({
+  items,
+  avatarChanges,
+  oathChanges
+}: Pick<HistoryPoint, 'items' | 'avatarChanges' | 'oathChanges'>): React.JSX.Element | null {
+  if (items.length === 0 && avatarChanges.length === 0 && oathChanges.length === 0) {
     return null
   }
 
   return (
     <ul className="m-0 list-none border-t border-line p-0">
       {items.map((item) => (
-        <li
-          key={changeKey(item)}
-          className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 max-sm:items-start max-sm:gap-2"
-        >
-          <span className="w-[84px] shrink-0 text-xs whitespace-nowrap text-fg-subtle max-sm:w-[76px] max-sm:pt-1">
-            {slotLabel(item)}
-          </span>
+        <ChangeRow key={changeKey(item)} label={slotLabel(item)}>
           <ItemChange item={item} />
-        </li>
+        </ChangeRow>
+      ))}
+      {avatarChanges.map((change) => (
+        <AvatarRow
+          key={`${change.kind}-${change.slotId}-${change.kind === 'emblem' ? change.slotNo : ''}`}
+          change={change}
+        />
+      ))}
+      {oathChanges.map((change) => (
+        <OathRow key={oathChangeKey(change)} change={change} />
       ))}
     </ul>
   )

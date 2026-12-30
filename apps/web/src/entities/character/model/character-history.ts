@@ -11,9 +11,33 @@ const fieldChangeSchema = z.object({
   after: changeValue
 })
 
-const replacedSchema = z
-  .object({ itemId: z.string(), itemName: z.string(), itemRarity: nullableText })
-  .nullable()
+const itemSchema = z.object({ itemId: z.string(), itemName: z.string(), itemRarity: nullableText })
+const crystalItemSchema = itemSchema.extend({ tune: z.number().nullable().default(null) })
+const replacedSchema = itemSchema.nullable()
+const itemDifference = { before: replacedSchema, after: replacedSchema }
+const crystalDifference = {
+  before: crystalItemSchema.nullable(),
+  after: crystalItemSchema.nullable()
+}
+const textDifference = { before: nullableText, after: nullableText }
+const numberDifference = { before: z.number().nullable(), after: z.number().nullable() }
+const avatarSlot = { slotId: z.string(), slotName: z.string() }
+const crystalSlot = z.int().min(0).max(10)
+
+const avatarChangeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.enum(['avatar', 'clone']), ...avatarSlot, ...itemDifference }),
+  z.object({ kind: z.literal('emblem'), ...avatarSlot, slotNo: z.int(), ...itemDifference }),
+  z.object({ kind: z.literal('option'), ...avatarSlot, ...textDifference })
+])
+
+const oathChangeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('info'), ...itemDifference }),
+  z.object({ kind: z.literal('crystal'), slotNo: crystalSlot, ...crystalDifference }),
+  z.object({ kind: z.literal('tune'), slotNo: crystalSlot, item: itemSchema, ...numberDifference }),
+  z.object({ kind: z.enum(['setName', 'setOptionName', 'setRarityName']), ...textDifference }),
+  z.object({ kind: z.literal('point'), ...numberDifference }),
+  z.object({ kind: z.literal('upgrade'), stepName: z.string(), ...textDifference })
+])
 
 const changeItemSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -70,7 +94,10 @@ export const characterHistorySchema = z.object({
       first: z.boolean(),
       setPoint: z.number().nullable(),
       mistLevel: z.number().nullable(),
-      items: z.array(changeItemSchema)
+      items: z.array(changeItemSchema),
+      skillCode: nullableText.default(null),
+      avatarChanges: z.array(avatarChangeSchema).optional(),
+      oathChanges: z.array(oathChangeSchema).optional()
     })
   )
 })
@@ -90,6 +117,9 @@ export type HistoryPoint = Readonly<{
   first: boolean
   changedSections: readonly string[]
   items: readonly HistoryChangeItem[]
+  skillCode: string | null
+  avatarChanges: readonly z.infer<typeof avatarChangeSchema>[]
+  oathChanges: readonly z.infer<typeof oathChangeSchema>[]
   fame: number | null
   score: number | null
   approximate: boolean
@@ -114,9 +144,26 @@ function latestAt<Row extends Readonly<{ observedAt: string }>>(
 
 function changedSectionsAt(
   sectionChanges: CharacterHistory['sectionChanges'],
-  time: number
+  time: number,
+  change: Pick<CharacterHistory['changes'][number], 'avatarChanges' | 'oathChanges'>
 ): string[] {
   return SECTION_GROUPS.flatMap(({ label, sections }) => {
+    if (label === '아바타' && change.avatarChanges !== undefined) {
+      if (change.avatarChanges.length > 0) {
+        return [label]
+      }
+
+      return []
+    }
+
+    if (label === '서약' && change.oathChanges !== undefined) {
+      if (change.oathChanges.length > 0) {
+        return [label]
+      }
+
+      return []
+    }
+
     const changed = sections.some((section) =>
       (sectionChanges[section] ?? []).some((at) => Date.parse(at) === time)
     )
@@ -140,13 +187,20 @@ export function toHistoryPoints(
     .slice(Math.max(0, history.changes.length - limit))
     .map((change) => {
       const time = Date.parse(change.observedAt)
-      const changedSections = change.first ? [] : changedSectionsAt(history.sectionChanges, time)
+      const changedSections = change.first
+        ? []
+        : changedSectionsAt(history.sectionChanges, time, change)
+      if (!change.first && change.items.some((item) => item.kind === 'artifact')) {
+        changedSections.unshift('아티팩트')
+      }
       const fame = latestAt(history.basics, time)?.fame ?? null
       const latestScore = latestAt(scores, time)
       const score = latestScore?.value ?? null
       const approximate = latestScore?.approximate != null
+      const avatarChanges = change.avatarChanges ?? []
+      const oathChanges = change.oathChanges ?? []
 
-      return { ...change, changedSections, fame, score, approximate }
+      return { ...change, avatarChanges, oathChanges, changedSections, fame, score, approximate }
     })
     .toReversed()
 }
