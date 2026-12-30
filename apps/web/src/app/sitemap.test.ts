@@ -52,12 +52,18 @@ it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소�
   }
 })
 
-it.each(['/amplify', '/professions', '/lab/activity', '/lab/auction-orbs', '/lab/epic-souls'])(
-  'sitemap에 %s 공개 도구 주소를 싣는다',
-  (path) => {
-    expect(sitemapUrls()).toContain(`${SITE_ORIGIN}${path}`)
-  }
-)
+it.each([
+  '/amplify',
+  '/professions',
+  '/professions/alchemist',
+  '/professions/doll-controller',
+  '/professions/enchanter',
+  '/lab/activity',
+  '/lab/auction-orbs',
+  '/lab/epic-souls'
+])('sitemap에 %s 공개 도구 주소를 싣는다', (path) => {
+  expect(sitemapUrls()).toContain(`${SITE_ORIGIN}${path}`)
+})
 
 it('robots.txt는 운영 사이트의 sitemap 주소를 알린다', () => {
   const robots = readFileSync(new URL('../../public/robots.txt', import.meta.url), 'utf8')
