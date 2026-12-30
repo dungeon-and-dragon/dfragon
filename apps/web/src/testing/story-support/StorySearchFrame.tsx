@@ -11,7 +11,7 @@ export function StorySearchFrame({ path, children }: { path: string; children: R
     <TestQueryClient>
       <TestRouter path={path}>
         <AccountSessionProvider>
-          <SiteFrame blogPosts={[]}>{children}</SiteFrame>
+          <SiteFrame>{children}</SiteFrame>
         </AccountSessionProvider>
       </TestRouter>
     </TestQueryClient>

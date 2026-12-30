@@ -16,10 +16,10 @@ vi.mock('#app/RootDocument', () => ({
   RootDocument: ({ children }: { children: React.ReactNode }) => children
 }))
 
-it.each(['공지사항', '좌측 메뉴'])(
-  '개발 사이트 %s에서 숲속의 유랑악단 글을 열고 골드 기준 원화를 바꾼다',
+it.each(['공지사항', '블로그'])(
+  '개발 사이트 푸터의 %s에서 숲속의 유랑악단 글을 열고 골드 기준 원화를 바꾼다',
   async (from) => {
-    window.history.replaceState(null, '', '/notices')
+    window.history.replaceState(null, '', '/terms')
     vi.stubGlobal('scrollTo', vi.fn())
     server.use(
       ...publishedForestBand,
@@ -38,18 +38,20 @@ it.each(['공지사항', '좌측 메뉴'])(
       vi.unstubAllGlobals()
     })
     await act(async () => root.render(<RouterProvider router={router} />))
-    const source = from === '공지사항' ? 'main' : 'aside nav'
-    await vi.waitFor(() =>
-      expect(container.querySelector(source + ' a[href="/blog/forest-band"]')).not.toBeNull()
-    )
-    const link = container.querySelector<HTMLAnchorElement>(
-      source + ' a[href="/blog/forest-band"]'
-    )!
+    const path = from === '공지사항' ? '/notices' : '/blog'
+    const footerLink = container.querySelector<HTMLAnchorElement>(`footer a[href="${path}"]`)!
+    await act(async () => footerLink.click())
+    expect(window.location.pathname).toBe(path)
+    expect(footerLink.getAttribute('aria-current')).toBe('page')
+    const link = await vi.waitFor(() => {
+      const article = container.querySelector<HTMLAnchorElement>('main a[href="/blog/forest-band"]')
+      expect(article).not.toBeNull()
+
+      return article!
+    })
     await act(async () => link.click())
     expect(window.location.pathname).toBe('/blog/forest-band')
-    expect(container.querySelector('aside nav a[aria-current="page"]')?.textContent).toBe(
-      '숲속의 유랑악단 패키지 주또주 분석'
-    )
+    expect(container.querySelector('aside nav a[aria-current="page"]')).toBeNull()
     await vi.waitFor(() => expect(container.querySelector('.package-summary')).not.toBeNull())
     const rate = container.querySelector<HTMLInputElement>(
       'input[aria-label="100만 골드당 기준 원화 (원)"]'
@@ -62,41 +64,14 @@ it.each(['공지사항', '좌측 메뉴'])(
       rate.dispatchEvent(new Event('input', { bubbles: true }))
     })
     expect(container.querySelector('.package-summary')?.textContent).toContain('39,879원')
-    const pending = Promise.withResolvers<void>()
-    const started = Promise.withResolvers<void>()
-
-    if (from === '좌측 메뉴') {
-      server.use(
-        http.get('*/site-posts', async () => {
-          started.resolve()
-          await pending.promise
-
-          return HttpResponse.json({ posts: [{ ...forestBand, hasBody: true }] })
-        })
-      )
-      await act(async () => {
-        await router.navigate({ to: '/terms' })
-        await started.promise
-      })
-    }
-
     server.use(
       http.get('*/site-posts', () => HttpResponse.json({ posts: [] })),
       http.get('*/site-posts/blog/forest-band', () => new HttpResponse(null, { status: 404 }))
     )
     await act(async () => {
-      if (from === '좌측 메뉴') {
-        const navigation = router.navigate({ to: '/blog' })
-        pending.resolve()
-        await navigation
-        expect(container.querySelector('.blog-index')?.textContent).not.toContain(forestBand.title)
-      } else {
-        await router.navigate({ to: '/terms' })
-      }
+      await router.navigate({ to: path })
     })
-    await vi.waitFor(() =>
-      expect(container.querySelector('aside nav a[href="/blog/forest-band"]')).toBeNull()
-    )
+    expect(container.querySelector('main a[href="/blog/forest-band"]')).toBeNull()
     await act(async () => {
       await router.navigate({ to: '/blog/$slug', params: { slug: 'forest-band' } })
     })
@@ -105,20 +80,15 @@ it.each(['공지사항', '좌측 메뉴'])(
   }
 )
 
-it('첫 메뉴 응답이 늦어도 화면을 옮긴 뒤 숨긴 글을 다시 표시하지 않는다', async () => {
-  window.history.replaceState(null, '', '/privacy')
+it('공지사항 갱신이 늦어도 블로그로 옮긴 뒤 숨긴 글을 다시 표시하지 않는다', async () => {
+  window.history.replaceState(null, '', '/notices')
   vi.stubGlobal('scrollTo', vi.fn())
   const pending = Promise.withResolvers<void>()
   const started = Promise.withResolvers<void>()
   server.use(
     todayGradeHandlers.grade(85),
     http.get(API_BASE_URL + '/auth/session', () => HttpResponse.json({ account: null })),
-    http.get('*/site-posts', async () => {
-      started.resolve()
-      await pending.promise
-
-      return HttpResponse.json({ posts: [{ ...forestBand, hasBody: true }] })
-    })
+    ...publishedForestBand
   )
   const container = document.createElement('div')
   document.body.append(container)
@@ -132,14 +102,27 @@ it('첫 메뉴 응답이 늦어도 화면을 옮긴 뒤 숨긴 글을 다시 표
     vi.unstubAllGlobals()
   })
   await act(async () => root.render(<RouterProvider router={router} />))
-  await started.promise
+  await vi.waitFor(() =>
+    expect(container.querySelector('main a[href="/blog/forest-band"]')).not.toBeNull()
+  )
+  server.use(
+    http.get('*/site-posts', async () => {
+      started.resolve()
+      await pending.promise
+
+      return HttpResponse.json({ posts: [{ ...forestBand, hasBody: true }] })
+    })
+  )
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    await started.promise
+  })
   server.use(http.get('*/site-posts', () => HttpResponse.json({ posts: [] })))
   await act(async () => {
-    await router.navigate({ to: '/terms' })
+    const navigation = router.navigate({ to: '/blog' })
     pending.resolve()
+    await navigation
   })
-  await vi.waitFor(() =>
-    expect(router.options.context.queryClient.getQueryData(['site-posts'])).toEqual([])
-  )
-  expect(container.querySelector('aside nav a[href="/blog/forest-band"]')).toBeNull()
+  expect(container.querySelector('.blog-index')).not.toBeNull()
+  expect(container.querySelector('.blog-index')?.textContent).not.toContain(forestBand.title)
 })

@@ -6,7 +6,6 @@ import { getRouter } from './router'
 
 const SITE_NAVIGATION = /<nav[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/nav>/
 const ARTICLE_HEADER = /<header class="blog-header">[\s\S]*?<\/header>/
-const CURRENT_ARTICLE = /aria-current="page"[^>]*>같은 이름의 파티원 찾기<\/a>/
 const RELATED_TOOL_LINK = /href="\/lab\/multisearch"[^>]*>멀티서치<\/a>/
 
 const { blogFixture } = vi.hoisted(() => {
@@ -80,7 +79,7 @@ it('없는 글과 시안, 개발 사이트에만 있는 글은 직접 주소를 
   }
 })
 
-it('한글 주소의 공개 글을 직접 열면 글과 현재 메뉴, 발행 시각, 목차, 도구 링크를 서버에서 그린다', async () => {
+it('한글 주소의 공개 글을 직접 열면 글과 발행 시각, 목차, 도구 링크를 서버에서 그린다', async () => {
   blogFixture.posts = [
     {
       slug: '동명-파티원',
@@ -107,7 +106,7 @@ it('한글 주소의 공개 글을 직접 열면 글과 현재 메뉴, 발행 �
   expect(response.status).toBe(200)
   expect(html).toContain('<title>같은 이름의 파티원 찾기 - DFragon</title>')
   expect(html).toContain(`href="https://dfragon.com${pathname}"`)
-  expect(nav).toMatch(CURRENT_ARTICLE)
+  expect(nav).not.toContain('href="/blog')
   expect(header).toContain('2026-12-19 18:20')
   expect(html).toContain('href="#results"')
   expect(html).toContain('id="results"')

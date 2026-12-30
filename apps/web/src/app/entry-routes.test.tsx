@@ -7,6 +7,7 @@ const SELECTED_ALL_TAB = /<button[^>]*aria-selected="true"[^>]*>전체<\/button>
 const MENU_SIDEBAR = /<aside\b[^>]*class="[^"]*\bsite-sidebar\b[^"]*"[^>]*>[\s\S]*?<\/aside>/
 const MENU_DIALOG =
   /<dialog\b[^>]* id="([^"]+)"[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/dialog>/
+const FOOTER = /<footer\b[^>]*>[\s\S]*?<\/footer>/
 const MENU_OPEN = /<button\b[^>]*command="show-modal"[^>]*>/
 const MENU_CLOSE = /<button\b[^>]*command="close"[^>]*>/
 const SEARCH_FORM = /<form[^>]*role="search"/
@@ -55,6 +56,11 @@ it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR
   expect(html).not.toMatch(SELECTED_ALL_TAB)
   expect(html).not.toContain('href="/blog/forest-band"')
   expect(html).toContain('href="/skill-code"')
+  for (const href of ['href="/notices"', 'href="/blog"']) {
+    expect(html.match(FOOTER)?.[0]).toContain(href)
+    expect(html.match(MENU_SIDEBAR)?.[0]).not.toContain(href)
+    expect(html.match(MENU_DIALOG)?.[0]).not.toContain(href)
+  }
 })
 
 it('스킬 비교는 공통 메뉴, 화면 읽기용 제목과 검색창 두 개를 SSR한다', async () => {
