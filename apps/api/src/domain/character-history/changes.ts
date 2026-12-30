@@ -1,8 +1,29 @@
 import type { StoredCharacterSection } from '@dfragon/database'
 import { z } from 'zod'
+import {
+  byKey,
+  type ChangedItem,
+  itemSchema,
+  namedItem,
+  orderedKeys,
+  parseEach
+} from './change-items.js'
+import {
+  avatarChangesBetween,
+  readAvatar,
+  oathChangesBetween,
+  readOath
+} from './section-changes.js'
 
 // 안개 융화는 각 시점의 레벨만 채우고 변경점을 만들지 않는다.
-export const CHANGE_SECTIONS = ['equipment', 'creature', 'mist_assimilation'] as const
+export const CHANGE_SECTIONS = [
+  'equipment',
+  'creature',
+  'mist_assimilation',
+  'avatar',
+  'oath',
+  'skill_style'
+] as const
 
 type ChangeValue = number | string | null
 
@@ -12,8 +33,6 @@ export type CharacterFieldChange = {
   before: ChangeValue
   after: ChangeValue
 }
-
-type ChangedItem = { itemId: string; itemName: string; itemRarity: string | null }
 
 export type CharacterChangeItem =
   | ({
@@ -34,6 +53,9 @@ export type CharacterChangePoint = {
   setPoint: number | null
   mistLevel: number | null
   items: CharacterChangeItem[]
+  skillCode: string | null
+  avatarChanges: ReturnType<typeof avatarChangesBetween>
+  oathChanges: ReturnType<typeof oathChangesBetween>
 }
 
 const valueSchema = z.union([z.number(), z.string()]).nullable().catch(null)
@@ -74,12 +96,8 @@ const setSchema = z.looseObject({
 const setPointSchema = setSchema.pick({ active: true })
 const mistSchema = z.object({ level: z.number().nullable() }).catch({ level: null })
 
-const artifactSchema = z.looseObject({
-  slotColor: z.string(),
-  itemId: z.string(),
-  itemName: z.string(),
-  itemRarity: z.string().nullable().catch(null)
-})
+const artifactSchema = itemSchema.extend({ slotColor: z.string() })
+const skillSchema = z.object({ hash: z.string().trim().min(1) })
 
 const equipmentBodySchema = z.looseObject({
   equipment: z.array(z.unknown()).catch([]),
@@ -96,29 +114,6 @@ const creatureBodySchema = z.looseObject({
 type EquipmentItem = z.output<typeof equipmentItemSchema>
 type SetInfo = z.output<typeof setSchema>
 type Artifact = z.output<typeof artifactSchema>
-
-// 형태가 다른 항목 하나 때문에 섹션 전체의 변경점을 잃지 않게 항목마다 따로 읽는다.
-function parseEach<T>(schema: z.ZodType<T>, values: readonly unknown[]): T[] {
-  return values.flatMap((value) => {
-    const parsed = schema.safeParse(value)
-
-    if (!parsed.success) {
-      return []
-    }
-
-    return [parsed.data]
-  })
-}
-
-function byKey<T>(values: readonly T[], key: (value: T) => string): Map<string, T> {
-  return new Map(values.map((value) => [key(value), value]))
-}
-
-function orderedKeys<T>(current: Map<string, T>, previous: Map<string, T>): string[] {
-  const added = [...previous.keys()].filter((key) => !current.has(key))
-
-  return [...current.keys(), ...added]
-}
 
 function changed(
   field: CharacterFieldChange['field'],
@@ -179,10 +174,6 @@ function itemFieldChanges(before: EquipmentItem, after: EquipmentItem): Characte
     ...changed('tune', tuneLevel(before), tuneLevel(after)),
     ...enchantChanges(before, after)
   ]
-}
-
-function namedItem(item: ChangedItem): ChangedItem {
-  return { itemId: item.itemId, itemName: item.itemName, itemRarity: item.itemRarity }
 }
 
 function currentItem(item: ChangedItem | undefined): NullableItem {
@@ -334,6 +325,9 @@ export function projectCharacterChanges(
   const changes: CharacterChangePoint[] = []
   let previousEquipment: EquipmentBody | undefined
   let previousCreature: SectionBody | undefined
+  let previousAvatar: ReturnType<typeof readAvatar> | undefined
+  let previousOath: ReturnType<typeof readOath> | undefined
+  let skillCode: string | null = null
   let setPoint: number | null = null
   let mistLevel: number | null = null
 
@@ -342,6 +336,11 @@ export function projectCharacterChanges(
     const equipment = sections.get('equipment')
     const creature = sections.get('creature')
     const mist = sections.get('mist_assimilation')
+    const avatar = sections.get('avatar')
+    const oath = sections.get('oath')
+    const skill = sections.get('skill_style')
+    const avatarChanges: CharacterChangePoint['avatarChanges'] = []
+    const oathChanges: CharacterChangePoint['oathChanges'] = []
 
     if (equipment !== undefined) {
       const current = equipmentBodySchema.parse(equipment)
@@ -366,11 +365,46 @@ export function projectCharacterChanges(
       mistLevel = mistSchema.parse(mist.mistAssimilation).level
     }
 
+    if (avatar !== undefined) {
+      const current = readAvatar(avatar.avatar)
+      if (previousAvatar !== undefined && at > firstAt) {
+        avatarChanges.push(...avatarChangesBetween(previousAvatar, current))
+      }
+      previousAvatar = current
+    }
+
+    if (oath !== undefined) {
+      const current = readOath(oath.oath)
+      if (previousOath !== undefined && at > firstAt) {
+        oathChanges.push(...oathChangesBetween(previousOath, current))
+      }
+      previousOath = current
+    }
+
+    if (skill !== undefined) {
+      skillCode = skillSchema.safeParse(skill.skill).data?.hash ?? null
+    }
+
     const first = at === firstAt
 
-    if (first || items.length > 0) {
+    if (
+      first ||
+      items.length > 0 ||
+      avatarChanges.length > 0 ||
+      oathChanges.length > 0 ||
+      (at > firstAt && skill !== undefined)
+    ) {
       const observedAt = new Date(at).toISOString()
-      changes.push({ observedAt, first, setPoint, mistLevel, items })
+      changes.push({
+        observedAt,
+        first,
+        setPoint,
+        mistLevel,
+        items,
+        skillCode,
+        avatarChanges,
+        oathChanges
+      })
     }
   }
 
