@@ -11,7 +11,7 @@ import {
 } from '#entities/amplify'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
-import { comparePlans, type Plan, routeSummary } from './comparison'
+import { comparePlans, type Plan, type RouteSegment, routeSummary } from './comparison'
 import type { Market } from './market'
 import type { Bonus } from './settings'
 
@@ -39,6 +39,34 @@ function summaryOf(slot: Slot | null, active: Slot[]) {
   }
 
   return `목표 +${min}~+${max}`
+}
+
+function RouteSteps({ steps, label }: { steps: RouteSegment[]; label: string | null }) {
+  return (
+    <div className="flex items-start gap-2 text-xs">
+      {label && <span className="shrink-0 pt-1 leading-relaxed text-fg-muted">{label}</span>}
+      <ol className="m-0 list-none p-0 text-balance">
+        {steps.map(({ range, method }, index) => (
+          <li key={range} className="inline-flex items-center pt-1 align-middle">
+            {index > 0 && (
+              <span aria-hidden="true" className="mx-2 text-fg-muted">
+                →
+              </span>
+            )}
+            <span
+              className={
+                method === 'safe'
+                  ? 'badge bg-inset font-semibold text-signal'
+                  : 'badge border border-line bg-canvas'
+              }
+            >
+              {range} {method === 'safe' ? '안전' : '일반'}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
 }
 
 function Materials({ market, quantities }: { market: Market; quantities: Budget['materials'] }) {
@@ -191,9 +219,22 @@ export function Results({
           ) : (
             <strong className="font-mono text-xl text-signal">{gold(total)}</strong>
           )}
-          {plan && (
+          {featured && plan && (
             <>
-              <span className="text-xs text-fg-muted">{routeSummary(plan, active, options)}</span>
+              <div className="grid gap-1">
+                <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
+                  {featured.method}
+                  {featured === recommended && (
+                    <span className="badge bg-inset text-signal">추천</span>
+                  )}
+                </h3>
+                {routeSummary(plan, active).map(({ key, label, steps, recovery }) => (
+                  <div key={key}>
+                    <RouteSteps steps={steps} label={label} />
+                    {recovery.length > 0 && <RouteSteps steps={recovery} label="복구" />}
+                  </div>
+                ))}
+              </div>
               <Materials market={market} quantities={plan.expected.materials} />
             </>
           )}
