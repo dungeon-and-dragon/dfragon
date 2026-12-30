@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
 import { createDatabaseClient } from '@dfragon/database'
 import { DatabaseItemDictionaryRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import {
@@ -20,6 +21,10 @@ test('점검 중 통계 계산과 점검 취소 확인은 계속하고 사전 jo
   })
 
   t.after(() => client.$disconnect())
+  t.mock.method(DatabaseStatsJobRepository.prototype, 'readStatsSetting', async () => ({
+    ...DEFAULT_STATS_SETTINGS,
+    updatedAt: null
+  }))
   t.mock.method(DatabaseStatsJobRepository.prototype, 'replaceSetAdoption', async () => 12)
   t.mock.method(DnfMaintenanceNotices.prototype, 'list', async () => [
     { noticeId: '123', noticeUrl: 'https://example.test/123', title: '임시점검 취소 안내' }
