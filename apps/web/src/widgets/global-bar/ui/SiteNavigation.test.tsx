@@ -133,7 +133,7 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
         ['마부 현황', '/lab/auction-orbs'],
         ['활동 기록', '/lab/activity'],
         ['멀티서치', '/lab/multisearch'],
-        ['스킬 트리 코드', '/skill-code']
+        ['스킬 비교', '/skill-code']
       ]
     ],
     [
@@ -155,6 +155,17 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
   ).toBe('캐릭터')
   expect(container.querySelector('.site-account-bar')!.textContent).not.toContain('조건 검색')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('조건 검색')
+})
+
+it('스킬 비교에서 PC와 모바일 메뉴의 현재 링크가 같은 페이지를 가리킨다', async () => {
+  await render('/skill-code')
+  await openDrawer()
+
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const selected = menu.querySelector('a[aria-current="page"]')
+    expect(selected?.textContent).toBe('스킬 비교')
+    expect(selected?.getAttribute('href')).toBe('/skill-code')
+  }
 })
 
 it.each([

@@ -324,10 +324,16 @@ it('입력 교체와 초기화가 진행 중인 요청을 취소해 늦은 결�
   await submit(0, BLUE)
   await vi.waitFor(() => expect(calls).toHaveLength(2))
   expect(calls[0].aborted).toBe(true)
-  await press('header button')
+  await fill(1, RED)
+  const reset = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === '초기화'
+  )
+  expect(reset).toBeDefined()
+  await act(async () => reset?.click())
   expect(calls[1].aborted).toBe(true)
   await act(async () => pending.resolve(HttpResponse.json(decoded(10))))
   expect(field(0).value).toBe('')
+  expect(field(1).value).toBe('')
   expect(container.textContent).toContain('스킬 트리 코드 없음')
   expect(container.querySelector('[aria-label="스킬 창"]')).toBeNull()
 })
