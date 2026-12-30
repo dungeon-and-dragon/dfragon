@@ -87,7 +87,7 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-it('빈 상태에서 3단계 사용법 카드를 추가 요청 없이 표시한다', async () => {
+it('빈 상태에서 캐릭터와 코드 입력 예시 영상을 추가 요청 없이 표시한다', async () => {
   const requests: string[] = []
   const record = ({ request }: { request: Request }): void => {
     requests.push(request.url)
@@ -98,16 +98,16 @@ it('빈 상태에서 3단계 사용법 카드를 추가 요청 없이 표시한�
     await renderPage()
 
     expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).not.toBeNull()
-    expect(container.textContent).toContain('1. 캐릭터나 코드 입력')
-    expect(container.textContent).toContain('2. 레벨 차이 확인')
-    expect(container.textContent).toContain('3. 개화, 강화 비교')
+    const video = container.querySelector('video')
+    expect(video?.getAttribute('src')).toBe('/media/skill-code-guide.mp4')
+    expect(video?.getAttribute('poster')).toBe('/media/skill-code-preview.webp')
     expect(requests).toEqual([])
   } finally {
     server.events.removeListener('request:start', record)
   }
 })
 
-it('다시 보지 않음을 누르면 사용법 카드를 숨기고 다시 열어도 빈 상태를 유지한다', async () => {
+it('다시 보지 않음을 누르면 영상을 숨기고 다시 열어도 빈 상태를 유지한다', async () => {
   await renderPage()
 
   const dismiss = [...container.querySelectorAll('button')].find(
@@ -128,10 +128,10 @@ it('다시 보지 않음을 누르면 사용법 카드를 숨기고 다시 열�
   expect(container.textContent).toContain('스킬 트리 코드 없음')
 })
 
-it('실제 코드를 불러오면 사용법 카드 대신 불러온 스킬 창을 표시한다', async () => {
+it('실제 코드를 불러오면 영상 대신 불러온 스킬 창을 표시한다', async () => {
   await renderPage()
 
-  expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).not.toBeNull()
+  expect(container.querySelector('video')).not.toBeNull()
 
   const input = container.querySelectorAll('input')[0]
   await act(async () => {
@@ -141,7 +141,7 @@ it('실제 코드를 불러오면 사용법 카드 대신 불러온 스킬 창�
   await act(async () => input.form?.requestSubmit())
 
   await vi.waitFor(() => {
-    expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).toBeNull()
+    expect(container.querySelector('video')).toBeNull()
     expect(container.querySelector('[aria-label="스킬 창"]')).not.toBeNull()
   })
 })
