@@ -1,4 +1,5 @@
-import { Button, NumericInput } from '@dfragon/ui'
+import { Button, MotionChevron, NumericInput } from '@dfragon/ui'
+import { useId, useState } from 'react'
 import {
   contradictionPrice,
   CUBES_PER_CRYSTAL,
@@ -7,14 +8,7 @@ import {
 } from '#entities/amplify'
 import { formatCount, ItemIcon, itemRarityOfGrade } from '#entities/character'
 import type { usePrices } from './api/prices'
-import {
-  MATERIALS,
-  MAX_PRICE,
-  type Market,
-  type Overrides,
-  type Supply,
-  type Ticket
-} from './market'
+import { MATERIALS, MAX_PRICE, type Market, type Overrides, type Supply } from './market'
 
 function PriceComparison({ market }: { market: Market }) {
   const { direct, fromCubes, source } = contradictionPrice(market.prices)
@@ -48,7 +42,6 @@ function PriceComparison({ market }: { market: Market }) {
 export function AuctionPrices({
   kind,
   active,
-  tickets,
   market,
   overrides,
   query,
@@ -56,12 +49,13 @@ export function AuctionPrices({
 }: {
   kind: UpgradeKind
   active: readonly Slot[]
-  tickets: Ticket[]
   market: Market
   overrides: Overrides
   query: ReturnType<typeof usePrices>
   onChange: (overrides: Overrides) => void
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const panelId = useId()
   const keys: Supply[] =
     kind === 'amplify'
       ? ['contradiction', 'clearCube', 'harmony', 'amplifyProtection', 'purifier']
@@ -69,7 +63,7 @@ export function AuctionPrices({
   if (kind === 'reinforce' && active.some((slot) => slot.gear === 'weapon')) {
     keys.splice(1, 0, 'ryanCore')
   }
-  const items = [...keys.map((key) => market.supplies.get(key)!), ...tickets]
+  const items = keys.map((key) => market.supplies.get(key)!)
 
   function changePrice(key: string) {
     return (value: string, valid: boolean) => {
@@ -77,6 +71,10 @@ export function AuctionPrices({
         onChange({ ...overrides, [key]: value === '' ? null : Number(value) })
       }
     }
+  }
+
+  function toggle() {
+    setExpanded((open) => !open)
   }
 
   function reset() {
@@ -90,7 +88,19 @@ export function AuctionPrices({
   return (
     <section className="site-panel grid gap-3 p-4" aria-busy={query.isPending}>
       <div className="flex items-center justify-between">
-        <h2 className="m-0 text-base font-semibold">경매장 단가</h2>
+        <h2 className="m-0 text-base font-semibold">
+          <span className="max-md:hidden">경매장 단가</span>
+          <button
+            type="button"
+            className="flex h-control-sm cursor-pointer items-center gap-2 focus-ring-inset md:hidden"
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            onClick={toggle}
+          >
+            경매장 단가
+            <MotionChevron variant="flip" open={expanded} className="size-icon-sm" />
+          </button>
+        </h2>
         {query.isError && (
           <Button size="sm" onClick={retry}>
             다시 시도
@@ -103,32 +113,34 @@ export function AuctionPrices({
         )}
         <span className="text-xs text-fg-muted">골드</span>
       </div>
-      {items.map((item) => (
-        <div key={item.key} className="grid grid-cols-2 items-center gap-2">
-          <span className="flex min-w-0 items-center gap-2">
-            <ItemIcon itemId={item.itemId} rarity={itemRarityOfGrade(item.rarity)} size="sm" />
-            <span className="break-keep" title={item.key}>
-              {item.name}
+      <div id={panelId} className={expanded ? 'grid gap-3' : 'hidden gap-3 md:grid'}>
+        {items.map((item) => (
+          <div key={item.key} className="grid grid-cols-2 items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2">
+              <ItemIcon itemId={item.itemId} rarity={itemRarityOfGrade(item.rarity)} size="sm" />
+              <span className="break-keep" title={item.key}>
+                {item.name}
+              </span>
             </span>
-          </span>
-          {query.isPending ? (
-            <span className="skeleton h-control-sm rounded-control" />
-          ) : (
-            <NumericInput
-              aria-label={`${item.name} 단가`}
-              min={0}
-              max={MAX_PRICE}
-              value={item.price ?? ''}
-              onValueChange={changePrice(item.key)}
-              placeholder={query.isError ? '미확인' : '매물 없음'}
-              render={
-                <input className="field-inline h-control-sm w-full min-w-0 px-2 text-sm tabular-nums" />
-              }
-            />
-          )}
-        </div>
-      ))}
-      {kind === 'amplify' && !query.isPending && <PriceComparison market={market} />}
+            {query.isPending ? (
+              <span className="skeleton h-control-sm rounded-control" />
+            ) : (
+              <NumericInput
+                aria-label={`${item.name} 단가`}
+                min={0}
+                max={MAX_PRICE}
+                value={item.price ?? ''}
+                onValueChange={changePrice(item.key)}
+                placeholder={query.isError ? '미확인' : '매물 없음'}
+                render={
+                  <input className="field-inline h-control-sm w-full min-w-0 px-2 text-sm tabular-nums" />
+                }
+              />
+            )}
+          </div>
+        ))}
+        {kind === 'amplify' && !query.isPending && <PriceComparison market={market} />}
+      </div>
     </section>
   )
 }

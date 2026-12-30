@@ -1,11 +1,5 @@
-import {
-  type Calculation,
-  calculateUpgrade,
-  compareTicket,
-  type Passage,
-  type Slot
-} from '#entities/amplify'
-import { MATERIALS, type Ticket } from './market'
+import { type Calculation, calculateUpgrade, type Passage, type Slot } from '#entities/amplify'
+import { MATERIALS } from './market'
 
 export type Plan = ReturnType<typeof calculateUpgrade>
 
@@ -86,35 +80,6 @@ export function comparePlans(slots: Slot[], options: Calculation) {
     rows.find((row) => !row.partial && row.plan)
 
   return { rows, recommended }
-}
-
-export function ticketSaving(ticket: Ticket, options: Calculation) {
-  const { price, eligible, level, chance } = ticket
-  if (price === null) {
-    return null
-  }
-  let total = 0
-  for (const slot of eligible) {
-    const conditions = { eligible: true, chance, failureLevel: slot.current }
-    const safe = options.kind === 'amplify' || slot.gear === 'weapon'
-    const fallback = safe
-      ? withPrices(() =>
-          compareTicket(slot, { ...options, strategy: 'safe' }, level, price, conditions)
-        )
-      : null
-    const comparison =
-      withPrices(() => compareTicket(slot, options, level, price, conditions)) ??
-      withPrices(() =>
-        compareTicket(slot, { ...options, strategy: 'normal' }, level, price, conditions)
-      ) ??
-      fallback
-    if (!comparison) {
-      return null
-    }
-    total += comparison.saving
-  }
-
-  return total
 }
 
 function routeLabel(route: Passage[], kind: string) {

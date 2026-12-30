@@ -6,7 +6,7 @@ import { usePrices } from './api/prices'
 import { AuctionPrices } from './AuctionPrices'
 import { CharacterSearch } from './CharacterSearch'
 import { CharacterEquipment, DirectEquipment, ReinforceOptions } from './Equipment'
-import { applicableTickets, marketOf, type Overrides } from './market'
+import { marketOf, type Overrides } from './market'
 import { Results } from './Results'
 import { activeSlots, type Bonus, type Equipment, RUSH } from './settings'
 import { useCalculatorState } from './useCalculatorState'
@@ -17,7 +17,6 @@ export function AmplifyPage() {
   const query = usePrices()
   const market = useMemo(() => marketOf(query.data?.items ?? [], prices), [query.data, prices])
   const active = useMemo(() => activeSlots(state), [state])
-  const tickets = applicableTickets(kind, active, market)
   const slot = slots[kind]
   const rush = eventRules({ kind, preset, slots: [slot] }, RUSH)
 
@@ -99,7 +98,6 @@ export function AmplifyPage() {
             <AuctionPrices
               kind={kind}
               active={active}
-              tickets={tickets}
               market={market}
               overrides={prices}
               onChange={changePrices}
@@ -111,7 +109,6 @@ export function AmplifyPage() {
             active={active}
             slot={equipment ? null : slot}
             market={market}
-            tickets={tickets}
             bonuses={bonuses}
             rush={rush}
             loading={query.isPending}

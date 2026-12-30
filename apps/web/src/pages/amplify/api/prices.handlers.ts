@@ -50,7 +50,7 @@ export const amplifyHandlers = {
   prices: http.get(PRICES_URL, () => HttpResponse.json(pricesFixture)),
   missing: http.get(PRICES_URL, () => {
     const items = pricesFixture.items.map((item) => {
-      if (item.itemName === '증폭 보호권' || item.itemName === '90프로 +7 장비 증폭권') {
+      if (item.itemName === '증폭 보호권') {
         return { ...item, itemId: null, itemRarity: null, unitPrice: null }
       }
 

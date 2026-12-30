@@ -11,8 +11,8 @@ import {
 } from '#entities/amplify'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
-import { comparePlans, type Plan, routeSummary, ticketSaving } from './comparison'
-import { type Market, type Ticket } from './market'
+import { comparePlans, type Plan, routeSummary } from './comparison'
+import type { Market } from './market'
 import type { Bonus } from './settings'
 
 function gold(amount: number | null) {
@@ -21,19 +21,6 @@ function gold(amount: number | null) {
   }
 
   return `${goldText(Math.round(amount))} 골드`
-}
-
-function signedGold(amount: number | null) {
-  if (amount === null) {
-    return '미확인'
-  }
-  const rounded = Math.round(amount)
-  if (rounded === 0) {
-    return gold(0)
-  }
-  const prefix = rounded < 0 ? '−' : '+'
-
-  return prefix + gold(Math.abs(rounded))
 }
 
 function summaryOf(slot: Slot | null, active: Slot[]) {
@@ -147,7 +134,6 @@ export function Results({
   active,
   slot,
   market,
-  tickets,
   bonuses,
   rush,
   loading
@@ -156,7 +142,6 @@ export function Results({
   active: Slot[]
   slot: Slot | null
   market: Market
-  tickets: Ticket[]
   bonuses: Bonus[]
   rush: EventRules | undefined
   loading: boolean
@@ -248,30 +233,6 @@ export function Results({
                       <span className="skeleton-text ml-auto w-16" />
                     ) : (
                       gold(row.plan?.expected.total ?? null)
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {tickets.length > 0 && (
-          <table className="table max-md:text-xs">
-            <thead>
-              <tr>
-                <th>{kind === 'amplify' ? '증폭권' : '강화권'}</th>
-                <th className="table-num">손익</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tickets.map((ticket) => (
-                <tr key={ticket.name}>
-                  <td>{ticket.name}</td>
-                  <td className="table-num">
-                    {loading ? (
-                      <span className="skeleton-text ml-auto w-16" />
-                    ) : (
-                      signedGold(ticketSaving(ticket, options))
                     )}
                   </td>
                 </tr>

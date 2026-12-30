@@ -4,6 +4,14 @@ import type { CharacterDetailView } from '#entities/character'
 import { type CalculatorState, readState, searchOf } from './settings'
 
 const PRICE_DELAY_MS = 300
+const REMOVED_PRICES = [
+  '90프로 +7 장비 증폭권',
+  '+8 장비 증폭권[골고라이언]',
+  '90프로 +10 장비 증폭권',
+  '90프로 +10 장비 강화권',
+  '90프로 +11 장비 강화권',
+  '90프로 +12 장비 강화권'
+]
 
 type Form = {
   state: CalculatorState
@@ -16,7 +24,9 @@ function readForm({ searchStr, search }: ParsedLocation, revision: number): Form
   const state = readState(searchStr, search)
   const prices = 'prices' in search ? search.prices : undefined
   const hasRemovedPrice =
-    prices && typeof prices === 'object' && Object.hasOwn(prices, '90프로 +7 장비 증폭권')
+    prices &&
+    typeof prices === 'object' &&
+    REMOVED_PRICES.some((name) => Object.hasOwn(prices, name))
   const source = hasRemovedPrice ? 'legacy' : 'location'
 
   return { state, revision, source }
