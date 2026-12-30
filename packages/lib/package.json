@@ -96,6 +96,10 @@
       "types": "./dist/skill-window.d.ts",
       "import": "./dist/skill-window.js"
     },
+    "./stats-settings": {
+      "types": "./dist/stats-settings.d.ts",
+      "import": "./dist/stats-settings.js"
+    },
     "./utils/assert": {
       "types": "./dist/utils/assert.d.ts",
       "import": "./dist/utils/assert.js"
