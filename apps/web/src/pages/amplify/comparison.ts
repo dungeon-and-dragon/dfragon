@@ -1,4 +1,10 @@
-import { type Calculation, calculateUpgrade, type Passage, type Slot } from '#entities/amplify'
+import {
+  type Calculation,
+  calculateUpgrade,
+  estimatePercentiles,
+  type Passage,
+  type Slot
+} from '#entities/amplify'
 import { MATERIALS } from './market'
 
 export type Plan = ReturnType<typeof calculateUpgrade>
@@ -38,9 +44,15 @@ function mixedReinforcement(slots: Slot[], options: Calculation) {
   return { expected, maximum: null, routes }
 }
 
+function comparisonRow(method: string, plan: Plan | null, partial = false) {
+  const samples = plan ? estimatePercentiles(plan) : null
+
+  return { method, plan, partial, samples }
+}
+
 export function comparePlans(slots: Slot[], options: Calculation) {
   const normal = withPrices(() => calculateUpgrade(slots, { ...options, strategy: 'normal' }))
-  const rows = [{ method: '일반', plan: normal, partial: false }]
+  const rows = [comparisonRow('일반', normal)]
   const amplify = options.kind === 'amplify'
   const weapon = slots.find((slot) => slot.gear === 'weapon')
   if (amplify) {
@@ -50,20 +62,21 @@ export function comparePlans(slots: Slot[], options: Calculation) {
     if (capped.length) {
       const partial = slots.some((slot) => slot.target > 10)
       const plan = withPrices(() => calculateUpgrade(capped, { ...options, strategy: 'safe' }))
-      rows.push({ method: '안전 (+10까지)', plan, partial })
+      const method = partial ? '안전 증폭' : '안전 (+10까지)'
+      rows.push(comparisonRow(method, plan, partial))
     }
   } else if (weapon && weapon.target <= 12) {
     const method = slots.length > 1 ? '무기 안전 + 방어구 일반' : '안전'
     const plan = withPrices(() => mixedReinforcement(slots, options))
-    rows.push({ method, plan, partial: false })
+    rows.push(comparisonRow(method, plan))
   }
 
   const optimal = withPrices(() => calculateUpgrade(slots, options))
-  const best = { method: '최적 루트', plan: optimal, partial: false }
   const same = rows.find(
     (row) => !row.partial && optimal && row.plan?.expected.total === optimal.expected.total
   )
-  if (amplify || !same) {
+  const best = amplify || !same ? comparisonRow('최적 루트', optimal) : same
+  if (best !== same) {
     rows.push(best)
   }
 
@@ -72,14 +85,13 @@ export function comparePlans(slots: Slot[], options: Calculation) {
     const budget =
       withPrices(() => calculateUpgrade(slots, purify)) ??
       withPrices(() => calculateUpgrade(slots, { ...purify, strategy: 'normal' }))
-    rows.push({ method: '거지증폭', plan: budget, partial: false })
+    rows.push(comparisonRow('거지증폭', budget))
   }
-  const recommended =
-    rows.find((row) => row === best && row.plan) ??
-    same ??
-    rows.find((row) => !row.partial && row.plan)
+  const complete = rows.filter((row) => !row.partial)
+  const partial = rows.find((row) => row.partial)
+  const recommended = best.plan ? best : complete.find((row) => row.plan)
 
-  return { rows, recommended }
+  return { rows: complete, partial, recommended }
 }
 
 export type RouteSegment = { range: string; method: Passage['method'] }

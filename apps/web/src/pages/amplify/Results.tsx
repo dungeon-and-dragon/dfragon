@@ -1,13 +1,13 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import { Chip, IconButton, Tooltip } from '@dfragon/ui'
 import { type ChangeEvent, useId, useMemo, useState } from 'react'
-import {
-  type Budget,
-  type Calculation,
+import type {
+  Budget,
+  Calculation,
   estimatePercentiles,
-  type EventRules,
-  type Slot,
-  type UpgradeKind
+  EventRules,
+  Slot,
+  UpgradeKind
 } from '#entities/amplify'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
@@ -92,9 +92,29 @@ function Materials({ market, quantities }: { market: Market; quantities: Budget[
   )
 }
 
-function Distribution({ method, plan, market }: { method: string; plan: Plan; market: Market }) {
-  const [percent, setPercent] = useState(50)
-  const samples = useMemo(() => estimatePercentiles(plan), [plan])
+function percentileLabel(percent: number) {
+  if (percent <= 50) {
+    return `상위 ${formatNumber(percent)}%`
+  }
+
+  return `하위 ${formatNumber(100 - percent)}%`
+}
+
+function Distribution({
+  method,
+  plan,
+  market,
+  samples,
+  percent,
+  onPercentChange
+}: {
+  method: string
+  plan: Plan
+  market: Market
+  samples: ReturnType<typeof estimatePercentiles>
+  percent: number
+  onPercentChange: (percent: number) => void
+}) {
   const quantities: Budget['materials'] = {}
   for (const key of market.supplies.keys()) {
     const values = samples.materials[key]
@@ -105,11 +125,11 @@ function Distribution({ method, plan, market }: { method: string; plan: Plan; ma
   const safe = plan.routes.every((route) => route.every((step) => step.method === 'safe'))
 
   function selectMarker(value: number) {
-    return () => setPercent(value)
+    return () => onPercentChange(value)
   }
 
   function changePercent(event: ChangeEvent<HTMLInputElement>) {
-    setPercent(event.currentTarget.valueAsNumber)
+    onPercentChange(event.currentTarget.valueAsNumber)
   }
 
   return (
@@ -121,11 +141,7 @@ function Distribution({ method, plan, market }: { method: string; plan: Plan; ma
         <span className="text-xs text-fg-muted">{method}</span>
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <strong className="text-signal">
-          {percent <= 50
-            ? `상위 ${formatNumber(percent)}%`
-            : `하위 ${formatNumber(100 - percent)}%`}
-        </strong>
+        <strong className="text-signal">{percentileLabel(percent)}</strong>
         <strong className="font-mono text-xl">{gold(samples.total[percent - 1])}</strong>
       </div>
       <input
@@ -215,12 +231,18 @@ export function Results({
 
     return comparePlans(active, options)
   }, [active, options])
+  const [percent, setPercent] = useState(50)
   const [selected, setSelected] = useState<string>()
   const recommended = comparison?.recommended
+  const partial = comparison?.partial
   const featured =
-    comparison?.rows.find((row) => row.method === selected && row.plan && !row.partial) ??
-    recommended
+    comparison?.rows.find((row) => row.method === selected && row.plan) ?? recommended
   const plan = featured?.plan
+  const samples = featured?.samples
+  const showDistribution = !loading && samples != null
+  const partialCost = showDistribution
+    ? partial?.samples?.total[percent - 1]
+    : partial?.plan?.expected.total
   const total = active.length ? (plan?.expected.total ?? null) : 0
 
   function choose(method: string) {
@@ -229,7 +251,7 @@ export function Results({
 
   return (
     <div className="site-panels min-w-0">
-      <section className="site-panel" aria-busy={loading}>
+      <section className="site-panel overflow-clip" aria-busy={loading}>
         <div className="grid gap-2 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="m-0 text-base font-semibold">
@@ -267,7 +289,9 @@ export function Results({
             <thead>
               <tr>
                 <th>방법</th>
-                <th className="table-num">평균 비용</th>
+                <th className="table-num">
+                  {showDistribution ? `${percentileLabel(percent)} 비용` : '평균 비용'}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -275,7 +299,7 @@ export function Results({
                 <tr key={row.method} className={row === featured ? 'bg-control-hover' : undefined}>
                   <td>
                     <span className="inline-flex flex-wrap items-center gap-2">
-                      {row.plan && !row.partial ? (
+                      {row.plan ? (
                         <button
                           type="button"
                           aria-pressed={row === featured}
@@ -297,17 +321,41 @@ export function Results({
                     {loading ? (
                       <span className="skeleton-text ml-auto w-16" />
                     ) : (
-                      gold(row.plan?.expected.total ?? null)
+                      gold(row.samples?.total[percent - 1] ?? null)
                     )}
                   </td>
                 </tr>
               ))}
             </tbody>
+            {partial && (
+              <tbody className="border-t-2 border-line-strong bg-inset text-fg-muted">
+                <tr>
+                  <td className="py-4">
+                    {partial.method}
+                    <span className="mt-1 block text-xs">+10까지의 비용</span>
+                  </td>
+                  <td className="table-num py-4">
+                    {loading ? (
+                      <span className="skeleton-text ml-auto w-16" />
+                    ) : (
+                      gold(partialCost ?? null)
+                    )}
+                  </td>
+                </tr>
+              </tbody>
+            )}
           </table>
         )}
       </section>
-      {!loading && featured && plan && (
-        <Distribution method={featured.method} plan={plan} market={market} />
+      {showDistribution && featured && plan && (
+        <Distribution
+          method={featured.method}
+          plan={plan}
+          market={market}
+          samples={samples}
+          percent={percent}
+          onPercentChange={setPercent}
+        />
       )}
     </div>
   )

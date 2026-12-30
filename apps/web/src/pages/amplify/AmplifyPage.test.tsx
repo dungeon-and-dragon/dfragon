@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import * as amplify from '#entities/amplify'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter, useRouterState } from '#testing/test-support/test-router'
@@ -91,6 +92,14 @@ function cost(method: string) {
   return row?.cells[1].textContent
 }
 
+function expectedCost() {
+  return container.querySelector('section[aria-busy] strong.font-mono')?.textContent
+}
+
+function distributionCost() {
+  return field('운 분포').closest('section')!.querySelector('strong.font-mono')?.textContent
+}
+
 function routeLines() {
   return [...container.querySelectorAll('ol')].map((list) => list.parentElement?.textContent)
 }
@@ -145,6 +154,8 @@ it('거지증폭 비용이 미확인이어도 계산 방법을 열 수 있고 �
   await render()
   await ready()
   expect(cost('거지증폭')).toBe('미확인')
+  expect(cost('안전')).toBe('미확인')
+  expect(field('운 분포')).toBeNull()
   expect(container.textContent).not.toContain('마법부여 재구매')
   const help = control('거지증폭 계산 방법')
   await act(async () => {
@@ -166,23 +177,93 @@ it('거지증폭 비용이 미확인이어도 계산 방법을 열 수 있고 �
   expect(document.querySelector('[role="tooltip"]')).toBeNull()
 })
 
+it('운 분포를 바꾸면 방법마다 같은 백분위의 비용을 표시하고 경로와 평균은 유지한다', async () => {
+  const estimate = vi.spyOn(amplify, 'estimatePercentiles')
+  await render()
+  await ready()
+  await fill('조화의 결정체 단가', '6500')
+  const methods = ['일반', '최적 루트', '거지증폭']
+  const summary = container.querySelector('h3')!.closest('section')!.firstElementChild!
+  const average = summary.textContent
+  const header = control('일반').closest('table')!.tHead!
+  expect(field('운 분포').value).toBe('50')
+  expect(header.rows[0].cells[1].textContent).toBe('상위 50% 비용')
+  expect(methods.map(cost)).toEqual([
+    '8,668만 2,400 골드',
+    '8,638만 7,720 골드',
+    '5,835만 3,040 골드'
+  ])
+  expect(distributionCost()).toBe(cost('최적 루트'))
+  expect(estimate).toHaveBeenCalled()
+  estimate.mockClear()
+  await click('1%')
+  expect(methods.map(cost)).toEqual([
+    '825만 7,920 골드',
+    '1,179만 5,700 골드',
+    '1,179만 5,700 골드'
+  ])
+  expect(distributionCost()).toBe(cost('최적 루트'))
+  expect(summary.textContent).toBe(average)
+  await fill('운 분포', '99')
+  expect(header.rows[0].cells[1].textContent).toBe('하위 1% 비용')
+  expect(methods.map(cost)).toEqual([
+    '5억 9,208만 880 골드',
+    '5억 6,999만 6,100 골드',
+    '3억 2,231만 6,020 골드'
+  ])
+  expect(cost('안전')).toBe('5,944만 7,951 골드')
+  expect(summary.textContent).toBe(average)
+  for (const method of methods) {
+    await click(method)
+    expect(field('운 분포').value).toBe('99')
+    expect(distributionCost()).toBe(cost(method))
+  }
+  expect(estimate).not.toHaveBeenCalled()
+  await fill('이계 기운의 정화서 단가', '2850000')
+  expect(cost('거지증폭')).not.toBe('3억 2,231만 6,020 골드')
+  expect(distributionCost()).toBe(cost('거지증폭'))
+  expect(field('운 분포').value).toBe('99')
+})
+
+it('안전 증폭만 계산 가능하면 +10까지의 평균을 별도로 표시하고 목표를 낮추면 선택할 수 있다', async () => {
+  server.use(handlers.missing)
+  await render()
+  await ready()
+  await fill('이계 기운의 정화서 단가', '')
+  expect(field('운 분포')).toBeNull()
+  expect(expectedCost()).toBe('미확인')
+  expect(cost('거지증폭')).toBe('미확인')
+  expect(cost('안전')).toBe('6,387만 7,980 골드')
+  const table = control('거지증폭 계산 방법').closest('table')!
+  expect(table.tHead?.textContent).toContain('평균 비용')
+  expect(table.querySelector('button[aria-pressed]')).toBeNull()
+  expect(table.textContent).not.toContain('추천')
+  await fill('목표', '10')
+  expect(table.tBodies).toHaveLength(1)
+  await click('안전 (+10까지)')
+  expect(distributionCost()).toBe(cost('안전'))
+  expect(expectedCost()).toBe('6,387만 7,980 골드')
+})
+
 it('보호권 매물이 없어도 +11 거지증폭은 평균 파괴 횟수 1.5회만큼 정화서 단가 변동을 반영한다', async () => {
   server.use(handlers.missing)
   await render()
   await ready()
   expect(field('증폭 보호권 단가').placeholder).toBe('매물 없음')
   expect(cost('일반')).toBe('미확인')
-  expect(cost('거지증폭')).toBe('8,329만 1,287 골드')
+  expect(expectedCost()).toBe('8,329만 1,287 골드')
   expect(container.querySelector('h3')?.textContent).toBe('거지증폭추천')
   await fill('이계 기운의 정화서 단가', '2850000')
-  expect(cost('거지증폭')).toBe('8,479만 1,287 골드')
+  expect(expectedCost()).toBe('8,479만 1,287 골드')
   expect(cost('일반')).toBe('미확인')
   await fill('증폭 보호권 단가', '0')
-  expect(cost('일반')).toBe('8,051만 6,287 골드')
-  expect(cost('거지증폭')).toBe('8,479만 1,287 골드')
+  await click('일반')
+  expect(expectedCost()).toBe('8,051만 6,287 골드')
+  await click('거지증폭')
+  expect(expectedCost()).toBe('8,479만 1,287 골드')
   await click('초기화')
   expect(cost('일반')).toBe('미확인')
-  expect(cost('거지증폭')).toBe('8,329만 1,287 골드')
+  expect(expectedCost()).toBe('8,329만 1,287 골드')
 })
 
 it('증폭대란을 적용한 안전 비용과 천장, 최적 루트를 공유 주소에서 복원한다', async () => {
@@ -190,20 +271,21 @@ it('증폭대란을 적용한 안전 비용과 천장, 최적 루트를 공유 �
   await ready()
   await fill('조화의 결정체 단가', '0')
   const normal = cost('일반')
-  expect(cost('안전')).toBe('400만 913 골드')
+  expect(expectedCost()).toBe('400만 913 골드')
   await click('증폭대란')
   expect(cost('일반')).toBe(normal)
-  expect(cost('안전')).toBe('288만 8,938 골드')
-  expect(cost('최적 루트')).toBe('288만 8,938 골드')
+  expect(expectedCost()).toBe('288만 8,938 골드')
+  expect(cost('최적 루트')).toBe(distributionCost())
+  expect(cost('안전')).toBe(distributionCost())
   expect(routeLines()).toEqual(['+7~8 안전'])
   expect(container.textContent).toContain('100% 천장 1,145만 8,679 골드')
   const shared = href()
   await click('평상시')
-  expect(cost('안전')).toBe('400만 913 골드')
+  expect(expectedCost()).toBe('400만 913 골드')
   await render(shared)
   await ready()
   expect(control('증폭대란').getAttribute('aria-pressed')).toBe('true')
-  expect(cost('안전')).toBe('288만 8,938 골드')
+  expect(expectedCost()).toBe('288만 8,938 골드')
 })
 
 it('강화 탭에서 증폭대란을 적용하지 않고 공유 주소로 돌아와도 증폭 탭의 선택은 유지한다', async () => {
@@ -212,8 +294,12 @@ it('강화 탭에서 증폭대란을 적용하지 않고 공유 주소로 돌아
   const normal = cost('일반')
   const safe = cost('안전')
   await click('증폭')
+  await click('99%')
+  expect(distributionCost()).toBe(cost('최적 루트'))
   await click('증폭대란')
   await click('강화')
+  expect(field('운 분포').value).toBe('50')
+  expect(distributionCost()).toBe(cost('안전'))
   expect(cost('일반')).toBe(normal)
   expect(cost('안전')).toBe(safe)
   await render(href())
@@ -291,7 +377,7 @@ it('시세 조회 실패 후 직접 입력하거나 다시 조회할 수 있다'
   expect(cost('일반')).toBe('미확인')
   server.use(handlers.prices)
   await click('다시 시도')
-  await vi.waitFor(() => expect(cost('일반')).toBe('3,186만 8,498 골드'))
+  await vi.waitFor(() => expect(expectedCost()).toBe('3,186만 8,498 골드'))
   expect(field('무색 큐브 조각 단가').value).toBe('10')
   expect(field('라이언 코어 단가')).toBeNull()
 })
@@ -309,13 +395,16 @@ it.each([
   async ({ bonuses, normal }) => {
     await render('/amplify?kind=reinforce&slot=weapon:4:5&bonuses=[]')
     await ready()
-    expect(cost('일반')).toBe('44만 9,375 골드')
-    expect(cost('안전')).toBe('31만 7,675 골드')
+    await click('안전')
+    expect(expectedCost()).toBe('31만 7,675 골드')
+    await click('일반')
+    expect(expectedCost()).toBe('44만 9,375 골드')
     for (const bonus of bonuses) {
       await click(bonus)
     }
-    expect(cost('일반')).toBe(normal)
-    expect(cost('안전')).toBe('31만 7,675 골드')
+    expect(expectedCost()).toBe(normal)
+    await click('안전')
+    expect(expectedCost()).toBe('31만 7,675 골드')
   }
 )
 
@@ -342,7 +431,11 @@ it('선택한 방법과 구간을 함께 표시하고 추천 행을 선택했을
   expect(routeLines()).toEqual([route])
   expect(container.querySelector('ol button')).toBeNull()
   expect(container.querySelectorAll('ol li')).toHaveLength(4)
-  expect(container.querySelector('tbody')?.textContent).toContain('안전 (+10까지)')
+  const table = control('거지증폭').closest('table')!
+  expect(table.tBodies).toHaveLength(2)
+  expect(table.tBodies[0].rows[2].cells[0].textContent).toContain('거지증폭')
+  expect(table.tBodies[1].rows[0].cells[0].textContent).toBe('안전 증폭+10까지의 비용')
+  expect(table.tBodies[1].querySelector('button')).toBeNull()
   expect(
     [...container.querySelectorAll('tbody button[aria-pressed]')].map(
       (button) => button.textContent
@@ -379,7 +472,7 @@ it('무기와 방어구의 같은 경로는 한 번만 표시하고 다른 목�
 it('무기 +11 최적 경로는 실패하면 안전 강화로 복구하는 구간을 따로 표시한다', async () => {
   await render('/amplify?kind=reinforce&slot=weapon:10:11')
   await ready()
-  expect(cost('최적 루트')).toBe('850만 802 골드')
+  expect(expectedCost()).toBe('850만 802 골드')
   expect(routeLines()).toEqual(['+11 일반', '복구+8~10 안전'])
   await click('일반')
   expect(routeLines()).toEqual(['+11 일반', '복구+8~10 일반'])
@@ -398,9 +491,10 @@ it('안전 무기 강화의 천장과 같은 표본의 재료를 표시하고 �
   await render('/amplify?kind=reinforce&slot=weapon:10:11')
   await ready()
   expect(field('라이언 코어 단가').value).toBe('120')
-  expect(cost('일반')).toBe('1,106만 1,615 골드')
-  expect(cost('안전')).toBe('899만 4,411 골드')
+  await click('일반')
+  expect(expectedCost()).toBe('1,106만 1,615 골드')
   await click('안전')
+  expect(expectedCost()).toBe('899만 4,411 골드')
   await click('1%')
   const panel = field('운 분포').closest('section')!
   expect(panel.textContent).toContain('154만 4,518 골드')
@@ -409,10 +503,16 @@ it('안전 무기 강화의 천장과 같은 표본의 재료를 표시하고 �
   await fill('운 분포', '98')
   expect(panel.textContent).toContain('하위 2%')
   expect(panel.textContent).not.toContain('라이언 코어 491개')
+  const normal = cost('일반')
+  const safe = cost('안전')
   await click('코스튬')
-  expect(cost('일반')).toBe('1,038만 7,478 골드')
-  expect(cost('안전')).toBe('899만 4,411 골드')
+  expect(cost('일반')).not.toBe(normal)
+  expect(cost('안전')).toBe(safe)
+  expect(expectedCost()).toBe('899만 4,411 골드')
   await click('일반')
+  expect(expectedCost()).toBe('1,038만 7,478 골드')
+  expect(field('운 분포').value).toBe('98')
+  expect(distributionCost()).toBe(cost('일반'))
   expect(container.textContent).not.toContain('100% 천장')
   await fill('무색 큐브 조각 단가', '0')
   await act(async () => {
@@ -437,6 +537,13 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   await click('검색')
   await vi.waitFor(() => expect(container.textContent).toContain('12부위 합산'))
   expect(document.activeElement).not.toBe(input)
+  const median = cost('일반')
+  await click('99%')
+  expect(cost('일반')).not.toBe(median)
+  expect(distributionCost()).toBe(cost('최적 루트'))
+  await click('일반')
+  expect(distributionCost()).toBe(cost('일반'))
+  expect(field('운 분포').value).toBe('99')
   expect(field('보조장비 목표').closest('tr')?.cells[1].textContent).toBe('+6')
   expect(field('칭호 목표')).toBeNull()
   await click('경매장 단가')
