@@ -10,7 +10,7 @@ export function HeaderEnhancementsBoard({ role }: { role: Role }) {
   return (
     <StoryFrame path={`/c/${serverId}/${characterId}`}>
       <AccountSessionProvider>
-        <SiteFrame blogPosts={[]}>
+        <SiteFrame>
           <CharacterStoryScreen initialTab="equipment" character={details[role].character} />
         </SiteFrame>
       </AccountSessionProvider>

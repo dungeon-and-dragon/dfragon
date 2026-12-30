@@ -14,7 +14,6 @@ afterAll(() => vi.unstubAllEnvs())
 
 const MENU = /<nav[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/nav>/
 const MAIN = /<main\b[^>]*>[\s\S]*?<\/main>/
-const POST_LINK = /<a[^>]*href="\/blog\/forest-band"[^>]*>숲속의 유랑악단 패키지 주또주 분석<\/a>/
 const TOOL_LINK = /<a[^>]*href="\/find"[^>]*>바로 찾기<\/a>/
 
 function renderPage(path: string) {
@@ -23,7 +22,7 @@ function renderPage(path: string) {
   return createRequestHandler({ request, createRouter: getRouter })(defaultRenderHandler)
 }
 
-it('운영에서 공개한 글을 메뉴와 상세에 표시하고 다시 숨기면 다음 요청부터 주소와 색인을 닫는다', async () => {
+it('운영에서 공개한 글을 목록과 상세에 표시하고 다시 숨기면 다음 요청부터 주소와 색인을 닫는다', async () => {
   server.use(...publishedForestBand)
   const notice = {
     ...forestBand,
@@ -50,7 +49,7 @@ it('운영에서 공개한 글을 메뉴와 상세에 표시하고 다시 숨기
   expect(feed.match(MAIN)?.[0]).toContain(forestBand.title)
   expect(await (await renderPage(noticePath)).text()).toContain('점검 내용')
   const index = await (await renderPage('/blog')).text()
-  expect(index.match(MENU)?.[0]).toMatch(POST_LINK)
+  expect(index.match(MENU)?.[0]).not.toContain('href="/blog')
   expect(index.match(MAIN)?.[0]).toContain('href="/blog/forest-band"')
   expect(index).not.toContain('name="robots" content="noindex"')
   const article = await (await renderPage('/blog/forest-band')).text()

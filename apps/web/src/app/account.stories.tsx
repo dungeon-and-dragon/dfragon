@@ -50,7 +50,7 @@ function Screen({ path, children }: { path: string; children: ReactNode }): Reac
     <TestQueryClient>
       <TestRouter path={path}>
         <AccountSessionProvider>
-          <SiteFrame blogPosts={[]}>{children}</SiteFrame>
+          <SiteFrame>{children}</SiteFrame>
         </AccountSessionProvider>
       </TestRouter>
     </TestQueryClient>

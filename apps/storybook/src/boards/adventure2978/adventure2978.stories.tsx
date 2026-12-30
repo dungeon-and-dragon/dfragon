@@ -198,7 +198,7 @@ function RosterBoard({ outside = false, list = roster }: BoardOptions): React.JS
   return (
     <StoryFrame path={`/c/${active.serverId}/${active.characterId}`}>
       <AccountSessionProvider>
-        <SiteFrame blogPosts={[]}>
+        <SiteFrame>
           <CharacterStoryScreen
             key={`${active.serverId}/${active.characterId}`}
             character={active}

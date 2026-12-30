@@ -59,7 +59,7 @@ import { statsSettingsHandler } from '#entities/ranking/api/stats-settings.handl
 import { skillStatsHandlers } from '#entities/ranking/api/skill-stats.handlers'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { server } from '#testing/test-support/msw-server'
-import { forestBand, publishedForestBand } from '#testing/test-support/site-posts'
+import { forestBand } from '#testing/test-support/site-posts'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 
 const NO_FAME = { baseline: null, simulated: null }
@@ -422,15 +422,18 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
   expect(seats()).toHaveLength(4)
 })
 
-it('공지사항 메뉴에서 빈 소식 목록과 분류 탭을 보여 준다', async () => {
-  window.history.replaceState(null, '', '/notices')
+it('푸터에서 공지사항을 열면 빈 소식 목록과 분류 탭을 보여 준다', async () => {
+  window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
+  await act(async () => footerLink('공지사항').click())
+  await waitForPath('/notices')
   await vi.waitFor(() => expect(container.querySelector('main [role="tabpanel"]')).not.toBeNull())
 
   const main = container.querySelector('main')!
   const tabs = [...main.querySelectorAll<HTMLButtonElement>('button[role="tab"]')]
 
-  expect(currentMenu()).toBe('공지사항')
+  expect(currentMenu()).toBeNull()
+  expect(footerLink('공지사항').getAttribute('aria-current')).toBe('page')
   expect(main.querySelector('h1')?.textContent).toBe('공지사항')
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
   expect(tabs.map((tab) => tab.textContent)).toEqual(['전체', '도구', '블로그', '통계', '업데이트'])
@@ -452,91 +455,85 @@ it.each([
   ['/blog', '.blog-index'],
   ['/blog/reading', '.blog-rail'],
   ['/notices', '[role="tabpanel"]']
-])(
-  '탭으로 돌아오면 %s의 목록과 메뉴에 글 숨김, 제목 수정과 재공개를 함께 반영한다',
-  async (path, selector) => {
-    const reading = { ...forestBand, slug: 'reading', title: '읽는 글', analysisKey: null }
-    const article = { ...reading, hasBody: true }
-    const other = { ...article, slug: 'another', title: '숨길 글' }
-    let posts = [article, other]
+])('탭으로 돌아오면 %s의 목록에 글 숨김, 제목 수정과 재공개를 반영한다', async (path, selector) => {
+  const reading = { ...forestBand, slug: 'reading', title: '읽는 글', analysisKey: null }
+  const article = { ...reading, hasBody: true }
+  const other = { ...article, slug: 'another', title: '숨길 글' }
+  let posts = [article, other]
 
-    server.use(
-      http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts })),
-      http.get(`${SITE_API_URL}/site-posts/blog/reading`, () =>
-        HttpResponse.json({ ...reading, bodyMarkdown: '본문' })
-      )
+  server.use(
+    http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts })),
+    http.get(`${SITE_API_URL}/site-posts/blog/reading`, () =>
+      HttpResponse.json({ ...reading, bodyMarkdown: '본문' })
     )
+  )
 
-    function links(scope: Element) {
-      return [...scope.querySelectorAll('a[href^="/blog/"]')].map((link) => [
-        link.getAttribute('href'),
-        (link.querySelector('strong') ?? link).textContent
-      ])
-    }
-
-    async function checkLists(expected: string[][]) {
-      await vi.waitFor(() => {
-        const menu = siteMenu()
-        expect(links(menu)).toEqual(expected)
-
-        const list = container.querySelector('main ' + selector)!
-        expect(links(list)).toEqual(expected)
-
-        if (path === '/notices') {
-          const tabs = [...container.querySelectorAll('main [role="tab"]')]
-          const count = expected.length || ''
-          expect(tabs.map((tab) => tab.textContent)).toEqual([
-            '전체' + count,
-            '도구',
-            '블로그' + count,
-            '통계',
-            '업데이트'
-          ])
-        }
-      })
-    }
-
-    async function returnToTab() {
-      await act(async () => {
-        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
-      })
-    }
-
-    window.history.replaceState(null, '', path)
-    await act(async () => root.render(<WebApp host={host} />))
-    await checkLists([
-      ['/blog/reading', '읽는 글'],
-      ['/blog/another', '숨길 글']
+  function links(scope: Element) {
+    return [...scope.querySelectorAll('a[href^="/blog/"]')].map((link) => [
+      link.getAttribute('href'),
+      (link.querySelector('strong') ?? link).textContent
     ])
-
-    posts = [{ ...article, title: '고친 글' }]
-    await returnToTab()
-    await checkLists([['/blog/reading', '고친 글']])
-
-    posts = []
-    await returnToTab()
-    await checkLists([])
-
-    posts = [other]
-    await returnToTab()
-    await checkLists([['/blog/another', '숨길 글']])
   }
-)
 
-it('공지사항에서 블로그 탭으로 이동하면 숨긴 글을 메뉴, 목록, 탭 개수에서 뺀다', async () => {
+  async function checkLists(expected: string[][]) {
+    await vi.waitFor(() => {
+      expect(links(siteMenu())).toEqual([])
+
+      const list = container.querySelector('main ' + selector)!
+      expect(links(list)).toEqual(expected)
+
+      if (path === '/notices') {
+        const tabs = [...container.querySelectorAll('main [role="tab"]')]
+        const count = expected.length || ''
+        expect(tabs.map((tab) => tab.textContent)).toEqual([
+          '전체' + count,
+          '도구',
+          '블로그' + count,
+          '통계',
+          '업데이트'
+        ])
+      }
+    })
+  }
+
+  async function returnToTab() {
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    })
+  }
+
+  window.history.replaceState(null, '', path)
+  await act(async () => root.render(<WebApp host={host} />))
+  await checkLists([
+    ['/blog/reading', '읽는 글'],
+    ['/blog/another', '숨길 글']
+  ])
+
+  posts = [{ ...article, title: '고친 글' }]
+  await returnToTab()
+  await checkLists([['/blog/reading', '고친 글']])
+
+  posts = []
+  await returnToTab()
+  await checkLists([])
+
+  posts = [other]
+  await returnToTab()
+  await checkLists([['/blog/another', '숨길 글']])
+})
+
+it('공지사항에서 블로그 탭으로 이동하면 숨긴 글을 목록과 탭 개수에서 뺀다', async () => {
   const article = { ...forestBand, hasBody: true }
   const other = { ...article, slug: 'another', title: '다른 글', analysisKey: null }
   let posts = [article, other]
 
   function feedState() {
     const tabs = [...container.querySelectorAll('main [role="tab"]')]
-    const menu = [...siteMenu().querySelectorAll('a[href^="/blog/"]')]
     const listed = [...container.querySelectorAll('main [role="tabpanel"] h2 a')]
     const labels = tabs.map((tab) => tab.textContent)
-    const menuTitles = menu.map((link) => link.textContent)
     const titles = listed.map((link) => link.textContent)
 
-    return { menuTitles, titles, labels }
+    return { titles, labels }
   }
 
   server.use(http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts })))
@@ -544,7 +541,6 @@ it('공지사항에서 블로그 탭으로 이동하면 숨긴 글을 메뉴, �
   await act(async () => root.render(<WebApp host={host} />))
   await vi.waitFor(() =>
     expect(feedState()).toEqual({
-      menuTitles: [article.title, other.title],
       titles: [article.title, other.title],
       labels: ['전체2', '도구', '블로그2', '통계', '업데이트']
     })
@@ -557,7 +553,6 @@ it('공지사항에서 블로그 탭으로 이동하면 숨긴 글을 메뉴, �
   expect(new URLSearchParams(window.location.search).get('category')).toBe('blog')
   await vi.waitFor(() =>
     expect(feedState()).toEqual({
-      menuTitles: [other.title],
       titles: [other.title],
       labels: ['전체1', '도구', '블로그1', '통계', '업데이트']
     })
@@ -615,7 +610,7 @@ it.each([
   expect(currentMenu()).toBeNull()
 })
 
-it('본문 뒤 푸터에 약관, 문의 채널, DFragon과 Neople 로고를 표시한다', async () => {
+it('본문 뒤 푸터에 공지사항, 블로그, 약관, 문의 채널, DFragon과 Neople 로고를 표시한다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 
   const main = container.querySelector('main')!
@@ -637,6 +632,8 @@ it('본문 뒤 푸터에 약관, 문의 채널, DFragon과 Neople 로고를 표�
     ])
   ).toEqual([[neopleOpenApiColorLogo, 'Neople 오픈 API']])
   expect(footerLinks()).toEqual([
+    ['공지사항', '/notices', null],
+    ['블로그', '/blog', null],
     ['이용약관', '/terms', null],
     ['개인정보처리방침', '/privacy', null],
     ['카카오톡 문의', 'https://open.kakao.com/o/s4DACAZi', null],
@@ -655,7 +652,7 @@ it('첫 화면에서 푸터의 약관 링크를 누르면 그 화면으로 가�
 
   await waitForPath('/terms')
   expect(container.querySelector('main h1')?.textContent).toBe('이용약관')
-  expect(footerLinks().slice(0, 2)).toEqual([
+  expect(footerLinks().slice(2, 4)).toEqual([
     ['이용약관', '/terms', 'page'],
     ['개인정보처리방침', '/privacy', null]
   ])
@@ -664,7 +661,7 @@ it('첫 화면에서 푸터의 약관 링크를 누르면 그 화면으로 가�
 
   await waitForPath('/privacy')
   expect(container.querySelector('main h1')?.textContent).toBe('개인정보처리방침')
-  expect(footerLinks().slice(0, 2)).toEqual([
+  expect(footerLinks().slice(2, 4)).toEqual([
     ['이용약관', '/terms', null],
     ['개인정보처리방침', '/privacy', 'page']
   ])
@@ -3049,6 +3046,8 @@ it('멀티서치에서 로그인과 푸터 링크는 새 탭을 열고 사이트
   await act(async () => root.render(<WebApp host={host} />))
   const selectors = [
     'header.site-account-bar a[href^="/api/auth/discord/start"]',
+    'footer a[href="/notices"]',
+    'footer a[href="/blog"]',
     'footer a[href="/terms"]',
     'footer a[href="/privacy"]',
     'footer a[href="/"]'
@@ -3486,24 +3485,21 @@ it('검색 대상에는 전체 서버, 각 서버와 모험단이 있고 서버�
 it.each([
   ['캐릭터', 'characterName'],
   ['모험단', 'adventureName']
-])('첫 화면에서 %s 검색으로 쿼리만 바뀌어도 숨긴 글을 메뉴에서 뺀다', async (scope, key) => {
-  const link = 'a[href="/blog/forest-band"]'
-  server.use(...publishedForestBand, ...publicAdventureHandlers)
+])('첫 화면에서 %s 검색으로 쿼리가 바뀌어도 소식 목록을 조회하지 않는다', async (scope, key) => {
+  server.use(...publicAdventureHandlers)
   serveCharacterSearch([])
   window.history.replaceState(null, '', '/')
   await act(async () => root.render(<WebApp host={host} />))
-  await vi.waitFor(() => expect(siteMenu().querySelector(link)).not.toBeNull())
 
   if (scope === '모험단') {
     await chooseScope(scope)
   }
 
-  server.use(http.get(`${SITE_API_URL}/site-posts`, () => HttpResponse.json({ posts: [] })))
   await searchName('없는이름')
 
   expect(window.location.pathname).toBe('/')
   expect(new URLSearchParams(window.location.search).get(key)).toBe('없는이름')
-  await vi.waitFor(() => expect(siteMenu().querySelector(link)).toBeNull())
+  expect(requestedPaths('/site-posts')).toEqual([])
 })
 
 it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를 보여 준 뒤 정확히 일치하면 공개 목록을 연다', async () => {
@@ -3801,7 +3797,7 @@ it.each(['/', '/?utm_source=share'])(
     expect(document.querySelector('meta[name="robots"]')).toBeNull()
     expect(currentMenu()).toBe('검색')
     expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
-    expect(siteMenu().querySelector('a[href="/notices"]')?.textContent).toBe('공지사항')
+    expect(siteMenu().querySelector('a[href="/notices"], a[href="/blog"]')).toBeNull()
     expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
     expect(mainSearchBox().contains(document.activeElement)).toBe(false)
     const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
@@ -3944,7 +3940,7 @@ it('계산기 기본 주소로 이동한 뒤 뒤로, 앞으로 가면 같은 경
   )
 })
 
-it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소와 소식 목록을 한 번만 갱신한다', async () => {
+it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소를 갱신하며 소식 목록은 조회하지 않는다', async () => {
   server.use(amplifyHandlers.prices)
   window.history.replaceState(null, '', '/amplify?slot=other:0:1')
   await act(async () => root.render(<WebApp host={host} />))
@@ -3956,7 +3952,6 @@ it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소와 �
 
     return field!
   })
-  const before = requestedPaths('/site-posts').length
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
   for (const value of ['1', '12', '123', '1234', '12345']) {
     await act(async () => {
@@ -3966,7 +3961,7 @@ it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소와 �
   }
   expect(container.querySelector('main')?.textContent).toContain('27만 1,065 골드')
   await vi.waitFor(() => expect(window.location.search).toContain('12345'))
-  expect(requestedPaths('/site-posts')).toHaveLength(before + 1)
+  expect(requestedPaths('/site-posts')).toEqual([])
   expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
 })
 

@@ -252,16 +252,12 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
   await openDrawer()
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
-    const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
-      (link) => !link.pathname.startsWith('/blog/')
-    )
-    expect(links).toHaveLength(17)
+    const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')]
+    expect(links).toHaveLength(15)
     expect(links.map((link) => link.pathname)).toContain('/amplify')
-    expect(links.slice(-4).map((link) => [link.textContent, link.pathname])).toEqual([
+    expect(links.slice(-2).map((link) => [link.textContent, link.pathname])).toEqual([
       ['던전앤라이프', '/dungeon-life'],
-      ['아카이브', '/archive'],
-      ['공지사항', '/notices'],
-      ['블로그', '/blog']
+      ['아카이브', '/archive']
     ])
     for (const link of links) {
       expect(

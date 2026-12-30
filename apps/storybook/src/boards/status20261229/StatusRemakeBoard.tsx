@@ -310,7 +310,7 @@ export function StatusRemakeBoard({
   return (
     <StoryFrame path="/c/cain/story-dealer">
       <AccountSessionProvider>
-        <SiteFrame blogPosts={[]}>
+        <SiteFrame>
           <div className="site-panels">
             <CharacterSummaryHeader detail={detail} scenario={scenario} />
 
