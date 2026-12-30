@@ -57,6 +57,7 @@ const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
 const CLEAR_PATH = /^\/clears(?:\/|$)/
 const PROFESSIONS_PATH = /^\/professions(?:\/|$)/
+const MULTISEARCH: MenuItem = { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
 const NOTICES: MenuItem = { label: '공지사항', to: '/notices', Icon: HomeIcon }
 const DUNGEON_LIFE: MenuItem = { label: '던전앤라이프', to: '/dungeon-life', Icon: HomeIcon }
 const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
@@ -79,7 +80,7 @@ const MENU_GROUPS: readonly MenuGroup[] = [
           { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon }
         ]
       },
-      { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
+      MULTISEARCH
     ]
   },
   {
@@ -150,6 +151,31 @@ function Brand({
   )
 }
 
+function MobileMultisearch({ current }: { current: boolean }) {
+  const [noticeVisible, setNoticeVisible] = useState(false)
+
+  function showNotice(): void {
+    setNoticeVisible(true)
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="site-nav-item focus-ring-inset w-full cursor-pointer"
+        aria-current={current ? 'page' : undefined}
+        onClick={showNotice}
+      >
+        <MULTISEARCH.Icon aria-hidden="true" className="site-nav-icon" />
+        {MULTISEARCH.label}
+      </button>
+      <span role="status" className="block px-1 text-xs text-fg-muted">
+        {noticeVisible && '멀티서치는 PC에서만 이용할 수 있어요.'}
+      </span>
+    </>
+  )
+}
+
 function NavigationLink({
   item,
   current,
@@ -203,12 +229,12 @@ function NavigationGroup({
   group,
   current,
   groups,
-  onClick
+  onDrawerSelect
 }: {
   group: MenuGroup
   current: MenuItem | undefined
   groups: NavigationGroups
-  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
+  onDrawerSelect?: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   const open = !groups.closed.includes(group)
 
@@ -226,12 +252,20 @@ function NavigationGroup({
         <ul>
           {group.items.map((item) => (
             <li key={item.label}>
-              <NavigationLink item={item} current={current === item} onClick={onClick} />
+              {onDrawerSelect && item === MULTISEARCH ? (
+                <MobileMultisearch current={current === item} />
+              ) : (
+                <NavigationLink item={item} current={current === item} onClick={onDrawerSelect} />
+              )}
               {item.children && (
                 <ul>
                   {item.children.map((child) => (
                     <li key={child.label}>
-                      <NavigationLink item={child} current={current === child} onClick={onClick} />
+                      <NavigationLink
+                        item={child}
+                        current={current === child}
+                        onClick={onDrawerSelect}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -265,7 +299,7 @@ function Navigation({
           group={group}
           current={current}
           groups={groups}
-          onClick={onClick}
+          onDrawerSelect={onClick}
         />
       ))}
       <NavigationLink item={DUNGEON_LIFE} current={current === DUNGEON_LIFE} onClick={onClick} />
