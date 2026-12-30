@@ -5,6 +5,8 @@ const FIRST = '2026-11-05T13:00:00.000Z'
 const SECOND = '2026-11-08T06:31:00.000Z'
 const THIRD = '2026-11-13T11:40:00.000Z'
 
+const noDetails = { skillCode: null, avatarChanges: [], oathChanges: [] }
+
 function history(overrides: Partial<CharacterHistory> = {}): CharacterHistory {
   return {
     basics: [
@@ -28,9 +30,10 @@ function history(overrides: Partial<CharacterHistory> = {}): CharacterHistory {
     },
     nameChanges: [],
     changes: [
-      { observedAt: FIRST, first: true, setPoint: null, mistLevel: null, items: [] },
+      { ...noDetails, observedAt: FIRST, first: true, setPoint: null, mistLevel: null, items: [] },
       {
         observedAt: SECOND,
+        ...noDetails,
         first: false,
         setPoint: 2455,
         mistLevel: 98,
@@ -55,6 +58,7 @@ function history(overrides: Partial<CharacterHistory> = {}): CharacterHistory {
       },
       {
         observedAt: THIRD,
+        ...noDetails,
         first: false,
         setPoint: 2455,
         mistLevel: 98,
@@ -129,7 +133,7 @@ describe('toHistoryPoints', () => {
   it('같은 시각의 비장비 변경만 표시하고 버프 강화는 한 번만 표시한다', () => {
     const [third, second, first] = toHistoryPoints(history(), 'equipment')
 
-    expect(third?.changedSections).toEqual(['스킬', '안개 융화'])
+    expect(third?.changedSections).toEqual(['아티팩트', '스킬', '안개 융화'])
     expect(second?.changedSections).toEqual(['버프 강화'])
     expect(first?.changedSections).toEqual([])
   })
@@ -146,4 +150,50 @@ describe('toHistoryPoints', () => {
       [null, null]
     ])
   })
+})
+
+it('구 API의 시점은 스킬 코드를 비우고 아바타와 서약 배지를 섹션 시각으로 유지한다', () => {
+  const old = { observedAt: THIRD, first: false, setPoint: 0, mistLevel: 0, items: [] }
+  const parsed = characterHistorySchema.parse({
+    ...history(),
+    sectionChanges: { avatar: [THIRD], oath: [THIRD], skill_style: [THIRD] },
+    changes: [old]
+  })
+  const [point] = toHistoryPoints(parsed, 'equipment')
+  expect(point?.skillCode).toBeNull()
+  expect(point?.avatarChanges).toEqual([])
+  expect(point?.oathChanges).toEqual([])
+  expect(point?.changedSections).toEqual(['아바타', '스킬', '서약'])
+})
+
+it('새 API에서 아바타나 서약 상세 변경이 비어 있으면 섹션 시각이 있어도 배지를 표시하지 않는다', () => {
+  const current = {
+    observedAt: THIRD,
+    first: false,
+    setPoint: 0,
+    mistLevel: 0,
+    items: [
+      {
+        kind: 'artifact' as const,
+        slotColor: 'RED',
+        itemId: 'artifact-3',
+        itemName: '아티팩트 3',
+        itemRarity: '유니크',
+        replaced: null
+      }
+    ],
+    skillCode: null,
+    avatarChanges: [],
+    oathChanges: []
+  }
+  const [point] = toHistoryPoints(
+    {
+      ...history(),
+      sectionChanges: { avatar: [THIRD], oath: [THIRD], skill_style: [THIRD] },
+      changes: [current]
+    },
+    'equipment'
+  )
+
+  expect(point?.changedSections).toEqual(['아티팩트', '스킬'])
 })
