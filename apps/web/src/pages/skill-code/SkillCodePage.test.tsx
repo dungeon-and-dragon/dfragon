@@ -154,6 +154,10 @@ async function waitForText(value: string): Promise<void> {
   await vi.waitFor(() => expect(container.textContent).toContain(value))
 }
 
+async function waitForJobName(name: string): Promise<void> {
+  await vi.waitFor(() => expect(container.querySelector('strong')?.textContent).toBe(name))
+}
+
 function cell(id: number) {
   return container.querySelector(`[data-skill-id="${id}"]`)
 }
@@ -178,13 +182,32 @@ function expectNoCodeExposure(): void {
   expect(sinks).not.toContain(BLUE)
 }
 
+it.each(['남', '여'])(
+  '넨마스터(%s)는 각성 접두어와 기본 직업 없이 성별을 표시한다',
+  async (gender) => {
+    const jobName = `격투가(${gender})`
+    const advancements = catalog.job.advancements.map((advancement) => ({
+      ...advancement,
+      name: '넨마스터',
+      awakeningNames: ['각성', '2차 각성', '眞 넨마스터']
+    }))
+    server.use(
+      ...skillWindowHandlers([{ ...catalog, job: { ...catalog.job, jobName, advancements } }])
+    )
+
+    await submit(0, RED)
+    await waitForJobName(`넨마스터(${gender})`)
+    expect(container.textContent).not.toContain(jobName)
+  }
+)
+
 it('파랑부터 불러오고 비교, 단일 전환과 개별 지우기에서 코드와 레벨을 구분한다', async () => {
   const copy = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } })
   await fill(1, BLUE)
   expect(requests).toEqual([])
   await submit(1, ` ${BLUE} `)
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   expect(cell(1)?.textContent).toBe('13')
   expect(cell(2)?.querySelector('.outline-signal [role="img"]')).not.toBeNull()
   expect(cell(2)?.querySelector('[data-skill-evolution], [data-skill-enhancement]')).toBeNull()
@@ -282,7 +305,7 @@ it('정확히 일치한 한 명만 조회하고 해시가 없어도 이름을 �
 
 it('다른 전직은 거절하고 구버전에 빠진 개화만 비교에서 제외한다', async () => {
   await submit(0, RED)
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   server.use(http.post(DECODE, () => HttpResponse.json(decoded(12, { growtype: 2 }))))
   await submit(1, BLUE)
   await waitForText('직업 또는 전직 불일치')
@@ -303,7 +326,7 @@ it.each([{ level: 105 }, { awakening: 2 }, { skills: [] }, { isArena: true }])(
   '제한된 코드 %j는 비교 없이 단일 보기만 전환한다',
   async (changes) => {
     await submit(0, RED)
-    await waitForText('진 웨펀마스터')
+    await waitForJobName('웨펀마스터')
     server.use(http.post(DECODE, () => HttpResponse.json(decoded(7, changes))))
     await submit(1, BLUE)
     await waitForText('비교 불가')
@@ -352,7 +375,7 @@ it('교체한 코드가 먼저 표시된 뒤 이전 요청이 완료돼도 새 �
   try {
     await submit(0, RED)
     await submit(0, BLUE)
-    await waitForText('진 웨펀마스터')
+    await waitForJobName('웨펀마스터')
     expect(cell(1)?.textContent).toBe('13')
     await act(async () => {
       pending.resolve({
@@ -529,7 +552,7 @@ it.each([0, 1])(
     expect(popup.querySelector('ol a')).toBeNull()
     const button = expectRanker(popup, 3, '랭커')
     await act(async () => button.click())
-    await waitForText('진 웨펀마스터')
+    await waitForJobName('웨펀마스터')
     expect(field(side).value).toBe('랭커')
     expect(field(1 - side).value).toBe('')
     expect(
@@ -562,7 +585,7 @@ it.each([0, 1])(
       })
     )
     await submit(side, RED)
-    await waitForText('진 웨펀마스터')
+    await waitForJobName('웨펀마스터')
     const popup = await openRankings(1 - side)
     const signal = await started.promise
     expect(Object.fromEntries(rankingQueries()[0])).toEqual({
@@ -628,7 +651,7 @@ it.each([0, 1])(
     ]
     server.use(http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows })))
     await submit(side, RED)
-    await waitForText('진 웨펀마스터')
+    await waitForJobName('웨펀마스터')
     await submit(1 - side, sharedName)
     const cards = () => document.querySelectorAll('[role="dialog"] li button')
     await vi.waitFor(() => expect(cards()).toHaveLength(5))
@@ -664,7 +687,7 @@ it.each([sharedName, '캐릭터1'])(
       )
     )
     await submit(1, RED)
-    await waitForText('진 웨펀마스터')
+    await waitForJobName('웨펀마스터')
     await submit(0, sharedName)
     await waitForText('비교 PNG 다운로드')
     expect(field(0).value).toBe(name)
@@ -684,7 +707,7 @@ it('캐릭터로 정한 전직과 일치하는 후보가 없으면 상세 조회
     )
   )
   await submit(0, sharedName)
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   server.use(
     http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows: [candidate('other', '버서커')] }))
   )
@@ -707,7 +730,7 @@ it('반대쪽 코드가 먼저 도착하면 이전 이름 검색을 취소하고
   await submit(1, sharedName)
   const signal = await started.promise
   await submit(0, RED)
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   expect(signal.aborted).toBe(true)
   await act(async () =>
     pending.resolve(HttpResponse.json({ rows: [candidate('other', '버서커')] }))
@@ -760,7 +783,7 @@ it('저장 목록은 전직을 먼저 걸러 즐겨찾기 다섯 행을 채우�
   const recent = structuredClone(useRecentCharacterStore.getState().recentCharacters)
   const favorites = structuredClone(useFavoriteCharacterStore.getState().favoriteCharacters)
   await submit(1, RED)
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   const popup = await openHistory(0)
   const characterNamePattern = /캐릭터\d+/u
   const names = () =>
@@ -805,7 +828,7 @@ it('두 칸에서 동명이인을 각각 즐겨찾기와 최근 목록에서 고
   }
   expect(favorite.textContent).toContain('바칼')
   await act(async () => favorite.click())
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   expect(field(0).value).toBe('')
   expect(field(1).value).toBe(sharedName)
   expect(historyPopup()).toBeNull()
@@ -877,7 +900,7 @@ it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드�
   expect(cards[1].textContent).toContain('12,345')
   expect(requests).toHaveLength(1)
   await act(async () => cards[1].click())
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   expect(field(1).value).toBe(sharedName)
   expect(container.textContent).toContain('바칼')
   expect(posted).toEqual([{ code: RED }])
@@ -893,7 +916,7 @@ it('동명이인 재검색을 취소하면 서버와 비교, 복사 대상을 �
   const copy = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } })
   await submit(0, BLUE)
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   await fill(1, sharedName)
   async function searchAgain(): Promise<NodeListOf<HTMLButtonElement>> {
     await act(async () => field(1).form?.requestSubmit())
@@ -985,7 +1008,7 @@ it.each([
     const second = [2, 3, 4].map((skillId) => ({ skillId, type: skillId === 3 ? 2 : 1 }))
     server.use(http.post(DECODE, () => HttpResponse.json({ ...common, [kind]: first })))
     await submit(0, RED)
-    await waitForText('진 웨펀마스터')
+    await waitForJobName('웨펀마스터')
     server.use(http.post(DECODE, () => HttpResponse.json({ ...common, [kind]: second })))
     await submit(1, BLUE)
     await waitForText('비교 PNG 다운로드')
@@ -1015,7 +1038,7 @@ it('비교 화면과 PNG에서 한쪽만 배운 스킬도 컬러로 표시하고
   }
   server.use(http.post(DECODE, () => HttpResponse.json(first)))
   await submit(0, RED)
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   expect(cell(3)?.querySelector('[role="img"]')?.classList.contains('grayscale')).toBe(true)
   server.use(http.post(DECODE, () => HttpResponse.json(second)))
   await submit(1, BLUE)
@@ -1046,7 +1069,7 @@ it('보정 상한이 없는 칸만 비교 불가로 표시하고 다른 칸의 �
     ...skillWindowHandlers([{ ...catalog, job: { ...catalog.job, advancements: [partial] } }])
   )
   await submit(0, RED)
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   expect(cell(1)?.textContent).toBe('10')
   server.use(
     http.post(DECODE, () =>
@@ -1092,7 +1115,7 @@ it('단일 보기에서 선택한 강화가 없다는 제목도 PNG에 남긴다
 
 it('비교 PNG 인코딩 실패 후 다시 저장하면 입력과 버튼을 제외한 비교 결과만 다운로드한다', async () => {
   await submit(0, RED)
-  await waitForText('진 웨펀마스터')
+  await waitForJobName('웨펀마스터')
   await submit(1, BLUE)
   await waitForText('비교 PNG 다운로드')
   mockCapture()

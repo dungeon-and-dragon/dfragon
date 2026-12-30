@@ -133,8 +133,7 @@ export function SkillCodePage(): React.JSX.Element {
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-fg-muted">{active.jobName}</span>
-              <strong className="font-semibold text-fg">{active.advancement}</strong>
+              <strong className="font-semibold text-fg">{active.jobName}</strong>
               <span className="badge bg-inset num text-fg-muted">{`Lv ${formatNumber(active.level)}`}</span>
               {active.warning && <StatusChip tone="warning">{active.warning}</StatusChip>}
               {legacy && <StatusChip tone="warning">구버전 코드</StatusChip>}

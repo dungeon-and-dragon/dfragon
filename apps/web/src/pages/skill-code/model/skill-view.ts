@@ -9,7 +9,7 @@ import {
   type SkillWindowCatalog,
   type SkillUpgradeBoard
 } from '#entities/catalog'
-import { formatJobName } from '#entities/character'
+import { displayJobName } from '#entities/character'
 import type { CodeInput } from '#pages/skill-code/api/skill-code'
 
 function upgradesOf(tree: NormalizedSkillTree): SkillUpgradeBoard {
@@ -68,16 +68,17 @@ function comparisonWarning(reason: NormalizedSkillTree['unavailableReason']): st
   }
 }
 
-function advancementName(tree: NormalizedSkillTree, code: DecodedSkillCode): string {
-  const { advancements } = tree.catalog.job
+function jobLabelOf(tree: NormalizedSkillTree, code: DecodedSkillCode): string {
+  const { jobName, advancements } = tree.catalog.job
   const selected =
     advancements.find(({ growtype }) => growtype === code.growtype) ?? tree.advancement
-  const name = selected.awakeningNames[code.awakening - 1] ?? selected.name
-  if (name.startsWith('眞')) {
-    return `진 ${formatJobName(name)}`
-  }
+  const jobGrowName =
+    selected.growtype === 0
+      ? jobName
+      : (selected.awakeningNames[code.awakening - 1] ?? selected.name)
+  const role = tree.maleCrusaderRole === 'unknown' ? null : tree.maleCrusaderRole
 
-  return name
+  return displayJobName({ jobName, jobGrowName }, role)
 }
 
 export function skillViewOf(input: CodeInput, catalog: SkillWindowCatalog | null) {
@@ -100,8 +101,7 @@ export function skillViewOf(input: CodeInput, catalog: SkillWindowCatalog | null
     grid,
     upgrades: upgradesOf(tree),
     warning: comparisonWarning(tree.unavailableReason),
-    jobName: catalog.job.jobName,
-    advancement: advancementName(tree, input.decoded),
+    jobName: jobLabelOf(tree, input.decoded),
     level: input.decoded.level
   }
 }
