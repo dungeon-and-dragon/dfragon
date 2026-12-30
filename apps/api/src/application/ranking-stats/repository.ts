@@ -1,4 +1,5 @@
 import type {
+  StatsSetting,
   EquipmentAdoptionDateQuery,
   FameRankingFilter,
   ItemAdoption,
@@ -15,6 +16,7 @@ import type {
 import type { PatchSkillVisibility } from '@dfragon/lib/patch-skills'
 
 export interface RankingStatsRepository {
+  readStatsSetting(): Promise<StatsSetting>
   readFameRanking(
     filter: FameRankingFilter,
     limit: number,
