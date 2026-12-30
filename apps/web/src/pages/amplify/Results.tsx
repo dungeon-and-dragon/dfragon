@@ -1,6 +1,6 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { Chip } from '@dfragon/ui'
-import { type ChangeEvent, useMemo, useState } from 'react'
+import { Chip, IconButton, Tooltip } from '@dfragon/ui'
+import { type ChangeEvent, useId, useMemo, useState } from 'react'
 import {
   type Budget,
   type Calculation,
@@ -157,6 +157,29 @@ function Distribution({ method, plan, market }: { method: string; plan: Plan; ma
   )
 }
 
+function PurificationTooltip() {
+  const tooltipId = useId()
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Tooltip.Root onOpenChange={setOpen}>
+      <Tooltip.Trigger
+        delay={0}
+        aria-describedby={open ? tooltipId : undefined}
+        render={<IconButton type="button" size="sm" aria-label="거지증폭 계산 방법" icon="ⓘ" />}
+      />
+      <Tooltip.Popup id={tooltipId} role="tooltip">
+        <div className="w-[320px] whitespace-normal break-keep leading-relaxed">
+          +11 이상 증폭 시 보호권을 사용하지 않아요.
+          <br />
+          장비가 파괴되면 이계 기운의 정화서 1개를 사용하고 +0부터 다시 증폭하는 비용으로 계산해요.
+          <p className="m-0 mt-2">마법부여 재구매, 변이된 왜곡서, 초월 비용은 제외돼요.</p>
+        </div>
+      </Tooltip.Popup>
+    </Tooltip.Root>
+  )
+}
+
 export function Results({
   kind,
   active,
@@ -264,6 +287,7 @@ export function Results({
                       ) : (
                         row.method
                       )}
+                      {row.method === '거지증폭' && <PurificationTooltip />}
                       {row === recommended && (
                         <span className="badge bg-canvas font-semibold text-signal">추천</span>
                       )}
@@ -280,11 +304,6 @@ export function Results({
               ))}
             </tbody>
           </table>
-        )}
-        {kind === 'amplify' && (
-          <p className="m-0 p-4 text-xs text-fg-muted">
-            거지증폭 비용에는 마법부여 재구매, 변이된 왜곡서, 초월 비용이 포함되지 않아요.
-          </p>
         )}
       </section>
       {!loading && featured && plan && (
