@@ -11,13 +11,17 @@ export function BoardHeader({
   onClearAll: () => void
 }): React.JSX.Element {
   return (
-    <div className="flex min-w-0 grow items-center gap-4">
-      <div className="flex min-w-0 items-baseline gap-2">{start}</div>
+    <div className="flex min-w-0 grow items-center gap-4 max-sm:flex-wrap max-sm:gap-2 max-sm:px-3 max-sm:py-2">
+      <div className="flex min-w-0 items-baseline gap-2 max-sm:grow max-sm:flex-wrap max-sm:gap-y-1">
+        {start}
+      </div>
       <Button size="sm" variant="ghost" onClick={onClearAll}>
         <RefreshIcon aria-hidden="true" className="size-icon-sm" />
         전체 비우기
       </Button>
-      <div className="ml-auto flex shrink-0 items-center gap-1">{end}</div>
+      <div className="flex items-center gap-1 max-sm:w-full max-sm:flex-wrap max-sm:gap-2 sm:ml-auto sm:shrink-0 pointer-coarse:gap-2">
+        {end}
+      </div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { type FocusEvent, type ReactNode, useState } from 'react'
 import type { SeatMove } from '#features/capture-search'
 
-const seatClass = '-outline-offset-2 transition-[background-color,opacity]'
+const seatClass = 'multisearch-seat -outline-offset-2 transition-[background-color,opacity]'
 const focusOutlineClass = 'focus-ring-inset'
 const dropOutlineClass = 'outline-2 outline-solid outline-signal'
 

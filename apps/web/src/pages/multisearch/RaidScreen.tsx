@@ -75,11 +75,11 @@ export function RaidScreen({
     if (row.kind === 'party') {
       // 한 tbody 안의 scope="rowgroup" 헤더는 뒤 파티의 행까지 덮으므로, 파티 이름은 행의 aria-describedby로 잇는다.
       return (
-        <tr className="h-8 border-b border-line bg-canvas">
+        <tr className="h-8 border-b border-line bg-canvas max-sm:block max-sm:bg-surface">
           <td
             id={row.id}
             colSpan={SEAT_TABLE_COLUMN_COUNT}
-            className="h-8 px-4 py-0 text-left text-xs font-medium"
+            className="h-8 px-4 py-0 text-left text-xs font-medium max-sm:flex max-sm:items-center max-sm:border-0 max-sm:px-3"
           >
             <span className={`${badgeClass} ${partyClasses[row.partyName]}`}>
               {`${row.partyName} 파티`}

@@ -14,9 +14,9 @@ export function MultisearchEmptyStage({
   return (
     <section
       aria-label="멀티서치 시작"
-      className="flex flex-col items-center bg-surface px-6 pt-6 pb-8"
+      className="flex flex-col items-center bg-surface max-sm:p-3 sm:px-6 sm:pt-6 sm:pb-8"
     >
-      <div className="relative w-full max-w-[680px] overflow-hidden rounded-panel border border-line-strong bg-canvas shadow-popover">
+      <div className="relative w-full max-w-[680px] overflow-hidden rounded-panel border border-line-strong bg-canvas shadow-popover max-sm:box-border">
         <img
           src={PREVIEW_IMAGE_SRC}
           alt="멀티서치 사용 예시 화면"
@@ -28,7 +28,7 @@ export function MultisearchEmptyStage({
         />
       </div>
 
-      <div className="relative z-raised -mt-6 flex w-full max-w-[520px] flex-col items-center gap-4 rounded-panel border border-line-strong bg-canvas px-6 py-4 text-center shadow-popover">
+      <div className="relative z-raised flex w-full max-w-[520px] flex-col items-center gap-4 rounded-panel border border-line-strong bg-canvas py-4 text-center shadow-popover max-sm:-mt-3 max-sm:box-border max-sm:px-3 sm:-mt-6 sm:px-6">
         <span
           aria-hidden="true"
           className="absolute -top-2 left-1/2 size-3 -translate-x-1/2 rotate-45 border-t border-l border-line-strong bg-canvas"

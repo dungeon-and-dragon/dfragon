@@ -99,10 +99,10 @@ export function CharacterRow({
 
   return (
     <>
-      <td>{seat}</td>
+      <td className="max-sm:flex max-sm:min-h-8 max-sm:w-8 max-sm:items-center">{seat}</td>
       {/* 초상화 옆 이름 입력칸이 셀 위아래 여백과 합쳐 행을 48px보다 높이지 않게 이 칸만 위아래 여백을 두지 않는다. */}
-      <td className="py-0">
-        <div className="flex min-w-0 items-center gap-3">
+      <td className="py-0 max-sm:grow max-sm:basis-1/2">
+        <div className="flex min-w-0 items-center gap-3 max-sm:flex-wrap max-sm:gap-2">
           <div className={`portrait portrait-sm${shown === undefined ? ' bg-surface' : ''}`}>
             {shown !== undefined && (
               <RowPortrait character={shown} face={screen === 'raid' ? shown.face : undefined} />
@@ -114,22 +114,24 @@ export function CharacterRow({
             vacant={draft.name === '' && !loading}
             onKeyDown={serverMenu.openOnTab}
           />
-          {shown?.tier !== undefined && (
-            <span className={`${tagClass} ${tierClasses[shown.tier]}`}>
-              {tierLabels[shown.tier]}
-            </span>
-          )}
-          {estimated && (
-            <span title={notice?.text} className={`${tagClass} text-fg-warning`}>
-              추정
-            </span>
-          )}
-          {picker !== undefined && (
-            <CandidatePopover slot={slot} picker={picker} onPick={onPickCandidate} />
-          )}
+          <div className="max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:gap-1 max-sm:empty:hidden sm:contents">
+            {shown?.tier !== undefined && (
+              <span className={`${tagClass} ${tierClasses[shown.tier]}`}>
+                {tierLabels[shown.tier]}
+              </span>
+            )}
+            {estimated && (
+              <span title={notice?.text} className={`${tagClass} text-fg-warning`}>
+                추정
+              </span>
+            )}
+            {picker !== undefined && (
+              <CandidatePopover slot={slot} picker={picker} onPick={onPickCandidate} />
+            )}
+          </div>
         </div>
       </td>
-      <td>
+      <td className="max-sm:ml-2 max-sm:flex max-sm:min-h-8 max-sm:items-center">
         <ServerSelect
           label={`${formatNumber(slot)}번 서버`}
           value={draft.serverId}
@@ -149,7 +151,7 @@ export function CharacterRow({
         snapshotAdventureInput={snapshotAdventureInput}
         onChangeSnapshotAdventure={onChangeSnapshotAdventure}
       />
-      <td>
+      <td className="max-sm:order-last max-sm:text-right max-sm:empty:hidden">
         {snapshotShown && snapshotMark !== undefined && (
           <SnapshotBadge mark={snapshotMark} screen={screen} />
         )}
@@ -300,13 +302,18 @@ function MissingCharacterCells({
   if (snapshotAdventureInput !== undefined) {
     return (
       <>
-        <td>
+        <td className="max-sm:w-full">
           <SnapshotAdventureField
             slot={slot}
             value={snapshotAdventureInput}
             notice={notice?.text ?? ''}
             onChange={onChangeSnapshotAdventure}
           />
+          {notice !== undefined && (
+            <div className="mt-1 text-xs sm:hidden">
+              <NoticeText notice={notice} />
+            </div>
+          )}
         </td>
         <MissingCell />
         <MissingCell />
@@ -358,7 +365,11 @@ function FoundCells({
     <>
       <AdventureCell character={character} editing={editing} />
       <GuildCell guildId={character.guildId} guild={character.guild} />
-      <td title={formatJobName(character.job)} className="text-fg-muted">
+      <td
+        data-label="직업"
+        title={formatJobName(character.job)}
+        className="text-fg-muted max-sm:order-last max-sm:grow"
+      >
         {formatJobName(character.job)}
       </td>
       <StatCells
@@ -380,13 +391,17 @@ function AdventureCell({
   editing: boolean
 }): React.JSX.Element {
   if (editing) {
-    return <td className="text-fg-subtle">Enter로 조회</td>
+    return (
+      <td data-label="모험단" className="text-fg-subtle">
+        Enter로 조회
+      </td>
+    )
   }
 
   const { adventure, serverId, characterId } = character
 
   return (
-    <td title={adventure} className="text-fg-adventure">
+    <td data-label="모험단" title={adventure} className="text-fg-adventure">
       {adventure !== MISSING_VALUE && serverId && characterId ? (
         <AdventureLink
           name={adventure}
@@ -409,11 +424,15 @@ function GuildCell({
   guild: string | null | undefined
 }): React.JSX.Element {
   if (guild == null) {
-    return <td className="text-fg-subtle">{MISSING_VALUE}</td>
+    return (
+      <td data-label="길드" className="text-fg-subtle">
+        {MISSING_VALUE}
+      </td>
+    )
   }
 
   return (
-    <td className="text-fg-guild">
+    <td data-label="길드" className="text-fg-guild">
       {guildId != null ? (
         <Link
           to="/guilds/$guildId"
@@ -476,11 +495,16 @@ function FameCell({
   tier: CardCharacter['tier']
 }): React.JSX.Element {
   if (fame == null) {
-    return <MissingCell end />
+    return (
+      <td data-label="명성" className={`text-right ${numberClass} text-fg-subtle`}>
+        {MISSING_VALUE}
+      </td>
+    )
   }
 
   return (
     <td
+      data-label="명성"
       className={`text-right ${numberClass} ${tier !== undefined ? tierClasses[tier] : 'text-game-fame'}`}
     >
       {integer.format(fame)}
@@ -492,7 +516,7 @@ function ScoreCell({ score }: { score: ScoreView }): React.JSX.Element {
   const { value, tone, approximate, description } = score
 
   return (
-    <td className="text-right">
+    <td data-label="점수" className="text-right">
       {value != null ? (
         <span
           title={description}
@@ -511,7 +535,7 @@ function ScoreCell({ score }: { score: ScoreView }): React.JSX.Element {
 
 function MissingCell({ end = false }: { end?: boolean }): React.JSX.Element {
   return (
-    <td className={end ? `text-right ${numberClass} text-fg-subtle` : 'text-fg-subtle'}>
+    <td className={`max-sm:hidden text-fg-subtle${end ? ` text-right ${numberClass}` : ''}`}>
       {MISSING_VALUE}
     </td>
   )

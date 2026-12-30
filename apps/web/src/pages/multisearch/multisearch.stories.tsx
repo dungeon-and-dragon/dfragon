@@ -22,6 +22,7 @@ import {
 } from '#pages/multisearch/api/multisearch.fixture'
 import { PartyScreen } from './PartyScreen'
 import { RaidScreen } from './RaidScreen'
+import { BoardFrame } from './components/BoardFrame'
 import { MultisearchBoard } from './MultisearchPage'
 
 const meta = {
@@ -56,9 +57,7 @@ function Frame({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
     <StoryScreen>
       <div className="section">
-        <div className="overflow-x-auto">
-          <div className="min-w-[1078px]">{children}</div>
-        </div>
+        <BoardFrame>{children}</BoardFrame>
       </div>
     </StoryScreen>
   )

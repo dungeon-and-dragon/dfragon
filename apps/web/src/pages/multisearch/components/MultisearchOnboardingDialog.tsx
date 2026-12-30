@@ -40,7 +40,7 @@ function HelpCircleIcon({ className }: { className?: string }): React.JSX.Elemen
 export function MultisearchGuideButton({ onClick }: { onClick: () => void }): React.JSX.Element {
   return (
     <HeaderTooltip label="사용 방법">
-      <span className={tooltipTriggerClass}>
+      <span className={`${tooltipTriggerClass} max-sm:mr-2`}>
         <button
           type="button"
           aria-label="멀티서치 사용 방법"
