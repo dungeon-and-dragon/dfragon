@@ -286,11 +286,19 @@ button.lab-enchant-slot[data-popup-open] {
     font-weight: var(--font-weight-normal);
   }
 
+  /* 가운데 정렬용 빈 영역은 뒤에 보이는 장비 슬롯의 탭을 가로채지 않는다. */
+  @layer components {
+    :root .tooltip-positioner:has(.lab-enchant-slot-details) {
+      pointer-events: none !important;
+    }
+  }
+
   .tooltip-positioner:has(.lab-enchant-slot-details) {
     min-width: calc(100vw - 32px);
   }
 
   :root .tooltip:has(.lab-enchant-slot-details) {
+    pointer-events: auto;
     width: min(368px, 100%);
     margin-inline: auto;
   }
