@@ -66,7 +66,7 @@ export const skillWindowJobSchema = z.object({
 
 export type SkillWindowIndex = z.infer<typeof skillWindowIndexSchema>
 export type SkillWindowJob = z.infer<typeof skillWindowJobSchema>
-type CatalogAdvancement = SkillWindowJob['advancements'][number]
+export type CatalogAdvancement = SkillWindowJob['advancements'][number]
 type CatalogSkill = SkillWindowJob['skills'][string]
 
 export type SkillMarks = z.infer<typeof marksSchema>
@@ -95,7 +95,7 @@ export type SkillWindowIcon = Readonly<{
   col: number
   row: number
   requiredLevel: number | null
-  learned: boolean
+  learned: boolean | null
   level: number | null
   maxLevel: number
   evolution: UpgradeType | null
@@ -155,11 +155,11 @@ type CellCandidate = Readonly<{ icon: SkillWindowIcon; stage: boolean }>
 // 스킬이 아닌 쪽(그 전직의 스킬)을 둔다.
 function pickInCell(candidates: readonly [CellCandidate, ...CellCandidate[]]): SkillWindowIcon {
   return candidates.reduce((picked, candidate) => {
-    if (candidate.icon.learned !== picked.icon.learned) {
-      if (candidate.icon.learned) {
-        return candidate
-      }
+    if (candidate.icon.learned && !picked.icon.learned) {
+      return candidate
+    }
 
+    if (picked.icon.learned && !candidate.icon.learned) {
       return picked
     }
 
@@ -246,14 +246,25 @@ export function skillWindowByPicks(
   if (tree === null) {
     return null
   }
-  const { job, advancement } = tree
+
+  return skillWindowForAdvancement(catalog, tree.advancement, pickOf, includeSkill)
+}
+
+// pickOf가 null이면 미습득이고 undefined이면 습득 여부를 알 수 없다.
+export function skillWindowForAdvancement(
+  catalog: SkillWindowCatalog,
+  advancement: CatalogAdvancement,
+  pickOf: (skillName: string, skillId: number) => SkillWindowPick | null | undefined,
+  includeSkill?: (skillName: string) => boolean
+): SkillWindow {
+  const { job } = catalog
   const cells = new Map<string, [CellCandidate, ...CellCandidate[]]>()
   for (const { skillId, col, row } of advancement.slots) {
     const skill = job.skills[skillId]
     if (skill === undefined) {
       continue
     }
-    const pick = pickOf(skill.name)
+    const pick = pickOf(skill.name, skillId)
     const icon: SkillWindowIcon = {
       skillId,
       name: skill.name,
@@ -262,7 +273,7 @@ export function skillWindowByPicks(
       col,
       row,
       requiredLevel: skill.requiredLevel,
-      learned: pick !== null,
+      learned: pick !== undefined ? pick !== null : null,
       level: pick?.level ?? null,
       maxLevel: skill.maxLevel,
       evolution: pick?.evolution ?? null,

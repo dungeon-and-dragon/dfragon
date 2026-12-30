@@ -1,4 +1,4 @@
-export { useSkillWindowCatalog } from './api/useSkillWindowCatalog'
+export { type SkillWindowJobLookup, useSkillWindowCatalog } from './api/useSkillWindowCatalog'
 export { SkillSprite } from './ui/SkillSprite'
 export { GameText } from './ui/GameText'
 export { EvolutionBranchTooltip } from './ui/EvolutionBranchTooltip'
@@ -62,3 +62,24 @@ export type {
   SkillLowerBlock,
   SkillRaiseBlock
 } from './model/skill-leveling'
+
+export {
+  decodedSkillCodeSchema,
+  normalizeSkillCode,
+  normalizeSkillStyle,
+  normalizedSkillWindowOf
+} from './model/skill-code'
+export type {
+  DecodedSkillCode,
+  NormalizedSkill,
+  NormalizedSkillTree,
+  SkillTreeChain
+} from './model/skill-code'
+export { skillTreeDiffOf } from './model/skill-tree-diff'
+export type {
+  SkillChainChange,
+  SkillLevelChange,
+  SkillSlotChange,
+  SkillTreeDiff,
+  SkillUpgradeChange
+} from './model/skill-tree-diff'
