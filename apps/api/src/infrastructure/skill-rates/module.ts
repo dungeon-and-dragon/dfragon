@@ -5,6 +5,7 @@ import type { ReportCode } from '@dfragon/http-server'
 import type { ScoreEngineInput } from '@dfragon/server-core/domain/score/index.js'
 import { z } from 'zod'
 import type { EnchantCardRow } from '#domain/equipment-simulation/index.js'
+import type { DecodeSkillCode } from '#application/skill-codes/ports.js'
 import type { SkillRatesModule } from '#application/skill-rates/ports.js'
 import { unsupportedSkillRatesModule } from '#application/skill-rates/index.js'
 import type { BossDamage, SkillRateRow } from '#domain/skill-rates/index.js'
@@ -203,6 +204,26 @@ export async function loadEnchantCardRows(
   }
 
   return parsed.data.enchantCardFames
+}
+
+const decoderExports = z.object({ decodeSkillCode: moduleFunction })
+
+export async function loadSkillCodeDecoder(
+  directory: string | null
+): Promise<DecodeSkillCode | null> {
+  if (directory === null) {
+    return null
+  }
+
+  try {
+    const indexUrl = pathToFileURL(join(directory, 'index.js'))
+    const loaded: unknown = await import(indexUrl.href)
+
+    return decoderExports.parse(loaded).decodeSkillCode
+  } catch {
+    // 디코더가 없는 모듈도 계산에 쓸 수 있다. 디코드 요청이 왔을 때만 진단을 남긴다.
+    return null
+  }
 }
 
 export async function loadSkillRatesModule(
