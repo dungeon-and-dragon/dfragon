@@ -74,21 +74,16 @@ export function AuctionPrices({
   }
   const items = [...keys.map((key) => market.supplies.get(key)!), ...tickets]
 
-  function changePrice(key: string) {
+  function changePrice(key: string, previous: number | null) {
     return (event: ChangeEvent<HTMLInputElement>) => {
       const input = event.currentTarget
       const raw = input.value
       const digits = raw.replaceAll(',', '')
-      if (!digits) {
-        onChange({ ...overrides, [key]: null })
-
+      const value = digits === '' ? null : Number(digits)
+      if (value !== null && (!PRICE_DIGITS.test(digits) || value > MAX_PRICE)) {
         return
       }
-      const value = Number(digits)
-      if (!PRICE_DIGITS.test(digits) || value > MAX_PRICE) {
-        return
-      }
-      const formatted = formatCount(value)
+      const formatted = value !== null ? formatCount(value) : ''
       if (formatted !== raw) {
         const position = input.selectionStart ?? raw.length
         const after = raw.slice(position).replaceAll(',', '').length
@@ -100,7 +95,10 @@ export function AuctionPrices({
         input.value = formatted
         input.setSelectionRange(caret, caret)
       }
-      onChange({ ...overrides, [key]: value })
+
+      if (value !== previous) {
+        onChange({ ...overrides, [key]: value })
+      }
     }
   }
 
@@ -144,7 +142,7 @@ export function AuctionPrices({
               aria-label={`${item.name} 단가`}
               inputMode="numeric"
               value={item.price !== null ? formatCount(item.price) : ''}
-              onChange={changePrice(item.key)}
+              onChange={changePrice(item.key, item.price)}
               placeholder={query.isError ? '미확인' : '매물 없음'}
             />
           )}
