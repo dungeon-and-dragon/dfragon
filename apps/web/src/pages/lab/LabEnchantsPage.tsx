@@ -9,12 +9,14 @@ import { RelativeTime } from '#shared/ui/RelativeTime'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { useLabItems } from './api/useLabItems'
 import { developmentEnchantGroups } from './development-enchants'
+import { ACCESSORY_TITLE, LabEnchantSlots } from './LabEnchantSlots'
 import { LabItemTable } from './LabItemTable'
 import {
-  accessoryRowsOf,
+  accessoryGroupsOf,
   type EnchantRole,
   CATEGORY_NAMES,
-  enchantRowsOf,
+  categoryRowsOf,
+  enchantGroupsOf,
   type GoldTerm,
   goldTermsOf,
   hasLabItems,
@@ -28,24 +30,39 @@ const ROLE_CHOICES = [
 
 const TIER_CHOICES = LAB_ITEM_TIERS.map((tier) => ({ value: tier, label: tier }))
 
-const ACCESSORY_TITLE = '칭호, 크리쳐, 오라'
+const VIEW_CHOICES = [
+  { value: 'equipment', label: '장비창' },
+  { value: 'list', label: '리스트' }
+] as const
+
+type EnchantView = (typeof VIEW_CHOICES)[number]['value']
 
 const integer = numberFormatter()
 
 type Filters = Readonly<{
   role: EnchantRole
   tier: LabItemTier | null
+  view: EnchantView
   onRoleChange: (role: EnchantRole) => void
   onTierChange: (tier: LabItemTier | null) => void
+  onViewChange: (view: EnchantView) => void
 }>
 
 export function LabEnchantsPage(): React.JSX.Element {
   const [role, setRole] = useState<EnchantRole>('dealer')
   const [tier, setTier] = useState<LabItemTier | null>('종결')
+  const [view, setView] = useState<EnchantView>('equipment')
 
   return (
     <div className="flex flex-col">
-      <LabEnchantsBody role={role} tier={tier} onRoleChange={setRole} onTierChange={setTier} />
+      <LabEnchantsBody
+        role={role}
+        tier={tier}
+        view={view}
+        onRoleChange={setRole}
+        onTierChange={setTier}
+        onViewChange={setView}
+      />
     </div>
   )
 }
@@ -53,8 +70,10 @@ export function LabEnchantsPage(): React.JSX.Element {
 function FilterChips({
   role,
   tier,
+  view,
   onRoleChange,
   onTierChange,
+  onViewChange,
   goldTerms = null,
   showsPriceExamples = false
 }: Filters & {
@@ -62,27 +81,41 @@ function FilterChips({
   showsPriceExamples?: boolean
 }): React.JSX.Element {
   return (
-    <div className="section flex flex-wrap items-center gap-x-6 gap-y-3 px-4">
-      <SegmentedChips>
-        <ChipGroup
-          aria-label="역할"
-          items={ROLE_CHOICES}
-          value={role}
-          onValueChange={onRoleChange}
-        />
-      </SegmentedChips>
-      <SegmentedChips>
-        <ToggleChipGroup
-          aria-label="등급"
-          items={TIER_CHOICES}
-          value={tier}
-          onValueChange={onTierChange}
-        />
-      </SegmentedChips>
-      {goldTerms !== null && <GoldTotal terms={goldTerms} />}
-      {showsPriceExamples && (
-        <p className="m-0 text-xs text-fg-muted">2026. 12. 22. 기준 가격 예시</p>
-      )}
+    <div className="section flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 max-sm:flex-col max-sm:items-stretch max-sm:px-3 max-sm:py-[10px]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:justify-between">
+        <SegmentedChips>
+          <ChipGroup
+            aria-label="역할"
+            items={ROLE_CHOICES}
+            value={role}
+            onValueChange={onRoleChange}
+          />
+        </SegmentedChips>
+        <SegmentedChips>
+          <ToggleChipGroup
+            aria-label="등급"
+            items={TIER_CHOICES}
+            value={tier}
+            onValueChange={onTierChange}
+          />
+        </SegmentedChips>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 max-sm:justify-between">
+        {goldTerms !== null && <GoldTotal terms={goldTerms} />}
+        {showsPriceExamples && (
+          <p className="m-0 text-xs text-fg-muted">2026. 12. 22. 기준 가격 예시</p>
+        )}
+        <div className="ml-auto">
+          <SegmentedChips>
+            <ChipGroup
+              aria-label="보기"
+              items={VIEW_CHOICES}
+              value={view}
+              onValueChange={onViewChange}
+            />
+          </SegmentedChips>
+        </div>
+      </div>
     </div>
   )
 }
@@ -98,12 +131,12 @@ function GoldTotal({ terms }: { terms: readonly GoldTerm[] }): React.JSX.Element
         render={
           <p
             tabIndex={0}
-            className="m-0 ml-auto flex items-baseline gap-3 tabular-nums focus-ring"
+            className="m-0 flex flex-wrap items-baseline gap-x-2 tabular-nums focus-ring"
           />
         }
       >
         <span className="text-fg-muted">총 가격</span>
-        <b>{goldText(total)}</b>
+        <b className="font-mono">{goldText(total)}</b>
       </Tooltip.Trigger>
       <Tooltip.Popup side="bottom" align="end" sideOffset={8}>
         <dl className="tooltip-card m-0 grid grid-cols-[auto_auto_auto] gap-x-2 px-2 py-1 tabular-nums">
@@ -134,7 +167,7 @@ function emptyTitleOf(tier: LabItemTier | null): string {
 }
 
 function LabEnchantsBody(filters: Filters): React.JSX.Element {
-  const { role, tier } = filters
+  const { role, tier, view } = filters
   const result = useLabItems()
   const filterChips = <FilterChips {...filters} />
 
@@ -165,8 +198,10 @@ function LabEnchantsBody(filters: Filters): React.JSX.Element {
         return <p className="section state">마법부여 카드가 없습니다.</p>
       }
 
-      const enchantRows = enchantRowsOf(groups, role, tier)
-      const accessoryRows = accessoryRowsOf(groups, tier)
+      const enchantGroups = enchantGroupsOf(groups, role, tier)
+      const accessoryGroups = accessoryGroupsOf(groups, tier)
+      const enchantRows = categoryRowsOf(enchantGroups)
+      const accessoryRows = categoryRowsOf(accessoryGroups)
       const lastCheckedAt = lastCheckedAtOf(groups)
       const lastCheckedNote = lastCheckedAt !== null && (
         <PageNote>
@@ -195,27 +230,37 @@ function LabEnchantsBody(filters: Filters): React.JSX.Element {
       return (
         <>
           <FilterChips {...filters} goldTerms={goldTerms} showsPriceExamples={showsPriceExamples} />
-          {enchantRows.length > 0 && (
-            <LabItemTable
-              categoryLabel="부위"
-              itemLabel="카드"
-              rows={enchantRows}
+          {view === 'equipment' ? (
+            <LabEnchantSlots
+              groups={[...enchantGroups, ...accessoryGroups]}
               role={role}
-              withFame
-              tierOnNarrow={tierOnNarrow}
+              showTier={tierOnNarrow}
             />
-          )}
-          {accessoryRows.length > 0 && (
-            <section aria-label={ACCESSORY_TITLE}>
-              <h2 className="section-title">{ACCESSORY_TITLE}</h2>
-              <LabItemTable
-                categoryLabel="종류"
-                itemLabel="아이템"
-                rows={accessoryRows}
-                withFame
-                tierOnNarrow={tierOnNarrow}
-              />
-            </section>
+          ) : (
+            <>
+              {enchantRows.length > 0 && (
+                <LabItemTable
+                  categoryLabel="부위"
+                  itemLabel="카드"
+                  rows={enchantRows}
+                  role={role}
+                  withFame
+                  tierOnNarrow={tierOnNarrow}
+                />
+              )}
+              {accessoryRows.length > 0 && (
+                <section aria-label={ACCESSORY_TITLE}>
+                  <h2 className="section-title">{ACCESSORY_TITLE}</h2>
+                  <LabItemTable
+                    categoryLabel="종류"
+                    itemLabel="아이템"
+                    rows={accessoryRows}
+                    withFame
+                    tierOnNarrow={tierOnNarrow}
+                  />
+                </section>
+              )}
+            </>
           )}
           {lastCheckedNote}
         </>
