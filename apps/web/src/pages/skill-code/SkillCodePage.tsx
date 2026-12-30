@@ -1,9 +1,10 @@
 import { Button, StatusChip } from '@dfragon/ui'
 import { formatNumber } from '@dfragon/lib/number-format'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { skillTreeDiffOf, useSkillWindowCatalog } from '#entities/catalog'
 import { StateMessage } from '#shared/ui/StateMessage'
 import type { CodeInput } from './api/skill-code'
+import { characterFilterOf } from './model/character-filter'
 import { skillViewOf } from './model/skill-view'
 import type { CodeSide, ViewMode } from './ui/code-sides'
 import { CodeForm } from './ui/CodeForm'
@@ -58,6 +59,15 @@ export function SkillCodePage(): React.JSX.Element {
   const loaded = [a, b].find((input) => input.status === 'loaded')
   const catalog = useSkillWindowCatalog(loaded ? { jobId: loaded.decoded.jobId } : null)
   const data = catalog.status === 'success' ? catalog.value : null
+  const jobId = loaded?.decoded.jobId
+  const growtype = loaded?.decoded.growtype
+  const filter = useMemo(() => {
+    if (jobId === undefined || growtype === undefined) {
+      return undefined
+    }
+
+    return characterFilterOf({ jobId, growtype }, data)
+  }, [jobId, growtype, data])
   const first = skillViewOf(a, data)
   const second = skillViewOf(b, data)
   const diff = first && second ? skillTreeDiffOf(first.tree, second.tree) : null
@@ -89,8 +99,18 @@ export function SkillCodePage(): React.JSX.Element {
       <h1 className="sr-only">스킬 비교</h1>
       <div className="flex flex-col items-end gap-2 border-b border-line px-3 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-4">
         <div key={revision} className="grid w-full min-w-0 grid-cols-1 gap-4">
-          <CodeForm side="a" input={a} onChange={changeInput} />
-          <CodeForm side="b" input={b} onChange={changeInput} />
+          <CodeForm
+            side="a"
+            input={a}
+            characterFilter={b.status === 'loaded' ? filter : undefined}
+            onChange={changeInput}
+          />
+          <CodeForm
+            side="b"
+            input={b}
+            characterFilter={a.status === 'loaded' ? filter : undefined}
+            onChange={changeInput}
+          />
         </div>
         {(a.text || b.text) && (
           <Button type="button" variant="ghost" size="sm" onClick={reset}>

@@ -393,6 +393,8 @@ function respondWithNamesakes(): void {
   ].map((identity) => ({
     ...identity,
     characterName: sharedName,
+    jobName: '귀검사(남)',
+    jobGrowName: '검신',
     imageUrl: characterImageUrl(identity),
     fame: null
   }))
@@ -418,8 +420,8 @@ const savedCharacter = {
   guildId: null,
   guildName: null,
   level: 115,
-  jobName: null,
-  jobGrowName: null,
+  jobName: '귀검사(남)',
+  jobGrowName: '검신',
   fame: null,
   role: null
 } as const
@@ -440,6 +442,188 @@ async function openHistory(side: number): Promise<HTMLElement> {
     return popup
   })
 }
+
+function candidate(characterId: string, jobGrowName: string | null, characterName = sharedName) {
+  const identity = { serverId: 'cain', characterId }
+
+  return {
+    ...identity,
+    characterName,
+    serverName: '카인',
+    imageUrl: characterImageUrl(identity),
+    fame: null,
+    score: null,
+    jobName: '귀검사(남)',
+    jobGrowName
+  }
+}
+
+it.each([0, 1])(
+  '코드를 %i번 칸에 넣으면 반대쪽에서 같은 전직의 동명이인만 보여 준다',
+  async (side) => {
+    const rows = [
+      candidate('other', '眞 버서커'),
+      candidate('one', '웨펀마스터'),
+      candidate('two', '검성'),
+      candidate('three', '검신'),
+      candidate('four', '眞웨펀마스터'),
+      candidate('five', '진 웨펀마스터'),
+      candidate('prefix', '검성', '캐릭터1'),
+      candidate('unknown', null)
+    ]
+    server.use(http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows })))
+    await submit(side, RED)
+    await waitForText('진 웨펀마스터')
+    await submit(1 - side, sharedName)
+    const cards = () => document.querySelectorAll('[role="dialog"] li button')
+    await vi.waitFor(() => expect(cards()).toHaveLength(5))
+    const names = [...cards()].map((card) => card.textContent)
+    for (const [index, name] of [
+      '웨펀마스터',
+      '검성',
+      '검신',
+      '웨펀마스터',
+      '진 웨펀마스터'
+    ].entries()) {
+      expect(names[index]).toContain(name)
+      expect(names[index]).not.toContain('캐릭터1')
+    }
+    expect(requests.filter((url) => url.includes('/characters/'))).toEqual([])
+    await fill(side, '')
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+    await submit(1 - side, sharedName)
+    await vi.waitFor(() => expect(cards()).toHaveLength(7))
+    expect(cards()[0].textContent).toContain('버서커')
+  }
+)
+
+it.each([sharedName, '캐릭터1'])(
+  '다른 전직을 뺀 뒤 남은 %s 한 명만 자동으로 불러온다',
+  async (name) => {
+    const match = candidate('one', '검신', name)
+    const rows = [candidate('other', '버서커'), match, candidate('unknown', null, '캐릭터2')]
+    server.use(
+      http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows })),
+      http.get(OTHER_CHARACTER_DETAIL, () =>
+        HttpResponse.json({ character: match, skillStyle: { hash: BLUE } })
+      )
+    )
+    await submit(1, RED)
+    await waitForText('진 웨펀마스터')
+    await submit(0, sharedName)
+    await waitForText('비교 PNG 다운로드')
+    expect(field(0).value).toBe(name)
+    expect(
+      requests.filter((url) => url.includes('/characters/')).map((url) => new URL(url).pathname)
+    ).toEqual(['/api/characters/cain/one'])
+    expectNoCodeExposure()
+  }
+)
+
+it('캐릭터로 정한 전직과 일치하는 후보가 없으면 상세 조회 없이 빈 결과를 표시한다', async () => {
+  const match = candidate('one', '검신')
+  server.use(
+    http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows: [match] })),
+    http.get(OTHER_CHARACTER_DETAIL, () =>
+      HttpResponse.json({ character: match, skillStyle: { hash: BLUE } })
+    )
+  )
+  await submit(0, sharedName)
+  await waitForText('진 웨펀마스터')
+  server.use(
+    http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows: [candidate('other', '버서커')] }))
+  )
+  await submit(1, sharedName)
+  await waitForText('캐릭터를 찾지 못했습니다.')
+  expect(requests.filter((url) => url.includes('/characters/'))).toHaveLength(1)
+  expect(posted).toEqual([{ code: BLUE }])
+})
+
+it('반대쪽 코드가 먼저 도착하면 이전 이름 검색을 취소하고 입력을 보존한다', async () => {
+  const pending = Promise.withResolvers<Response>()
+  const started = Promise.withResolvers<AbortSignal>()
+  server.use(
+    http.get(CHARACTER_SEARCH, ({ request }) => {
+      started.resolve(request.signal)
+
+      return pending.promise
+    })
+  )
+  await submit(1, sharedName)
+  const signal = await started.promise
+  await submit(0, RED)
+  await waitForText('진 웨펀마스터')
+  expect(signal.aborted).toBe(true)
+  await act(async () =>
+    pending.resolve(HttpResponse.json({ rows: [candidate('other', '버서커')] }))
+  )
+  expect(field(1).value).toBe(sharedName)
+  expect(field(1).form?.querySelector('button')?.disabled).toBe(false)
+  expect(requests.filter((url) => url.includes('/characters/'))).toHaveLength(0)
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+})
+
+it('카탈로그가 늦거나 실패해도 이름과 저장 목록으로 다른 전직을 고를 수 없다', async () => {
+  async function expectNameSearchBlocked(): Promise<void> {
+    const form = field(1).form
+    expect(form?.querySelector('button')?.disabled).toBe(true)
+    expect(historyPopup()).toBeNull()
+    await act(async () => form?.requestSubmit())
+    expect(requests.some((url) => url.includes('/characters'))).toBe(false)
+  }
+
+  const pending = Promise.withResolvers<Response>()
+  server.use(http.get('*/skilltab/skilltab.v3.json', () => pending.promise))
+  await submit(0, RED)
+  await vi.waitFor(() =>
+    expect(container.querySelector('button[aria-label$="복사"]')).not.toBeNull()
+  )
+  await fill(1, sharedName)
+  await act(async () => field(1).focus())
+  await expectNameSearchBlocked()
+  await act(async () => pending.resolve(new HttpResponse(null, { status: 404 })))
+  await waitForText('스킬 창을 받지 못했습니다.')
+  await expectNameSearchBlocked()
+  await submit(1, BLUE)
+  await vi.waitFor(() => expect(posted).toEqual([{ code: RED }, { code: BLUE }]))
+  expect(requests.some((url) => url.includes('/characters'))).toBe(false)
+})
+
+it('저장 목록은 전직을 먼저 걸러 즐겨찾기 다섯 행을 채우고 기준을 지우면 원본 순서로 돌아온다', async () => {
+  await act(async () => {
+    for (let index = 1; index <= 6; index++) {
+      const character = {
+        ...savedCharacter,
+        characterId: String(index),
+        characterName: `캐릭터${index}`,
+        jobGrowName: index === 6 ? '버서커' : '검성'
+      }
+      useRecentCharacterStore.getState().addRecentCharacter(character)
+      useFavoriteCharacterStore.getState().addFavoriteCharacter(character)
+    }
+  })
+  const recent = structuredClone(useRecentCharacterStore.getState().recentCharacters)
+  const favorites = structuredClone(useFavoriteCharacterStore.getState().favoriteCharacters)
+  await submit(1, RED)
+  await waitForText('진 웨펀마스터')
+  const popup = await openHistory(0)
+  const characterNamePattern = /캐릭터\d+/u
+  const names = () =>
+    [...popup.querySelectorAll('section')].map((section) =>
+      [...section.querySelectorAll('[data-search-history-item]')].map(
+        (item) => item.textContent?.match(characterNamePattern)?.[0]
+      )
+    )
+  const filtered = ['캐릭터5', '캐릭터4', '캐릭터3', '캐릭터2', '캐릭터1']
+  expect(names()).toEqual([filtered, filtered])
+  await fill(1, '')
+  expect(names()).toEqual([
+    ['캐릭터6', ...filtered],
+    ['캐릭터6', ...filtered.slice(0, 4)]
+  ])
+  expect(useRecentCharacterStore.getState().recentCharacters).toEqual(recent)
+  expect(useFavoriteCharacterStore.getState().favoriteCharacters).toEqual(favorites)
+})
 
 it('두 칸에서 동명이인을 각각 즐겨찾기와 최근 목록에서 고르면 이름 검색 없이 해당 서버의 코드를 비교한다', async () => {
   respondWithNamesakes()
