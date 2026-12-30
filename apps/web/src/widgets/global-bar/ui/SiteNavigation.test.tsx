@@ -142,6 +142,7 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
         ['장비 시뮬레이터', '/simulator'],
         ['마법부여', '/lab/enchants'],
         ['소울 결정 가격', '/soul-prices'],
+        ['강화, 증폭 기댓값 계산기', '/amplify'],
         ['전문직업 계산기', '/professions']
       ]
     ]
@@ -155,6 +156,17 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
   ).toBe('캐릭터')
   expect(container.querySelector('.site-account-bar')!.textContent).not.toContain('조건 검색')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('조건 검색')
+})
+
+it('모바일 메뉴에서 강화, 증폭 기댓값 계산기를 열면 드로어가 닫힌다', async () => {
+  const router = await render('/')
+  await openDrawer()
+  const link = drawer().querySelector<HTMLAnchorElement>('nav a[href="/amplify"]')!
+  expect(link.textContent).toBe('강화, 증폭 기댓값 계산기')
+
+  await act(async () => link.click())
+  expect(router.state.location.href).toBe('/amplify')
+  await expectClosed()
 })
 
 it('스킬 비교에서 PC와 모바일 메뉴의 현재 링크가 같은 페이지를 가리킨다', async () => {
@@ -243,8 +255,8 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')].filter(
       (link) => !link.pathname.startsWith('/blog/')
     )
-    expect(links).toHaveLength(16)
-    expect(links.map((link) => link.pathname)).not.toContain('/amplify')
+    expect(links).toHaveLength(17)
+    expect(links.map((link) => link.pathname)).toContain('/amplify')
     expect(links.slice(-4).map((link) => [link.textContent, link.pathname])).toEqual([
       ['던전앤라이프', '/dungeon-life'],
       ['아카이브', '/archive'],
