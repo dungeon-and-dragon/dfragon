@@ -26,7 +26,6 @@ export const AUCTION_NAMES = {
 
 export const TICKETS = {
   amplify: [
-    { name: '90프로 +7 장비 증폭권', level: 7, chance: 90 },
     { name: '+8 장비 증폭권[골고라이언]', level: 8, chance: 100 },
     { name: '90프로 +10 장비 증폭권', level: 10, chance: 90 }
   ],

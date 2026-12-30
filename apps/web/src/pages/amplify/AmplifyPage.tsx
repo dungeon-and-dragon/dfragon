@@ -56,9 +56,7 @@ export function AmplifyPage() {
   }
 
   function selectRush() {
-    if (RUSH) {
-      update({ preset: 'amplifyRush' })
-    }
+    update({ preset: 'amplifyRush' })
   }
 
   return (
@@ -92,11 +90,7 @@ export function AmplifyPage() {
                   <Chip pressed={preset === 'normal'} onPressedChange={selectNormal}>
                     평상시
                   </Chip>
-                  <Chip
-                    disabled={!RUSH}
-                    pressed={preset === 'amplifyRush'}
-                    onPressedChange={selectRush}
-                  >
+                  <Chip pressed={preset === 'amplifyRush'} onPressedChange={selectRush}>
                     증폭대란
                   </Chip>
                 </div>
