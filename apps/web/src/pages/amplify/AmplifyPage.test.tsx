@@ -115,6 +115,34 @@ it('90% 강화권은 현재 단계 유지 조건으로 성공할 때만 피하�
   expect(cost('90프로 +10 장비 강화권')).toBe('−25만 3,359 골드')
 })
 
+it.each([
+  { key: 'Backspace', inputType: 'deleteContentBackward', caret: 2 },
+  { key: 'Delete', inputType: 'deleteContentForward', caret: 3 }
+])(
+  '$key 키로 자동 시세의 쉼표만 지우면 커서를 복원하고 수동 단가를 저장하지 않는다',
+  async ({ inputType, caret }) => {
+    await render()
+    await ready()
+    const input = field('모순의 결정체 단가')
+    expect(input.value).toBe('82,000')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        input,
+        '82000'
+      )
+      input.setSelectionRange(2, 2)
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }))
+    })
+    expect(input.value).toBe('82,000')
+    expect(input.selectionStart).toBe(caret)
+    await act(async () => {
+      window.dispatchEvent(new Event('blur'))
+    })
+    expect(href()).toBe('/amplify')
+    expect(container.textContent).not.toContain('초기화')
+  }
+)
+
 it('직접 입력은 한 부위만 계산하며 교환 단가의 역전, 동률, 0과 빈칸을 구분한다', async () => {
   await render('/amplify?slot=other:0:1&preset=amplifyRush')
   await ready()
