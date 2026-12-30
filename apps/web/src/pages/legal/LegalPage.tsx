@@ -127,7 +127,7 @@ export function PrivacyPage(): React.JSX.Element {
           ],
           [
             'PostHog',
-            '검색 종류, 방문한 화면 유형, 방문 시각, 페이지를 새로 열 때마다 바뀌는 임의의 방문 ID를 수집합니다. 검색어와 계정 ID는 보내지 않습니다.'
+            '검색 종류, 방문한 화면 유형, 방문 시각, 방문자 ID와 세션 ID를 수집합니다. 검색어와 계정 ID는 보내지 않습니다.'
           ],
           [
             '국외 이전',
@@ -136,6 +136,10 @@ export function PrivacyPage(): React.JSX.Element {
           [
             '보관 기간',
             'Clarity 녹화는 30일, 일부 녹화와 클릭 통계는 최대 9개월, PostHog 방문 통계는 1년 동안 보관합니다.'
+          ],
+          [
+            '재방문 분석',
+            '쿠키로 같은 브라우저의 재방문을 구분합니다. Discord 계정과 연결하지 않습니다.'
           ],
           ['브라우저 설정', <AnalyticsPreference key="analytics" />]
         ]}

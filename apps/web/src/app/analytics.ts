@@ -1,4 +1,4 @@
-import { analyticsEnabled } from '#shared/lib/analytics-preference'
+import { analyticsEnabled, analyticsIds } from '#shared/lib/analytics-preference'
 import type { getRouter } from './router'
 
 const POSTHOG_PROJECT = 'phc_kwWm7NwerRQDsXBCpayACowDSc88zzbo6XacDctS88qW'
@@ -13,7 +13,8 @@ declare global {
 function startRecording(): void {
   const queue: unknown[][] = []
   window.clarity = Object.assign((...args: unknown[]) => queue.push(args), { q: queue })
-  window.clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' })
+  // 분석 쿠키는 Clarity의 지역별 기본 설정을 따르고 광고 쿠키는 허용하지 않는다.
+  window.clarity('consentv2', { ad_Storage: 'denied' })
   const script = document.createElement('script')
   script.async = true
   script.referrerPolicy = 'no-referrer'
@@ -36,13 +37,17 @@ function analyticsPath(
   return route
 }
 
-function capturePage(router: ReturnType<typeof getRouter>, visitor: string): void {
+function capturePage(router: ReturnType<typeof getRouter>): void {
   const { location, matches } = router.state
   const route = matches.at(-1)?.routeId
   if (!route || route === '__root__') {
     return
   }
 
+  const ids = analyticsIds()
+  if (!ids) {
+    return
+  }
   const path = analyticsPath(route, location.search)
 
   // 화면 주소, 제목과 자동 클릭 이벤트에는 검색어나 캐릭터 이름이 들어갈 수 있다.
@@ -54,9 +59,9 @@ function capturePage(router: ReturnType<typeof getRouter>, visitor: string): voi
     body: JSON.stringify({
       api_key: POSTHOG_PROJECT,
       event: '$pageview',
-      distinct_id: visitor,
+      distinct_id: ids.visitor,
       properties: {
-        $session_id: visitor,
+        $session_id: ids.session,
         $process_person_profile: false,
         $geoip_disable: true,
         $pathname: path,
@@ -73,8 +78,6 @@ export function startAnalytics(router: ReturnType<typeof getRouter>): void {
     return
   }
 
-  // 새 문서를 열면 방문을 연결하지 않는다.
-  const visitor = crypto.randomUUID()
   startRecording()
 
   let stopped = false
@@ -95,7 +98,7 @@ export function startAnalytics(router: ReturnType<typeof getRouter>): void {
     }
 
     previous = location.href
-    capturePage(router, visitor)
+    capturePage(router)
   }
 
   router.subscribe('onRendered', recordNavigation)
