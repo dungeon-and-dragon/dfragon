@@ -5,9 +5,33 @@ import {
   type MarkdownTokens
 } from '@dfragon/lib/site-posts'
 import { Children, type ReactNode } from 'react'
+import { TableScroll } from './table-scroll'
 
 function renderItem(item: MarkdownTokens.ListItem): ReactNode {
   return <li>{renderTokens(item.tokens)}</li>
+}
+
+function renderTableCell(cell: MarkdownTokens.TableCell, index: number): ReactNode {
+  const content = renderTokens(cell.tokens)
+  const style = cell.align ? { textAlign: cell.align } : undefined
+
+  if (cell.header) {
+    return (
+      <th key={index} scope="col" style={style}>
+        {content}
+      </th>
+    )
+  }
+
+  return (
+    <td key={index} style={style}>
+      {content}
+    </td>
+  )
+}
+
+function renderTableRow(row: MarkdownTokens.TableCell[], index: number): ReactNode {
+  return <tr key={index}>{row.map(renderTableCell)}</tr>
 }
 
 function renderToken(token: MarkdownToken): ReactNode {
@@ -58,6 +82,17 @@ function renderToken(token: MarkdownToken): ReactNode {
 
       return <ul>{items}</ul>
     }
+    case 'table':
+      return (
+        <TableScroll>
+          <table className="table table-wrap">
+            <thead>
+              <tr>{token.header.map(renderTableCell)}</tr>
+            </thead>
+            <tbody>{token.rows.map(renderTableRow)}</tbody>
+          </table>
+        </TableScroll>
+      )
     case 'space':
     case 'def':
       return null
