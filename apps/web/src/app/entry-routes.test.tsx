@@ -24,6 +24,7 @@ function renderPath(path: string): Promise<Response> {
 }
 
 it.each([
+  '/amplify',
   '/professions',
   '/professions/alchemist',
   '/professions/doll-controller',

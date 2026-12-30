@@ -51,7 +51,7 @@ it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소�
   }
 })
 
-it.each(['/professions', '/lab/activity', '/lab/auction-orbs', '/lab/epic-souls'])(
+it.each(['/amplify', '/professions', '/lab/activity', '/lab/auction-orbs', '/lab/epic-souls'])(
   'sitemap에 %s 공개 도구 주소를 싣는다',
   (path) => {
     expect(sitemapUrls()).toContain(`${SITE_ORIGIN}${path}`)
