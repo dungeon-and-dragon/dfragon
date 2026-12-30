@@ -4,7 +4,7 @@ import { toBlob } from 'html-to-image'
 import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { DecodedSkillCode, SkillWindowCatalog } from '#entities/catalog'
 import { storyWeaponMasterCatalog } from '#entities/catalog/api/skill-window.fixture'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
@@ -20,6 +20,7 @@ const BLUE = 'b'.repeat(800)
 const DECODE = '*/api/skill-codes/decode'
 const CHARACTER_SEARCH = '*/api/characters'
 const EXACT_CHARACTER_DETAIL = '*/api/characters/cain/exact'
+const OTHER_CHARACTER_DETAIL = '*/api/characters/cain/one'
 const SELECTED_CHARACTER_DETAIL = '*/api/characters/bakal/two'
 const SELECTED_CHARACTER_URL_PATTERN = '/characters/bakal/two$'
 const ids = [1, 2, 3, 4, 5]
@@ -183,10 +184,12 @@ it('파랑부터 불러오고 비교, 단일 전환과 개별 지우기에서 �
   await submit(1, ` ${BLUE} `)
   await waitForText('진 웨펀마스터')
   expect(cell(1)?.textContent).toBe('13')
+  expect(container.querySelector('button[aria-label$="PNG 다운로드"] .text-signal')).not.toBeNull()
   expectNoCodeExposure()
   await submit(0, RED)
   await waitForText('비교 PNG 다운로드')
   expect(posted).toEqual([{ code: BLUE }, { code: RED }])
+  expect(container.querySelector('button[aria-label$="PNG 다운로드"] .rounded-portrait')).toBeNull()
   expectNoCodeExposure()
   expect(cell(1)?.querySelector('[role="group"]')?.ariaLabel).toBe(
     '첫 번째 코드(빨강) 10레벨, 두 번째 코드(파랑) 13레벨'
@@ -201,6 +204,9 @@ it('파랑부터 불러오고 비교, 단일 전환과 개별 지우기에서 �
     1
   )
   await press('button[aria-label*="빨강) 보기"]')
+  expect(
+    container.querySelector('button[aria-label$="PNG 다운로드"] .text-fg-danger')
+  ).not.toBeNull()
   expect(cell(1)?.textContent).toBe('10')
   await press('button[aria-label*="파랑) 복사"]')
   expect(copy).toHaveBeenCalledWith(BLUE)
@@ -324,7 +330,7 @@ it('입력 교체와 초기화가 진행 중인 요청을 취소해 늦은 결�
 
 it('교체한 코드가 먼저 표시된 뒤 이전 요청이 완료돼도 새 레벨과 복사 대상을 유지한다', async () => {
   // 전송 취소를 지원하지 않는 응답도 화면에서 버리는지 확인한다.
-  const pending = Promise.withResolvers<skillCodeApi.CodeInput>()
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof skillCodeApi.loadInput>>>()
   const load = vi.spyOn(skillCodeApi, 'loadInput').mockReturnValueOnce(pending.promise)
   const copy = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } })
@@ -361,8 +367,9 @@ it('직업 ID에 원문이 섞인 응답은 카탈로그 요청과 캐시 등록
   expect(container.querySelector('button[aria-label$="복사"]')).toBeNull()
 })
 
-it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드를 복사한다', async () => {
-  const name = '캐릭터'
+const sharedName = '캐릭터'
+
+function respondWithNamesakes(): void {
   const matches = [
     { serverId: 'cain', characterId: 'one', serverName: '카인', score: null },
     {
@@ -373,14 +380,15 @@ it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드�
     }
   ].map((identity) => ({
     ...identity,
-    characterName: name,
+    characterName: sharedName,
     imageUrl: characterImageUrl(identity),
     fame: null
   }))
-  const copy = vi.fn().mockResolvedValue(undefined)
-  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } })
   server.use(
     http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows: matches })),
+    http.get(OTHER_CHARACTER_DETAIL, () =>
+      HttpResponse.json({ character: matches[0], skillStyle: { hash: BLUE } })
+    ),
     http.get(SELECTED_CHARACTER_DETAIL, () =>
       HttpResponse.json({
         character: matches[1],
@@ -388,7 +396,13 @@ it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드�
       })
     )
   )
-  await submit(1, name)
+}
+
+it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드를 복사한다', async () => {
+  respondWithNamesakes()
+  const copy = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } })
+  await submit(1, sharedName)
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull())
   const cards = document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')
   expect(cards).toHaveLength(2)
@@ -397,7 +411,7 @@ it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드�
   expect(requests).toHaveLength(1)
   await act(async () => cards[1].click())
   await waitForText('진 웨펀마스터')
-  expect(field(1).value).toBe(name)
+  expect(field(1).value).toBe(sharedName)
   expect(container.textContent).toContain('바칼')
   expect(posted).toEqual([{ code: RED }])
   expect(requests.filter((url) => url.includes('/characters/'))).toEqual([
@@ -405,6 +419,50 @@ it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드�
   ])
   await press('button[aria-label*="파랑) 복사"]')
   expect(copy).toHaveBeenCalledExactlyOnceWith(RED)
+})
+
+it('동명이인 재검색을 취소하면 서버와 비교, 복사 대상을 유지하고 다른 카드를 고르면 교체한다', async () => {
+  respondWithNamesakes()
+  const copy = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } })
+  await submit(0, BLUE)
+  await waitForText('진 웨펀마스터')
+  await fill(1, sharedName)
+  async function searchAgain(): Promise<NodeListOf<HTMLButtonElement>> {
+    await act(async () => field(1).form?.requestSubmit())
+    const cards = () => document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')
+    await vi.waitFor(() => expect(cards()).toHaveLength(2))
+
+    return cards()
+  }
+
+  const first = await searchAgain()
+  await act(async () => first[1].click())
+  await waitForText('비교 PNG 다운로드')
+  const second = await searchAgain()
+  expect(second[1].getAttribute('aria-current')).toBe('true')
+  expect(container.textContent).toContain('비교 PNG 다운로드')
+  const close = document.querySelector<HTMLButtonElement>(
+    '[role="dialog"] button[aria-label="닫기"]'
+  )
+  await act(async () => close?.click())
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+  expect(container.textContent).toContain('바칼')
+  expect(cell(1)?.querySelector('[role="group"]')?.ariaLabel).toContain('10레벨')
+  expect(posted).toEqual([{ code: BLUE }, { code: RED }])
+  await press('button[aria-label*="파랑) 복사"]')
+  expect(copy).toHaveBeenLastCalledWith(RED)
+  const third = await searchAgain()
+  await act(async () => third[0].click())
+  await waitForText('카인')
+  expect(container.textContent).toContain('비교 PNG 다운로드')
+  expect(cell(1)?.textContent).toBe('13')
+  await press('button[aria-label*="파랑) 복사"]')
+  expect(copy).toHaveBeenLastCalledWith(BLUE)
+  await fill(1, '다른이름')
+  expect(container.textContent).not.toContain('카인')
+  expect(container.querySelector('button[aria-label*="파랑) 복사"]')).toBeNull()
+  expect(container.textContent).not.toContain('비교 PNG 다운로드')
 })
 
 it('디코드 오류 본문을 표시하거나 원문으로 캐릭터를 검색하지 않는다', async () => {
@@ -417,11 +475,8 @@ it('디코드 오류 본문을 표시하거나 원문으로 캐릭터를 검색�
   expect(requests.map((url) => new URL(url).pathname)).toEqual(['/api/skill-codes/decode'])
 })
 
-it('비교 PNG 인코딩 실패 후 다시 저장하면 입력과 버튼을 제외한 비교 결과만 다운로드한다', async () => {
-  await submit(0, RED)
-  await waitForText('진 웨펀마스터')
-  await submit(1, BLUE)
-  await waitForText('비교 PNG 다운로드')
+function mockCapture(): void {
+  vi.mocked(toBlob).mockClear()
   Object.defineProperty(document, 'fonts', {
     configurable: true,
     value: { ready: Promise.resolve() }
@@ -430,6 +485,76 @@ it('비교 PNG 인코딩 실패 후 다시 저장하면 입력과 버튼을 제�
     configurable: true,
     value: () => Promise.resolve()
   })
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'fonts')
+    Reflect.deleteProperty(HTMLImageElement.prototype, 'decode')
+  })
+}
+
+async function capturedResult(): Promise<HTMLElement> {
+  mockCapture()
+  await press('button[aria-label$="PNG 다운로드"]')
+  await vi.waitFor(() => expect(toBlob).toHaveBeenCalledTimes(1))
+  const [capture] = vi.mocked(toBlob).mock.calls[0]
+  if (!(capture instanceof HTMLElement)) {
+    throw new Error('스킬 창을 캡처하지 않았다')
+  }
+
+  return capture
+}
+
+it('보정 상한이 없는 칸만 비교 불가로 표시하고 다른 칸의 레벨 차이를 화면과 PNG에 유지한다', async () => {
+  const advancement = catalog.job.advancements[0]
+  const partial = { ...advancement, levelCaps: { 2: 60, 3: 60, 4: 60, 5: 60 } }
+  server.use(
+    ...skillWindowHandlers([{ ...catalog, job: { ...catalog.job, advancements: [partial] } }])
+  )
+  await submit(0, RED)
+  await waitForText('진 웨펀마스터')
+  expect(cell(1)?.textContent).toBe('10')
+  server.use(
+    http.post(DECODE, () =>
+      HttpResponse.json(
+        decoded(13, {
+          skills: [
+            { id: 1, level: 13 },
+            { id: 2, level: 11 }
+          ]
+        })
+      )
+    )
+  )
+  await submit(1, BLUE)
+  await waitForText('비교 PNG 다운로드')
+  for (const result of [container, await capturedResult()]) {
+    const unknown = result.querySelector('[data-skill-id="1"]')
+    expect(unknown?.textContent).toBe('-')
+    expect(unknown?.querySelector('[aria-label="비교 불가"]')).not.toBeNull()
+    expect(result.querySelector('[data-skill-id="2"] [role="group"]')?.ariaLabel).toBe(
+      '첫 번째 코드(빨강) 9레벨, 두 번째 코드(파랑) 11레벨'
+    )
+  }
+  await press('button[aria-label*="파랑) 보기"]')
+  expect(cell(1)?.textContent).toBe('13')
+})
+
+it('단일 보기에서 선택한 강화가 없다는 제목도 PNG에 남긴다', async () => {
+  server.use(http.post(DECODE, () => HttpResponse.json(decoded(10, { enhancements: [] }))))
+  await submit(0, RED)
+  await waitForText('스킬 강화 없음')
+  const capture = await capturedResult()
+  expect([...capture.querySelectorAll('h2')].map((heading) => heading.textContent)).toEqual([
+    '스킬 개화',
+    '스킬 강화 없음'
+  ])
+})
+
+it('비교 PNG 인코딩 실패 후 다시 저장하면 입력과 버튼을 제외한 비교 결과만 다운로드한다', async () => {
+  await submit(0, RED)
+  await waitForText('진 웨펀마스터')
+  await submit(1, BLUE)
+  await waitForText('비교 PNG 다운로드')
+  mockCapture()
   const png = new Blob([], { type: 'image/png' })
   const blobUrl = 'blob:https://skilltab.test/comparison'
   const createObjectURL = vi.fn(() => blobUrl)
@@ -463,7 +588,5 @@ it('비교 PNG 인코딩 실패 후 다시 저장하면 입력과 버튼을 제�
     vi.clearAllTimers()
     vi.useRealTimers()
     click.mockRestore()
-    Reflect.deleteProperty(document, 'fonts')
-    Reflect.deleteProperty(HTMLImageElement.prototype, 'decode')
   }
 })
