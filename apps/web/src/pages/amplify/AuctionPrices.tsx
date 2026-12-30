@@ -1,4 +1,5 @@
-import { Button, NumericInput } from '@dfragon/ui'
+import { Button } from '@dfragon/ui'
+import type { ChangeEvent } from 'react'
 import {
   contradictionPrice,
   CUBES_PER_CRYSTAL,
@@ -15,6 +16,8 @@ import {
   type Supply,
   type Ticket
 } from './market'
+
+const PRICE_DIGITS = /^\d+$/
 
 function PriceComparison({ market }: { market: Market }) {
   const { direct, fromCubes, source } = contradictionPrice(market.prices)
@@ -72,10 +75,32 @@ export function AuctionPrices({
   const items = [...keys.map((key) => market.supplies.get(key)!), ...tickets]
 
   function changePrice(key: string) {
-    return (value: string, valid: boolean) => {
-      if (value === '' || (valid && Number.isSafeInteger(Number(value)))) {
-        onChange({ ...overrides, [key]: value === '' ? null : Number(value) })
+    return (event: ChangeEvent<HTMLInputElement>) => {
+      const input = event.currentTarget
+      const raw = input.value
+      const digits = raw.replaceAll(',', '')
+      if (!digits) {
+        onChange({ ...overrides, [key]: null })
+
+        return
       }
+      const value = Number(digits)
+      if (!PRICE_DIGITS.test(digits) || value > MAX_PRICE) {
+        return
+      }
+      const formatted = formatCount(value)
+      if (formatted !== raw) {
+        const position = input.selectionStart ?? raw.length
+        const after = raw.slice(position).replaceAll(',', '').length
+        const index = Math.max(0, formatted.length - after - Math.floor(after / 3))
+        const forward =
+          event.nativeEvent instanceof InputEvent &&
+          event.nativeEvent.inputType === 'deleteContentForward'
+        const caret = forward && formatted[index] === ',' ? index + 1 : index
+        input.value = formatted
+        input.setSelectionRange(caret, caret)
+      }
+      onChange({ ...overrides, [key]: value })
     }
   }
 
@@ -114,16 +139,13 @@ export function AuctionPrices({
           {query.isPending ? (
             <span className="skeleton h-control-sm rounded-control" />
           ) : (
-            <NumericInput
+            <input
+              className="field-inline h-control-sm w-full min-w-0 px-2 text-sm tabular-nums"
               aria-label={`${item.name} 단가`}
-              min={0}
-              max={MAX_PRICE}
-              value={item.price ?? ''}
-              onValueChange={changePrice(item.key)}
+              inputMode="numeric"
+              value={item.price !== null ? formatCount(item.price) : ''}
+              onChange={changePrice(item.key)}
               placeholder={query.isError ? '미확인' : '매물 없음'}
-              render={
-                <input className="field-inline h-control-sm w-full min-w-0 px-2 text-sm tabular-nums" />
-              }
             />
           )}
         </div>

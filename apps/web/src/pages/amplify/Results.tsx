@@ -1,4 +1,3 @@
-import { formatNumber } from '@dfragon/lib/number-format'
 import { Chip } from '@dfragon/ui'
 import { type ChangeEvent, useMemo, useState } from 'react'
 import {
@@ -9,7 +8,7 @@ import {
   type Slot,
   type UpgradeKind
 } from '#entities/amplify'
-import { ItemIcon, itemRarityOfGrade } from '#entities/character'
+import { formatCount, ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import { comparePlans, type Plan, routeSummary, ticketSaving } from './comparison'
 import { type Market, type Ticket } from './market'
@@ -68,7 +67,7 @@ function Materials({ market, quantities }: { market: Market; quantities: Budget[
             <ItemIcon itemId={item.itemId} rarity={itemRarityOfGrade(item.rarity)} size="sm" />
             <span>
               {item.name}{' '}
-              <strong className="num">{formatNumber(Math.round(count * 100) / 100)}개</strong>
+              <strong className="num">{formatCount(Math.round(count * 100) / 100)}개</strong>
             </span>
           </span>
         )
@@ -107,9 +106,7 @@ function Distribution({ method, plan, market }: { method: string; plan: Plan; ma
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong className="text-signal">
-          {percent <= 50
-            ? `상위 ${formatNumber(percent)}%`
-            : `하위 ${formatNumber(100 - percent)}%`}
+          {percent <= 50 ? `상위 ${formatCount(percent)}%` : `하위 ${formatCount(100 - percent)}%`}
         </strong>
         <strong className="font-mono text-xl">{gold(samples.total[percent - 1])}</strong>
       </div>
@@ -126,7 +123,7 @@ function Distribution({ method, plan, market }: { method: string; plan: Plan; ma
       <div className="flex justify-between gap-1">
         {[1, 25, 50, 75, 99].map((value) => (
           <Chip key={value} pressed={percent === value} onPressedChange={selectMarker(value)}>
-            {formatNumber(value)}%
+            {formatCount(value)}%
           </Chip>
         ))}
       </div>
@@ -197,7 +194,7 @@ export function Results({
         <div className="grid gap-2 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="m-0 text-base font-semibold">
-              {active.length > 1 ? `${formatNumber(active.length)}부위 합산` : '기대 비용'}
+              {active.length > 1 ? `${formatCount(active.length)}부위 합산` : '기대 비용'}
             </h2>
             <span className="text-xs text-fg-muted">{summaryOf(slot, active)}</span>
           </div>

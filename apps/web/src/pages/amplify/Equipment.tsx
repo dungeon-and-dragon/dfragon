@@ -1,8 +1,12 @@
-import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, Checkbox, ChipGroup, NumberField } from '@dfragon/ui'
 import { type ComponentProps, useState } from 'react'
 import { MAX_LEVEL, type Slot, type UpgradeKind } from '#entities/amplify'
-import { type CharacterDetailView, ItemIcon, itemRarityOfGrade } from '#entities/character'
+import {
+  type CharacterDetailView,
+  formatCount,
+  ItemIcon,
+  itemRarityOfGrade
+} from '#entities/character'
 import { BONUSES, type Bonus, type Equipment, PARTS } from './settings'
 
 const LEVEL_FORMAT = { maximumFractionDigits: 0 }
@@ -90,7 +94,7 @@ export function CharacterEquipment({
                     <span>{slot}</span>
                   </span>
                 </td>
-                <td className="table-num">+{formatNumber(item.current)}</td>
+                <td className="table-num">+{formatCount(item.current)}</td>
                 <td className="table-num">
                   <LevelField
                     aria-label={`${slot} 목표`}
@@ -185,7 +189,7 @@ export function ReinforceOptions({
     <section className="site-panel grid gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-base font-semibold">성공 확률 보정</h2>
-        <strong className="num text-signal">일반 강화 +{formatNumber(selected.length)}%p</strong>
+        <strong className="num text-signal">일반 강화 +{formatCount(selected.length)}%p</strong>
       </div>
       <div className="flex flex-wrap gap-3">
         {(Object.keys(BONUSES) as Bonus[]).map((bonus) => (
