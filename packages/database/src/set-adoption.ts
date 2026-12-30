@@ -10,7 +10,12 @@ export type SetAdoptionJob = {
   jobGrowId: string
 }
 
-export type SetAdoptionReplacement = {
+type SetSampleFilter = {
+  topCount?: number
+  minFame?: number
+}
+
+export type SetAdoptionReplacement = SetSampleFilter & {
   computedAt: Date
   maleCrusader: SetAdoptionJob
 }
@@ -71,9 +76,10 @@ function adoptionRoleSql(maleCrusader: SetAdoptionJob): Prisma.Sql {
  * 세트 값을 받은 캐릭터를 표본마다 한 행씩 늘린다. 명성 상위는 고를 수 있는 범위(전체, 직업, 전직, 남성 크루세이더 역할)마다
  * 따로 순위를 매겨, 읽을 때 고른 범위의 상위 행을 더하기만 하면 된다.
  */
-export function sampledCharactersSql(maleCrusader: SetAdoptionJob): Prisma.Sql {
-  const top = SET_SAMPLE_TOP_COUNT
-
+export function sampledCharactersSql(
+  maleCrusader: SetAdoptionJob,
+  { topCount = SET_SAMPLE_TOP_COUNT, minFame = SET_SAMPLE_MIN_FAME }: SetSampleFilter = {}
+): Prisma.Sql {
   return Prisma.sql`(
     SELECT ranked.*, sample.name AS sample
     FROM (
@@ -93,11 +99,11 @@ export function sampledCharactersSql(maleCrusader: SetAdoptionJob): Prisma.Sql {
     ) ranked
     CROSS JOIN LATERAL (VALUES
       ('all', true),
-      ('fame', fame >= ${SET_SAMPLE_MIN_FAME}),
-      ('top_all', fame IS NOT NULL AND all_rank <= ${top}),
-      ('top_job', fame IS NOT NULL AND job_rank <= ${top}),
-      ('top_grow', fame IS NOT NULL AND grow_rank <= ${top}),
-      ('top_role', fame IS NOT NULL AND role IN ('dealer', 'buffer') AND role_rank <= ${top})
+      ('fame', fame >= ${minFame}),
+      ('top_all', fame IS NOT NULL AND all_rank <= ${topCount}),
+      ('top_job', fame IS NOT NULL AND job_rank <= ${topCount}),
+      ('top_grow', fame IS NOT NULL AND grow_rank <= ${topCount}),
+      ('top_role', fame IS NOT NULL AND role IN ('dealer', 'buffer') AND role_rank <= ${topCount})
     ) AS sample(name, included)
     WHERE sample.included
   )`
@@ -106,7 +112,7 @@ export function sampledCharactersSql(maleCrusader: SetAdoptionJob): Prisma.Sql {
 // 한 transaction에서 지우고 넣어, 집계가 실패하면 이전 저장분이 남는다.
 export async function replaceSetAdoption(
   client: DatabaseClient,
-  { computedAt, maleCrusader }: SetAdoptionReplacement
+  { computedAt, maleCrusader, ...filter }: SetAdoptionReplacement
 ): Promise<number> {
   // TRUNCATE는 commit까지 읽기도 막으므로, 계산하는 동안 API가 이전 저장분을 읽도록 DELETE로 지운다.
 
@@ -120,7 +126,7 @@ export async function replaceSetAdoption(
            oath_set_id, oath_set_name, oath_set_option, count, computed_at)
         SELECT c.sample, c.job_id, c.job_grow_id, c.role, c.equipment_set_id, c.equipment_set_name,
           c.oath_set_id, c.oath_set_name, c.oath_set_option, count(*)::int, ${computedAt}
-        FROM ${sampledCharactersSql(maleCrusader)} c
+        FROM ${sampledCharactersSql(maleCrusader, filter)} c
         GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9`
     },
     { timeout: REPLACE_TIMEOUT_MS }
