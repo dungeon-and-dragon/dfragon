@@ -345,11 +345,53 @@ const scores: CharacterHistory['scores'] = HISTORY_METRICS.map(([observedAt, , v
 }))
 
 const equipment = HISTORY_METRICS.slice(0, -1).map(([at]) => at)
+const latestAvatarChanges: CharacterHistory['changes'][number]['avatarChanges'] = [
+  {
+    kind: 'option',
+    slotId: 'HEADGEAR',
+    slotName: '모자 아바타',
+    before: '지능 55 증가',
+    after: '정신력 55 증가'
+  }
+]
+
+const shoesOathChanges: CharacterHistory['changes'][number]['oathChanges'] = [
+  {
+    kind: 'tune',
+    slotNo: 0,
+    item: {
+      itemId: '089e68a1c3a6103f1323dc51c231d6ab',
+      itemName: '용투 : 완전한 광휘 결정',
+      itemRarity: '에픽'
+    },
+    before: 2,
+    after: 3
+  },
+  {
+    kind: 'upgrade',
+    stepName: '<묵언의 진의> - 첫 번째 진의',
+    before: '내면의 조율',
+    after: '고요한 호흡'
+  }
+]
+
 const changes = HISTORY_METRICS.map(([observedAt, , , setPoint, mistLevel], index) => {
   const first = index === 0
   const items = historyItems(observedAt, index)
+  const skillCode = observedAt >= HISTORY_ENCHANT ? 'example-skill-code' : null
+  const avatarChanges = observedAt === HISTORY_LATEST ? latestAvatarChanges : []
+  const oathChanges = observedAt === HISTORY_SHOES ? shoesOathChanges : []
 
-  return { observedAt, first, setPoint, mistLevel, items }
+  return {
+    observedAt,
+    first,
+    setPoint,
+    mistLevel,
+    items,
+    skillCode,
+    avatarChanges,
+    oathChanges
+  }
 })
 
 export const storyHistory: CharacterHistory = {
@@ -376,5 +418,16 @@ export const storySingleHistory: CharacterHistory = {
   scores: [{ observedAt: HISTORY_LATEST, calculator: 'buff', value: 4000000, approximate: null }],
   sectionChanges: { equipment: [HISTORY_LATEST] },
   nameChanges: [],
-  changes: [{ observedAt: HISTORY_LATEST, first: true, setPoint: 2555, mistLevel: 100, items: [] }]
+  changes: [
+    {
+      observedAt: HISTORY_LATEST,
+      first: true,
+      setPoint: 2555,
+      mistLevel: 100,
+      items: [],
+      skillCode: null,
+      avatarChanges: [],
+      oathChanges: []
+    }
+  ]
 }

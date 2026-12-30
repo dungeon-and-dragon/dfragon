@@ -189,7 +189,18 @@ test('history는 기본 정보, 점수, 섹션별 변경 시각을 주고 타임
         after: '합성모험단'
       }
     ],
-    changes: [{ observedAt: firstTime, first: true, setPoint: null, mistLevel: null, items: [] }]
+    changes: [
+      {
+        observedAt: firstTime,
+        first: true,
+        setPoint: null,
+        mistLevel: null,
+        items: [],
+        skillCode: null,
+        avatarChanges: [],
+        oathChanges: []
+      }
+    ]
   })
 })
 
@@ -400,7 +411,7 @@ test('점수 이력이 없는 시각의 snapshot은 card.score가 null이다', a
   assert.equal(body.card.score, null)
 })
 
-test('history의 변경점은 저장한 장비 섹션끼리 비교한 시점만 주고, 엔진 버전만 다른 점수 행은 시점을 만들지 않는다', async (t) => {
+test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버전만 바뀐 점수는 시점을 만들지 않는다', async (t) => {
   const bodies = toSectionBodies(sections)
   const equipment = bodies.equipment.equipment as Record<string, unknown>[]
   const refinedEquipment = equipment.map((item) =>
@@ -414,6 +425,10 @@ test('history의 변경점은 저장한 장비 섹션끼리 비교한 시점만 
     characterHistory: repository({
       readHistory: async () => ({
         ...storedHistory,
+        sectionChanges: [
+          ...storedHistory.sectionChanges,
+          { section: 'skill_style', observedAt: secondAt }
+        ],
         scores: [
           { observedAt: firstAt, kind: 'equipment', score: 1741, engine, approximate: null },
           {
@@ -436,7 +451,8 @@ test('history의 변경점은 저장한 장비 섹션끼리 비교한 시점만 
             observedAt: sectionChangedAt,
             data: { mistAssimilation: { level: 101 } }
           },
-          { section: 'equipment', observedAt: secondAt, data: refined }
+          { section: 'equipment', observedAt: secondAt, data: refined },
+          { section: 'skill_style', observedAt: secondAt, data: { skill: { hash: 'skill-2' } } }
         ]
       }
     })
@@ -448,18 +464,31 @@ test('history의 변경점은 저장한 장비 섹션끼리 비교한 시점만 
   const firstTime = firstAt.toISOString()
   const secondTime = secondAt.toISOString()
 
+  assert.deepEqual(body.sectionChanges.skill_style, [secondTime])
   assert.equal(requestedSections.length, 1)
   assert.deepEqual(
     new Set(requestedSections[0]),
-    new Set(['equipment', 'creature', 'mist_assimilation'])
+    new Set(['equipment', 'creature', 'mist_assimilation', 'avatar', 'oath', 'skill_style'])
   )
   assert.deepEqual(body.changes, [
-    { observedAt: firstTime, first: true, setPoint: 2615, mistLevel: 100, items: [] },
+    {
+      observedAt: firstTime,
+      first: true,
+      setPoint: 2615,
+      mistLevel: 100,
+      items: [],
+      skillCode: null,
+      avatarChanges: [],
+      oathChanges: []
+    },
     {
       observedAt: secondTime,
       first: false,
       setPoint: 2615,
       mistLevel: 101,
+      skillCode: 'skill-2',
+      avatarChanges: [],
+      oathChanges: [],
       items: [
         {
           kind: 'equipment',

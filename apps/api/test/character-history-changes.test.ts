@@ -57,7 +57,10 @@ const first = {
   first: true,
   setPoint: 2615,
   mistLevel: null,
-  items: []
+  items: [],
+  skillCode: null,
+  avatarChanges: [],
+  oathChanges: []
 }
 
 test('장비 하나의 재련만 바뀐 두 저장 사이에서 그 부위와 재련 이전, 이후가 한 줄 나온다', () => {
@@ -73,6 +76,7 @@ test('장비 하나의 재련만 바뀐 두 저장 사이에서 그 부위와 �
   assert.deepEqual(changes, [
     first,
     {
+      ...first,
       observedAt: secondTime,
       first: false,
       setPoint: 2615,
@@ -316,9 +320,7 @@ test('첫 기록 시각에 생긴 변경점은 그 시점을 첫 기록으로만
     row('equipment', secondAt, refined)
   ])
 
-  assert.deepEqual(changes, [
-    { observedAt: secondTime, first: true, setPoint: 2615, mistLevel: null, items: [] }
-  ])
+  assert.deepEqual(changes, [{ ...first, observedAt: secondTime }])
 })
 
 test('아티팩트를 장착하고 해제하면 그 시각까지의 세트 포인트와 안개 융화 레벨을 준다', () => {
@@ -345,6 +347,7 @@ test('아티팩트를 장착하고 해제하면 그 시각까지의 세트 포�
   assert.deepEqual(changes, [
     { ...first, setPoint: 0 },
     {
+      ...first,
       observedAt: secondTime,
       first: false,
       setPoint: 0,
@@ -352,6 +355,7 @@ test('아티팩트를 장착하고 해제하면 그 시각까지의 세트 포�
       items: [{ kind: 'artifact', slotColor: 'RED', ...item, replaced: null }]
     },
     {
+      ...first,
       observedAt: thirdTime,
       first: false,
       setPoint: 0,
@@ -387,4 +391,176 @@ test('최신 장비에서 세트가 사라지면 이전 포인트를 남기지 �
   ])
 
   assert.equal(changes[1]?.setPoint, null)
+})
+
+test('스킬만 바뀐 시점에도 세트와 안개를 유지하고 빈 스킬 코드는 지운다', () => {
+  const changes = projectCharacterChanges(firstAt, [
+    row('skill_style', thirdAt, { skill: { hash: '  ' } }),
+    row('equipment', firstAt, bodies.equipment),
+    row('mist_assimilation', firstAt, { mistAssimilation: { level: 0 } }),
+    row('skill_style', firstAt, { skill: { hash: 'first' } }),
+    row('skill_style', secondAt, { skill: { hash: 'second' } })
+  ])
+  const initial = { ...first, mistLevel: 0 }
+  assert.deepEqual(changes, [
+    { ...initial, skillCode: 'first' },
+    { ...initial, observedAt: secondTime, first: false, skillCode: 'second' },
+    { ...initial, observedAt: thirdTime, first: false }
+  ])
+})
+
+test('아바타만 바뀌면 같은 슬롯의 클론, 선택 옵션, 엠블렘을 비교하고 직전 스킬 코드를 유지한다', () => {
+  const slot = { slotId: 'HEADGEAR', slotName: '모자 아바타' }
+  const base = { ...slot, itemId: 'hat', itemName: '모자', itemRarity: '레어' }
+  const clone = { itemId: 'clone', itemName: '장식핀' }
+  const emblem = { itemId: 'red', itemName: '붉은빛 엠블렘', itemRarity: '유니크' }
+  const other = { slotNo: 1, ...emblem }
+  const before = { ...base, clone, optionAbility: '힘', emblems: [other, { slotNo: 2, ...emblem }] }
+  const after = {
+    ...base,
+    clone: { itemId: null, itemName: null },
+    optionAbility: '지능',
+    emblems: [{ slotNo: 2, ...emblem, itemId: 'blue', itemName: '푸른빛 엠블렘' }, other]
+  }
+  const changes = projectCharacterChanges(firstAt, [
+    row('skill_style', firstAt, { skill: { hash: 'code' } }),
+    row('avatar', firstAt, { avatar: [before] }),
+    row('avatar', secondAt, { avatar: [after] }),
+    row('avatar', thirdAt, { avatar: [{ ...after, emblems: after.emblems.toReversed() }] })
+  ])
+  assert.equal(changes.length, 2)
+  assert.deepEqual(changes[1], {
+    ...first,
+    first: false,
+    setPoint: null,
+    observedAt: secondTime,
+    skillCode: 'code',
+    avatarChanges: [
+      { ...slot, kind: 'clone', before: { ...clone, itemRarity: null }, after: null },
+      { ...slot, kind: 'option', before: '힘', after: '지능' },
+      {
+        ...slot,
+        kind: 'emblem',
+        slotNo: 2,
+        before: emblem,
+        after: { ...emblem, itemId: 'blue', itemName: '푸른빛 엠블렘' }
+      }
+    ]
+  })
+})
+
+test('아바타 교체, 장착과 해제는 슬롯별로 이전과 이후의 아이템만 준다', () => {
+  const slot = { slotId: 'HAIR', slotName: '머리 아바타' }
+  const other = { slotId: 'FACE', slotName: '얼굴 아바타' }
+  const hair = { itemId: 'hair', itemName: '머리', itemRarity: '레어' }
+  const ponytail = { ...hair, itemId: 'ponytail', itemName: '포니테일' }
+  const face = { ...hair, itemId: 'face', itemName: '안경' }
+  const changes = projectCharacterChanges(firstAt, [
+    row('avatar', firstAt, { avatar: [{ ...slot, ...hair }] }),
+    row('avatar', secondAt, {
+      avatar: [
+        { ...slot, ...ponytail },
+        { ...other, ...face }
+      ]
+    }),
+    row('avatar', thirdAt, { avatar: [{ ...slot, ...ponytail }] })
+  ])
+  assert.deepEqual(
+    changes.map((change) => change.avatarChanges),
+    [
+      [],
+      [
+        { ...slot, kind: 'avatar', before: hair, after: ponytail },
+        { ...other, kind: 'avatar', before: null, after: face }
+      ],
+      [{ ...other, kind: 'avatar', before: face, after: null }]
+    ]
+  )
+})
+
+test('서약 세트와 결정, 진의에서 달라진 값만 슬롯과 단계별로 비교한다', () => {
+  const item = { itemId: 'oath', itemName: '영겁의 안개 서약', itemRarity: '에픽' }
+  const crystal = { itemId: 'crystal', itemName: '광휘 결정', itemRarity: '에픽' }
+  const replaced = { ...crystal, itemId: 'new', itemName: '새 결정' }
+  const stepName = '<묵언의 진의> - 첫 번째 진의'
+  const unchanged = { stepName: '두 번째 진의', optionName: '자애의 마음' }
+  const before = {
+    info: {
+      ...item,
+      oathUpgrade: { options: [{ stepName, optionName: '고요한 호흡' }, unchanged] }
+    },
+    setInfo: {
+      setName: '세트 A',
+      setOptionName: '선택 A',
+      setRarityName: '에픽',
+      active: { setPoint: { current: 0 } }
+    },
+    crystal: [
+      { ...crystal, slotNo: 0, tune: { level: 0 } },
+      { ...crystal, slotNo: 10, tune: { level: 1 } },
+      { ...crystal, slotNo: 3 }
+    ]
+  }
+  const after = {
+    info: {
+      ...item,
+      itemRarity: '태초',
+      oathUpgrade: { options: [unchanged, { stepName, optionName: '내면의 조율' }] }
+    },
+    setInfo: {
+      setName: '세트 B',
+      setOptionName: '선택 B',
+      setRarityName: '태초',
+      active: { setPoint: { current: 2780 } }
+    },
+    crystal: [
+      { ...replaced, slotNo: 10, tune: { level: 3 } },
+      { ...crystal, slotNo: 0, tune: { level: 2 } },
+      { ...crystal, slotNo: 4 },
+      { ...crystal, slotNo: 11 }
+    ]
+  }
+  const changes = projectCharacterChanges(firstAt, [
+    row('oath', firstAt, { oath: before }),
+    row('oath', secondAt, { oath: after }),
+    row('oath', thirdAt, {
+      oath: { ...after, crystal: after.crystal.toReversed(), blessing: { status: [] } }
+    })
+  ])
+  assert.equal(changes.length, 2)
+  assert.deepEqual(changes[1]?.items, [])
+  assert.deepEqual(changes[1]?.oathChanges, [
+    { kind: 'info', before: item, after: { ...item, itemRarity: '태초' } },
+    { kind: 'setName', before: '세트 A', after: '세트 B' },
+    { kind: 'setOptionName', before: '선택 A', after: '선택 B' },
+    { kind: 'setRarityName', before: '에픽', after: '태초' },
+    { kind: 'point', before: 0, after: 2780 },
+    { kind: 'tune', slotNo: 0, item: crystal, before: 0, after: 2 },
+    { kind: 'crystal', slotNo: 3, before: { ...crystal, tune: null }, after: null },
+    { kind: 'crystal', slotNo: 4, before: null, after: { ...crystal, tune: null } },
+    {
+      kind: 'crystal',
+      slotNo: 10,
+      before: { ...crystal, tune: 1 },
+      after: { ...replaced, tune: 3 }
+    },
+    { kind: 'upgrade', stepName, before: '고요한 호흡', after: '내면의 조율' }
+  ])
+})
+
+test('서약 본체가 없던 시점과 장착, 해제한 시점을 구분한다', () => {
+  const item = { itemId: 'oath', itemName: '영겁의 안개 서약', itemRarity: '에픽' }
+  const changes = projectCharacterChanges(firstAt, [
+    row('oath', firstAt, { oath: null }),
+    row('oath', secondAt, { oath: { info: item } }),
+    row('oath', thirdAt, { oath: null })
+  ])
+  assert.deepEqual(
+    changes.map((change) => change.oathChanges),
+    [
+      [],
+      [{ kind: 'info', before: null, after: item }],
+      [{ kind: 'info', before: item, after: null }]
+    ]
+  )
 })

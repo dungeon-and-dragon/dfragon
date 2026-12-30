@@ -1,5 +1,7 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { useState } from 'react'
+import { MotionChevron } from '@dfragon/ui'
+import { useId, useState } from 'react'
+import { ClipboardCopyButton } from '#shared/ui/ClipboardCopyButton'
 import {
   type CharacterHistory,
   formatPoint,
@@ -119,31 +121,62 @@ function HistoryRecord({
   scoreTone: string
   onSelect: (at: string) => void
 }): React.JSX.Element {
+  const [showCode, setShowCode] = useState(false)
+  const codeId = useId()
+  const metricsId = useId()
+  const skillCode = point.changedSections.includes('스킬') ? point.skillCode : null
+
+  function toggleCode(): void {
+    setShowCode((open) => !open)
+  }
+
   function handleClick(): void {
     onSelect(point.observedAt)
   }
 
   return (
     <article
-      className={`relative border-b border-line last:border-b-0 ${selected ? 'before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-signal' : ''}`}
+      className={`relative border-b border-line last:border-b-0 ${selected ? 'before:pointer-events-none before:absolute before:z-10 before:inset-y-0 before:left-0 before:w-[2px] before:bg-signal' : ''}`}
     >
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={handleClick}
-        className={`flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left transition-colors focus-ring-inset max-md:flex-col max-md:items-stretch max-md:gap-2 ${selected ? 'bg-inset' : 'bg-surface hover:bg-inset'}`}
+      <div
+        className={`relative flex items-center justify-between gap-4 px-4 py-3 transition-colors max-md:flex-col max-md:items-stretch max-md:gap-2 ${selected ? 'bg-inset' : 'bg-surface hover:bg-inset'}`}
       >
-        <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <RelativeTime
-            at={point.observedAt}
-            className="text-sm font-semibold whitespace-nowrap tabular-nums text-fg"
-          />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={selected}
+            aria-describedby={metricsId}
+            onClick={handleClick}
+            className="cursor-pointer text-left after:absolute after:inset-0 focus-ring-inset"
+          >
+            <RelativeTime
+              at={point.observedAt}
+              className="text-sm font-semibold whitespace-nowrap tabular-nums text-fg"
+            />
+          </button>
           {point.first && <span className={BADGE}>첫 저장</span>}
-          {point.changedSections.map((section) => (
-            <span key={section} className={BADGE}>{`${section} 변경`}</span>
-          ))}
-        </span>
-        <span className="grid shrink-0 grid-cols-[120px_156px_112px_88px] gap-x-4 max-md:grid-cols-[1fr_1.35fr_1fr_0.75fr] max-md:gap-x-2">
+          {point.changedSections.map((section) =>
+            section === '스킬' && skillCode !== null ? (
+              <button
+                key={section}
+                type="button"
+                className="badge relative cursor-pointer gap-1 border border-line bg-canvas text-signal hover:bg-inset focus-ring-inset"
+                aria-expanded={showCode}
+                aria-controls={showCode ? codeId : undefined}
+                onClick={toggleCode}
+              >
+                스킬 변경
+                <MotionChevron variant="flip" open={showCode} className="size-icon-sm" />
+              </button>
+            ) : (
+              <span key={section} className={BADGE}>{`${section} 변경`}</span>
+            )
+          )}
+        </div>
+        <div
+          id={metricsId}
+          className="grid shrink-0 grid-cols-[120px_156px_112px_88px] gap-x-4 max-md:grid-cols-[1fr_1.35fr_1fr_0.75fr] max-md:gap-x-2"
+        >
           <Metric
             label="명성"
             value={formatOptional(point.fame)}
@@ -168,9 +201,21 @@ function HistoryRecord({
             value={point.mistLevel !== null ? `Lv ${formatNumber(point.mistLevel)}` : MISSING}
             delta={deltaOf(point.mistLevel, previous?.mistLevel)}
           />
-        </span>
-      </button>
-      <HistoryChanges items={point.items} />
+        </div>
+      </div>
+      {showCode && skillCode !== null && (
+        <div id={codeId} className="flex items-center gap-3 border-t border-line px-4 py-3">
+          <code className="min-w-0 grow select-all text-xs wrap-anywhere text-fg-muted">
+            {skillCode}
+          </code>
+          <ClipboardCopyButton text={skillCode} label="코드 복사" />
+        </div>
+      )}
+      <HistoryChanges
+        items={point.items}
+        avatarChanges={point.avatarChanges}
+        oathChanges={point.oathChanges}
+      />
     </article>
   )
 }
