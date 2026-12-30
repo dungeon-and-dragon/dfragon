@@ -1,4 +1,3 @@
-import { formatNumber } from '@dfragon/lib/number-format'
 import { StatusChip } from '@dfragon/ui'
 import {
   type SkillMarks,
@@ -84,7 +83,7 @@ function UpgradeDiffSection({
                             <span
                               className={`shrink-0 text-2xs whitespace-nowrap select-none ${changed ? '' : 'text-fg-subtle'}`}
                             >
-                              {`${formatNumber(skill.requiredLevel)}레벨`}
+                              {`${skill.requiredLevel}레벨`}
                             </span>
                           )}
                         </div>

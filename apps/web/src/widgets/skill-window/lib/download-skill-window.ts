@@ -28,53 +28,23 @@ function cloneSkillTree(tree: HTMLElement): HTMLDivElement {
   return column
 }
 
-function cloneUpgrades(
-  upgrades: HTMLElement | null,
-  selection: 'picked' | 'visible'
-): HTMLDivElement {
-  const column = document.createElement('div')
-  const sections =
-    selection === 'visible' ? upgrades?.children : upgrades?.querySelectorAll('section')
-  for (const section of sections ?? []) {
-    const copy = section.cloneNode(true)
-    if (!(copy instanceof HTMLElement)) {
-      continue
-    }
-
-    if (selection === 'visible') {
-      column.append(copy)
-      continue
-    }
-    for (const row of copy.querySelectorAll('li')) {
-      if (row.querySelector('[aria-current="true"]') === null) {
-        row.remove()
-      }
-    }
-    if (copy.querySelector('li') !== null) {
-      column.append(copy)
-    }
-  }
-
-  return column
-}
-
-function captureOf(
-  tree: HTMLElement,
-  upgrades: HTMLElement | null,
-  selection: 'picked' | 'visible'
-): HTMLDivElement {
+function captureOf(tree: HTMLElement, upgrades: HTMLElement | null): HTMLDivElement {
   const capture = document.createElement('div')
   const treeColumn = cloneSkillTree(tree)
-  const upgradesColumn = cloneUpgrades(upgrades, selection)
+  const upgradesColumn = document.createElement('div')
+  for (const section of upgrades?.children ?? []) {
+    upgradesColumn.append(section.cloneNode(true))
+  }
   const hasUpgrades = upgradesColumn.childElementCount > 0
   const logo = document.createElement('img')
-  logo.src = '/icons/dfragon-logo.svg'
-  logo.width = 136
-  logo.height = 32
+  logo.src = '/icons/dfragon-192.png'
+  logo.width = 24
+  logo.height = 24
   logo.alt = ''
-  logo.style.display = 'block'
-  logo.style.marginLeft = 'auto'
-  logo.style.marginTop = `${LOGO_GAP}px`
+  const brand = document.createElement('div')
+  brand.className = 'flex items-center justify-end gap-2'
+  brand.style.marginTop = `${LOGO_GAP}px`
+  brand.append(logo, 'DFragon')
 
   capture.className = 'text-sm'
   capture.style.backgroundColor = 'var(--color-canvas)'
@@ -94,7 +64,7 @@ function captureOf(
     capture.append(upgradesColumn)
   }
   const logoColumn = hasUpgrades ? upgradesColumn : treeColumn
-  logoColumn.append(logo)
+  logoColumn.append(brand)
 
   return capture
 }
@@ -117,10 +87,9 @@ function savePng(png: Blob): void {
 
 export async function downloadSkillWindow(
   tree: HTMLElement,
-  upgrades: HTMLElement | null,
-  selection: 'picked' | 'visible' = 'picked'
+  upgrades: HTMLElement | null
 ): Promise<void> {
-  const capture = captureOf(tree, upgrades, selection)
+  const capture = captureOf(tree, upgrades)
   const { toBlob } = await import('html-to-image')
   const holder = document.createElement('div')
   holder.inert = true

@@ -247,7 +247,7 @@ export function skillWindowByPicks(
     return null
   }
 
-  return skillWindowForAdvancement(catalog, tree.advancement, pickOf, includeSkill)
+  return skillWindowForAdvancement(catalog, tree.advancement, pickOf)
 }
 
 // pickOf가 null이면 미습득이고 undefined이면 습득 여부를 알 수 없다.
@@ -261,7 +261,7 @@ export function skillWindowForAdvancement(
   const cells = new Map<string, [CellCandidate, ...CellCandidate[]]>()
   for (const { skillId, col, row } of advancement.slots) {
     const skill = job.skills[skillId]
-    if (skill === undefined) {
+    if (skill === undefined || includeSkill?.(skill.name) === false) {
       continue
     }
     const pick = pickOf(skill.name, skillId)

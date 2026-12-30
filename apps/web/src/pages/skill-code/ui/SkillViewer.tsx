@@ -1,4 +1,3 @@
-import { formatNumber } from '@dfragon/lib/number-format'
 import { Button } from '@dfragon/ui'
 import { useRef, useState } from 'react'
 import type { SkillTreeDiff, SkillWindowIcon } from '#entities/catalog'
@@ -47,8 +46,8 @@ export function SkillViewer({
       return null
     }
 
-    const levelA = formatNumber(change.before)
-    const levelB = formatNumber(change.after)
+    const levelA = String(change.before)
+    const levelB = String(change.after)
 
     return (
       <span
@@ -73,7 +72,7 @@ export function SkillViewer({
     }
     setDownloadState('pending')
     try {
-      await downloadSkillWindow(tree, upgrades.current, 'visible')
+      await downloadSkillWindow(tree, upgrades.current)
       setDownloadState('idle')
     } catch {
       setDownloadState('failed')
@@ -82,7 +81,7 @@ export function SkillViewer({
 
   return (
     <SkillWindowColumns
-      sideWidth="character"
+      sideWidth="wide"
       main={
         <>
           <div ref={grid}>
