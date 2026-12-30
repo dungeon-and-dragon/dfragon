@@ -7,6 +7,7 @@ import type {
   SkillAdoptionSampleFilter,
   SkillStyleSampleJob
 } from '@dfragon/database'
+import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
 import type { StatsJobRepository } from '../src/application/ranking-stats/repository.js'
 import {
   StatsJobService,
@@ -58,6 +59,7 @@ function memoryStatsStore({
   const itemReplacements: SetAdoptionReplacement[] = []
   const adoptionFilters: (SkillAdoptionSampleFilter | undefined)[] = []
   const store: StatsJobRepository = {
+    readStatsSetting: async () => ({ ...DEFAULT_STATS_SETTINGS, updatedAt: null }),
     readFamedJobGrows: async () => famedJobGrows,
     readJobSkillAdoption: async (job, filter) => {
       if (job.jobGrowId === failOn) {
@@ -175,9 +177,56 @@ test('스킬 채택률 job은 매일 0시에 상위 500명 중 활성 캐릭터�
     {
       activeOnly: true,
       topCount: 500,
+      minFame: 117014,
+      chainTopCount: 5,
       fetchedFrom: new Date('2026-12-02T20:00:00Z')
     }
   ])
+})
+
+test('채택률 job마다 설정을 한 번 읽고 전직과 역할이 바뀌어도 시작할 때 읽은 기준을 쓴다', async () => {
+  const { store, adoptionFilters, setReplacements, itemReplacements } = memoryStatsStore({
+    famedJobGrows: [weaponMaster, maleCrusader]
+  })
+  let reads = 0
+  const patch = new Date('2026-12-10T05:00:00+09:00')
+  store.readStatsSetting = async () => {
+    reads++
+
+    return {
+      ...DEFAULT_STATS_SETTINGS,
+      skillTopCount: 300,
+      setTopCount: 600 + reads,
+      minFame: 120000 + reads,
+      skillChainTopCount: 7,
+      lastPatchStartedAt: patch,
+      updatedAt: patch
+    }
+  }
+  const service = new StatsJobService(store, sequentialClock())
+
+  await createSkillAdoptionJob(service).run({}, ignoreProgress)
+  assert.equal(reads, 1)
+  assert.equal(adoptionFilters.length, 4)
+  for (const filter of adoptionFilters) {
+    assert.deepEqual(filter, {
+      activeOnly: true,
+      topCount: 300,
+      minFame: 120001,
+      chainTopCount: 7,
+      fetchedFrom: patch
+    })
+  }
+
+  await createSetAdoptionJob(service).run({}, ignoreProgress)
+  assert.equal(reads, 2)
+  assert.equal(setReplacements[0].topCount, 602)
+  assert.equal(setReplacements[0].minFame, 120002)
+
+  await createItemAdoptionJob(service).run({}, ignoreProgress)
+  assert.equal(reads, 3)
+  assert.equal(itemReplacements[0].topCount, 603)
+  assert.equal(itemReplacements[0].minFame, 120003)
 })
 
 test('세트 선택 비율 job은 매일 0시에 돌며 계산을 시작한 시각과 남성 크루세이더 전직으로 표를 바꾸고 조합 수를 남긴다', async () => {
@@ -188,7 +237,9 @@ test('세트 선택 비율 job은 매일 0시에 돌며 계산을 시작한 시�
 
   assert.equal(job.name, 'set-adoption')
   assert.equal(job.schedule, '0 0 * * *')
-  assert.deepEqual(setReplacements, [{ computedAt: minutesAfterMidnight(0), maleCrusader }])
+  assert.deepEqual(setReplacements, [
+    { computedAt: minutesAfterMidnight(0), maleCrusader, topCount: 500, minFame: 117014 }
+  ])
   assert.deepEqual(summary, { combinations: 42 })
 })
 
@@ -200,6 +251,8 @@ test('무기, 유일 장비 선택 비율 job은 매일 0시에 돌며 계산을
 
   assert.equal(job.name, 'item-adoption')
   assert.equal(job.schedule, '0 0 * * *')
-  assert.deepEqual(itemReplacements, [{ computedAt: minutesAfterMidnight(0), maleCrusader }])
+  assert.deepEqual(itemReplacements, [
+    { computedAt: minutesAfterMidnight(0), maleCrusader, topCount: 500, minFame: 117014 }
+  ])
   assert.deepEqual(summary, { items: 7 })
 })

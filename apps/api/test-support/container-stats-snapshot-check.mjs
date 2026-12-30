@@ -8,7 +8,7 @@ import {
   recordCharacterSkillStyle
 } from '@dfragon/database'
 import { SKILL_STYLE_SAMPLE_MIN_FAME } from '@dfragon/lib'
-import { LAST_PATCH_STARTED_AT } from './dist/application/jobs/index.js'
+import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
 import {
   StatsJobService,
   createSkillAdoptionJob
@@ -23,7 +23,7 @@ const maleCrusader = {
 }
 const vanishingJob = { jobId: 'synthetic-snapshot-job', jobGrowId: 'synthetic-snapshot-grow' }
 const plainJob = { jobId: 'synthetic-snapshot-job', jobGrowId: 'synthetic-snapshot-plain' }
-const fetchedAt = new Date(LAST_PATCH_STARTED_AT)
+const fetchedAt = DEFAULT_STATS_SETTINGS.lastPatchStartedAt
 const basic = (characterId, job, fame) => ({
   serverId: 'cain',
   characterId,
