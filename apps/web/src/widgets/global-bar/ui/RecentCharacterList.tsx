@@ -26,24 +26,24 @@ const listClass = 'm-0 list-none p-0'
 // 높이 48px인 다섯 행과 그 사이 구분선 네 개만큼 표시한다.
 const recentListClass = `${listClass} max-h-[calc(5*var(--spacing-12)+4px)] overflow-y-auto`
 
+type ItemAction = { onClose: () => void } & (
+  | { characterPage: CharacterPage; openInNewTab?: boolean }
+  | { onSelect: (character: CharacterDisplay) => void }
+)
+
 export function RecentCharacterList({
   open,
   size = 'medium',
-  characterPage,
-  openInNewTab = false,
   anchor,
   input,
   popup,
-  onClose
-}: {
+  ...action
+}: ItemAction & {
   open: boolean
   size?: 'medium' | 'large'
-  characterPage: CharacterPage
-  openInNewTab?: boolean
   anchor: RefObject<HTMLElement | null>
   input: RefObject<HTMLInputElement | null>
   popup: RefObject<HTMLDivElement | null>
-  onClose: () => void
 }): React.JSX.Element {
   const large = size === 'large'
   const recentCharacters = useRecentCharacterStore((state) => state.recentCharacters)
@@ -53,7 +53,7 @@ export function RecentCharacterList({
 
   function handleOpenChange(next: boolean): void {
     if (!next) {
-      onClose()
+      action.onClose()
     }
   }
 
@@ -65,7 +65,7 @@ export function RecentCharacterList({
 
       return
     }
-    moveItemFocus(event)
+    moveItemFocus(event, 'a, [data-search-history-item]')
   }
 
   function remove(character: CharacterDisplay): void {
@@ -95,9 +95,7 @@ export function RecentCharacterList({
         {large ? (
           <div className="max-h-[calc(var(--available-height)-2px)] w-[calc(var(--anchor-width)-2px)] overflow-y-auto rounded-[calc(var(--radius-panel)-1px)]">
             <SavedCharacterSections
-              characterPage={characterPage}
-              openInNewTab={openInNewTab}
-              onPick={onClose}
+              action={action}
               onFavoriteToggle={focusInput}
               onRemove={remove}
             />
@@ -110,12 +108,7 @@ export function RecentCharacterList({
                 <ul className={listClass}>
                   {recentCharacters.map((character) => (
                     <li key={`${character.serverId}/${character.characterId}`} className="relative">
-                      <RecentItem
-                        character={character}
-                        characterPage={characterPage}
-                        openInNewTab={openInNewTab}
-                        onPick={onClose}
-                      />
+                      <RecentItem character={character} action={action} />
                       <RemoveButton character={character} onRemove={remove} />
                     </li>
                   ))}
@@ -128,12 +121,7 @@ export function RecentCharacterList({
                 <ul className={listClass}>
                   {favoriteCharacters.slice(0, FAVORITE_ROW_LIMIT).map((character) => (
                     <li key={`${character.serverId}/${character.characterId}`} className="relative">
-                      <RecentItem
-                        character={character}
-                        characterPage={characterPage}
-                        openInNewTab={openInNewTab}
-                        onPick={onClose}
-                      />
+                      <RecentItem character={character} action={action} />
                       <span className="absolute end-3 top-1/2 -translate-y-1/2">
                         <FavoriteToggle character={character} onToggle={focusInput} />
                       </span>
@@ -150,15 +138,11 @@ export function RecentCharacterList({
 }
 
 function SavedCharacterSections({
-  characterPage,
-  openInNewTab,
-  onPick,
+  action,
   onFavoriteToggle,
   onRemove
 }: {
-  characterPage: CharacterPage
-  openInNewTab: boolean
-  onPick: () => void
+  action: ItemAction
   onFavoriteToggle: () => void
   onRemove: (character: CharacterDisplay) => void
 }): React.JSX.Element {
@@ -171,18 +155,14 @@ function SavedCharacterSections({
         title="최근 본 캐릭터"
         emptyMessage="최근 본 캐릭터가 없습니다."
         characters={recentCharacters}
-        characterPage={characterPage}
-        openInNewTab={openInNewTab}
-        onPick={onPick}
+        action={action}
         onRemove={onRemove}
       />
       <SavedCharacterSection
         title="즐겨찾기"
         emptyMessage="즐겨찾기한 캐릭터가 없습니다."
         characters={favoriteCharacters.slice(0, FAVORITE_ROW_LIMIT)}
-        characterPage={characterPage}
-        openInNewTab={openInNewTab}
-        onPick={onPick}
+        action={action}
         onFavoriteToggle={onFavoriteToggle}
       />
     </>
@@ -193,18 +173,14 @@ function SavedCharacterSection({
   title,
   emptyMessage,
   characters,
-  characterPage,
-  openInNewTab,
-  onPick,
+  action,
   onFavoriteToggle,
   onRemove
 }: {
   title: string
   emptyMessage: string
   characters: CharacterDisplay[]
-  characterPage: CharacterPage
-  openInNewTab: boolean
-  onPick: () => void
+  action: ItemAction
   onFavoriteToggle?: () => void
   onRemove?: (character: CharacterDisplay) => void
 }): React.JSX.Element {
@@ -225,13 +201,7 @@ function SavedCharacterSection({
               key={`${character.serverId}/${character.characterId}`}
               className="flex items-center gap-2 border-b border-line pr-4 transition-colors last:border-b-0 hover:bg-inset"
             >
-              <RecentItem
-                character={character}
-                characterPage={characterPage}
-                openInNewTab={openInNewTab}
-                large
-                onPick={onPick}
-              />
+              <RecentItem character={character} action={action} large />
               <FavoriteToggle character={character} onToggle={onFavoriteToggle} />
               {onRemove !== undefined && (
                 <RemoveButton character={character} onRemove={onRemove} inline />
@@ -246,29 +216,20 @@ function SavedCharacterSection({
 
 function RecentItem({
   character,
-  characterPage,
-  openInNewTab,
-  large = false,
-  onPick
+  action,
+  large = false
 }: {
   character: CharacterDisplay
-  characterPage: CharacterPage
-  openInNewTab: boolean
+  action: ItemAction
   large?: boolean
-  onPick: () => void
 }): React.JSX.Element {
   const job = displayJobName(character, character.role)
   const { level } = character
   const showsLevel = !large && level != null && !isMaxLevel(level)
 
-  return (
-    <Link
-      to={CHARACTER_PAGE_PATHS[characterPage]}
-      params={{ serverId: character.serverId, characterId: character.characterId }}
-      onClick={onPick}
-      {...(openInNewTab ? NEW_TAB_LINK : undefined)}
-      className={`flex items-center pl-4 text-fg no-underline transition-colors focus-ring-inset hover:bg-inset focus-visible:bg-inset ${large ? 'box-border h-12 min-w-0 grow gap-3' : 'gap-3 py-2 pr-12'}`}
-    >
+  const className = `flex items-center pl-4 text-fg no-underline transition-colors focus-ring-inset hover:bg-inset focus-visible:bg-inset ${large ? 'box-border h-12 min-w-0 grow gap-3' : 'gap-3 py-2 pr-12'}`
+  const content = (
+    <>
       <span className="portrait portrait-sm">
         <CardImage src={characterImageUrl(character)} />
       </span>
@@ -291,6 +252,37 @@ function RecentItem({
           </span>
         </span>
       </span>
+    </>
+  )
+
+  if ('onSelect' in action) {
+    const { onSelect, onClose } = action
+    function select(): void {
+      onClose()
+      onSelect(character)
+    }
+
+    return (
+      <button
+        type="button"
+        data-search-history-item=""
+        onClick={select}
+        className={`${className} cursor-pointer text-left`}
+      >
+        {content}
+      </button>
+    )
+  }
+
+  return (
+    <Link
+      to={CHARACTER_PAGE_PATHS[action.characterPage]}
+      params={{ serverId: character.serverId, characterId: character.characterId }}
+      onClick={action.onClose}
+      {...(action.openInNewTab ? NEW_TAB_LINK : undefined)}
+      className={className}
+    >
+      {content}
     </Link>
   )
 }

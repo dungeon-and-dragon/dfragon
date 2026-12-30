@@ -1,8 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import type { CharacterDisplay } from '#entities/character'
+import { useFavoriteCharacterStore } from '#features/favorite-character'
+import { storyFavoriteCharacters } from '#features/favorite-character/api/favorite-characters.fixture'
+import { useRecentCharacterStore } from '#features/recent-characters'
+import { useSearchHistoryPopup } from '#shared/ui/useSearchHistoryPopup'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { CharacterSearchBox } from './CharacterSearchBox'
+import { RecentCharacterList } from './RecentCharacterList'
 import { SiteNavigation } from './SiteNavigation'
 import { SitePathTrail } from './SitePathTrail'
 import { TodayGrade } from './TodayGrade'
@@ -67,6 +73,61 @@ export const 검색창: Story = {
       </div>
     </StoryFrame>
   )
+}
+
+function CharacterPicker() {
+  const input = useRef<HTMLInputElement>(null)
+  const popup = useRef<HTMLDivElement>(null)
+  const recent = useSearchHistoryPopup(input, popup)
+  const [name, setName] = useState('')
+
+  function selectCharacter(character: CharacterDisplay): void {
+    setName(character.characterName)
+    input.current?.focus()
+  }
+
+  return (
+    <div className="p-4">
+      <input
+        ref={input}
+        className="field-box field-box-sm w-full"
+        aria-label="캐릭터 이름"
+        placeholder="캐릭터 이름"
+        readOnly
+        value={name}
+        onClick={recent.focusAndOpen}
+        onFocus={recent.onInputFocus}
+        onKeyDown={recent.onInputKeyDown}
+      />
+      <RecentCharacterList
+        open={recent.open}
+        size="large"
+        anchor={input}
+        input={input}
+        popup={popup}
+        onClose={recent.close}
+        onSelect={selectCharacter}
+      />
+    </div>
+  )
+}
+
+export const 캐릭터선택: Story = {
+  name: '최근 본 캐릭터와 즐겨찾기',
+  beforeEach: () => {
+    const { recentCharacters } = useRecentCharacterStore.getState()
+    const { favoriteCharacters } = useFavoriteCharacterStore.getState()
+    useRecentCharacterStore.setState({
+      recentCharacters: [{ ...storyFavoriteCharacters[0], viewedAt: 0 }]
+    })
+    useFavoriteCharacterStore.setState({ favoriteCharacters: storyFavoriteCharacters.slice(1, 3) })
+
+    return () => {
+      useRecentCharacterStore.setState({ recentCharacters })
+      useFavoriteCharacterStore.setState({ favoriteCharacters })
+    }
+  },
+  render: () => <CharacterPicker />
 }
 
 export const 오늘등급: Story = {
