@@ -52,6 +52,7 @@ import {
   createNeopleAvatarPrices,
   createNeopleCharacterImage,
   createNeopleCharacterSearch,
+  createNeopleAmplifyListing,
   createNeopleConversionListing,
   createNeopleLowestListing,
   createNeopleShopGrade,
@@ -343,6 +344,7 @@ export function createApiRuntimeOptions(
   const fetchCharacterImage = createNeopleCharacterImage(createNeopleImageClient(schedule))
   const fetchShopGrade = createNeopleShopGrade(clientFor('todayGrade'))
   const fetchSoulListing = createNeopleLowestListing(clientFor('soulPrices'))
+  const fetchAmplifyListing = createNeopleAmplifyListing(clientFor('amplifyPrices'))
   const fetchConversionListing = createNeopleConversionListing(clientFor('conversionPrices'))
   const findGameItem = createNeopleItemSearch(clientFor('itemSearch'))
   const fetchSkillDetail = createNeopleSkillDetail(clientFor('skillRates'))
@@ -365,6 +367,7 @@ export function createApiRuntimeOptions(
     fetchCharacterImage,
     todayGrade: { fetchShopGrade },
     soulPrices: { fetchLowestListing: fetchSoulListing },
+    amplifyPrices: { fetchLowestListing: fetchAmplifyListing },
     conversionPrices: { fetchLowestListing: fetchConversionListing },
     readMaintenance,
     closeDatabase: async () => {
