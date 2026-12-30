@@ -96,7 +96,7 @@ it('처음에는 본문 중앙보다 위에 전체 서버 검색창을 그리고
   expect(panel?.querySelector('form[role="search"] [aria-label="검색 대상"]')?.textContent).toBe(
     '전체 서버'
   )
-  expect(panel?.querySelector('a[href^="/amplify"]')).toBeNull()
+  expect(panel?.querySelector('a[href="/amplify"]')?.textContent).toBe('강화, 증폭 기댓값 계산기')
   expect(container.querySelector('.site-panels')).toBeNull()
 
   const onRecoverableError = vi.fn()
