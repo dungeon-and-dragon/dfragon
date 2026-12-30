@@ -1374,3 +1374,132 @@ describe('가입 회원', () => {
     expect(members.textContent).not.toContain('가입 회원이 없습니다.')
   })
 })
+
+describe('통계 설정', () => {
+  function input(key: string) {
+    const field = section('통계 설정').querySelector<HTMLInputElement>('#stats-' + key)
+    if (!field) {
+      throw new Error(key + ' 입력란이 없습니다.')
+    }
+
+    return field
+  }
+
+  async function openSettings(api: FakeOpsApi, fetch = api.fetch) {
+    vi.setSystemTime(new Date('2026-12-20T10:00:00.123Z'))
+    await renderScreen(api, pageOf('/stats-settings'), fetch)
+    await waitFor(() => expect(input('skillTopCount').value).toBe('500'))
+  }
+
+  it('일곱 항목과 적용 시점을 표시하고 한국 시각을 ISO로 저장한 뒤 최신 버전을 다시 읽는다', async () => {
+    const api = new FakeOpsApi()
+    await openSettings(api)
+    const panel = section('통계 설정')
+    expect(panel.querySelectorAll('input[aria-describedby]')).toHaveLength(7)
+    expect(panel.textContent).toContain('스킬, 장비, 세트 재집계')
+    expect(panel.textContent).toContain('즉시 반영')
+    expect(panel.textContent).toContain('아카이브')
+    expect(input('lastPatchStartedAt').value).toBe('2026-12-03T05:00')
+    expect(input('minFame').value).toBe('117,014')
+
+    typeInto(input('lastPatchStartedAt'), '2026-12-10T03:30')
+    typeInto(input('minFame'), '0')
+    typeInto(input('skillTopCount'), '1000')
+    typeInto(input('setTopCount'), '300')
+    typeInto(input('skillChainTopCount'), '10')
+    typeInto(input('minSample'), '25')
+    typeInto(input('nightmareMergedRankingSize'), '80')
+    await click(buttonIn(panel, '저장'))
+    await waitFor(() => expect(text()).toContain('통계 설정을 저장했습니다.'))
+    expect(api.writes()[0]).toMatchObject({
+      method: 'PATCH',
+      path: '/api/stats-settings',
+      body: {
+        skillTopCount: 1000,
+        setTopCount: 300,
+        minFame: 0,
+        minSample: 25,
+        skillChainTopCount: 10,
+        lastPatchStartedAt: '2026-12-09T18:30:00.000Z',
+        nightmareMergedRankingSize: 80,
+        updatedAt: null
+      }
+    })
+    const requests = api.requests.filter(({ path }) => path === '/api/stats-settings')
+    expect(requests.map(({ method }) => method)).toEqual(['GET', 'PATCH', 'GET'])
+    typeInto(input('minSample'), '10')
+    await click(buttonIn(panel, '저장'))
+    await waitFor(() =>
+      expect(api.writes()[1]?.body).toMatchObject({
+        updatedAt: '2026-12-20T10:00:00.123Z',
+        minSample: 10
+      })
+    )
+  })
+
+  it('잘못된 입력은 항목별로 알려 주고 빈 명성 하한을 0으로 저장하지 않는다', async () => {
+    const api = new FakeOpsApi()
+    await openSettings(api)
+    const panel = section('통계 설정')
+    for (const [key, value, message] of [
+      ['minFame', '', '명성 하한은'],
+      ['minSample', '501', '최소 표본 수는'],
+      ['skillChainTopCount', '21', '체인 저장 개수는'],
+      ['lastPatchStartedAt', '2026-12-20T19:01', '패치 시작 시각은']
+    ] as const) {
+      const field = input(key)
+      const original = field.value
+      typeInto(field, value)
+      await click(buttonIn(panel, '저장'))
+      expect(panel.querySelector('[role="alert"]')?.textContent).toContain(message)
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      typeInto(field, original)
+    }
+    expect(api.writes()).toEqual([])
+  })
+
+  it('편집 중 다시 읽어도 이전 버전으로 저장하고 충돌하면 입력값을 유지한 채 최신 설정을 불러올 수 있다', async () => {
+    const api = new FakeOpsApi()
+    await openSettings(api)
+    const panel = section('통계 설정')
+    typeInto(input('skillTopCount'), '200')
+    api.statsSetting = {
+      ...api.statsSetting,
+      skillTopCount: 750,
+      updatedAt: '2026-12-20T09:00:00.000Z'
+    }
+    const refresh = container.querySelector<HTMLButtonElement>('button[aria-label="다시 읽기"]')
+    if (!refresh) {
+      throw new Error('다시 읽기 버튼이 없습니다.')
+    }
+    await click(refresh)
+    await click(buttonIn(panel, '저장'))
+    await waitFor(() =>
+      expect(panel.querySelector('[role="alert"]')?.textContent).toContain('다른 곳에서')
+    )
+    expect(input('skillTopCount').value).toBe('200')
+    expect(api.writes()[0]?.body).toMatchObject({ updatedAt: null })
+    await click(buttonIn(panel, '최신 설정 불러오기'))
+    await waitFor(() => expect(input('skillTopCount').value).toBe('750'))
+    expect(panel.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('서버가 입력을 거절하면 입력값을 유지하고 확인할 조건을 안내한다', async () => {
+    const api = new FakeOpsApi()
+    await openSettings(api, async (input, init) => {
+      const request = new Request(input, init)
+      if (request.method === 'PATCH') {
+        return Response.json({ error: { code: 'INVALID_OPS_REQUEST' } }, { status: 400 })
+      }
+
+      return api.fetch(request)
+    })
+    const panel = section('통계 설정')
+    typeInto(input('minSample'), '10')
+    await click(buttonIn(panel, '저장'))
+    await waitFor(() =>
+      expect(panel.querySelector('[role="alert"]')?.textContent).toContain('입력 범위')
+    )
+    expect(input('minSample').value).toBe('10')
+  })
+})

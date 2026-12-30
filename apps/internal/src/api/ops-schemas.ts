@@ -2,6 +2,7 @@ import { sitePostDetail } from '@dfragon/lib/site-posts'
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { LAB_ITEM_CATEGORIES, LAB_ITEM_TIERS } from '@dfragon/lib/lab-items'
 import { PROFESSION_RECIPE_KEY_PATTERN } from '@dfragon/lib/professions'
+import { statsSettingsSchema } from '@dfragon/lib/stats-settings'
 import { z } from 'zod'
 
 const timestamp = z.iso.datetime().transform((value) => new Date(value))
@@ -92,6 +93,13 @@ export const collectionSchema = z.object({
 })
 
 export const requeueSchema = z.object({ requeued: count })
+
+export const statsSettingSchema = z.object({
+  ...statsSettingsSchema.shape,
+  lastPatchStartedAt: timestamp,
+  updatedAt: timestamp.nullable()
+})
+export type StatsSetting = z.infer<typeof statsSettingSchema>
 
 const contentClearSettingSchema = z.object({
   id: z.string(),

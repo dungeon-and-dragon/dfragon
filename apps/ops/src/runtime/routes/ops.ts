@@ -30,6 +30,8 @@ import type { QueueRepository } from '#application/queues/repository.js'
 import { QueueService } from '#application/queues/index.js'
 import type { SearchFilterRepository } from '#application/search-filters/repository.js'
 import { SearchFilterService } from '#application/search-filters/index.js'
+import type { StatsSettingRepository } from '#application/stats-settings/repository.js'
+import { StatsSettingService } from '#application/stats-settings/index.js'
 import { CollectionController } from '#presentation/http/collection/index.js'
 import { ContentClearSettingController } from '#presentation/http/content-clear-settings/index.js'
 import { JobController } from '#presentation/http/jobs/index.js'
@@ -47,6 +49,7 @@ import { PatchSkillController } from '#presentation/http/patch-skills/index.js'
 import { ProfessionRecipeController } from '#presentation/http/profession-recipes/index.js'
 import { QueueController } from '#presentation/http/queues/index.js'
 import { SearchFilterController } from '#presentation/http/search-filters/index.js'
+import { StatsSettingController } from '#presentation/http/stats-settings/index.js'
 
 // 아이콘이나 제조법 최대 300건을 받는 경로는 일반 JSON 한도를 넘을 수 있다.
 const LARGE_BODY_PATHS = [
@@ -61,6 +64,7 @@ const LARGE_BODY_PATHS = [
 
 export interface OpsRouteOptions {
   readonly auctionOrbs: AuctionOrbRepository
+  readonly statsSettings?: StatsSettingRepository
   readonly sitePosts?: SitePostRepository
   readonly jobs: JobRepository
   readonly members?: MemberRepository
@@ -77,6 +81,7 @@ export interface OpsRouteOptions {
 }
 
 export function createOpsRoutes({
+  statsSettings,
   sitePosts,
   auctionOrbs,
   jobs,
@@ -133,6 +138,11 @@ export function createOpsRoutes({
   routes.route('/api/profession-recipes', professionRecipeController.routes())
   routes.route('/api/patch-skills', patchSkillController.routes())
   routes.route('/api/search-filters', searchFilterController.routes())
+
+  if (statsSettings) {
+    const controller = new StatsSettingController(new StatsSettingService(statsSettings))
+    routes.route('/api/stats-settings', controller.routes())
+  }
 
   if (members) {
     const service = new MemberService(members)

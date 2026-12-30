@@ -1,6 +1,8 @@
+import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
 import type { input } from 'zod'
 import {
   type AuctionOrb,
+  type statsSettingSchema,
   type memberListSchema,
   type OrbDraft,
   type SearchFilterChoice,
@@ -317,6 +319,11 @@ export class FakeOpsApi {
   professionsCatalog: unknown = null
   professionRecipes = new Map<string, { recipeKey: string; shown: boolean; updatedAt: string }>()
   searchFilterChoices: SearchFilterChoice[] = []
+  statsSetting: input<typeof statsSettingSchema> = {
+    ...DEFAULT_STATS_SETTINGS,
+    lastPatchStartedAt: DEFAULT_STATS_SETTINGS.lastPatchStartedAt.toISOString(),
+    updatedAt: null
+  }
   contentClearSettings: ContentClearSettingBody[] = []
   auctionOrbs: AuctionOrb[] = []
   labItems: LabItemGroupBody[] = []
@@ -501,6 +508,20 @@ export class FakeOpsApi {
       choice.shown = shown
 
       return json(200, result.data)
+    }
+
+    if (method === 'GET' && path === 'stats-settings') {
+      return json(200, this.statsSetting)
+    }
+
+    if (method === 'PATCH' && path === 'stats-settings') {
+      const change = body as input<typeof statsSettingSchema>
+      if (change.updatedAt !== this.statsSetting.updatedAt) {
+        return failure(409, 'STATS_SETTING_CONFLICT')
+      }
+      this.statsSetting = { ...change, updatedAt: this.now() }
+
+      return json(200, this.statsSetting)
     }
 
     if (method === 'GET' && path === 'content-clear-settings') {

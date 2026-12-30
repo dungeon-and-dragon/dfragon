@@ -566,6 +566,11 @@ function searchFiltersApi() {
   return api
 }
 
+export const 통계설정: Story = {
+  name: '통계 설정',
+  render: () => <Screen fetch={filledApi().fetch} page="stats-settings" />
+}
+
 export const 검색필터: Story = {
   render: () => <Screen fetch={searchFiltersApi().fetch} page="search-filters" />
 }

@@ -6,6 +6,7 @@ const failureResponses = {
   sitePostConflict: { status: 409, body: { error: { code: 'SITE_POST_CONFLICT' } } },
   sitePostDuplicate: { status: 409, body: { error: { code: 'SITE_POST_DUPLICATE' } } },
   auctionOrbConflict: { status: 409, body: { error: { code: 'AUCTION_ORB_CONFLICT' } } },
+  statsSettingConflict: { status: 409, body: { error: { code: 'STATS_SETTING_CONFLICT' } } },
   request: { status: 400, body: { error: { code: 'INVALID_OPS_REQUEST' } } },
   mediaType: { status: 415, body: { error: { code: 'UNSUPPORTED_MEDIA_TYPE' } } },
   jobNotFound: { status: 404, body: { error: { code: 'JOB_NOT_FOUND' } } },

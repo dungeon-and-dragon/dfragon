@@ -11,6 +11,8 @@ import {
   savedOrbSchema,
   type Collection,
   collectionSchema,
+  type StatsSetting,
+  statsSettingSchema,
   type ContentClearSettingList,
   contentClearSettingListSchema,
   failureSchema,
@@ -137,6 +139,8 @@ export type OpsClient = {
   readQueues: () => Promise<QueueList>
   readCollection: () => Promise<Collection>
   requeue: (failure: string | undefined) => Promise<number>
+  readStatsSetting: () => Promise<StatsSetting>
+  updateStatsSetting: (setting: StatsSetting) => Promise<StatsSetting>
   readContentClearSettings: () => Promise<ContentClearSettingList>
   changeContentClearSetting: (change: ContentClearSettingChange) => Promise<void>
   readAuctionOrbs: () => Promise<{ orbs: AuctionOrb[] }>
@@ -296,6 +300,9 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
 
       return requeued
     },
+    readStatsSetting: async () => readBody(await http.get('stats-settings'), statsSettingSchema),
+    updateStatsSetting: async (json) =>
+      readBody(await http.patch('stats-settings', { json }), statsSettingSchema),
     readContentClearSettings: async () =>
       readBody(await http.get('content-clear-settings'), contentClearSettingListSchema),
     changeContentClearSetting: async ({ contentId, ...change }) => {

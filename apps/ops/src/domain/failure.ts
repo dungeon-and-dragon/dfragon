@@ -3,6 +3,7 @@ export type OpsFailureKind =
   | 'sitePostNotFound'
   | 'sitePostConflict'
   | 'sitePostDuplicate'
+  | 'statsSettingConflict'
   | 'request'
   | 'mediaType'
   | 'jobNotFound'
