@@ -1,5 +1,7 @@
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import { Button, MonitorIcon } from '@dfragon/ui'
 
+const GUIDE_VIDEO_SRC = '/media/multisearch-guide.mp4'
 const PREVIEW_IMAGE_SRC = '/media/multisearch-preview.webp'
 
 export function MultisearchEmptyStage({
@@ -11,15 +13,24 @@ export function MultisearchEmptyStage({
   onOpenGuide: () => void
   onManualEntry: () => void
 }): React.JSX.Element {
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { defaultMatches: true })
+
   return (
     <section
       aria-label="멀티서치 시작"
       className="flex flex-col items-center bg-surface max-sm:p-3 sm:px-6 sm:pt-6 sm:pb-8"
     >
       <div className="relative w-full max-w-[680px] overflow-hidden rounded-panel border border-line-strong bg-canvas shadow-popover max-sm:box-border">
-        <img
-          src={PREVIEW_IMAGE_SRC}
-          alt="멀티서치 사용 예시 화면"
+        <video
+          key={reducedMotion ? 'poster' : 'autoplay'}
+          src={GUIDE_VIDEO_SRC}
+          poster={PREVIEW_IMAGE_SRC}
+          preload="none"
+          autoPlay={!reducedMotion}
+          loop
+          muted
+          playsInline
+          aria-label="멀티서치 사용 예시 영상"
           className="block aspect-video w-full object-cover"
         />
         <div
