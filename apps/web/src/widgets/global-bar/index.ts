@@ -1,5 +1,6 @@
 export { useTodayGrade } from './api/useTodayGrade'
 export { CharacterSearchBox } from './ui/CharacterSearchBox'
+export { RecentCharacterList } from './ui/RecentCharacterList'
 export { SiteNavigation } from './ui/SiteNavigation'
 export { TodayGrade } from './ui/TodayGrade'
 export { SitePathTrail } from './ui/SitePathTrail'

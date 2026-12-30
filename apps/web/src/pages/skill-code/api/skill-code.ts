@@ -16,12 +16,14 @@ const MAX_CODE_LENGTH = 800
 const INVALID_CODE = '잘못된 스킬 트리 코드'
 const LOAD_ERROR = '스킬 창을 받지 못했습니다.'
 
+export type SkillCharacter = Pick<RosterCharacter, 'serverId' | 'characterId' | 'characterName'>
+
 type LoadedCode = {
   status: 'loaded'
   text: string
   code: string
   decoded: DecodedSkillCode
-  character: RosterCharacter | undefined
+  character: SkillCharacter | undefined
 }
 
 export type SearchResults = { status: 'results'; text: string; matches: RosterCharacter[] }
@@ -38,7 +40,7 @@ function rosterCharacterOf(row: SearchedCharacter): RosterCharacter {
 async function decode(
   code: string,
   signal: AbortSignal,
-  character?: RosterCharacter
+  character?: SkillCharacter
 ): Promise<LoadResult> {
   const text = character?.characterName ?? code
   if (code.length < MIN_CODE_LENGTH || code.length > MAX_CODE_LENGTH) {
@@ -63,7 +65,7 @@ async function decode(
   return { status: 'loaded', text, code, decoded: parsed.data, character }
 }
 
-async function loadCharacter(character: RosterCharacter, signal: AbortSignal): Promise<LoadResult> {
+async function loadCharacter(character: SkillCharacter, signal: AbortSignal): Promise<LoadResult> {
   const schema = characterDetailViewSchema
     .pick({ character: true, skillStyle: true })
     .refine((detail) => isSameCharacter(detail.character, character))
@@ -79,7 +81,7 @@ async function loadCharacter(character: RosterCharacter, signal: AbortSignal): P
 export async function loadInput(
   text: string,
   signal: AbortSignal,
-  selected?: RosterCharacter
+  selected?: SkillCharacter
 ): Promise<LoadResult | SearchResults> {
   try {
     if (selected) {

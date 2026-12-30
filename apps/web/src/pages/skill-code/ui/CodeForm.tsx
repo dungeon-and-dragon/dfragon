@@ -1,11 +1,26 @@
 import { Button, CloseIcon, IconButton, WarningIcon } from '@dfragon/ui'
-import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
+import {
+  type ChangeEvent,
+  type FocusEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState
+} from 'react'
 import { CHARACTER_SERVER_NAMES, isSearchableCharacterName } from '#entities/character'
-import { AdventureRosterDialog, type RosterCharacter } from '#widgets/character-table'
+import { AdventureRosterDialog } from '#widgets/character-table'
+import { RecentCharacterList } from '#widgets/global-bar'
+import { useSearchHistoryPopup } from '#shared/ui/useSearchHistoryPopup'
 import { useClipboardCopy } from '#shared/lib/useClipboardCopy'
 import { CODE_NAMES, type CodeSide } from './code-sides'
 import { CodeMarker } from './CodeMarker'
-import { type CodeInput, loadInput, type SearchResults } from '#pages/skill-code/api/skill-code'
+import {
+  type CodeInput,
+  loadInput,
+  type SearchResults,
+  type SkillCharacter
+} from '#pages/skill-code/api/skill-code'
 import './skill-code.css'
 
 function CodeCopyButton({ side, text }: { side: CodeSide; text: string }): React.JSX.Element {
@@ -44,6 +59,9 @@ export function CodeForm({
   onChange: (side: CodeSide, input: CodeInput) => void
 }): React.JSX.Element {
   const field = useRef<HTMLInputElement>(null)
+  const anchor = useRef<HTMLDivElement>(null)
+  const popup = useRef<HTMLDivElement>(null)
+  const recent = useSearchHistoryPopup(field, popup)
   const request = useRef<AbortController | null>(null)
   const [search, setSearch] = useState<SearchState | null>(null)
   const [copyRevision, setCopyRevision] = useState(0)
@@ -57,7 +75,8 @@ export function CodeForm({
   const server = current ? CHARACTER_SERVER_NAMES[current.serverId] : undefined
   const submitLabel = text && !isSearchableCharacterName(text) ? '불러오기' : '검색'
 
-  async function submit(value: string, selected?: RosterCharacter): Promise<void> {
+  async function submit(value: string, selected?: SkillCharacter): Promise<void> {
+    recent.close()
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -98,14 +117,16 @@ export function CodeForm({
   function closeResults(): void {
     setSearch(null)
     field.current?.focus({ preventScroll: true })
+    recent.close()
   }
 
-  function selectCharacter(character: RosterCharacter): void {
-    submit(character.characterName, character)
+  function selectCharacter(character: SkillCharacter): void {
     field.current?.focus({ preventScroll: true })
+    submit(character.characterName, character)
   }
 
   function edit(value: string): void {
+    recent.close()
     request.current?.abort()
     setSearch(null)
     onChange(side, { status: 'draft', text: value })
@@ -115,17 +136,32 @@ export function CodeForm({
     edit(event.target.value)
   }
 
+  function handleBlur(event: FocusEvent<HTMLDivElement>): void {
+    const next = event.relatedTarget
+    if (next instanceof Node && next !== field.current && !popup.current?.contains(next)) {
+      recent.close()
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key === 'Escape' && recent.open && !event.nativeEvent.isComposing) {
+      event.preventDefault()
+    }
+    recent.onInputKeyDown(event)
+  }
+
   function clearInput(): void {
     edit('')
-    field.current?.focus()
+    recent.focusAndOpen()
   }
 
   return (
     <div
       className="flex min-w-0 grow flex-col gap-2"
       data-skill-code-results={results?.matches.length}
+      onBlur={handleBlur}
     >
-      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+      <div ref={anchor} className="flex min-w-0 items-center gap-1 sm:gap-2">
         <form
           role="search"
           aria-label={`${CODE_NAMES[side]} 캐릭터 검색`}
@@ -147,6 +183,9 @@ export function CodeForm({
                 spellCheck={false}
                 value={input.text}
                 onChange={handleChange}
+                onFocus={recent.onInputFocus}
+                onClick={recent.focusAndOpen}
+                onKeyDown={handleKeyDown}
               />
               {server && <span className="badge shrink-0 bg-inset text-fg-muted">{server}</span>}
             </label>
@@ -174,6 +213,15 @@ export function CodeForm({
           />
         )}
       </div>
+      <RecentCharacterList
+        open={recent.open && !results}
+        size="large"
+        anchor={anchor}
+        input={field}
+        popup={popup}
+        onClose={recent.close}
+        onSelect={selectCharacter}
+      />
       {results && (
         <AdventureRosterDialog
           name={results.text}
