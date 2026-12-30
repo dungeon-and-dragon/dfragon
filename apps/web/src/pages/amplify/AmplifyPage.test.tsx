@@ -91,6 +91,10 @@ function cost(method: string) {
   return row?.cells[1].textContent
 }
 
+function routeLines() {
+  return [...container.querySelectorAll('ol')].map((list) => list.parentElement?.textContent)
+}
+
 function ready() {
   return vi.waitFor(() => expect(field('무색 큐브 조각 단가')).not.toBeNull())
 }
@@ -143,6 +147,7 @@ it('보호권 매물이 없어도 +11 거지증폭은 평균 파괴 횟수 1.5�
   expect(field('증폭 보호권 단가').placeholder).toBe('매물 없음')
   expect(cost('일반')).toBe('미확인')
   expect(cost('거지증폭')).toBe('8,329만 1,287 골드')
+  expect(container.querySelector('h3')?.textContent).toBe('거지증폭추천')
   await fill('이계 기운의 정화서 단가', '2850000')
   expect(cost('거지증폭')).toBe('8,479만 1,287 골드')
   expect(cost('일반')).toBe('미확인')
@@ -164,7 +169,7 @@ it('증폭대란을 적용한 안전 비용과 천장, 최적 루트를 공유 �
   expect(cost('일반')).toBe(normal)
   expect(cost('안전')).toBe('288만 8,938 골드')
   expect(cost('최적 루트')).toBe('288만 8,938 골드')
-  expect(container.textContent).toContain('+7~8 안전 증폭')
+  expect(routeLines()).toEqual(['+7~8 안전'])
   expect(container.textContent).toContain('100% 천장 1,145만 8,679 골드')
   const shared = href()
   await click('평상시')
@@ -251,6 +256,8 @@ it('시세 조회 실패 후 직접 입력하거나 다시 조회할 수 있다'
   await ready()
   expect(field('무색 큐브 조각 단가').placeholder).toBe('미확인')
   expect(cost('일반')).toBe('미확인')
+  expect(container.querySelector('h3')).toBeNull()
+  expect(routeLines()).toEqual([])
   await fill('무색 큐브 조각 단가', '10')
   expect(cost('일반')).toBe('미확인')
   server.use(handlers.prices)
@@ -297,22 +304,62 @@ it('단가를 입력하다 다른 계산기 주소로 이동하면 이전 입력
   expect(container.textContent).toContain('방어구 +6 → +8')
 })
 
+it('선택한 방법과 구간을 함께 표시하고 추천 행을 선택했을 때만 제목에 추천을 붙인다', async () => {
+  await render()
+  await ready()
+  await fill('조화의 결정체 단가', '6500')
+  const route = '+1~4 안전→+5~9 일반→+10 안전→+11 일반'
+  expect(container.querySelector('h3')?.textContent).toBe('최적 루트추천')
+  expect(routeLines()).toEqual([route])
+  expect(container.querySelector('ol button')).toBeNull()
+  expect(container.querySelectorAll('ol li')).toHaveLength(4)
+  expect(container.querySelector('tbody')?.textContent).toContain('안전 (+10까지)')
+  expect(
+    [...container.querySelectorAll('tbody button')].map((button) => button.textContent)
+  ).toEqual(['일반', '최적 루트', '거지증폭'])
+  await click('일반')
+  expect(container.querySelector('h3')?.textContent).toBe('일반')
+  expect(routeLines()).toEqual(['+1~11 일반'])
+  await click('거지증폭')
+  expect(container.querySelector('h3')?.textContent).toBe('거지증폭')
+  expect(routeLines()).toEqual([route])
+  await click('최적 루트')
+  expect(container.querySelector('h3')?.textContent).toBe('최적 루트추천')
+})
+
+it('무기와 방어구의 같은 경로는 한 번만 표시하고 다른 목표는 부위별로 구분한다', async () => {
+  const equipment = ['WEAPON', 'JACKET', 'PANTS'].map((id) => ({
+    id,
+    current: 0,
+    amplify: 3,
+    reinforce: 3
+  }))
+  await render('/amplify?' + new URLSearchParams({ equipment: JSON.stringify(equipment) }))
+  await ready()
+  await click('일반')
+  expect(routeLines()).toEqual(['+1~3 일반'])
+  await fill('무기 목표', '4')
+  expect(routeLines()).toEqual(['무기+1~4 일반', '방어구+1~3 일반'])
+  await fill('상의 목표', '2')
+  expect(routeLines()).toEqual(['무기+1~4 일반', '방어구+1~2 일반', '방어구+1~3 일반'])
+})
+
 it('무기 +11 최적 경로는 실패하면 안전 강화로 복구하는 구간을 따로 표시한다', async () => {
   await render('/amplify?kind=reinforce&slot=weapon:10:11')
   await ready()
   expect(cost('최적 루트')).toBe('850만 802 골드')
-  expect(container.textContent).toContain('+11 일반 강화 (복구 +8~10 안전 강화)')
+  expect(routeLines()).toEqual(['+11 일반', '복구+8~10 안전'])
   await click('일반')
-  expect(container.textContent).toContain('+11 일반 강화 (복구 +8~10 일반 강화)')
+  expect(routeLines()).toEqual(['+11 일반', '복구+8~10 일반'])
   await click('안전')
-  expect(container.textContent).not.toContain('복구')
+  expect(routeLines()).toEqual(['+11 안전'])
 })
 
 it('증폭 복구 중 다시 실패하는 단계는 첫 확정 성공 단계까지만 한 번씩 표시한다', async () => {
   await render('/amplify?slot=other:8:10')
   await ready()
   await click('일반')
-  expect(container.textContent).toContain('+9~10 일반 증폭 (복구 +4~8 일반 증폭)')
+  expect(routeLines()).toEqual(['+9~10 일반', '복구+4~8 일반'])
 })
 
 it('안전 무기 강화의 천장과 같은 표본의 재료를 표시하고 일반 강화 보정만 바꾼다', async () => {
@@ -390,6 +437,7 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   await click('적용')
   expect(field('운 분포')).toBeNull()
   expect(container.querySelector('.font-mono.text-signal')?.textContent).toBe('0 골드')
+  expect(routeLines()).toEqual([])
   await click('직접 입력')
   expect(field('현재').value).toBe('0')
   expect(href()).not.toContain('equipment')
