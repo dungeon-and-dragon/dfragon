@@ -60,7 +60,7 @@ function createFeedStoryRouter(empty: boolean) {
   const entries = empty ? [] : exampleFeed
   const root = createRootRoute({
     component: () => (
-      <SiteFrame blogPosts={posts}>
+      <SiteFrame>
         <Outlet />
       </SiteFrame>
     )

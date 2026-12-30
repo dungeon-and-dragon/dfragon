@@ -2,7 +2,6 @@ import { PRODUCT_NAME } from '@dfragon/lib'
 import {
   AdventureIcon,
   PlusIcon,
-  BlogIcon,
   Collapsible,
   MotionChevron,
   CloseIcon,
@@ -32,7 +31,6 @@ import {
   useRef,
   useState
 } from 'react'
-import { type BlogPostSummary, publishedBlogPosts } from '#entities/blog'
 import { useIsScreenSharing } from '#features/capture-search'
 import { isMultisearchPath, NEW_TAB_LINK } from '#shared/lib/navigation'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
@@ -58,10 +56,8 @@ const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
 const CLEAR_PATH = /^\/clears(?:\/|$)/
 const PROFESSIONS_PATH = /^\/professions(?:\/|$)/
-const NOTICES: MenuItem = { label: '공지사항', to: '/notices', Icon: HomeIcon }
 const DUNGEON_LIFE: MenuItem = { label: '던전앤라이프', to: '/dungeon-life', Icon: HomeIcon }
 const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
-const BLOG: MenuItem = { label: '블로그', to: '/blog', Icon: BlogIcon }
 
 const MENU_GROUPS: readonly MenuGroup[] = [
   {
@@ -106,10 +102,6 @@ function groupLinks(group: MenuGroup): MenuItem[] {
 }
 
 function currentItem(path: string): MenuItem | undefined {
-  if (path === NOTICES.to || path.startsWith('/notices/')) {
-    return NOTICES
-  }
-
   if (path === DUNGEON_LIFE.to) {
     return DUNGEON_LIFE
   }
@@ -121,10 +113,6 @@ function currentItem(path: string): MenuItem | undefined {
     path === '/stats/skills-before-after'
   ) {
     return ARCHIVE
-  }
-
-  if (path === BLOG.to) {
-    return BLOG
   }
 
   return MENU_GROUPS.flatMap(groupLinks).find(({ to, currentOn }) => {
@@ -248,13 +236,11 @@ function NavigationGroup({
 }
 
 function Navigation({
-  blogPosts,
   groups,
   current,
   grade,
   onClick
 }: {
-  blogPosts: readonly BlogPostSummary[]
   groups: NavigationGroups
   current: MenuItem | undefined
   grade: number | null
@@ -273,27 +259,6 @@ function Navigation({
       ))}
       <NavigationLink item={DUNGEON_LIFE} current={current === DUNGEON_LIFE} onClick={onClick} />
       <NavigationLink item={ARCHIVE} current={current === ARCHIVE} onClick={onClick} />
-      <NavigationLink item={NOTICES} current={current === NOTICES} onClick={onClick} />
-      <div className="site-nav-group">
-        <NavigationLink item={BLOG} current={current === BLOG} onClick={onClick} />
-        {blogPosts.length > 0 && (
-          <ul>
-            {blogPosts.map(({ slug, title }) => (
-              <li key={slug}>
-                <Link
-                  to="/blog/$slug"
-                  params={{ slug }}
-                  activeOptions={{ exact: true, includeSearch: false }}
-                  className="site-nav-item focus-ring-inset"
-                  onClick={onClick}
-                >
-                  {title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
       <div className="mt-2 px-1 text-right">
         <TodayGrade grade={grade} />
       </div>
@@ -301,13 +266,7 @@ function Navigation({
   )
 }
 
-export function SiteNavigation({
-  main,
-  blogPosts = publishedBlogPosts
-}: {
-  main: RefObject<HTMLElement | null>
-  blogPosts?: readonly BlogPostSummary[]
-}) {
+export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }) {
   const grade = useTodayGrade()
   const { pathname, href } = useLocation()
   const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
@@ -461,7 +420,6 @@ export function SiteNavigation({
         {native ? close : <Drawer.Close render={close} />}
       </header>
       <Navigation
-        blogPosts={blogPosts}
         groups={mobileGroups}
         current={current}
         grade={grade}
@@ -509,12 +467,7 @@ export function SiteNavigation({
 
       <aside className="site-sidebar">
         <div className="site-sidebar-inner">
-          <Navigation
-            blogPosts={blogPosts}
-            groups={desktopGroups}
-            current={current}
-            grade={grade}
-          />
+          <Navigation groups={desktopGroups} current={current} grade={grade} />
         </div>
       </aside>
 

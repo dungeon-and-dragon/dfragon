@@ -25,7 +25,7 @@ function createBlogStoryRouter(initialPath: string, posts: readonly BlogPost[]) 
     component: () => (
       <>
         <HeadContent />
-        <SiteFrame blogPosts={posts}>
+        <SiteFrame>
           <Outlet />
         </SiteFrame>
       </>

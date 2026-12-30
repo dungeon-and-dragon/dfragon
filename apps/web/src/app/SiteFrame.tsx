@@ -1,15 +1,12 @@
 import { type ReactNode, useEffect, useRef } from 'react'
-import type { BlogPostSummary } from '#entities/blog'
 import { SiteNavigation } from '#widgets/global-bar'
 import { SiteFooter } from '#widgets/site-footer'
 
 export function SiteFrame({
   children,
-  blogPosts,
   footerDetails
 }: {
   children: ReactNode
-  blogPosts?: readonly BlogPostSummary[]
   footerDetails?: ReactNode
 }) {
   const main = useRef<HTMLElement>(null)
@@ -40,7 +37,7 @@ export function SiteFrame({
   return (
     <div ref={frame} className="site-frame">
       <div className="site-workspace has-[.site-viewport-fill]:min-h-dvh">
-        <SiteNavigation main={main} blogPosts={blogPosts} />
+        <SiteNavigation main={main} />
         <div className="site-content">
           <main className="site-main" ref={main} tabIndex={-1}>
             {children}

@@ -20,9 +20,7 @@ function AdventureAccountScreen({ guest = false }: { guest?: boolean }): React.J
   return (
     <StoryFrame path={guest ? '/adventures' : '/account/adventure-verification'}>
       <AccountSessionProvider>
-        <SiteFrame blogPosts={[]}>
-          {guest ? <AdventureLandingPage /> : <AdventureVerificationPage />}
-        </SiteFrame>
+        <SiteFrame>{guest ? <AdventureLandingPage /> : <AdventureVerificationPage />}</SiteFrame>
       </AccountSessionProvider>
     </StoryFrame>
   )

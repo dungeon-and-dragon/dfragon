@@ -16,17 +16,42 @@ export function SiteFooter({ children }: { children?: ReactNode }): React.JSX.El
   return (
     <footer className="site-footer" aria-label="사이트 정보">
       <div className="site-footer-inner">
-        <nav className="site-footer-policy" aria-label="약관">
-          <Link to="/terms" className="focus-ring" {...linkProps}>
-            이용약관
-          </Link>
-          <Link to="/privacy" className="site-footer-privacy focus-ring" {...linkProps}>
-            개인정보처리방침
-          </Link>
-          <a href={KAKAOTALK_URL} target="_blank" rel="noopener noreferrer" className="focus-ring">
-            카카오톡 문의
-            <ExternalLinkIcon className="size-icon-sm" aria-hidden="true" />
-          </a>
+        <nav className="site-footer-links" aria-label="사이트 하단 메뉴">
+          <div className="site-footer-link-group">
+            <Link
+              to="/notices"
+              activeOptions={{ exact: true, includeSearch: false }}
+              className="focus-ring"
+              {...linkProps}
+            >
+              공지사항
+            </Link>
+            <Link
+              to="/blog"
+              activeOptions={{ exact: true, includeSearch: false }}
+              className="focus-ring"
+              {...linkProps}
+            >
+              블로그
+            </Link>
+          </div>
+          <div className="site-footer-link-group">
+            <Link to="/terms" className="focus-ring" {...linkProps}>
+              이용약관
+            </Link>
+            <Link to="/privacy" className="site-footer-privacy focus-ring" {...linkProps}>
+              개인정보처리방침
+            </Link>
+            <a
+              href={KAKAOTALK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="focus-ring"
+            >
+              카카오톡 문의
+              <ExternalLinkIcon className="size-icon-sm" aria-hidden="true" />
+            </a>
+          </div>
         </nav>
         <div className="site-footer-notice">
           <p>{NEOPLE_COPYRIGHT_NOTICE}</p>

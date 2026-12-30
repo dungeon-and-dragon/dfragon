@@ -19,7 +19,7 @@ function PackageBlog({ state }: { state: MarketState }) {
   return (
     <StoryFrame path={blogPostPath(post.slug)}>
       <AccountSessionProvider>
-        <SiteFrame blogPosts={posts}>
+        <SiteFrame>
           <BlogArticlePage ended={state === 'ended'} post={post} posts={posts} />
         </SiteFrame>
       </AccountSessionProvider>

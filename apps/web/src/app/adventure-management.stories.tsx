@@ -186,7 +186,7 @@ function Screen({ initial }: { initial: ManagementSelection }): React.JSX.Elemen
   return (
     <StoryFrame path="/adventures">
       <AccountSessionProvider>
-        <SiteFrame blogPosts={[]}>
+        <SiteFrame>
           <OwnedAdventureWorkspace
             accountId="1"
             requestedId={selection.adventureId}
