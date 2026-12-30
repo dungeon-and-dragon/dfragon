@@ -4,6 +4,7 @@ import { server } from '#testing/test-support/msw-server'
 import { getRouter } from './router'
 
 const SELECTED_ALL_TAB = /<button[^>]*aria-selected="true"[^>]*>전체<\/button>/
+const MENU_SIDEBAR = /<aside\b[^>]*class="[^"]*\bsite-sidebar\b[^"]*"[^>]*>[\s\S]*?<\/aside>/
 const MENU_DIALOG =
   /<dialog\b[^>]* id="([^"]+)"[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/dialog>/
 const MENU_OPEN = /<button\b[^>]*command="show-modal"[^>]*>/
@@ -56,16 +57,17 @@ it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR
   expect(html).toContain('href="/skill-code"')
 })
 
-it('스킬 트리 코드는 메뉴 없이 독립된 검색창 두 개를 SSR한다', async () => {
+it('스킬 비교는 공통 메뉴, 화면 읽기용 제목과 검색창 두 개를 SSR한다', async () => {
   const response = await renderPath('/skill-code')
   const html = await response.text()
 
   expect(response.status).toBe(200)
-  expect(html).toContain('<title>스킬 트리 코드 - DFragon</title>')
+  expect(html).toContain('<title>스킬 비교 - DFragon</title>')
   expect(html).toContain('name="robots" content="noindex"')
+  expect(html).toContain('<h1 class="sr-only">스킬 비교</h1>')
   expect(html.split('placeholder="캐릭터명 또는 스킬 트리 코드"')).toHaveLength(3)
-  expect(html).not.toMatch(MENU_DIALOG)
-  expect(html).not.toContain('site-sidebar')
+  expect(html.match(MENU_SIDEBAR)?.[0]).toContain('href="/skill-code"')
+  expect(html.match(MENU_DIALOG)?.[0]).toContain('href="/skill-code"')
 })
 
 it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 가리키고 두 그룹의 링크가 열려 있다', async () => {
