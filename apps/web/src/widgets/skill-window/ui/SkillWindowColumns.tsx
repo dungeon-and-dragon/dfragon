@@ -9,16 +9,19 @@ const SIDE_COLUMNS = {
 } as const
 
 export function SkillWindowColumns({
+  top,
   main,
   side,
   sideWidth = 'default'
 }: {
+  top?: React.ReactNode
   main: React.ReactNode
   side: React.ReactNode
   sideWidth?: keyof typeof SIDE_COLUMNS
 }): React.JSX.Element {
   return (
     <div className="@container">
+      {top}
       <div className={`${ROOT} ${SIDE_COLUMNS[sideWidth]}`}>
         <div className="p-4">{main}</div>
         <div className="min-w-0">{side}</div>
