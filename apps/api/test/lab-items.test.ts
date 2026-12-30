@@ -6,13 +6,19 @@ import type {
   LabItemPriceDetail,
   LabItemPriceRow
 } from '@dfragon/database'
+import { createNeopleClientForTest } from '@dfragon/neople'
 import { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
 import type { FetchCatalog } from '@dfragon/server-core/application/character-catalog/ports.js'
 import { LabItemService, emptyLabItemRepository } from '../src/application/lab-items/index.js'
-import type { FindGameItem } from '../src/application/lab-items/ports.js'
+import type {
+  AuctionSale,
+  FetchLastAuctionSale,
+  FindGameItem
+} from '../src/application/lab-items/ports.js'
 import type { LabItemRepository } from '../src/application/lab-items/repository.js'
 import { DatabaseLabItemRepository } from '../src/infrastructure/database/lab-items.js'
+import { createNeopleLastAuctionSale } from '../src/infrastructure/neople/index.js'
 import type {
   LabEnchantOptionsResponse,
   LabItemsResponse
@@ -95,7 +101,8 @@ async function startApi(
   readItemIcon: LabItemRepository['readItemIcon'] = async () => null,
   fetchCatalog: FetchCatalog = noCatalog,
   findGameItem: FindGameItem = async () => null,
-  readMostWornItemIds: LabItemRepository['readMostWornItemIds'] = async () => []
+  readMostWornItemIds: LabItemRepository['readMostWornItemIds'] = async () => [],
+  fetchLabItemSale?: FetchLastAuctionSale
 ) {
   const labItems: LabItemRepository = {
     readAuctionOrbs: async () => [],
@@ -110,6 +117,7 @@ async function startApi(
     todayGrade: { fetchShopGrade: unusedProvider },
     labItems,
     findGameItem,
+    fetchLabItemSale,
     writeAccessLog: () => undefined
   })
 
@@ -117,7 +125,7 @@ async function startApi(
   await app.listen(0, '127.0.0.1')
   const origin = await app.getUrl()
 
-  return (path: string) => fetch(`${origin}${path}`)
+  return (path: string, init?: RequestInit) => fetch(`${origin}${path}`, init)
 }
 
 async function requestLabItems(
@@ -1733,6 +1741,209 @@ async function startPriceApi(t: test.TestContext, now = () => new Date(CHECKED_A
 
   return { origin, requests, card, title }
 }
+
+test('매물이 없는 실험실 아이템은 해당 경매 ID의 최신 거래 단가와 한국 날짜를 내고 다른 가격 경로에는 쓰지 않는다', async (t) => {
+  const title: LabItemPriceRow = {
+    ...row('TITLE', 'all', '종결', '합성 칭호', null),
+    itemId: 'title-auction',
+    auctionItemIds: ['title-auction', 'title-variant']
+  }
+  const rows = [
+    title,
+    { ...row('WEAPON', 'dealer', '종결', '합성 카드', null), auctionItemIds: ['card'] },
+    { ...row('WEAPON', 'buffer', '종결', '합성 카드', null), auctionItemIds: ['card'] },
+    { ...row('JACKET', 'dealer', '종결', '매물 있음', 50), auctionItemIds: ['listed'] },
+    { ...row('JACKET', 'dealer', '종결', '미조회', null, false), auctionItemIds: ['unchecked'] },
+    { ...row('JACKET', 'dealer', '종결', '기록 없음', null), auctionItemIds: ['empty'] },
+    { ...row('JACKET', 'dealer', '종결', '조회 실패', null), auctionItemIds: ['failed'] },
+    {
+      ...exchangedRow('재화 교환', 1),
+      checkedAt: new Date(CHECKED_AT),
+      auctionItemIds: ['exchanged']
+    }
+  ]
+  const other = { itemId: 'other', count: 1, unitPrice: 1, soldDate: '2026-12-28 19:00:00' }
+  const auctions = new Map([
+    ['title-auction', { count: 1, unitPrice: 100, soldDate: '2026-12-08 23:59:59' }],
+    ['title-variant', { count: 5, unitPrice: 700, soldDate: '2026-12-09 00:01:34' }],
+    ['card', { count: 2, unitPrice: 150, soldDate: '2026-12-02 00:12' }]
+  ])
+  const calls: [string | null, string | null][] = []
+  const neople = createNeopleClientForTest('synthetic-key', {
+    origin: 'http://neople.test',
+    fetch: async (request) => {
+      const url = new URL(request.url)
+      assert.equal(url.pathname, '/df/auction-sold')
+      const itemId = url.searchParams.get('itemId')
+      calls.push([itemId, url.searchParams.get('limit')])
+      if (itemId === 'failed') {
+        throw new Error('합성 거래 조회 실패')
+      }
+
+      const sale = auctions.get(itemId ?? '')
+
+      const body = JSON.stringify({ rows: sale === undefined ? [other] : [{ itemId, ...sale }] })
+
+      // Hono가 바꾼 Response의 json은 ky가 덮어쓸 수 없어 fetch로 네이티브 응답을 받는다.
+
+      return fetch(`data:application/json,${encodeURIComponent(body)}`)
+    }
+  })
+  const request = await startApi(
+    t,
+    rows,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async () => [{ itemName: title.itemName, itemId: 'title-worn' }],
+    createNeopleLastAuctionSale(neople)
+  )
+  const options = await request('/lab/enchant-options')
+  assert.equal(options.status, 200)
+  assert.deepEqual(calls, [])
+
+  const responses = await Promise.all([request('/lab/items'), request('/lab/items')])
+
+  for (const response of responses) {
+    assert.equal(response.status, 200)
+    const { groups } = (await response.json()) as LabItemsResponse
+    const items = groups.flatMap(({ items }) => items)
+    const titles = items.filter(({ itemName }) => itemName === title.itemName)
+    assert.deepEqual(
+      titles.map(({ itemId, unitPrice, lastSale }) => [itemId, unitPrice, lastSale]),
+      [['title-worn', null, { unitPrice: 700, soldDate: '2026-12-09' }]]
+    )
+    const sales = items.filter(
+      ({ itemName }) => itemName !== title.itemName && itemName !== '합성 카드'
+    )
+    assert.ok(sales.every((item) => !Object.hasOwn(item, 'lastSale')))
+    assert.deepEqual(
+      items.filter(({ itemName }) => itemName === '합성 카드').map(({ lastSale }) => lastSale),
+      [
+        { unitPrice: 150, soldDate: '2026-12-02' },
+        { unitPrice: 150, soldDate: '2026-12-02' }
+      ]
+    )
+  }
+
+  title.unitPrice = 80
+  const response = await request('/lab/items')
+  assert.equal(response.status, 200)
+  const { groups } = (await response.json()) as LabItemsResponse
+  const updated = groups
+    .flatMap(({ items }) => items)
+    .find(({ itemName }) => itemName === title.itemName)
+  assert.equal(updated?.unitPrice, 80)
+  assert.equal(updated?.lastSale, undefined)
+  assert.deepEqual(
+    calls.sort(),
+    ['card', 'empty', 'failed', 'title-auction', 'title-variant'].map((id) => [id, '1'])
+  )
+})
+
+test('오라와 크리쳐의 본체에 매물이 없으면 상자와 알의 거래 내역도 확인한다', async (t) => {
+  const rows = [
+    { ...row('AURA', 'all', '종결', '합성 빛', null), auctionItemIds: [] },
+    { ...row('CREATURE', 'all', '종결', '합성 용', null), auctionItemIds: ['creature'] }
+  ]
+  const ids = new Map([
+    ['합성 빛 오라 상자', 'box'],
+    ['합성 용의 알', 'egg']
+  ])
+  const findItem: FindGameItem = async (name) => {
+    const itemId = ids.get(name)
+    if (itemId === undefined) {
+      return null
+    }
+
+    return { itemId, itemRarity: '레전더리' }
+  }
+  const calls: string[] = []
+  const request = await startApi(
+    t,
+    rows,
+    undefined,
+    undefined,
+    noCatalog,
+    findItem,
+    undefined,
+    async (id) => {
+      calls.push(id)
+      if (id === 'creature') {
+        return null
+      }
+
+      const unitPrice = id === 'box' ? 500 : 700
+
+      return { unitPrice, soldAt: '2026-12-28 12:00' }
+    }
+  )
+  const response = await request('/lab/items')
+  const { groups } = (await response.json()) as LabItemsResponse
+  const prices = Object.fromEntries(
+    groups.flatMap(({ items }) =>
+      items.map(({ itemName, lastSale }) => [itemName, lastSale?.unitPrice])
+    )
+  )
+
+  assert.deepEqual(prices, { '합성 빛': 500, '합성 용': 700 })
+  assert.deepEqual(calls.sort(), ['box', 'creature', 'egg'])
+})
+
+test('늦은 거래 조회를 기다리지 않고 먼저 완료한 결과를 내며 다음 요청은 남은 조회를 공유한다', async (t) => {
+  let finishSale!: (sale: AuctionSale) => void
+  const delayed = new Promise<AuctionSale>((resolve) => {
+    finishSale = resolve
+  })
+  const calls: string[] = []
+  const rows = [
+    { ...row('WEAPON', 'dealer', '종결', '합성 먼저', null), auctionItemIds: ['ready'] },
+    { ...row('WEAPON', 'dealer', '종결', '합성 나중', null), auctionItemIds: ['delayed'] }
+  ]
+  const request = await startApi(
+    t,
+    rows,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async (itemId) => {
+      calls.push(itemId)
+
+      if (itemId === 'ready') {
+        return { unitPrice: 30, soldAt: '2026-12-08 00:00' }
+      }
+
+      return delayed
+    }
+  )
+  const sales = async (response: Response) => {
+    assert.equal(response.status, 200)
+    const { groups } = (await response.json()) as LabItemsResponse
+
+    return Object.fromEntries(
+      groups.flatMap(({ items }) => items.map(({ itemName, lastSale }) => [itemName, lastSale]))
+    )
+  }
+
+  try {
+    const response = await request('/lab/items', { signal: AbortSignal.timeout(5_000) })
+    assert.deepEqual(await sales(response), {
+      '합성 먼저': { unitPrice: 30, soldDate: '2026-12-08' },
+      '합성 나중': undefined
+    })
+  } finally {
+    finishSale({ unitPrice: 50, soldAt: '2026-12-09 00:00' })
+  }
+
+  assert.deepEqual(await sales(await request('/lab/items')), {
+    '합성 먼저': { unitPrice: 30, soldDate: '2026-12-08' },
+    '합성 나중': { unitPrice: 50, soldDate: '2026-12-09' }
+  })
+  assert.deepEqual(calls.sort(), ['delayed', 'ready'])
+})
 
 test('실험실 목록을 처음 열면 미조회 가격을 갱신하고 확인 시각과 함께 응답한다', async (t) => {
   const { origin, requests, card, title } = await startPriceApi(t)

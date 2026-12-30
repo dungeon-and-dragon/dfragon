@@ -60,7 +60,7 @@ import type { ClearStatsRepository } from '@dfragon/server-core/application/cont
 import { ClearStatsService, emptyClearStatsRepository } from '#application/content-clears/index.js'
 import type { LabItemRepository } from '#application/lab-items/repository.js'
 import { LabItemService, emptyLabItemRepository } from '#application/lab-items/index.js'
-import type { FindGameItem } from '#application/lab-items/ports.js'
+import type { FetchLastAuctionSale, FindGameItem } from '#application/lab-items/ports.js'
 import type { RankingStatsRepository } from '#application/ranking-stats/repository.js'
 import {
   RankingStatsService,
@@ -156,6 +156,7 @@ export interface ApiServicesOptions {
   readonly worldBossRankings?: WorldBossRankingsRepository
   readonly labItems?: LabItemRepository
   readonly createLabPrices?: (reportSaveFailure: () => void) => AuctionPriceService
+  readonly fetchLabItemSale?: FetchLastAuctionSale
   readonly labIconCacheScope?: 'dev'
   readonly findGameItem?: FindGameItem
   readonly clearStats?: ClearStatsRepository
@@ -365,7 +366,8 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     (itemIds, signal) => options.details.catalog.load(itemIds, signal),
     options.findGameItem ?? noGameItem,
     options.labIconCacheScope,
-    labPrices
+    labPrices,
+    options.fetchLabItemSale
   )
   const equipmentSimulation = new EquipmentSimulationService(
     (identity, signal) => details.scoreSource(identity, signal, unrecordedTimings),
@@ -517,6 +519,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         () => todayGrade.close(),
         () => clearStats.close(),
         closeServer,
+        () => labItems.close(),
         () => labPrices?.close(),
         () => options.closeNeople?.(),
         // worker를 멈추면 기다리던 계산이 점수 없이 끝나므로, 상세 조회가 진행 중인 요청을 취소한 뒤에 멈춘다.

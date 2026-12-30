@@ -52,6 +52,9 @@ const labItemsSchema = z.object({
             iconPath: z.string().nullable(),
             description: z.string().nullable(),
             unitPrice: z.number().int().positive().nullable(),
+            lastSale: z
+              .object({ unitPrice: z.number().int().positive(), soldDate: z.iso.date() })
+              .optional(),
             checkedAt: z.iso.datetime().nullable(),
             cost: currencyCostSchema.nullable(),
             tooltip: tooltipSchema.nullable().default(null),

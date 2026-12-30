@@ -19,8 +19,8 @@ export class DatabaseLabItemRepository implements LabItemRepository {
     return readAuctionOrbs(this.client)
   }
 
-  readLabItemPrices(): Promise<LabItemPriceRow[]> {
-    return readLabItemPrices(this.client)
+  readLabItemPrices(options?: { includeAuctionItemIds?: boolean }): Promise<LabItemPriceRow[]> {
+    return readLabItemPrices(this.client, options)
   }
 
   readMostWornItemIds(itemNames: readonly string[]): Promise<WornItemId[]> {

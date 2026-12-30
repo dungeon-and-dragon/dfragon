@@ -284,9 +284,23 @@ function LabItemPrice({ item }: { item: LabItem }): React.JSX.Element {
     return <CurrencyCost cost={item.cost} />
   }
 
-  if (item.unitPrice === null) {
+  if (item.unitPrice !== null) {
+    return <>{goldText(item.unitPrice)}</>
+  }
+
+  if (!item.lastSale) {
     return <>{MISSING_VALUE}</>
   }
 
-  return <>{goldText(item.unitPrice)}</>
+  const { unitPrice, soldDate } = item.lastSale
+  const [, month, day] = soldDate.split('-')
+
+  return (
+    <span className="text-fg-muted">
+      {goldText(unitPrice)}{' '}
+      <time dateTime={soldDate} className="block text-xs font-normal">
+        ({integer.format(Number(month))}/{integer.format(Number(day))} 거래)
+      </time>
+    </span>
+  )
 }

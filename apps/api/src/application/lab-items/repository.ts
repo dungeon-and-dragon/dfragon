@@ -2,7 +2,7 @@ import type { AuctionOrb, LabCurrencyIcon, LabItemPriceRow, WornItemId } from '@
 
 export interface LabItemRepository {
   readAuctionOrbs(): Promise<AuctionOrb[]>
-  readLabItemPrices(): Promise<LabItemPriceRow[]>
+  readLabItemPrices(options?: { includeAuctionItemIds?: boolean }): Promise<LabItemPriceRow[]>
   readCurrencyIcon(id: number): Promise<LabCurrencyIcon | null>
   readItemIcon(itemName: string): Promise<LabCurrencyIcon | null>
   readMostWornItemIds(itemNames: readonly string[]): Promise<WornItemId[]>
