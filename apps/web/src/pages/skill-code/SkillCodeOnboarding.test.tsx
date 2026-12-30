@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { SKILL_WINDOW_INDEX_PATH } from '@dfragon/lib/skill-window'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { HttpResponse, http } from 'msw'
 import { act } from 'react'
@@ -88,34 +87,28 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-it('빈 상태에서 실제 비교 화면 온보딩을 보여주고 보기 전환을 지원한다', async () => {
-  await renderPage()
+it('빈 상태에서 3단계 사용법 카드를 추가 요청 없이 표시한다', async () => {
+  const requests: string[] = []
+  const record = ({ request }: { request: Request }): void => {
+    requests.push(request.url)
+  }
+  server.events.on('request:start', record)
 
-  await vi.waitFor(() => {
-    expect(container.querySelector('[aria-label="스킬 비교 예시"]')).not.toBeNull()
-    expect(container.querySelector('[aria-label="스킬 창"]')).not.toBeNull()
-  })
+  try {
+    await renderPage()
 
-  expect(container.textContent).toContain('예시')
-  expect(container.textContent).toContain(
-    '캐릭터명이나 코드를 두 칸에 입력해 스킬 차이를 비교해 보세요.'
-  )
-  expect(container.textContent).toContain('웨펀마스터')
-  expect(container.querySelector('button[aria-label$="PNG 다운로드"]')).toBeNull()
-  expect(container.querySelector('[aria-label*="빨강) 55레벨"]')).not.toBeNull()
-
-  const viewA = container.querySelector<HTMLButtonElement>('button[aria-label*="빨강) 보기"]')
-  expect(viewA).not.toBeNull()
-  await act(async () => viewA?.click())
-  expect(container.querySelector('[aria-label*="빨강) 55레벨"]')).toBeNull()
+    expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).not.toBeNull()
+    expect(container.textContent).toContain('1. 캐릭터나 코드 입력')
+    expect(container.textContent).toContain('2. 레벨 차이 확인')
+    expect(container.textContent).toContain('3. 개화, 강화 비교')
+    expect(requests).toEqual([])
+  } finally {
+    server.events.removeListener('request:start', record)
+  }
 })
 
-it('다시 보지 않음을 누르면 온보딩을 숨기고 다시 열어도 빈 상태를 유지한다', async () => {
+it('다시 보지 않음을 누르면 사용법 카드를 숨기고 다시 열어도 빈 상태를 유지한다', async () => {
   await renderPage()
-
-  await vi.waitFor(() => {
-    expect(container.querySelector('[aria-label="스킬 창"]')).not.toBeNull()
-  })
 
   const dismiss = [...container.querySelectorAll('button')].find(
     (button) => button.textContent === '다시 보지 않음'
@@ -124,23 +117,21 @@ it('다시 보지 않음을 누르면 온보딩을 숨기고 다시 열어도 �
   await act(async () => dismiss?.click())
 
   expect(localStorage.getItem(SKILL_CODE_ONBOARDING_STORAGE_KEY)).toBe('1')
-  expect(container.querySelector('[aria-label="스킬 비교 예시"]')).toBeNull()
+  expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).toBeNull()
   expect(container.textContent).toContain('스킬 트리 코드 없음')
 
   await act(async () => root.unmount())
   root = createRoot(container)
   await renderPage()
 
-  expect(container.querySelector('[aria-label="스킬 비교 예시"]')).toBeNull()
+  expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).toBeNull()
   expect(container.textContent).toContain('스킬 트리 코드 없음')
 })
 
-it('실제 코드를 불러오면 온보딩 대신 불러온 스킬 창을 표시한다', async () => {
+it('실제 코드를 불러오면 사용법 카드 대신 불러온 스킬 창을 표시한다', async () => {
   await renderPage()
 
-  await vi.waitFor(() => {
-    expect(container.querySelector('[aria-label="스킬 비교 예시"]')).not.toBeNull()
-  })
+  expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).not.toBeNull()
 
   const input = container.querySelectorAll('input')[0]
   await act(async () => {
@@ -150,18 +141,7 @@ it('실제 코드를 불러오면 온보딩 대신 불러온 스킬 창을 표�
   await act(async () => input.form?.requestSubmit())
 
   await vi.waitFor(() => {
-    expect(container.querySelector('[aria-label="스킬 비교 예시"]')).toBeNull()
-    expect(container.querySelector('button[aria-label$="PNG 다운로드"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).toBeNull()
+    expect(container.querySelector('[aria-label="스킬 창"]')).not.toBeNull()
   })
-})
-
-it('카탈로그를 받지 못하면 온보딩 대신 빈 상태 문구를 표시한다', async () => {
-  server.use(http.get(`*${SKILL_WINDOW_INDEX_PATH}`, () => new HttpResponse(null, { status: 500 })))
-
-  await renderPage()
-
-  await vi.waitFor(() => {
-    expect(container.textContent).toContain('스킬 트리 코드 없음')
-  })
-  expect(container.querySelector('[aria-label="스킬 비교 예시"]')).toBeNull()
 })
