@@ -56,8 +56,20 @@ function representativeOf(candidates: readonly Candidate[]): Candidate {
     return cheapestListing
   }
 
-  // 매물이 없으면 재화 교환 후보와 기존 응답 순서를 우선한다.
-  const exchange = candidates.find(({ item }) => item.cost !== null)
+  // 다른 재화끼리는 개수를 비교할 수 없어 처음 등장한 재화 안에서 고른다.
+  let exchange: Candidate | undefined
+  for (const candidate of candidates) {
+    const cost = candidate.item.cost
+    if (cost === null) {
+      continue
+    }
+
+    const current = exchange?.item.cost
+    if (!current || (cost.currencyName === current.currencyName && cost.count < current.count)) {
+      exchange = candidate
+    }
+  }
+
   if (exchange !== undefined) {
     return exchange
   }
