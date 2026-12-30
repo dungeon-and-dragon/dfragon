@@ -4,6 +4,9 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as amplify from '#entities/amplify'
+import { characterDisplayOf } from '#entities/character'
+import { useRecentCharacterStore } from '#features/recent-characters'
+import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter, useRouterState } from '#testing/test-support/test-router'
@@ -595,7 +598,7 @@ it('이름 검색 결과 없음과 장비 요청 오류를 구분한다', async 
   expect(container.textContent).not.toContain('검색 결과가 없어요')
 })
 
-it('전체 서버에 동명이인이 있으면 서버를 선택한 뒤에만 장비를 불러온다', async () => {
+it('정확히 일치하는 동명이인 카드에서 고른 캐릭터의 장비를 불러온다', async () => {
   server.use(handlers.namesakes)
   await render()
   expect(control('검색 대상').textContent).toBe('전체 서버')
@@ -603,12 +606,77 @@ it('전체 서버에 동명이인이 있으면 서버를 선택한 뒤에만 장
   const submit = control('검색')
   submit.focus()
   await click('검색')
-  await vi.waitFor(() => expect(control('프레이').textContent).toBe('프레이'))
+  const cards = () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')]
+  await vi.waitFor(() => expect(cards()).toHaveLength(2))
+  expect(cards()[0].textContent).toContain('프레이')
+  expect(cards()[1].textContent).toContain('카인')
+  expect(cards()[1].textContent).not.toContain('캐릭터12')
   expect(document.activeElement).not.toBe(submit)
   expect(field('무기 목표')).toBeNull()
-  await click('카인')
+  await act(async () => cards()[1].click())
   await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
-  expect(container.querySelector('[role="group"][aria-label="서버"]')).toBeNull()
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(document.activeElement).toBe(field('캐릭터 이름'))
+
+  await click('검색')
+  await vi.waitFor(() => expect(cards()).toHaveLength(2))
+  expect(cards()[1].getAttribute('aria-current')).toBe('true')
+  const close = document.querySelector<HTMLButtonElement>(
+    '[role="dialog"] button[aria-label="닫기"]'
+  )
+  await act(async () => close?.click())
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+  expect(document.activeElement).toBe(field('캐릭터 이름'))
+  expect(field('무기 목표')).not.toBeNull()
+})
+
+it('서버를 지정하고 검색하면 해당 서버에서 접두 일치하는 캐릭터를 고를 수 있다', async () => {
+  server.use(handlers.namesakes, handlers.prefixDetail)
+  await render()
+  await click('검색 대상')
+  const option = () =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (node) => node.textContent === '카인'
+    )
+  await vi.waitFor(() => expect(option()).toBeDefined())
+  await act(async () => option()?.click())
+  await fill('캐릭터 이름', '캐릭터')
+  await click('검색')
+  const cards = () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')]
+  await vi.waitFor(() => expect(cards()).toHaveLength(2))
+  expect(cards().every((card) => card.textContent.includes('카인'))).toBe(true)
+  const selected = cards().find((card) => card.textContent.includes('캐릭터12'))
+  await act(async () => selected?.click())
+  await vi.waitFor(() => expect(container.querySelector('h2')?.textContent).toBe('캐릭터12'))
+  expect(field('무기 목표')).not.toBeNull()
+})
+
+it('접두 일치하는 캐릭터가 하나면 장비를 바로 불러온다', async () => {
+  await render()
+  await fill('캐릭터 이름', '캐릭터')
+  await click('검색')
+  await vi.waitFor(() => expect(container.querySelector('h2')?.textContent).toBe('캐릭터1'))
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+})
+
+it('빈 이름 칸의 최근 목록에서 고른 캐릭터의 장비를 계산기에 불러온다', async () => {
+  const history = useRecentCharacterStore.getState()
+  history.addRecentCharacter(characterDisplayOf(storyCharacterDetail('buffer'))!)
+  try {
+    await render()
+    await act(async () => field('캐릭터 이름').focus())
+    const recent = () =>
+      document.querySelector<HTMLButtonElement>(
+        '[aria-label="최근 본 캐릭터와 즐겨찾기"] [data-search-history-item]'
+      )
+    await vi.waitFor(() => expect(recent()).not.toBeNull())
+    await act(async () => recent()?.click())
+    await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
+    expect(href()).toMatch(/^\/amplify\?/)
+    expect(recent()).toBeNull()
+  } finally {
+    useRecentCharacterStore.setState({ recentCharacters: history.recentCharacters })
+  }
 })
 
 it('현재 수치의 강화, 증폭 색은 계산 탭과 무관하며 익명 공유 주소에서도 유지된다', async () => {
