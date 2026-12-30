@@ -2852,6 +2852,125 @@ it('전체 보기 필터가 통합 목록과 모험단별 그룹에 공통으로
   expect(localStorage.getItem(tableKey)).toBeNull()
 })
 
+it('숨긴 던전을 모두 완료 필터에서 빼고 개별, 통합, 그룹 표에 반영한다', async () => {
+  const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  const diregie = { kind: 'raid', name: '디레지에 레이드' }
+  const mikaela = { kind: 'raid', name: '무너진 성자 미카엘라' }
+  const apocalypse = { kind: 'legion', name: '아포칼립스' }
+  const clearNames = [diregie, mikaela, apocalypse]
+  const partial = {
+    ...firstCharacter,
+    characterId: 'partial',
+    characterName: '레이드캐릭터',
+    fame: 100_000
+  }
+  const completed = Array.from({ length: 9 }, (_, index) => ({
+    ...firstCharacter,
+    characterId: `completed-${index}`,
+    characterName: `완료캐릭터${index}`,
+    fame: 99_000 - index
+  }))
+  const secondCharacter = {
+    ...firstCharacter,
+    adventureName: second.adventureName,
+    characterId: 'second',
+    characterName: '다른모험단캐릭터',
+    fame: 90_000
+  }
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure, second] })),
+    http.get(`${adventurePath}/31/characters`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        characters: [partial, ...completed]
+      })
+    ),
+    http.get(`${adventurePath}/32/characters`, () =>
+      HttpResponse.json({ adventureName: second.adventureName, characters: [secondCharacter] })
+    ),
+    http.get(`${adventurePath}/31/weekly`, () =>
+      HttpResponse.json({
+        adventureName: initialAdventure.adventureName,
+        clearNames,
+        characters: [
+          { ...partial, weeklyClears: [mikaela, apocalypse] },
+          ...completed.map((character) => ({ ...character, weeklyClears: clearNames }))
+        ]
+      })
+    ),
+    http.get(`${adventurePath}/32/weekly`, () =>
+      HttpResponse.json({
+        adventureName: second.adventureName,
+        clearNames: [diregie, mikaela],
+        characters: [{ ...secondCharacter, weeklyClears: [mikaela] }]
+      })
+    )
+  )
+
+  async function toggleColumn(label: string): Promise<void> {
+    await clickText('main button', '열 설정')
+    const checkbox = [...document.querySelectorAll('[role="dialog"] label')]
+      .find((entry) => entry.textContent === label)!
+      .querySelector<HTMLElement>('[role="checkbox"]')!
+    await act(async () => checkbox.click())
+    await clickText('main button', '열 설정')
+  }
+
+  await open('/adventures?adventureId=all')
+  await shown('11명')
+  await shown('디레지에')
+  await chooseSelectOption('페이지당 행 수', '8개씩', 'main')
+  await clickText('main button', '필터')
+  await chooseSelectOption('클리어 여부', '모두 완료')
+  expect(main().textContent).toContain('9 / 11명')
+  expect(main().querySelector('tbody')?.textContent).not.toContain(partial.characterName)
+  await clickText('main button', '필터1')
+  await clickText('main nav[aria-label="페이지"] button', '2')
+  await click('main [aria-label="전체 선택"]')
+  expect(main().textContent).toContain('9명 선택')
+
+  await toggleColumn('상태')
+  expect(main().querySelector('tbody')?.textContent).toContain('완료캐릭터8')
+  expect(main().textContent).toContain('9명 선택')
+
+  await toggleColumn('디레지에')
+  expect(rosterHeadings()).not.toContain('디레지에')
+  expect(main().textContent).toContain('11 / 11명')
+  expect(main().querySelector('tbody')?.textContent).toContain(partial.characterName)
+  expect(main().textContent).not.toContain('명 선택')
+  await click('main [aria-label="전체 선택"]')
+  expect(main().textContent).toContain('11명 선택')
+
+  await clickText('main button', '모험단별 그룹')
+  expect(groupHeaderText()[0]).toContain('10 / 10명')
+  expect(groupHeaderText()[1]).toContain('1 / 1명')
+  expect(main().querySelector(`${openGroupContentSelector} tbody`)?.textContent).toContain(
+    partial.characterName
+  )
+
+  await toggleColumn('디레지에')
+  expect(groupHeaderText()[0]).toContain('9 / 10명')
+  expect(groupHeaderText()[1]).toContain('0 / 1명')
+  expect(main().querySelector(`${openGroupContentSelector} tbody`)?.textContent).not.toContain(
+    partial.characterName
+  )
+
+  await toggleColumn('디레지에')
+  await clickText('[role="tab"]', initialAdventure.adventureName)
+  await shown(partial.characterName)
+  expect(rosterHeadings()).not.toContain('디레지에')
+  await clickText('main button', '필터')
+  await chooseSelectOption('클리어 여부', '모두 완료')
+  expect(main().textContent).toContain('10 / 10명')
+  expect(main().querySelector('tbody')?.textContent).toContain(partial.characterName)
+  await clickText('main button', '필터1')
+
+  await toggleColumn('디레지에')
+  expect(rosterHeadings()).toContain('디레지에')
+  expect(main().textContent).toContain('9 / 10명')
+  expect(main().querySelector('tbody')?.textContent).not.toContain(partial.characterName)
+})
+
 it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 캐릭터별로 공개를 변경한다', async () => {
   const firstAdv = {
     ...initialAdventure,
