@@ -1,10 +1,10 @@
 import { numberFormatter } from '@dfragon/lib/number-format'
 import { ItemIcon, itemRarityOfGrade, rarityTextClasses } from '#entities/character'
-import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
-import { Tooltip, TableScroll, useDataTable } from '@dfragon/ui'
-import { ItemDetailTooltip, ItemTooltip } from '#widgets/item-tooltip'
-import type { LabCurrencyCost, LabItem } from './api/useLabItems'
+import { TableScroll, useDataTable } from '@dfragon/ui'
+import type { LabItem } from './api/useLabItems'
+import { LabItemPrice } from './LabItemPrice'
+import { LabItemTooltip } from './LabItemTooltip'
 import { CATEGORY_NAMES, type EnchantRole, type LabCategoryRows } from './lab-tables'
 
 // 위 행과 합친 칸 아래의 행에서는 이 칸이 행의 첫 칸이 되어 표의 첫 칸 여백(16px)을 받으므로 다른 칸의 여백으로 되돌린다.
@@ -203,104 +203,13 @@ function LabItemName({
     </div>
   )
 
-  const footer = <SamePerformanceItems others={others} />
-
-  if (item.itemId !== null) {
-    return (
-      <ItemTooltip itemId={item.itemId} role={role} footer={footer}>
-        {name}
-      </ItemTooltip>
-    )
-  }
-
-  if (item.tooltip === null) {
-    if (others.length === 0) {
-      return name
-    }
-
-    return (
-      <Tooltip.Root>
-        <Tooltip.Trigger delay={0} closeDelay={0} render={name} />
-        <Tooltip.Popup side="right" align="start" sideOffset={8}>
-          <div className="tooltip-item">{footer}</div>
-        </Tooltip.Popup>
-      </Tooltip.Root>
-    )
-  }
-
-  const detail = {
-    name: item.itemName,
-    rarity: item.itemRarity,
-    itemType: null,
-    ...item.tooltip,
-    status: [],
-    explain: item.description,
-    flavorText: null
-  }
-
   return (
-    <ItemDetailTooltip item={detail} role={role} footer={footer}>
+    <LabItemTooltip
+      item={item}
+      role={role}
+      footer={others.length > 0 ? <SamePerformanceItems others={others} /> : undefined}
+    >
       {name}
-    </ItemDetailTooltip>
-  )
-}
-
-// 재화는 Neople 아이템 정보가 없어 운영 화면에서 넣은 이름과 설명을 아이템 정보 tooltip과 같은 모양의 상자로 보인다.
-function CurrencyTooltip({ cost }: { cost: LabCurrencyCost }): React.JSX.Element {
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        delay={0}
-        closeDelay={0}
-        render={
-          <img src={cost.iconUrl} alt={cost.currencyName} className="size-[24px] rounded-icon" />
-        }
-      />
-      <Tooltip.Popup side="left" align="start" sideOffset={8}>
-        <div className="tooltip-item">
-          <div className="item-card">
-            <b className="item-card-name">{cost.currencyName}</b>
-            {cost.description !== null && (
-              <p className="tooltip-card-section whitespace-pre-line">{cost.description}</p>
-            )}
-          </div>
-        </div>
-      </Tooltip.Popup>
-    </Tooltip.Root>
-  )
-}
-
-function CurrencyCost({ cost }: { cost: LabCurrencyCost }): React.JSX.Element {
-  return (
-    <span className="inline-flex items-center gap-1 align-middle">
-      {integer.format(cost.count)}
-      <CurrencyTooltip cost={cost} />
-    </span>
-  )
-}
-
-function LabItemPrice({ item }: { item: LabItem }): React.JSX.Element {
-  if (item.cost !== null) {
-    return <CurrencyCost cost={item.cost} />
-  }
-
-  if (item.unitPrice !== null) {
-    return <>{goldText(item.unitPrice)}</>
-  }
-
-  if (!item.lastSale) {
-    return <>{MISSING_VALUE}</>
-  }
-
-  const { unitPrice, soldDate } = item.lastSale
-  const [, month, day] = soldDate.split('-')
-
-  return (
-    <span className="text-fg-muted">
-      {goldText(unitPrice)}{' '}
-      <time dateTime={soldDate} className="block text-xs font-normal">
-        ({integer.format(Number(month))}/{integer.format(Number(day))} 거래)
-      </time>
-    </span>
+    </LabItemTooltip>
   )
 }

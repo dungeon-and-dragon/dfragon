@@ -94,7 +94,7 @@ function itemRowsOf(items: readonly LabItem[]): LabItemRow[] {
 }
 
 // 응답이 묶음을 부위, 등급 순으로 주므로 순서는 그대로 두고, 같은 부위의 이어진 묶음만 한 칸으로 모은다.
-function categoryRowsOf(groups: readonly LabItemGroup[]): LabCategoryRows[] {
+export function categoryRowsOf(groups: readonly LabItemGroup[]): LabCategoryRows[] {
   const rows: { category: LabItemCategory; tiers: LabTierRows[] }[] = []
 
   for (const { category, tier, items } of groups) {
@@ -121,26 +121,21 @@ function isShownTier(group: LabItemGroup, tier: LabItemTier | null): boolean {
   return tier === null || group.tier === tier
 }
 
-export function enchantRowsOf(
+export function enchantGroupsOf(
   groups: readonly LabItemGroup[],
   role: EnchantRole,
   tier: LabItemTier | null
-): LabCategoryRows[] {
-  return categoryRowsOf(
-    groups.filter(
-      (group) =>
-        isEnchantCategory(group.category) && group.role === role && isShownTier(group, tier)
-    )
+): LabItemGroup[] {
+  return groups.filter(
+    (group) => isEnchantCategory(group.category) && group.role === role && isShownTier(group, tier)
   )
 }
 
-export function accessoryRowsOf(
+export function accessoryGroupsOf(
   groups: readonly LabItemGroup[],
   tier: LabItemTier | null
-): LabCategoryRows[] {
-  return categoryRowsOf(
-    groups.filter((group) => !isEnchantCategory(group.category) && isShownTier(group, tier))
-  )
+): LabItemGroup[] {
+  return groups.filter((group) => !isEnchantCategory(group.category) && isShownTier(group, tier))
 }
 
 // 재화 개수는 골드와 더할 수 없으므로, 부위마다 경매장 가격이 있는 아이템 가운데 가장 싼 하나만 산다고 보고 더한다.

@@ -7,7 +7,7 @@ import { LabEnchantsPage } from './LabEnchantsPage'
 
 const meta = {
   title: 'Screens/실험실 마법부여',
-  parameters: { layout: 'fullscreen' }
+  parameters: { layout: 'fullscreen', publicWebTheme: true }
 } satisfies Meta
 
 export default meta
@@ -34,6 +34,15 @@ export const 마법부여: Story = {
     ]
   },
   render: () => <Screen />
+}
+
+export const 리스트: Story = {
+  ...마법부여,
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('region', { name: '장비 마법부여' })
+    await userEvent.click(canvas.getByRole('button', { name: '리스트' }))
+    await canvas.findByRole('columnheader', { name: '카드' })
+  }
 }
 
 export const 받는중: Story = {
