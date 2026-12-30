@@ -77,6 +77,7 @@ import type { PackagePriceDependencies } from '#application/package-prices/ports
 import { ProfessionsService } from '#application/professions/index.js'
 import type { ProfessionPriceDependencies } from '#application/professions/ports.js'
 import type { ReadRecipeVisibility } from '#application/professions/repository.js'
+import { SkillCodeService } from '#application/skill-codes/index.js'
 import type { FetchSkillDetail, SkillRatesModule } from '#application/skill-rates/ports.js'
 import { SkillDetailCache, SkillRatesService } from '#application/skill-rates/index.js'
 import type { FetchLowestListing } from '#application/soul-prices/ports.js'
@@ -94,7 +95,11 @@ import {
   parseCharacterSkillStyle
 } from '@dfragon/server-core/infrastructure/neople/index.js'
 import { createNeopleCharacterImage } from '#infrastructure/neople/index.js'
-import { loadEnchantCardRows, loadSkillRatesModule } from '#infrastructure/skill-rates/index.js'
+import {
+  loadEnchantCardRows,
+  loadSkillCodeDecoder,
+  loadSkillRatesModule
+} from '#infrastructure/skill-rates/index.js'
 import {
   type ScoreEngineOptions,
   createScoreEngine
@@ -262,12 +267,12 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       : undefined
   const verificationClock = adventureVerification?.now
   const buildInfo = await readApiBuildInfo(options.buildInfoPath)
+  const moduleDirectory = options.skillRates?.moduleDirectory ?? null
+  const skillCodes = new SkillCodeService(await loadSkillCodeDecoder(moduleDirectory), reportCode)
   const skillRatesModule =
-    options.skillRates?.module ??
-    (await loadSkillRatesModule(options.skillRates?.moduleDirectory ?? null, reportCode))
+    options.skillRates?.module ?? (await loadSkillRatesModule(moduleDirectory, reportCode))
   const enchantCards = indexEnchantCards(
-    options.enchantCards ??
-      (await loadEnchantCardRows(options.skillRates?.moduleDirectory ?? null, reportCode))
+    options.enchantCards ?? (await loadEnchantCardRows(moduleDirectory, reportCode))
   )
   // worker는 listen을 기다리지 않고 준비 계산을 시작하며, dispatcher는 계산을 하나씩만 worker에 보낸다.
   const engine = createScoreEngine({
@@ -466,6 +471,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       search,
       details,
       equipmentSimulation,
+      skillCodes,
       skillRates,
       epicSoulRecovery,
       characterHistory,

@@ -21,6 +21,7 @@ import { NeopleMaintenanceController } from '#presentation/http/neople-maintenan
 import { PackagePricesController } from '#presentation/http/package-prices/index.js'
 import { ProfessionsController } from '#presentation/http/professions/index.js'
 import { RankingStatsController } from '#presentation/http/ranking-stats/index.js'
+import { SkillCodeController } from '#presentation/http/skill-codes/index.js'
 import { SkillRatesController } from '#presentation/http/skill-rates/index.js'
 import { SoulPriceController } from '#presentation/http/soul-prices/index.js'
 import { ConversionPriceController } from '#presentation/http/conversion-prices/index.js'
@@ -73,6 +74,7 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
     new EquipmentSimulationController(services.equipmentSimulation, services.labItems).routes()
   )
   routes.route('/characters', new SkillRatesController(services.skillRates).routes())
+  routes.route('/skill-codes', new SkillCodeController(services.skillCodes).routes())
   routes.route('/characters', new EpicSoulRecoveryController(services.epicSoulRecovery).routes())
   routes.route('/characters', new CharacterImageController(services.characterImage).routes())
   routes.route('/characters', new CharacterHistoryController(services.characterHistory).routes())

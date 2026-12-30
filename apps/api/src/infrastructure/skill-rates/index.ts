@@ -1,1 +1,1 @@
-export { loadEnchantCardRows, loadSkillRatesModule } from './module.js'
+export { loadEnchantCardRows, loadSkillCodeDecoder, loadSkillRatesModule } from './module.js'
