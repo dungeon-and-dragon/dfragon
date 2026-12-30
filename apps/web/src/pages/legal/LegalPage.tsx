@@ -1,11 +1,13 @@
-import { useId } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
+import { analyticsEnabled, setAnalyticsEnabled } from '#shared/lib/analytics-preference'
 import { CONTACT_EMAIL, NEOPLE_COPYRIGHT_NOTICE } from '#shared/config/site-information'
 
-const EFFECTIVE_DATE = '시행일: 2026년 12월 23일'
+const TERMS_DATE = '2026년 12월 23일'
+const PRIVACY_DATE = '2026년 12월 30일'
 
 export function TermsPage(): React.JSX.Element {
   return (
-    <LegalPage title="이용약관">
+    <LegalPage title="이용약관" effectiveDate={TERMS_DATE}>
       <ClauseSection
         title="서비스"
         clauses={[
@@ -49,7 +51,7 @@ export function TermsPage(): React.JSX.Element {
 
 export function PrivacyPage(): React.JSX.Element {
   return (
-    <LegalPage title="개인정보처리방침">
+    <LegalPage title="개인정보처리방침" effectiveDate={PRIVACY_DATE}>
       <FactSection
         title="Discord 계정"
         facts={[
@@ -113,6 +115,32 @@ export function PrivacyPage(): React.JSX.Element {
         ]}
       />
       <FactSection
+        title="화면 녹화와 방문 분석"
+        facts={[
+          [
+            '목적',
+            '화면 녹화와 방문 통계로 사이트를 개선합니다. Discord 프로필은 녹화에서 가립니다.'
+          ],
+          [
+            'Microsoft Clarity',
+            '페이지 주소와 제목, 클릭과 스크롤, 화면에 표시되는 캐릭터명과 모험단명, 화면 구성과 변화, 기기 정보를 기록합니다.'
+          ],
+          [
+            'PostHog',
+            '검색 종류, 방문한 화면 유형, 방문 시각, 페이지를 새로 열 때마다 바뀌는 임의의 방문 ID를 수집합니다. 검색어와 계정 ID는 보내지 않습니다.'
+          ],
+          [
+            '국외 이전',
+            '사이트를 이용할 때 Microsoft Corporation(미국)과 PostHog Inc.(미국)에 암호화된 연결로 전송합니다.'
+          ],
+          [
+            '보관 기간',
+            'Clarity 녹화는 30일, 일부 녹화와 클릭 통계는 최대 9개월, PostHog 방문 통계는 1년 동안 보관합니다.'
+          ],
+          ['브라우저 설정', <AnalyticsPreference key="analytics" />]
+        ]}
+      />
+      <FactSection
         title="접속 기록"
         facts={[
           [
@@ -143,6 +171,42 @@ export function PrivacyPage(): React.JSX.Element {
         ]}
       />
     </LegalPage>
+  )
+}
+
+function subscribeToPreference(listener: () => void): () => void {
+  window.addEventListener('storage', listener)
+
+  return () => window.removeEventListener('storage', listener)
+}
+
+function AnalyticsPreference(): React.JSX.Element {
+  const enabled = useSyncExternalStore(subscribeToPreference, analyticsEnabled, () => undefined)
+  const [failed, setFailed] = useState(false)
+
+  function toggle(): void {
+    try {
+      setAnalyticsEnabled(!enabled)
+    } catch {
+      setFailed(true)
+    }
+  }
+
+  if (enabled === undefined || window.location.hostname !== 'dfragon.com') {
+    return <>운영 사이트에서 이 브라우저의 분석 설정을 변경할 수 있습니다.</>
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="link focus-ring cursor-pointer border-0 bg-transparent p-0 text-start underline"
+        onClick={toggle}
+      >
+        {enabled ? '화면 녹화와 방문 분석 끄기' : '화면 녹화와 방문 분석 켜기'}
+      </button>
+      {failed && <p role="status">선택을 저장할 수 없어요.</p>}
+    </>
   )
 }
 
@@ -214,9 +278,11 @@ function LegalSection({
 
 function LegalPage({
   title,
+  effectiveDate,
   children
 }: {
   title: string
+  effectiveDate: string
   children: React.ReactNode
 }): React.JSX.Element {
   const titleId = useId()
@@ -227,7 +293,7 @@ function LegalPage({
         {title}
       </h1>
       <div className="flex flex-col gap-6 px-4 pt-4 text-sm">
-        <p className="m-0 text-fg-muted">{EFFECTIVE_DATE}</p>
+        <p className="m-0 text-fg-muted">시행일: {effectiveDate}</p>
         {children}
       </div>
     </article>

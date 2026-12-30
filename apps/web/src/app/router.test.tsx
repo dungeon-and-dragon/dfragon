@@ -2260,6 +2260,9 @@ it.each([
     await vi.waitFor(() =>
       expect(container.querySelector('main')?.textContent).toContain('프로필1')
     )
+    expect(container.querySelector('main [data-clarity-mask="true"].truncate')?.textContent).toBe(
+      FIRST_PROFILE.displayName
+    )
     const submit = container.querySelector<HTMLButtonElement>('main button[type="submit"]')!
     expect(submit.disabled).toBe(true)
     expect(
@@ -2540,6 +2543,9 @@ it('계정 화면에서 로그아웃과 회원탈퇴를 나란히 두고 확인�
   await vi.waitFor(() => expect(container.querySelector('main')?.textContent).toContain('모험단1'))
   const settings = container.querySelector('main')!
   expect(settings.querySelector('h1')?.textContent).toBe('계정 설정')
+  expect(settings.querySelector('[data-clarity-mask="true"].truncate')?.textContent).toBe(
+    FIRST_PROFILE.displayName
+  )
   expect(settings.textContent).not.toContain('본계정')
   expect(settings.textContent).not.toContain('Discord 연결됨')
   expect(settings.textContent).not.toContain('마지막 활동 기준 30일 유지')

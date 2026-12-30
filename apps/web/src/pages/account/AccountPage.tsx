@@ -46,7 +46,9 @@ function AccountSettings({ account }: { account: Account }): React.JSX.Element {
         </div>
         <div className="flex min-w-0 items-center gap-3 p-4 md:p-3">
           <ProfileAvatar profile={account} large />
-          <span className="truncate font-semibold text-fg">{profileName(account)}</span>
+          <span data-clarity-mask="true" className="truncate font-semibold text-fg">
+            {profileName(account)}
+          </span>
         </div>
       </section>
 

@@ -87,7 +87,10 @@ function AccountMenu({ pathname }: { pathname: string }): React.JSX.Element | nu
               <div className="flex min-w-0 items-center gap-2 border-b border-line p-2">
                 <ProfileAvatar profile={account} />
                 <span className="flex min-w-0 flex-col">
-                  <span className="max-w-[18ch] truncate text-sm font-semibold text-fg">
+                  <span
+                    data-clarity-mask="true"
+                    className="max-w-[18ch] truncate text-sm font-semibold text-fg"
+                  >
                     {profileName(account)}
                   </span>
                   <span className="text-xs text-fg-subtle">Discord</span>

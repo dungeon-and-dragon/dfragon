@@ -77,7 +77,7 @@ it.each([
     const control = header.querySelector(account ? 'button[aria-label="계정 메뉴"]' : 'a')!
 
     if (account) {
-      expect(control.textContent).toBe('프')
+      expect(control.querySelector('[data-clarity-mask="true"]')?.textContent).toBe('프')
       expect(control.querySelector('svg')).toBeNull()
     } else {
       expect(control.textContent).toBe('로그인')
@@ -106,7 +106,9 @@ it('계정 메뉴 로그아웃은 이탈 취소와 중복 요청을 막고 실�
   const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="계정 메뉴"]')!
   await act(async () => trigger.click())
   const menu = document.querySelector('[role="menu"]')!
-  expect(menu.textContent).toContain(member.displayName)
+  expect(menu.querySelector('[data-clarity-mask="true"].truncate')?.textContent).toBe(
+    member.displayName
+  )
 
   const logout = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent === '로그아웃'
