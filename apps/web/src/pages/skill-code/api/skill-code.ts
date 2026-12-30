@@ -24,11 +24,10 @@ type LoadedCode = {
   character: RosterCharacter | undefined
 }
 
-export type CodeInput =
-  | { status: 'draft' | 'loading'; text: string }
-  | { status: 'results'; text: string; matches: RosterCharacter[] }
-  | { status: 'error'; text: string; message: string }
-  | LoadedCode
+export type SearchResults = { status: 'results'; text: string; matches: RosterCharacter[] }
+type InputError = { status: 'error'; text: string; message: string }
+type LoadResult = LoadedCode | InputError
+export type CodeInput = { status: 'draft' | 'loading'; text: string } | LoadResult
 
 function rosterCharacterOf(row: SearchedCharacter): RosterCharacter {
   const role = row.score?.calculator === 'buff' ? 'buffer' : null
@@ -40,7 +39,7 @@ async function decode(
   code: string,
   signal: AbortSignal,
   character?: RosterCharacter
-): Promise<CodeInput> {
+): Promise<LoadResult> {
   const text = character?.characterName ?? code
   if (code.length < MIN_CODE_LENGTH || code.length > MAX_CODE_LENGTH) {
     return { status: 'error', text, message: INVALID_CODE }
@@ -64,7 +63,7 @@ async function decode(
   return { status: 'loaded', text, code, decoded: parsed.data, character }
 }
 
-async function loadCharacter(character: RosterCharacter, signal: AbortSignal): Promise<CodeInput> {
+async function loadCharacter(character: RosterCharacter, signal: AbortSignal): Promise<LoadResult> {
   const schema = characterDetailViewSchema
     .pick({ character: true, skillStyle: true })
     .refine((detail) => isSameCharacter(detail.character, character))
@@ -81,7 +80,7 @@ export async function loadInput(
   text: string,
   signal: AbortSignal,
   selected?: RosterCharacter
-): Promise<CodeInput> {
+): Promise<LoadResult | SearchResults> {
   try {
     if (selected) {
       return await loadCharacter(selected, signal)

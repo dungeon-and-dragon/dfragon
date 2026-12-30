@@ -2,9 +2,11 @@ import { formatNumber } from '@dfragon/lib/number-format'
 import { Button } from '@dfragon/ui'
 import { useRef, useState } from 'react'
 import type { SkillTreeDiff, SkillWindowIcon } from '#entities/catalog'
+import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { downloadSkillWindow, SkillWindowColumns, SkillWindowGrid } from '#widgets/skill-window'
 import type { SkillView } from '#pages/skill-code/model/skill-view'
 import { CODE_COLORS, CODE_NAMES, COMPARISON_NAME, type ViewMode } from './code-sides'
+import { CodeMarker } from './CodeMarker'
 import { Upgrades } from './Upgrades'
 
 export function SkillViewer({
@@ -24,8 +26,22 @@ export function SkillViewer({
   const pngLabel = mode === 'compare' ? COMPARISON_NAME : CODE_NAMES[mode]
   const source = { stats: null, role: null, marks: active.grid.marks, now: 0, pointsOwnLevel: true }
   const changes = new Map(diff?.levels?.map((change) => [change.skillId, change]))
+  const unavailable = new Set(diff?.unavailableSkillIds)
 
   function levelOf(icon: SkillWindowIcon): React.ReactNode {
+    if (unavailable.has(icon.skillId)) {
+      return (
+        <span
+          role="img"
+          aria-label="비교 불가"
+          title="비교 불가"
+          className="num h-3 shrink-0 text-xs leading-none font-semibold text-fg-muted select-none"
+        >
+          {MISSING_VALUE}
+        </span>
+      )
+    }
+
     const change = changes.get(icon.skillId)
     if (!change) {
       return null
@@ -82,6 +98,7 @@ export function SkillViewer({
               onClick={download}
               aria-label={`${pngLabel} PNG 다운로드`}
             >
+              {mode !== 'compare' && <CodeMarker side={mode} />}
               {before ? '비교 PNG 다운로드' : 'PNG 다운로드'}
             </Button>
             {downloadState === 'failed' && (

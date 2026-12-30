@@ -33,7 +33,9 @@ function cloneUpgrades(
   selection: 'picked' | 'visible'
 ): HTMLDivElement {
   const column = document.createElement('div')
-  for (const section of upgrades?.querySelectorAll('section') ?? []) {
+  const sections =
+    selection === 'visible' ? upgrades?.children : upgrades?.querySelectorAll('section')
+  for (const section of sections ?? []) {
     const copy = section.cloneNode(true)
     if (!(copy instanceof HTMLElement)) {
       continue
