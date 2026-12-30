@@ -1,8 +1,7 @@
 import type { MaleCrusaderRole, SkillStyleSampleJob } from '@dfragon/database'
-import { SKILL_STYLE_SAMPLE_TOP_COUNT } from '@dfragon/lib'
 import { z } from 'zod'
 import { MALE_CRUSADER_JOB, isMaleCrusaderJob } from '@dfragon/server-core/domain/male-crusader.js'
-import { defineJob, LAST_PATCH_STARTED_AT } from '#application/jobs/index.js'
+import { defineJob } from '#application/jobs/index.js'
 import type { StatsJobRepository } from './repository.js'
 
 const DAILY_AT_MIDNIGHT = '0 0 * * *'
@@ -32,11 +31,13 @@ export class StatsJobService {
     reportProgress: (done: number, total: number) => void
   ): Promise<{ jobGrows: number; deleted: number }> {
     const startedAt = this.now()
-    const fetchedFrom = new Date(LAST_PATCH_STARTED_AT)
+    const settings = await this.repository.readStatsSetting()
     const filter = {
       activeOnly: true,
-      topCount: SKILL_STYLE_SAMPLE_TOP_COUNT,
-      fetchedFrom
+      topCount: settings.skillTopCount,
+      minFame: settings.minFame,
+      chainTopCount: settings.skillChainTopCount,
+      fetchedFrom: settings.lastPatchStartedAt
     }
 
     const jobGrows = await this.repository.readFamedJobGrows()
@@ -57,8 +58,11 @@ export class StatsJobService {
 
   async computeSetAdoption(): Promise<{ combinations: number }> {
     const computedAt = this.now()
+    const { setTopCount, minFame } = await this.repository.readStatsSetting()
     const combinations = await this.repository.replaceSetAdoption({
       computedAt,
+      topCount: setTopCount,
+      minFame,
       maleCrusader: MALE_CRUSADER_JOB
     })
 
@@ -67,8 +71,11 @@ export class StatsJobService {
 
   async computeItemAdoption(): Promise<{ items: number }> {
     const computedAt = this.now()
+    const { setTopCount, minFame } = await this.repository.readStatsSetting()
     const items = await this.repository.replaceItemAdoption({
       computedAt,
+      topCount: setTopCount,
+      minFame,
       maleCrusader: MALE_CRUSADER_JOB
     })
 
@@ -80,7 +87,8 @@ export function createSkillAdoptionJob(service: StatsJobService) {
   return defineJob({
     name: 'skill-adoption',
     displayName: '스킬 채택률',
-    description: `전직별 명성 상위 ${SKILL_STYLE_SAMPLE_TOP_COUNT}명 안의 활성 캐릭터를 대상으로 마지막 패치(${LAST_PATCH_STARTED_AT}) 이후에 수집한 스킬 스타일로 채택률을 계산합니다.`,
+    description:
+      '통계 설정의 명성 하한과 전직별 상위 인원을 적용합니다. 설정한 패치 시작 시각 이후에 수집한 활성 캐릭터의 스킬로 채택률과 상위 체인을 계산합니다.',
     schedule: DAILY_AT_MIDNIGHT,
     argsSchema: z.object({}),
     delayMinutes: SKILL_ADOPTION_DELAY_MINUTES,
@@ -94,7 +102,7 @@ export function createSetAdoptionJob(service: StatsJobService) {
     name: 'set-adoption',
     displayName: '세트 선택 비율',
     description:
-      '세트 값을 받은 캐릭터의 장비 세트, 서약 세트 선택 수를 표본, 전직별로 계산해 저장합니다.',
+      '통계 설정의 명성 하한과 장비 상위 인원을 각 표본에 적용해 전직별 장비 세트, 서약 세트 선택 수를 계산합니다.',
     schedule: DAILY_AT_MIDNIGHT,
     argsSchema: z.object({}),
     delayMinutes: SET_ADOPTION_DELAY_MINUTES,
@@ -108,7 +116,7 @@ export function createItemAdoptionJob(service: StatsJobService) {
     name: 'item-adoption',
     displayName: '무기, 유일 장비 선택 비율',
     description:
-      '세트 값을 받은 캐릭터가 낀 무기와 유일 장비의 선택 수를 표본, 전직별로 계산해 저장합니다.',
+      '통계 설정의 명성 하한과 장비 상위 인원을 각 표본에 적용해 전직별 무기와 유일 장비 선택 수를 계산합니다.',
     schedule: DAILY_AT_MIDNIGHT,
     argsSchema: z.object({}),
     delayMinutes: ITEM_ADOPTION_DELAY_MINUTES,

@@ -20,8 +20,9 @@ export function skillStyleSampleSql(
   { jobId, jobGrowId, role }: SkillStyleSampleQuery,
   {
     activeOnly = false,
-    topCount = SKILL_STYLE_SAMPLE_TOP_COUNT
-  }: { activeOnly?: boolean; topCount?: number } = {}
+    topCount = SKILL_STYLE_SAMPLE_TOP_COUNT,
+    minFame = SKILL_STYLE_SAMPLE_MIN_FAME
+  }: { activeOnly?: boolean; topCount?: number; minFame?: number } = {}
 ): Prisma.Sql {
   const roleCondition =
     role !== undefined
@@ -36,7 +37,7 @@ export function skillStyleSampleSql(
         rank() OVER (ORDER BY c.fame DESC) AS "fame_rank"
       FROM "characters" c
       WHERE c.job_id = ${jobId} AND c.job_grow_id = ${jobGrowId}
-        AND c.fame >= ${SKILL_STYLE_SAMPLE_MIN_FAME} AND ${awakenedSql} AND ${activeAdventureCharacter}
+        AND c.fame >= ${minFame} AND ${awakenedSql} AND ${activeAdventureCharacter}
         ${roleCondition}
     ) AS "ranked"
     WHERE "fame_rank" <= ${topCount}
