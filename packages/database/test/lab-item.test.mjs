@@ -1094,6 +1094,51 @@ test('등록 가격을 갱신하면 예전 후보 가격이 더 싸거나 현재
   assert.equal(history[0].unitPrice, 9_000)
 })
 
+test('매물 없는 묶음의 거래 조회에는 확인이 끝난 같은 종류의 일반 경매 아이템 ID만 낸다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await connectWithEmptyTables(t)
+  const regular = '합성 전설[30Lv]'
+  const stale = '합성 전설[40Lv]'
+  const otherKind = '합성 전설[50Lv]'
+  const unchecked = '합성 전설[60Lv]'
+  const exchanged = '합성 전설[70Lv]'
+  await upsertLabCandidates(client, {
+    versionId: 'first',
+    importedAt,
+    items: [
+      candidate(regular),
+      candidate(stale),
+      candidate(titlePlatinum),
+      candidate(otherKind, { kind: 'CREATURE', categories: ['CREATURE'] }),
+      candidate(unchecked),
+      candidate(exchanged)
+    ]
+  })
+  const currencyId = await addCurrency(client, '합성 재화')
+  await replaceLabItemGroup(client, { ...titleFinal, items: [unpriced(titleBase)] })
+  await replaceLabItemGroup(client, {
+    ...titleFinal,
+    tier: '준종결',
+    items: [{ itemName: exchanged, cost: { currencyId, count: 1 } }]
+  })
+  await recordPrice(client, stale, null)
+  const checkedAt = new Date(importedAt.getTime() + 1)
+  for (const itemName of [titleBase, regular, titlePlatinum, otherKind, exchanged]) {
+    await recordPrice(client, itemName, null, checkedAt)
+  }
+
+  const prices = await readLabItemPrices(client, { includeAuctionItemIds: true })
+  assert.deepEqual(
+    prices.map(({ itemName, auctionItemIds }) => [itemName, auctionItemIds]),
+    [
+      [titleBase, [`synthetic-${titleBase}`, `synthetic-${regular}`]],
+      [exchanged, []]
+    ]
+  )
+  assert.ok((await readLabItemPrices(client)).every((row) => !Object.hasOwn(row, 'auctionItemIds')))
+})
+
 test('칭호를 기본 이름으로 제외하면 변형까지 지우고, 변형 이름의 batch도 건너뛰며, 변형이 실험실 아이템에 있으면 제외하지 않는다', {
   skip: port === undefined
 }, async (t) => {

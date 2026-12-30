@@ -122,7 +122,7 @@ function headerClassesOf(table: HTMLTableElement, label: string): DOMTokenList {
   return [...table.querySelectorAll('thead th')].find((th) => th.textContent === label)!.classList
 }
 
-it('딜러 마법부여 표는 처음에 종결 줄만 보이고, 최저가 왼쪽에 명성을 보이며, 가격은 쉼표를 넣고 매물이 없으면 -로 보인다', async () => {
+it('딜러 마법부여 표는 처음에 종결 줄만 보이고, 최저가 왼쪽에 명성을 보이며, 가격은 쉼표를 넣고 매물과 거래 내역이 없으면 -로 보인다', async () => {
   await renderLoaded()
 
   expect(roleChip('딜러').getAttribute('aria-pressed')).toBe('true')
@@ -847,6 +847,42 @@ function samePerformanceItem(
     ...extra
   }
 }
+
+it('매물이 없는 카드의 마지막 거래가와 거래일을 표시하고 같은 성능의 가격 비교와 총 가격에 반영한다', async () => {
+  const lastSale = { unitPrice: 35000000, soldDate: '2026-12-08' }
+
+  server.use(
+    http.get(LAB_ITEMS_URL, () =>
+      HttpResponse.json({
+        groups: [
+          {
+            category: 'WEAPON',
+            role: 'dealer',
+            tier: '종결',
+            items: [
+              samePerformanceItem('무기 카드 A', 'same', 40000000),
+              samePerformanceItem('무기 카드 B', 'same', null, { lastSale })
+            ]
+          },
+          {
+            category: 'JACKET',
+            role: 'dealer',
+            tier: '종결',
+            items: [samePerformanceItem('상의 카드', null, 50000000, { lastSale })]
+          }
+        ]
+      } satisfies LabItemsResponse)
+    )
+  )
+  await render()
+  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
+
+  expect(cellTexts(enchantTable())).toEqual([
+    ['무기', '종결', '무기 카드 B', '-', '3,500만 (12/8 거래)'],
+    ['상의', '종결', '상의 카드', '-', '5,000만']
+  ])
+  expect(goldTotalText()).toBe('8,500만')
+})
 
 function samePerformanceLines(): string[][] {
   return [...document.querySelectorAll('.tooltip-item > div:last-child > ul > li')].map((line) =>
