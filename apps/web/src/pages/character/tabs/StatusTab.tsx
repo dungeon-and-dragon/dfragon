@@ -191,11 +191,11 @@ function GaugeRow({
     <li
       className={`flex flex-col gap-1 border-b border-line py-3 last:border-b-0 ${soloSpeed ? 'md:pb-8' : ''}`}
     >
-      <div className="grid grid-cols-[120px_minmax(0,1fr)_120px] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-2">
-        <span className="truncate text-sm text-fg-muted">{item.label}</span>
+      <div className="flex flex-wrap items-center gap-2 sm:grid sm:grid-cols-[120px_minmax(0,1fr)_120px] sm:gap-x-3 sm:gap-y-1">
+        <span className="truncate text-sm text-fg-muted max-sm:grow">{item.label}</span>
         <span
           aria-hidden="true"
-          className="relative flex h-[10px] overflow-hidden bg-inset max-sm:order-3 max-sm:col-span-2"
+          className="relative flex h-[10px] overflow-hidden bg-inset max-sm:order-last max-sm:basis-full"
         >
           <span className={`block h-full ${barTone}`} style={{ width: `${basePercent}%` }} />
           {partySpeed && (
@@ -231,6 +231,12 @@ function GaugeRow({
           {formatPercent(item.value)}
           <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${formatNumber(item.cap)}%`}</span>
         </span>
+        {partySpeed && (
+          <div className="num col-span-full flex items-center justify-end gap-2 whitespace-nowrap text-xs max-[414px]:basis-full sm:gap-3">
+            <span className="text-fg-success">{`버퍼 있음 ${formatPercent(partySpeed.normal)}`}</span>
+            <span className="text-fg-warning">{`아포 ${formatPercent(partySpeed.awakening)}`}</span>
+          </div>
+        )}
       </div>
       {detail && <span className="num text-right text-xs text-fg-subtle">{detail}</span>}
       {hasCooldownModes && (
@@ -242,12 +248,6 @@ function GaugeRow({
           {corruptMode != null && (
             <span className="text-fg-warning">{`타락 ${formatPercent(corruptMode.value)}`}</span>
           )}
-        </div>
-      )}
-      {partySpeed && (
-        <div className="num flex items-center justify-end gap-3 text-xs">
-          <span className="text-fg-success">{`평상시 ${formatPercent(partySpeed.normal)}`}</span>
-          <span className="text-fg-warning">{`아포 ${formatPercent(partySpeed.awakening)}`}</span>
         </div>
       )}
     </li>
