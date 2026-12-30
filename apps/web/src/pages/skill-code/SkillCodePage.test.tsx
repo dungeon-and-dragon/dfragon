@@ -186,6 +186,8 @@ it('파랑부터 불러오고 비교, 단일 전환과 개별 지우기에서 �
   await submit(1, ` ${BLUE} `)
   await waitForText('진 웨펀마스터')
   expect(cell(1)?.textContent).toBe('13')
+  expect(cell(2)?.querySelector('.outline-signal [role="img"]')).not.toBeNull()
+  expect(cell(2)?.querySelector('[data-skill-evolution], [data-skill-enhancement]')).toBeNull()
   expect(container.querySelector('button[aria-label$="PNG 다운로드"] .text-signal')).not.toBeNull()
   expectNoCodeExposure()
   await submit(0, RED)
@@ -198,7 +200,7 @@ it('파랑부터 불러오고 비교, 단일 전환과 개별 지우기에서 �
   )
   expect(cell(1)?.hasAttribute('data-muted')).toBe(false)
   expect(cell(2)?.textContent).toBe('9')
-  expect(cell(2)?.hasAttribute('data-muted')).toBe(true)
+  expect(cell(2)?.hasAttribute('data-muted')).toBe(false)
   expect(cell(3)?.hasAttribute('data-muted')).toBe(false)
   expect(container.querySelectorAll('section[aria-label="스킬 개화"] li')).toHaveLength(10)
   expect(container.querySelectorAll('section[aria-label="스킬 강화"] li')).toHaveLength(6)
@@ -294,6 +296,7 @@ it('다른 전직은 거절하고 구버전에 빠진 개화만 비교에서 제
   expect(container.querySelector('section[aria-label="스킬 개화"] li')).toBeNull()
   expect(container.querySelectorAll('section[aria-label="스킬 강화"] li')).toHaveLength(10)
   expect(cell(1)?.querySelector('[role="group"]')?.ariaLabel).toContain('12레벨')
+  expect(cell(2)?.hasAttribute('data-muted')).toBe(true)
 })
 
 it.each([{ level: 105 }, { awakening: 2 }, { skills: [] }, { isArena: true }])(
@@ -966,6 +969,39 @@ async function capturedResult(): Promise<HTMLElement> {
 
   return capture
 }
+
+it.each([
+  { kind: 'evolutions', title: '스킬 개화' },
+  { kind: 'enhancements', title: '스킬 강화' }
+] as const)(
+  '비교 화면과 PNG에서 레벨이 같아도 $title 선택이 다르면 선명하게 표시한다',
+  async ({ kind, title }) => {
+    const common = decoded(10, {
+      skills: ids.map((id) => ({ id, level: 10 })),
+      evolutions: [],
+      enhancements: []
+    })
+    const first = [1, 3, 4].map((skillId) => ({ skillId, type: 1 }))
+    const second = [2, 3, 4].map((skillId) => ({ skillId, type: skillId === 3 ? 2 : 1 }))
+    server.use(http.post(DECODE, () => HttpResponse.json({ ...common, [kind]: first })))
+    await submit(0, RED)
+    await waitForText('진 웨펀마스터')
+    server.use(http.post(DECODE, () => HttpResponse.json({ ...common, [kind]: second })))
+    await submit(1, BLUE)
+    await waitForText('비교 PNG 다운로드')
+    for (const result of [container, await capturedResult()]) {
+      const grid = result.querySelector('[aria-label="스킬 창"]')
+      expect(grid?.querySelector('[data-skill-evolution], [data-skill-enhancement]')).toBeNull()
+      expect(result.querySelectorAll(`section[aria-label="${title}"] li img`)).toHaveLength(6)
+      for (const id of ids) {
+        const skill = grid?.querySelector(`[data-skill-id="${id}"]`)
+        expect(skill?.textContent).toBe('10')
+        expect(skill?.hasAttribute('data-muted')).toBe(id === 4 || id === 5)
+        expect(skill?.querySelector('[role="img"]')?.classList.contains('grayscale')).toBe(false)
+      }
+    }
+  }
+)
 
 it('비교 화면과 PNG에서 한쪽만 배운 스킬도 컬러로 표시하고 양쪽 레벨을 유지한다', async () => {
   const first = decoded(1, { evolutions: [], enhancements: [] })
