@@ -365,6 +365,20 @@ model ContentClearPopulation {
   @@map("content_clear_populations")
 }
 
+model StatsSetting {
+  id                         String   @id @default("default")
+  skillTopCount              Int      @default(500) @map("skill_top_count")
+  setTopCount                Int      @default(500) @map("set_top_count")
+  minFame                    Int      @default(117014) @map("min_fame")
+  minSample                  Int      @default(20) @map("min_sample")
+  skillChainTopCount         Int      @default(5) @map("skill_chain_top_count")
+  lastPatchStartedAt         DateTime @default("2026-12-02T20:00:00Z") @map("last_patch_started_at") @db.Timestamp(3)
+  nightmareMergedRankingSize Int      @default(100) @map("nightmare_merged_ranking_size")
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamp(3)
+
+  @@map("stats_settings")
+}
+
 model ContentClearSetting {
   contentId              String   @id @map("content_id")
   collected              Boolean  @default(true)
