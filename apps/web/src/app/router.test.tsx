@@ -4007,7 +4007,7 @@ it('소울 결정 가격은 전용 주소에서만 보이고 첫 화면을 다�
   expect(requestedPaths('/items/soul-prices')).toHaveLength(1)
 })
 
-it('시뮬레이터 검색 전에는 본문 중앙보다 위에 모험단 선택이 없는 검색창 하나만 둔다', async () => {
+it('시뮬레이터 첫 화면은 통합 검색처럼 로고를 표시하고 캐릭터만 검색한다', async () => {
   window.history.replaceState(null, '', '/simulator')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -4020,7 +4020,9 @@ it('시뮬레이터 검색 전에는 본문 중앙보다 위에 모험단 선택
   expect(main.querySelectorAll('h1, h2, h3, table')).toHaveLength(0)
   const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
   expect(panel?.classList.contains('site-empty-search')).toBe(true)
-  expect(main.querySelector('img[src="/icons/dfragon-logo.svg"]')).toBeNull()
+  expect(panel?.querySelector('img[alt="DFragon"]')?.getAttribute('src')).toBe(
+    '/icons/dfragon-logo.svg'
+  )
   expect(mainSearchBox().querySelector('[aria-label="검색 대상"]')?.textContent).toBe('전체')
   expect(panel?.textContent).not.toContain('시뮬레이션할 캐릭터 검색')
   expect(panel?.querySelector('.state, :scope > .border-t')).toBeNull()
@@ -4032,8 +4034,24 @@ it('시뮬레이터 검색 전에는 본문 중앙보다 위에 모험단 선택
   expect(searchRequests()).toEqual([])
 })
 
-it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 검색 주소에 남아 검색창 아래에 카드를 보이고 각 캐릭터의 시뮬레이터 주소로 연결한다', async () => {
+it('시뮬레이터에서 서버와 이름으로 한 명을 찾으면 바로 그 캐릭터의 시뮬레이터를 연다', async () => {
   serveCharacterSearch([candidateRow('시뮬', 'cain', 'simulator-1', 1000)])
+  window.history.replaceState(null, '', '/simulator')
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await chooseScope('카인')
+  await searchName(' 시뮬 ', mainSearchBox())
+
+  await waitForPath('/c/cain/simulator-1/simulator')
+  expect(searchRequests()[0]?.searchParams.get('serverId')).toBe('cain')
+  expect(searchRequests()[0]?.searchParams.get('characterName')).toBe('시뮬')
+})
+
+it('시뮬레이터에서 후보가 여러 명이면 검색 조건을 유지하고 각 캐릭터의 시뮬레이터로 연결한다', async () => {
+  serveCharacterSearch([
+    candidateRow('시뮬가', 'cain', 'simulator-1', 1000),
+    candidateRow('시뮬나', 'cain', 'simulator-2', 2000)
+  ])
   window.history.replaceState(null, '', '/simulator')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -4049,15 +4067,16 @@ it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 �
   })
   await vi.waitFor(() =>
     expect(searchResultCards()).toEqual([
-      ['/c/cain/simulator-1/simulator', '시뮬카인크루세이더(남)명성1,000점수-']
+      ['/c/cain/simulator-1/simulator', '시뮬가카인크루세이더(남)명성1,000점수-'],
+      ['/c/cain/simulator-2/simulator', '시뮬나카인크루세이더(남)명성2,000점수-']
     ])
   )
   const box = mainSearchBox()
   const panel = box.closest('.site-panel')
   expect(panel?.querySelector('.state')).toBeNull()
   expect(container.querySelector('main .site-panel-fill')).toBeNull()
-  expect(document.activeElement === input).toBe(true)
-  expect(input.value).toBe('시뮬')
+  expect(box.contains(document.activeElement)).toBe(false)
+  expect(box.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('시뮬')
   expect(box.querySelector('button[aria-label="검색 대상"]')?.textContent).toBe('카인')
   const list = container.querySelector('main section[aria-label="시뮬"]')!
   expect(box.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)

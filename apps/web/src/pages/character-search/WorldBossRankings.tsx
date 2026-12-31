@@ -1,9 +1,14 @@
 import { useId } from 'react'
+import type { CharacterPage } from '#entities/character'
 import { useWorldBossRankings } from '#entities/ranking'
 import { WorldBossRankingRow } from '#widgets/character-table'
 import './world-boss-rankings.css'
 
-export function WorldBossRankings(): React.JSX.Element | null {
+export function WorldBossRankings({
+  characterPage
+}: {
+  characterPage: CharacterPage
+}): React.JSX.Element | null {
   const titleId = useId()
   const rankings = useWorldBossRankings()
 
@@ -25,6 +30,7 @@ export function WorldBossRankings(): React.JSX.Element | null {
             key={JSON.stringify([entry.jobName, entry.jobGrowName, entry.rank])}
             entry={entry}
             rank={index + 1}
+            characterPage={characterPage}
           />
         ))}
       </ol>

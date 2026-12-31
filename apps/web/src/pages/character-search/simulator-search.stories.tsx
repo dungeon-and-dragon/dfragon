@@ -1,4 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import {
+  rankingPortrait,
+  worldBossRankingsHandler
+} from '#entities/ranking/api/world-boss-rankings.handlers'
 import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
@@ -18,7 +22,7 @@ type Story = StoryObj<typeof meta>
 const frameHandlers = [todayGradeHandlers.grade(85), adventureHandlers.guest]
 
 export const 검색전: Story = {
-  parameters: { msw: frameHandlers },
+  parameters: { msw: [...frameHandlers, worldBossRankingsHandler, rankingPortrait] },
   render: () => (
     <StorySearchFrame path="/simulator">
       <SimulatorSearchScreen query={{ characterName: '', serverId: 'all' }} />
