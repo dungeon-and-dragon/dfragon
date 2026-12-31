@@ -3,7 +3,6 @@
  * <span class="status-chip status-chip-sm" data-tone="success"><span class="status-dot"></span>연결됨</span>
  * tone은 data-tone(neutral, success, danger, warning, signal), 크기는 status-chip-sm, status-chip-md다.
  * success 점은 박자 두 번 주기로 깜박인다. 진행 중이면 점 대신 status-spinner를 둔다.
- * <span class="status-spinner" aria-hidden="true"></span>
  * 동작 줄이기에서는 점과 spinner가 멈춘다.
  */
 .status-chip {
@@ -68,13 +67,8 @@
 
 .status-spinner {
   flex-shrink: 0;
-  box-sizing: border-box;
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  corner-shape: round;
+  width: 1em;
+  height: 1em;
   animation: var(--animate-spin);
 }
 

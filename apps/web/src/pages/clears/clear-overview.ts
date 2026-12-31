@@ -107,8 +107,6 @@ export function weekSummaryOf(
   return { minFame, population, adventurePopulation }
 }
 
-const TREND_MARKS: Readonly<Record<Trend, string>> = { up: '▲ ', down: '▼ ', flat: '' }
-
 export type CardStage = Readonly<{
   contentId: string
   stage: ClearStage | null
@@ -139,10 +137,8 @@ export function weekChangeOf(
 
   const roundedPoints = Math.round((rate - previousRate) * 1000) / 10
   const { points, trend } = pointChangeOf(roundedPoints)
-  const pointsText = formatPoints(points)
-  const text = `${TREND_MARKS[trend]}${pointsText}`
 
-  return { text, trend }
+  return { text: formatPoints(points), trend }
 }
 
 export function closedWeekOf(content: ClearContent): ClearWeek | undefined {

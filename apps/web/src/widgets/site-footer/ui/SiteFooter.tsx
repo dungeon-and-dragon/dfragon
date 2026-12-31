@@ -1,5 +1,5 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
-import { ExternalLinkIcon } from '@dfragon/ui'
+import { EnvelopeIcon, ExternalLinkIcon } from '@dfragon/ui'
 import { Link, useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import neopleOpenApiColorLogo from '#shared/assets/neople-open-api-color.png'
@@ -56,19 +56,7 @@ export function SiteFooter({ children }: { children?: ReactNode }): React.JSX.El
         <div className="site-footer-notice">
           <p>{NEOPLE_COPYRIGHT_NOTICE}</p>
           <a className="site-footer-email focus-ring" href={'mailto:' + CONTACT_EMAIL}>
-            <svg
-              className="size-icon-sm"
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.6}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <path d="m4 7 8 6 8-6" />
-            </svg>
+            <EnvelopeIcon className="size-icon-sm" />
             {CONTACT_EMAIL}
           </a>
         </div>

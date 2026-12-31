@@ -1,4 +1,4 @@
-import { ChevronRightIcon } from '@dfragon/ui'
+import { ChevronRightIcon, TriangleIcon } from '@dfragon/ui'
 import { useEffect, useRef, useState } from 'react'
 import { findClearContentBackground } from '#pages/clears/clear-content-background'
 import type { CardStage, ContentCard } from '#pages/clears/clear-overview'
@@ -195,10 +195,32 @@ function Stage({
       <span className="num text-xl font-semibold">{rate}</span>
       {change !== null && (
         <span className={`num text-xs font-semibold ${TREND_CLASSES[change.trend]}`}>
-          {change.text}
+          <ClearChangeValue change={change} />
         </span>
       )}
       <span className="mt-1 num text-xs text-fg-muted">{cleared}</span>
     </span>
+  )
+}
+
+export function ClearChangeValue({
+  change: { text, trend }
+}: {
+  change: NonNullable<CardStage['change']>
+}): React.JSX.Element {
+  const down = trend === 'down'
+
+  return (
+    <>
+      {trend !== 'flat' && (
+        <TriangleIcon
+          role="img"
+          aria-hidden={false}
+          aria-label={down ? '감소' : '증가'}
+          className={`mr-1 inline-block align-middle${down ? ' rotate-180' : ''}`}
+        />
+      )}
+      {text}
+    </>
   )
 }

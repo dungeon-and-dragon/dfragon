@@ -1,5 +1,5 @@
 import { type ComponentType, type CSSProperties, type ReactNode, useState } from 'react'
-import type { FillableIconProps } from '@dfragon/ui'
+import { type FillableIconProps, SpinnerIcon } from '@dfragon/ui'
 import { modeValues, type ThemeToken } from './theme-tokens'
 import './motion.css'
 
@@ -384,7 +384,7 @@ function AnimateRow({ token }: { token: ThemeToken }) {
     <TokenRow>
       <TokenName token={token} />
       <div className="flex items-center gap-4">
-        <div className="size-4 shrink-0 rounded-full border-2 border-solid border-signal border-r-transparent motion-safe:animate-spin" />
+        <SpinnerIcon className="size-icon-sm shrink-0 text-signal motion-safe:animate-spin" />
         <TokenValue>{token.value}</TokenValue>
       </div>
     </TokenRow>

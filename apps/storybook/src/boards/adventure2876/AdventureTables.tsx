@@ -1,5 +1,7 @@
 import {
   Button,
+  EyeIcon,
+  EyeSlashIcon,
   Checkbox,
   CheckIcon,
   DataTable,
@@ -27,25 +29,6 @@ import {
   WEEKLY_COLUMNS,
   isClearedColumn
 } from './adventure2876.data'
-
-function EyeIcon({ visible }: { visible: boolean }): React.JSX.Element {
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-icon-sm"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
-      <circle cx="12" cy="12" r="2.75" />
-      {!visible && <path d="m3 3 18 18" />}
-    </svg>
-  )
-}
 
 function MemberPortrait({ row }: { row: BoardMember }): React.JSX.Element {
   const job = RANKING_JOBS.find((option) => option.name === row.jobName)
@@ -150,6 +133,8 @@ function MemberVisibility({
   row: BoardMember
   onToggleVisibility?: (characterId: string) => void
 }): React.JSX.Element {
+  const VisibilityIcon = row.visible ? EyeIcon : EyeSlashIcon
+
   function handleVisibility(): void {
     onToggleVisibility?.(row.characterId)
   }
@@ -164,7 +149,7 @@ function MemberVisibility({
           aria-pressed={!row.visible}
           onClick={handleVisibility}
         >
-          <EyeIcon visible={row.visible} />
+          <VisibilityIcon className="size-icon-sm" />
           {row.visible ? '공개' : '숨김'}
         </Button>
       </span>
@@ -174,7 +159,7 @@ function MemberVisibility({
           type="button"
           aria-label={`${row.characterName} ${row.visible ? '숨기기' : '공개하기'}`}
           pressed={!row.visible}
-          icon={<EyeIcon visible={row.visible} />}
+          icon={<VisibilityIcon className="size-icon-sm" />}
           onClick={handleVisibility}
         />
       </span>

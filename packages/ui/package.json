@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@dfragon/lib": "workspace:*",
+    "@phosphor-icons/react": "catalog:",
     "@tanstack/react-table": "catalog:"
   },
   "peerDependencies": {

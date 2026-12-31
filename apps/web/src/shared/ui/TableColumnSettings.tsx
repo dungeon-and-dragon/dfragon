@@ -3,6 +3,7 @@ import {
   Checkbox,
   ChevronLeftIcon,
   ChevronRightIcon,
+  DotsSixVerticalIcon,
   IconButton,
   MinusIcon,
   PinIcon,
@@ -43,14 +44,7 @@ export function ColumnDragGrip({
 
   return (
     <span aria-hidden="true" className="table-col-grip" draggable onDragStart={handleDragStart}>
-      <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
-        <circle cx="2.5" cy="2.5" r="1.15" />
-        <circle cx="7.5" cy="2.5" r="1.15" />
-        <circle cx="2.5" cy="7" r="1.15" />
-        <circle cx="7.5" cy="7" r="1.15" />
-        <circle cx="2.5" cy="11.5" r="1.15" />
-        <circle cx="7.5" cy="11.5" r="1.15" />
-      </svg>
+      <DotsSixVerticalIcon width={10} height={14} />
     </span>
   )
 }

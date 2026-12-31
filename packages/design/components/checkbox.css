@@ -29,7 +29,8 @@
   outline-offset: 2px;
 }
 
-.checkbox[data-checked] {
+.checkbox[data-checked],
+.checkbox[data-indeterminate] {
   --checkbox-line: var(--color-signal);
   background-color: var(--color-signal);
 }

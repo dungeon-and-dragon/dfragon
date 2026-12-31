@@ -1,3 +1,4 @@
+import { ArrowRightIcon } from '@dfragon/ui'
 import { hashKey, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { UpgradeKind } from '#entities/amplify'
@@ -75,7 +76,9 @@ function ImpactStat({
         >
           {before.value !== null ? formatCount(before.value) : MISSING_VALUE}
         </span>
-        {' → '}
+        <span role="img" aria-label="에서" className="mx-1 inline-flex align-middle">
+          <ArrowRightIcon className="size-icon-sm" />
+        </span>
         <span
           className={after.approximate ? APPROXIMATE_CLASS : undefined}
           title={after.description}

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { SpinnerIcon } from './icons'
 import { StatusChip, type StatusChipTone } from './status-chip'
 
 const TONES: readonly StatusChipTone[] = ['neutral', 'success', 'danger', 'warning', 'signal']
@@ -59,7 +60,7 @@ export const Html: Story = {
         </span>
       ))}
       <span className="status-chip status-chip-md" data-tone="signal" data-busy="">
-        <span className="status-spinner" aria-hidden="true" />
+        <SpinnerIcon className="status-spinner" />
         인식 중
       </span>
     </div>

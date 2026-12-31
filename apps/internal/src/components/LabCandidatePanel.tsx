@@ -15,6 +15,7 @@ import {
   type StatusChipTone,
   Tabs,
   TableScroll,
+  TriangleIcon,
   useDataTable
 } from '@dfragon/ui'
 import { useState } from 'react'
@@ -227,7 +228,13 @@ function PriceCell({
             <span
               className={`block text-2xs ${change.direction === 'up' ? 'text-fg-danger' : 'text-fg-success'}`}
             >
-              {change.direction === 'up' ? '▲' : '▼'} {change.percent}
+              <TriangleIcon
+                role="img"
+                aria-hidden={false}
+                aria-label={change.direction === 'up' ? '상승' : '하락'}
+                className={`mr-1 inline-block align-middle${change.direction === 'down' ? ' rotate-180' : ''}`}
+              />
+              {change.percent}
             </span>
           )}
         </span>

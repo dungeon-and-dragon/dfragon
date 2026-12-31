@@ -1,17 +1,36 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
   AdventureIcon,
+  ArrowLineDownIcon,
+  ArrowLineUpIcon,
+  ArrowUpRightIcon,
   BlogIcon,
+  CaretDoubleLeftIcon,
+  CaretDoubleRightIcon,
+  DiscordLogoIcon,
+  DotsSixVerticalIcon,
+  DotsThreeIcon,
   EnchantIcon,
   EnchantStatusIcon,
+  EnvelopeIcon,
   EpicSoulIcon,
+  EyeIcon,
+  EyeSlashIcon,
   FameIcon,
   FilterIcon,
   HomeIcon,
+  InfoIcon,
+  ListIcon,
+  QuestionIcon,
   SearchIcon,
   SimulatorIcon,
   SoulPriceIcon,
-  ViewfinderIcon
+  SpinnerIcon,
+  StarIcon,
+  TrashIcon,
+  TriangleIcon,
+  ViewfinderIcon,
+  WarningCircleIcon
 } from './icons'
 
 const meta = { title: 'Components/Icons' } satisfies Meta
@@ -70,6 +89,34 @@ export const Sidebar: StoryObj<typeof meta> = {
         <BlogIcon className="size-icon-sm" />
         블로그
       </span>
+    </div>
+  )
+}
+
+export const Controls: StoryObj<typeof meta> = {
+  name: '동작과 상태',
+  render: () => (
+    <div className="flex flex-wrap items-center gap-3">
+      <ArrowLineDownIcon className="size-icon-sm" />
+      <ArrowLineUpIcon className="size-icon-sm" />
+      <ArrowUpRightIcon className="size-icon-sm" />
+      <CaretDoubleLeftIcon className="size-icon-sm" />
+      <CaretDoubleRightIcon className="size-icon-sm" />
+      <DiscordLogoIcon className="size-icon-sm" />
+      <DotsSixVerticalIcon className="size-icon-sm" />
+      <DotsThreeIcon className="size-icon-sm" />
+      <EnvelopeIcon className="size-icon-sm" />
+      <EyeIcon className="size-icon-sm" />
+      <EyeSlashIcon className="size-icon-sm" />
+      <InfoIcon className="size-icon-sm" />
+      <ListIcon className="size-icon-sm" />
+      <QuestionIcon className="size-icon-sm" />
+      <SpinnerIcon className="size-icon-sm" />
+      <StarIcon className="size-icon-sm" />
+      <StarIcon className="size-icon-sm" filled />
+      <TrashIcon className="size-icon-sm" />
+      <TriangleIcon className="size-icon-sm" />
+      <WarningCircleIcon className="size-icon-sm" />
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { SpinnerIcon } from './icons'
 import { type ForwardedStyle, type PublicProps, withForwardedStyle } from './public-props'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -14,6 +15,7 @@ function ButtonImpl({
   variant = 'secondary',
   size = 'md',
   loading = false,
+  children,
   className,
   style,
   ...buttonProps
@@ -23,7 +25,10 @@ function ButtonImpl({
       data-loading={loading ? '' : undefined}
       {...buttonProps}
       {...withForwardedStyle({ className: `btn btn-${variant} btn-${size}` }, { className, style })}
-    />
+    >
+      {children}
+      {loading && <SpinnerIcon className="btn-spinner" />}
+    </button>
   )
 }
 

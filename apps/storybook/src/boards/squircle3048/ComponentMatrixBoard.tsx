@@ -12,6 +12,7 @@ import {
   RefreshIcon,
   SearchIcon,
   Select,
+  SpinnerIcon,
   StatusChip,
   Switch,
   TextField,
@@ -213,7 +214,12 @@ function VariantColumn({ variant }: { variant: SquircleVariant }): React.JSX.Ele
         </div>
         <div className="squircle3048-row">
           <span className="status-dot text-fg-success" aria-label="상태 점" />
-          <span className="status-spinner text-signal" aria-label="스피너" />
+          <SpinnerIcon
+            className="status-spinner text-signal"
+            aria-hidden={false}
+            role="img"
+            aria-label="스피너"
+          />
           <span className="inline-grid size-8 shrink-0 place-items-center rounded-full bg-signal font-semibold text-xs text-on-signal">
             캐1
           </span>

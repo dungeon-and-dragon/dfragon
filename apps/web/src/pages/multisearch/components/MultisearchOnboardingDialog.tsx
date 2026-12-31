@@ -1,4 +1,4 @@
-import { Button, CloseIcon, Dialog, IconButton, WarningIcon } from '@dfragon/ui'
+import { Button, CloseIcon, Dialog, IconButton, QuestionIcon, WarningIcon } from '@dfragon/ui'
 import { useRef, useState } from 'react'
 import { HeaderTooltip, tooltipTriggerClass } from '#shared/ui/HeaderTooltip'
 
@@ -12,31 +12,6 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function HelpCircleIcon({ className }: { className?: string }): React.JSX.Element {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="1em"
-      height="1em"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1}
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-    >
-      <circle vectorEffect="non-scaling-stroke" cx="12" cy="12" r="9" />
-      <path
-        vectorEffect="non-scaling-stroke"
-        d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.1-2.4 3.7"
-      />
-      <path vectorEffect="non-scaling-stroke" d="M12 17.5h.01" />
-    </svg>
-  )
-}
-
 export function MultisearchGuideButton({ onClick }: { onClick: () => void }): React.JSX.Element {
   return (
     <HeaderTooltip label="사용 방법">
@@ -47,7 +22,7 @@ export function MultisearchGuideButton({ onClick }: { onClick: () => void }): Re
           onClick={onClick}
           className="icon-btn icon-btn-sm"
         >
-          <HelpCircleIcon className="size-icon-sm" />
+          <QuestionIcon className="size-icon-sm" />
         </button>
       </span>
     </HeaderTooltip>

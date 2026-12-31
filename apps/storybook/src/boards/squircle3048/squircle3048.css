@@ -205,8 +205,6 @@
 /* 원형 요소는 squircle에서도 corner-shape: round를 유지한다. */
 .squircle3048-scope[data-squircle-variant] .rounded-full,
 .squircle3048-scope[data-squircle-variant] .status-dot,
-.squircle3048-scope[data-squircle-variant] .status-spinner,
-.squircle3048-scope[data-squircle-variant] .btn[data-loading]::after,
 .squircle3048-scope[data-squircle-variant] [data-squircle-circle] {
   corner-shape: round;
 }
@@ -260,7 +258,7 @@
   :is([data-base-ui-portal], .listbox-positioner, .popover-positioner, .tooltip-positioner):not(
     .squircle3048-scope *
   )
-  :is(.rounded-full, .status-dot, .status-spinner, .btn[data-loading]::after) {
+  :is(.rounded-full, .status-dot) {
   corner-shape: round;
 }
 

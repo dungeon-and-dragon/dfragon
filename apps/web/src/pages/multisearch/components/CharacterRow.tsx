@@ -1,4 +1,5 @@
 import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
+import { WarningCircleIcon } from '@dfragon/ui'
 import {
   formatJobName,
   type ScoreView,
@@ -547,9 +548,7 @@ function NoticeText({ notice }: { notice: SlotNotice }): React.JSX.Element {
       title={notice.text}
       className={`overflow-hidden text-ellipsis ${noticeToneClasses[notice.tone]}`}
     >
-      <span aria-hidden="true" className="mr-2 font-semibold">
-        !
-      </span>
+      <WarningCircleIcon className="mr-2 inline-block size-icon-sm align-middle" />
       {notice.text}
     </span>
   )
