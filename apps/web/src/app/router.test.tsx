@@ -3920,7 +3920,10 @@ it('첫 화면 메뉴에서 계산기를 두 번 열어도 시세 캐시를 유�
   await openHome()
   await clickText('aside nav a[href="/amplify"]', '강화, 증폭 기댓값 계산기')
   await waitForPath('/amplify')
-  expect(container.querySelector('main h1')?.textContent).toBe('강화, 증폭 기댓값 계산기')
+  await vi.waitFor(() =>
+    expect(container.querySelector('main input[aria-label="운 분포"]')).not.toBeNull()
+  )
+  expect(container.querySelector('main')?.textContent).not.toContain('강화, 증폭 기댓값 계산기')
   expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
 })
 
