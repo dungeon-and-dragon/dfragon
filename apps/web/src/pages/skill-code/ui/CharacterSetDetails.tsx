@@ -8,7 +8,7 @@ export function CharacterSetDetails({ equipment, oath }: CharacterSets): React.J
   const sets = catalog.status === 'success' ? catalog.value?.sets : undefined
 
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex shrink-0 items-center">
       {equipment && (
         <SetPopover
           label="장비"
@@ -40,20 +40,25 @@ function SetPopover({
     <Popover.Root>
       <Popover.Trigger
         aria-label={`${label} 세트`}
-        className="pointer-events-auto inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-control px-1 text-xs whitespace-nowrap text-fg-muted transition-colors focus-ring-inset hover:bg-inset data-[popup-open]:bg-inset"
+        className="pointer-events-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-control transition-colors focus-ring-inset hover:bg-inset data-[popup-open]:bg-inset"
       >
-        {label}
         {icon ? (
-          <img src={icon} alt="" className="size-6 rounded-icon [image-rendering:pixelated]" />
+          <img
+            src={icon}
+            alt=""
+            className="size-icon-md rounded-icon [image-rendering:pixelated]"
+          />
         ) : (
-          <span className="size-6 rounded-icon bg-inset" />
+          <span className="size-icon-md rounded-icon bg-inset" />
         )}
       </Popover.Trigger>
       <Popover.Popup
         initialFocus={false}
         render={<div className="max-w-[var(--available-width)] wrap-anywhere px-3 py-2" />}
       >
-        <Popover.Title>{name ?? MISSING_VALUE}</Popover.Title>
+        <Popover.Title>
+          {label} {name ?? MISSING_VALUE}
+        </Popover.Title>
       </Popover.Popup>
     </Popover.Root>
   )

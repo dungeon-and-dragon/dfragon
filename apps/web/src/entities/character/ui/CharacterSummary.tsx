@@ -48,7 +48,7 @@ export function CharacterSummary({
         <span
           className={
             afterFame
-              ? 'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:gap-y-0'
+              ? 'flex min-w-0 items-center gap-2 max-[390px]:gap-1 max-[375px]:[&_.badge]:min-w-0 max-[375px]:[&_.badge]:px-1'
               : 'flex min-w-0 items-center gap-2'
           }
         >
@@ -58,7 +58,7 @@ export function CharacterSummary({
           >
             {character.fame != null ? integer.format(character.fame) : MISSING_VALUE}
           </span>
-          {afterFame && <span className="basis-full sm:basis-auto">{afterFame}</span>}
+          {afterFame}
         </span>
       </span>
     </>
