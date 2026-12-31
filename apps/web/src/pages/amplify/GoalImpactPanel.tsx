@@ -43,7 +43,7 @@ function ImpactStat({
   const updated = after.value !== null ? formatCount(after.value) : MISSING_VALUE
 
   return (
-    <div className="grid gap-1 rounded-control border border-line bg-surface px-3 py-2">
+    <div className="grid gap-1">
       <dt className="stat-label">{label}</dt>
       <dd className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         {status === 'ready' ? (

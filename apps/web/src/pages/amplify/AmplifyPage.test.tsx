@@ -527,11 +527,48 @@ it('무기 +11 최적 경로는 실패하면 안전 강화로 복구하는 구�
   expect(routeLines()).toEqual(['+11 안전'])
 })
 
+it('현재 +4와 +5인 11부위의 증폭 경로에 복구 단계를 합쳐 한 번만 표시한다', async () => {
+  const equipment = [
+    'JACKET',
+    'SHOULDER',
+    'PANTS',
+    'SHOES',
+    'WAIST',
+    'AMULET',
+    'WRIST',
+    'RING',
+    'SUPPORT',
+    'MAGIC_STON',
+    'EARRING'
+  ].map((id) => ({
+    id,
+    current: ['JACKET', 'SHOULDER', 'WAIST', 'RING', 'MAGIC_STON'].includes(id) ? 5 : 4,
+    currentKind: 'amplify',
+    amplify: 12,
+    reinforce: 12
+  }))
+  const search = new URLSearchParams({
+    equipment: JSON.stringify(equipment),
+    bonuses: JSON.stringify(['secret', 'title'])
+  })
+  await render('/amplify?' + search)
+  await ready()
+  await fill('조화의 결정체 단가', '6500')
+  expect(container.textContent).toContain('11부위 합산')
+  expect(container.querySelectorAll('ol')).toHaveLength(1)
+  expect([...container.querySelectorAll('ol li')].map((step) => step.textContent)).toEqual([
+    '+1~4 안전',
+    '+5~9 일반',
+    '+10 안전',
+    '+11~12 일반'
+  ])
+})
+
 it('증폭 복구 중 다시 실패하는 단계는 첫 확정 성공 단계까지만 한 번씩 표시한다', async () => {
   await render('/amplify?slot=other:8:10')
   await ready()
   await click('일반')
-  expect(routeLines()).toEqual(['+9~10 일반', '복구+4~8 일반'])
+  expect(routeLines()).toEqual(['+4~10 일반'])
 })
 
 it('안전 무기 강화의 천장과 같은 표본의 재료를 표시하고 일반 강화 보정만 바꾼다', async () => {
