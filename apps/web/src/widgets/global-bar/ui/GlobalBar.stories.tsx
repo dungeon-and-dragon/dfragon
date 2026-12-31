@@ -113,6 +113,7 @@ function CharacterPicker() {
 }
 
 export const 캐릭터선택: Story = {
+  tags: ['ui-example-character-summary'],
   name: '최근 본 캐릭터와 즐겨찾기',
   beforeEach: () => {
     const { recentCharacters } = useRecentCharacterStore.getState()

@@ -3,6 +3,7 @@ import {
   characterDetailViewSchema,
   isSameCharacter,
   isSearchableCharacterName,
+  type CharacterDisplay,
   type SearchedCharacter
 } from '#entities/character'
 import { requestCharacterJson } from '#entities/character-detail'
@@ -23,7 +24,7 @@ type LoadedCode = {
   text: string
   code: string
   decoded: DecodedSkillCode
-  character: SkillCharacter | undefined
+  character: CharacterDisplay | undefined
 }
 
 export type SearchResults = { status: 'results'; text: string; matches: SearchedCharacter[] }
@@ -34,7 +35,7 @@ export type CodeInput = { status: 'draft' | 'loading'; text: string } | LoadResu
 async function decode(
   code: string,
   signal: AbortSignal,
-  character?: SkillCharacter
+  character?: CharacterDisplay
 ): Promise<LoadResult> {
   const text = character?.characterName ?? code
   if (code.length < MIN_CODE_LENGTH || code.length > MAX_CODE_LENGTH) {
@@ -61,7 +62,7 @@ async function decode(
 
 async function loadCharacter(character: SkillCharacter, signal: AbortSignal): Promise<LoadResult> {
   const schema = characterDetailViewSchema
-    .pick({ character: true, skillStyle: true })
+    .pick({ character: true, card: true, skillStyle: true })
     .refine((detail) => isSameCharacter(detail.character, character))
   const detail = await requestCharacterJson(character, '', schema, { signal })
   const code = detail.skillStyle?.hash?.trim()
@@ -69,7 +70,11 @@ async function loadCharacter(character: SkillCharacter, signal: AbortSignal): Pr
     return { status: 'error', text: character.characterName, message: '스킬 트리 코드 없음' }
   }
 
-  return decode(code, signal, character)
+  return decode(code, signal, {
+    ...detail.character,
+    characterName: detail.character.characterName?.trim() || character.characterName,
+    role: detail.card?.role ?? null
+  })
 }
 
 export async function loadInput(
