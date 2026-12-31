@@ -6,7 +6,6 @@ it('색인하는 화면은 제목 뒤에 제품 이름을 붙이고 운영 사�
     meta: [
       { title: '이용약관 - DFragon 디프래곤' },
       { property: 'og:title', content: '이용약관 - DFragon 디프래곤' },
-      { name: 'twitter:title', content: '이용약관 - DFragon 디프래곤' },
       { property: 'og:url', content: 'https://dfragon.com/terms' }
     ],
     links: [{ rel: 'canonical', href: 'https://dfragon.com/terms' }],
@@ -19,7 +18,6 @@ it('화면 이름이 없으면 제품 이름과 한글 읽기를 제목에 쓴�
 
   expect(meta).toContainEqual({ title: 'DFragon 디프래곤' })
   expect(meta).toContainEqual({ property: 'og:title', content: 'DFragon 디프래곤' })
-  expect(meta).toContainEqual({ name: 'twitter:title', content: 'DFragon 디프래곤' })
 })
 
 it('색인하지 않는 화면은 robots noindex를 내고 canonical을 내지 않는다', () => {
@@ -73,6 +71,7 @@ it('색인하지 않는 글에도 설명과 발행일을 내고 구조화 데이
 
   expect(meta).toContainEqual({ name: 'description', content: '글 요약' })
   expect(meta).toContainEqual({ property: 'og:description', content: '글 요약' })
+  expect(meta).toContainEqual({ name: 'twitter:title', content: '공지사항 - DFragon 디프래곤' })
   expect(meta).toContainEqual({ name: 'twitter:description', content: '글 요약' })
   expect(meta).toContainEqual({ property: 'og:type', content: 'article' })
   expect(meta).toContainEqual({ property: 'article:published_time', content: publishedAt })
@@ -125,6 +124,7 @@ it('articleHead는 글 메타 태그와 BlogPosting, BreadcrumbList 그래프를
     description: '요약 문장',
     publishedAt: '2026-12-30T11:44:55.835Z',
     indexed: true,
+    robots: MAX_PREVIEW_ROBOTS,
     section: '던전앤파이터',
     tag: '강화, 증폭 기댓값',
     keywords: ['던전앤파이터', '증폭 기댓값'],
