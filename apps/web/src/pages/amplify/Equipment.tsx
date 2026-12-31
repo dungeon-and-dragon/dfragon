@@ -60,12 +60,12 @@ export function CharacterEquipment({
 
   return (
     <section className="site-panel">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4 md:px-3">
-        <div className="flex min-w-0 items-center gap-1">
-          <h2 className="m-0 truncate text-base font-semibold">
-            {detail?.character.characterName ?? '내 캐릭터'}
-          </h2>
-          {!detail && (
+      <div
+        className={`flex flex-wrap items-center gap-x-3 gap-y-2 p-4 md:px-3 ${detail ? 'justify-end' : 'justify-between'}`}
+      >
+        {!detail && (
+          <div className="flex min-w-0 items-center gap-1">
+            <h2 className="m-0 truncate text-base font-semibold">내 캐릭터</h2>
             <IconButton
               type="button"
               size="sm"
@@ -73,8 +73,8 @@ export function CharacterEquipment({
               icon={<CloseIcon className="size-icon-sm" />}
               onClick={onClear}
             />
-          )}
-        </div>
+          </div>
+        )}
         <div className="flex shrink-0 items-center gap-2">
           <span className="whitespace-nowrap text-xs text-fg-muted">
             일괄 목표 <span className="text-fg-subtle">(무기 제외)</span>
