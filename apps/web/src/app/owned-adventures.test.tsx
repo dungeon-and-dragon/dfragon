@@ -255,15 +255,21 @@ it.each([1, 2])(
   }
 )
 
-function refreshButton(label = '갱신') {
-  return [...main().querySelectorAll<HTMLButtonElement>('header button')].find(
+function refreshButton(label = '갱신', selector = 'header button') {
+  return [...main().querySelectorAll<HTMLButtonElement>(selector)].find(
     (button) => button.textContent === label
   )
+}
+
+function noticeText(): string | null | undefined {
+  return main().querySelector('[role="status"]')?.textContent
 }
 
 it('선택한 모험단만 갱신하고 동기화가 끝나면 캐릭터와 주간 클리어를 다시 표시한다', async () => {
   const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
   const clear = { kind: 'legion', name: '아포칼립스' }
+  const renamed = { ...firstCharacter, characterName: '새이름', weeklyClears: [clear] }
+  const added = { ...excludedCharacter, weekly: true, weeklyClears: [] }
   const posts: unknown[] = []
   const checks: string[] = []
   let done = false
@@ -272,14 +278,14 @@ it('선택한 모험단만 갱신하고 동기화가 끝나면 캐릭터와 주�
     http.get(`${adventurePath}/31/characters`, () =>
       HttpResponse.json({
         adventureName: initialAdventure.adventureName,
-        characters: [done ? { ...firstCharacter, characterName: '새이름' } : firstCharacter]
+        characters: done ? [renamed, added] : [firstCharacter]
       })
     ),
     http.get(`${adventurePath}/31/weekly`, () =>
       HttpResponse.json({
         adventureName: initialAdventure.adventureName,
         clearNames: [clear],
-        characters: [{ ...firstCharacter, weeklyClears: done ? [clear] : [] }]
+        characters: done ? [renamed, added] : [{ ...firstCharacter, weeklyClears: [] }]
       })
     ),
     http.post(`${adventurePath}/:adventureId/refresh`, async ({ params, request }) => {
@@ -310,12 +316,18 @@ it('선택한 모험단만 갱신하고 동기화가 끝나면 캐릭터와 주�
     expect(refreshButton('받는 중')?.disabled).toBe(true)
     expect(main().textContent).toContain(firstCharacter.characterName)
     expect(main().querySelector('tbody [aria-label="미완료"]')).not.toBeNull()
+    expect(noticeText()).toBe('')
     await act(() => vi.advanceTimersByTimeAsync(3000))
     await shown('새이름')
     await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(true))
+    expect(noticeText()).toBe('캐릭터 2명이 갱신됐어요.')
     expect(main().querySelector('tbody [aria-label="완료"]')).not.toBeNull()
     expect(checks).toEqual(['31/1', '31/1'])
     expect(posts).toEqual([['31', '1', { accountId: '1' }]])
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(noticeText()).toBe('캐릭터 2명이 갱신됐어요.')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(noticeText()).toBe('')
   } finally {
     vi.useRealTimers()
   }
@@ -353,11 +365,59 @@ it('갱신 요청 중에 다른 모험단을 열면 그 모험단의 버튼과 �
     )
   )
   expect(refreshButton()?.disabled).toBe(false)
+  expect(noticeText()).toBe('')
   await clickText('[role="tab"]', '모험단1')
   await shown('받는 중')
   accepted.resolve(HttpResponse.json({ accepted: true }))
   await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(true))
   expect(requests).toEqual(['POST 31', 'GET 31'])
+})
+
+it('전체 보기에서는 갱신한 모험단이 모두 완료되면 캐릭터 수를 합쳐 한 번 표시한다', async () => {
+  const second = { ...initialAdventure, adventureId: '32', adventureName: '모험단2' }
+  const secondStatus = Promise.withResolvers<Response>()
+  const renamed = { ...firstCharacter, characterName: '첫모험단새이름' }
+  const secondCharacters = storyAdventureWeekly.characters.slice(1, 3).map((character) => ({
+    ...character,
+    adventureName: second.adventureName,
+    visible: true,
+    weekly: true
+  }))
+  let firstCharacters = [firstCharacter]
+  server.use(
+    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure, second] })),
+    http.get(`${adventurePath}/:adventureId/characters`, ({ params }) =>
+      HttpResponse.json({
+        adventureName: '모험단',
+        characters: params.adventureId === '31' ? firstCharacters : secondCharacters
+      })
+    ),
+    http.get(`${adventurePath}/:adventureId/weekly`, ({ params }) =>
+      HttpResponse.json({
+        ...storyAdventureWeekly,
+        characters: params.adventureId === '31' ? firstCharacters : secondCharacters
+      })
+    ),
+    http.post(`${adventurePath}/:adventureId/refresh`, () => HttpResponse.json({ accepted: true })),
+    http.get(`${adventurePath}/:adventureId/refresh`, ({ params }) => {
+      if (params.adventureId === '32') {
+        return secondStatus.promise
+      }
+
+      firstCharacters = [renamed]
+
+      return HttpResponse.json({ pending: false })
+    })
+  )
+
+  await open('/adventures?adventureId=all')
+  await shown(firstCharacter.characterName)
+  await clickText('main header button', '갱신')
+  await shown(renamed.characterName)
+  expect(refreshButton('받는 중')?.disabled).toBe(true)
+  expect(noticeText()).toBe('')
+  secondStatus.resolve(HttpResponse.json({ pending: false }))
+  await vi.waitFor(() => expect(noticeText()).toBe('캐릭터 3명이 갱신됐어요.'))
 })
 
 it.each(['통합 목록', '모험단별 그룹'])(
@@ -369,16 +429,31 @@ it.each(['통합 목록', '모험단별 그룹'])(
       adventureName: `모험단${index + 1}`,
       needsVerification: adventureId === '34'
     }))
+    const characters = storyAdventureWeekly.characters.map((character) => ({
+      ...character,
+      visible: true,
+      weekly: true
+    }))
+    const charactersByAdventure = new Map([
+      ['32', characters.slice(0, 2)],
+      ['33', characters.slice(2, 5)]
+    ])
     const posts: string[] = []
     const checks: string[] = []
     let retry = false
     server.use(
       http.get(adventurePath, () => HttpResponse.json({ adventures })),
-      http.get(`${adventurePath}/:adventureId/characters`, () =>
-        HttpResponse.json({ adventureName: '모험단', characters: [] })
+      http.get(`${adventurePath}/:adventureId/characters`, ({ params }) =>
+        HttpResponse.json({
+          adventureName: '모험단',
+          characters: charactersByAdventure.get(String(params.adventureId)) ?? []
+        })
       ),
-      http.get(`${adventurePath}/:adventureId/weekly`, () =>
-        HttpResponse.json(storyAdventureWeekly)
+      http.get(`${adventurePath}/:adventureId/weekly`, ({ params }) =>
+        HttpResponse.json({
+          ...storyAdventureWeekly,
+          characters: charactersByAdventure.get(String(params.adventureId)) ?? []
+        })
       ),
       http.post(`${adventurePath}/:adventureId/refresh`, ({ params }) => {
         posts.push(String(params.adventureId))
@@ -404,6 +479,7 @@ it.each(['통합 목록', '모험단별 그룹'])(
     await clickText('main button', view)
     await clickText('main header button', '갱신')
     await shown('갱신 다시 시도')
+    expect(noticeText()).toBe('')
     expect(posts.toSorted()).toEqual(['31', '32', '33'])
     expect(checks.toSorted()).toEqual(['31', '33'])
     await clickText('[role="tab"]', '모험단1')
@@ -421,6 +497,7 @@ it.each(['통합 목록', '모험단별 그룹'])(
     retry = true
     await clickText('main header button', '갱신 다시 시도')
     await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(true))
+    expect(noticeText()).toBe('캐릭터 5명이 갱신됐어요.')
     expect(posts.toSorted()).toEqual(['31', '32', '32', '33'])
     expect(checks.toSorted()).toEqual(['31', '32', '33', '33'])
   }
@@ -526,9 +603,11 @@ it.each([
     )
     await clickText('main header button', '갱신')
     await shown(message)
+    expect(noticeText()).toBe('')
     retry = true
     await clickText('main header button', '상태 다시 확인')
     await vi.waitFor(() => expect(refreshButton()?.disabled).toBe(true))
+    expect(noticeText()).toBe('캐릭터 1명이 갱신됐어요.')
     expect(main().textContent).not.toContain(message)
     expect(main().textContent).toContain('새이름')
     expect(main().querySelector('tbody [aria-label="완료"]')).not.toBeNull()
@@ -561,6 +640,7 @@ it('갱신 상태 조회에서 재인증을 요구하면 해당 모험단의 주
   await shown(firstCharacter.characterName)
   await clickText('main header button', '갱신')
   await shown('재인증')
+  expect(noticeText()).toBe('')
   expect(main().textContent).not.toContain(firstCharacter.characterName)
   expect(main().textContent).not.toContain('갱신')
   expect(main().textContent).not.toContain('상태 다시 확인')
@@ -1147,6 +1227,8 @@ it('소유 모험단 상세의 활동, 장비, 타임라인과 갱신은 소유�
   await clickText('main button', '갱신')
   await vi.waitFor(() => expect(refresh).toEqual([{ accountId: '1' }]))
   await vi.waitFor(() => expect(scoped).toContain('refresh/1'))
+  await vi.waitFor(() => expect(refreshButton('갱신', 'button')?.disabled).toBe(true))
+  expect(main().textContent).not.toContain('갱신됐어요.')
 
   await clickText('main nav a', '장비')
   await vi.waitFor(() => expect(scoped).toContain('equipment/1'))
