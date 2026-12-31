@@ -269,6 +269,21 @@ it('보호권 매물이 없어도 +11 거지증폭은 평균 파괴 횟수 1.5�
   expect(expectedCost()).toBe('8,329만 1,287 골드')
 })
 
+it('기대 비용 제목을 터치하면 평균 비용과 운 분포 50%의 차이를 안내한다', async () => {
+  await render()
+  await ready()
+  const title = control('기대 비용')
+  await act(async () => {
+    title.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))
+    title.click()
+  })
+  await vi.waitFor(() => {
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+      '목표 단계까지 도달하는 데 드는 평균 비용이에요. 운 분포 50%의 비용과는 다를 수 있어요.'
+    )
+  })
+})
+
 it('비교표에서 최적 루트를 터치하면 해당 루트를 선택하고 추천 기준을 보여 준다', async () => {
   await render('/amplify?slot=other:0:8')
   await ready()
