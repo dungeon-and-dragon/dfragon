@@ -1,0 +1,46 @@
+<!-- @dsCard group="Components" height=260 -->
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+  </head>
+  <body class="bg-canvas text-fg text-sm">
+    <div class="drawer-backdrop"></div>
+    <div class="bottom-sheet-viewport">
+      <section
+        class="bottom-sheet-panel"
+        role="dialog"
+        aria-labelledby="title"
+        aria-describedby="description"
+      >
+        <div class="bottom-sheet-header">
+          <div class="bottom-sheet-handle" aria-hidden="true"></div>
+          <header class="bottom-sheet-heading">
+            <div class="bottom-sheet-heading-text">
+              <h2 class="bottom-sheet-title" id="title">장비 상세</h2>
+              <p class="bottom-sheet-description" id="description">반지</p>
+            </div>
+            <div class="bottom-sheet-actions">
+              <button class="icon-btn icon-btn-md" type="button" aria-label="닫기" data-sheet-close>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+          </header>
+        </div>
+        <div class="bottom-sheet-body">광휘를 머금은 눈동자</div>
+        <footer class="bottom-sheet-footer">
+          <button class="btn btn-primary btn-lg" type="button">확인</button>
+        </footer>
+      </section>
+    </div>
+  </body>
+</html>

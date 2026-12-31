@@ -1,5 +1,5 @@
 import { StateMessage } from '#shared/ui/StateMessage'
-import { Button } from '@dfragon/ui'
+import { BottomSheet, Button } from '@dfragon/ui'
 import { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   type SkillLevelAction,
@@ -10,7 +10,6 @@ import {
 } from '#entities/catalog'
 import type { CharacterDetailView } from '#entities/character'
 import { useCharacterDetail } from '#entities/character-detail'
-import { BottomSheet } from '#shared/ui/BottomSheet'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useTopLoading } from '#shared/ui/use-top-loading'
 import { ItemTooltipRoleProvider } from '#widgets/item-tooltip'
@@ -677,7 +676,12 @@ function Simulator({
           </div>
         )}
       </div>
-      <BottomSheet open={sheetOpen} title={editorTitle ?? ''} onOpenChange={setSheetOpen}>
+      <BottomSheet
+        open={sheetOpen}
+        title={editorTitle ?? ''}
+        bodyPadding="none"
+        onOpenChange={setSheetOpen}
+      >
         {editor}
       </BottomSheet>
     </div>

@@ -15,6 +15,7 @@
 @import './components/popover.css';
 @import './components/collapsible.css';
 @import './components/drawer.css';
+@import './components/bottom-sheet.css';
 @import './components/dialog.css';
 @import './components/status.css';
 @import './components/page.css';
