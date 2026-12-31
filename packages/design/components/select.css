@@ -116,7 +116,6 @@
   max-width: 100%;
   gap: var(--spacing-2);
   border-color: var(--color-line-input);
-  background-color: var(--color-web-pale);
   font-weight: var(--font-weight-normal);
 
   & .select-icon {
@@ -129,7 +128,6 @@
 
   &[data-filter-active='true'] {
     border-color: var(--color-signal);
-    background-color: var(--color-canvas);
     color: var(--color-fg);
     font-weight: var(--font-weight-semibold);
   }
@@ -142,7 +140,6 @@
 
   &:is(:focus-visible, [data-popup-open]) {
     border-color: var(--color-signal);
-    background-color: var(--color-canvas);
     color: var(--color-fg);
   }
 

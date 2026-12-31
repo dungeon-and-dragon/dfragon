@@ -124,32 +124,21 @@
 
 :root[data-theme='public-web'] :is(.field-box, .number-field, .field-inline) {
   border-color: var(--gray-200);
-  background-color: var(--color-web-pale);
+  background-color: var(--color-canvas);
   transition-property: border-color, background-color, box-shadow;
   transition-duration: var(--duration-hover);
   transition-timing-function: var(--ease-standard);
 
-  &:where(
-      .field[data-filled] *,
-      .field-inline[placeholder]:not(:placeholder-shown),
-      :has(.field-input[placeholder]:not(:placeholder-shown), .number-field-input)
-    ) {
-    background-color: var(--color-canvas);
-  }
-
   &:has([data-filter-active='true']) {
     border-color: var(--color-signal);
-    background-color: var(--color-canvas);
   }
 
   &:hover {
     border-color: var(--color-signal-hover);
-    background-color: var(--color-canvas);
   }
 
   &:is(:focus-within, :has([data-popup-open])) {
     border-color: var(--color-signal);
-    background-color: var(--color-canvas);
     box-shadow: var(--shadow-selected);
 
     @media (forced-colors: active) {

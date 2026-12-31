@@ -95,7 +95,6 @@
 }
 
 .package-amount[data-edited] .field-box {
-  background: var(--color-surface);
   color: var(--color-signal);
 }
 
