@@ -17,6 +17,7 @@ import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { useLabItems } from './api/useLabItems'
 import { CharacterPickerDialog } from './CharacterPickerDialog'
 import { developmentEnchantGroups } from './development-enchants'
+import { EnchantComparison, EnchantScore } from './EnchantComparison'
 import { EnchantGroup } from './EnchantGroup'
 import {
   formatUnifiedGold,
@@ -96,6 +97,9 @@ export function LabEnchantsPage(): React.JSX.Element {
   const character = comparison?.detail ?? null
   const [pickerOpen, setPickerOpen] = useState(false)
   const [role, setRole] = useState<EnchantRole>('dealer')
+  const characterRole = character?.card?.role
+  const scoreComparison =
+    characterRole && (characterRole === 'buffer' ? 'buffer' : 'dealer') === role ? comparison : null
   const [presetTier, setPresetTier] = useState<LabItemTier>('종결')
   const [changes, setChanges] = useState<QuoteChanges>({})
   const showsPriceExamples =
@@ -107,11 +111,18 @@ export function LabEnchantsPage(): React.JSX.Element {
     [items, role, comparison]
   )
   const presets = useMemo(
-    () => LAB_ITEM_TIERS.map((tier) => ({ tier, total: quoteOf(options, tier).totalGold })),
+    () =>
+      LAB_ITEM_TIERS.map((tier) => {
+        const { totalGold, sections } = quoteOf(options, tier)
+
+        return { tier, total: totalGold, sections }
+      }),
     [options]
   )
-  const summary = quoteOf(options, presetTier, changes)
-  const delta = summary.totalGold - presets.find(({ tier }) => tier === presetTier)!.total
+  const summary = useMemo(
+    () => quoteOf(options, presetTier, changes),
+    [options, presetTier, changes]
+  )
   const isCustomized = summary.customized
   const characterCounts = summary.counts
   const lastCheckedAt = lastCheckedAtOf(groups ?? [])
@@ -195,6 +206,14 @@ export function LabEnchantsPage(): React.JSX.Element {
     return <p className="section state">마법부여 카드가 없습니다.</p>
   }
 
+  const resetButton = (
+    <div className="max-sm:hidden">
+      <Button type="button" variant="secondary" size="sm" onClick={handleReset}>
+        초기화
+      </Button>
+    </div>
+  )
+
   return (
     <section aria-label="장비 마법부여" className="lab-enchants">
       {character !== null && (
@@ -271,19 +290,24 @@ export function LabEnchantsPage(): React.JSX.Element {
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          {items && character === null && (
+        {items && character === null ? (
+          <div className="flex items-center gap-2">
             <CharacterPickerTrigger placeholder="캐릭터 불러오기" onClick={openPicker} />
-          )}
-          {isCustomized && (
-            <div className="max-sm:hidden">
-              <Button type="button" variant="secondary" size="sm" onClick={handleReset}>
-                초기화
-              </Button>
-            </div>
-          )}
-        </div>
+            {isCustomized && resetButton}
+          </div>
+        ) : (
+          isCustomized && resetButton
+        )}
       </div>
+
+      {items && (
+        <EnchantComparison
+          presets={presets}
+          comparison={scoreComparison}
+          role={role}
+          active={isCustomized ? null : presetTier}
+        />
+      )}
 
       <CharacterPickerDialog
         open={pickerOpen}
@@ -332,18 +356,20 @@ export function LabEnchantsPage(): React.JSX.Element {
                         </span>
                       </Tooltip.Popup>
                     </Tooltip.Root>
-                    {isCustomized && delta !== 0 && (
-                      <span
-                        className={`lab-enchants-delta ${
-                          delta < 0 ? 'lab-enchants-delta-saving' : 'lab-enchants-delta-extra'
-                        }`}
-                      >
-                        {delta < 0 ? '-' : '+'}
-                        {formatUnifiedGold(Math.abs(delta))}
-                      </span>
-                    )}
                   </div>
                 </div>
+
+                {isCustomized && scoreComparison && (
+                  <div className="lab-enchants-total-block">
+                    <span className="lab-enchants-metric-label">변경 후 점수</span>
+                    <EnchantScore
+                      debounceInitial
+                      comparison={scoreComparison}
+                      role={role}
+                      sections={summary.sections}
+                    />
+                  </div>
+                )}
 
                 <div className="lab-enchants-subtotals">
                   <div className="lab-enchants-subtotal">
