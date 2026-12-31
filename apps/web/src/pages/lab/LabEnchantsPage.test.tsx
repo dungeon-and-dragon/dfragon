@@ -391,6 +391,48 @@ async function searchCharacter(name: string) {
   await click(control('검색'))
 }
 
+it('좁은 화면에서 선택한 캐릭터를 카드에 표시하고 해제하면 검색을 다시 열 수 있다', async () => {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: query === '(width < 768px)',
+      media: query,
+      onchange: null
+    })
+  )
+  await renderLoaded()
+  const picker = button('전체 서버캐릭터 불러오기')
+  expect(
+    picker.compareDocumentPosition(control('역할')) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy()
+  expect(
+    picker.compareDocumentPosition(control('등급 프리셋')) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy()
+  await openPicker()
+  await searchCharacter('캐릭터4')
+
+  const detail = () => control('캐릭터4 캐릭터 상세 (새 탭)')
+  await vi.waitFor(() => expect(detail()).not.toBeNull())
+  expect(detail().getAttribute('href')).toBe('/c/casillas/story-character-4')
+  expect(detail().getAttribute('target')).toBe('_blank')
+  const selected = control('선택한 캐릭터')
+  expect(selected.querySelector('img')?.getAttribute('src')).toContain(
+    '/casillas/characters/story-character-4'
+  )
+  expect(selected.textContent).toContain('캐릭터4')
+  expect(selected.textContent).toContain('크루세이더')
+  expect(selected.textContent).toContain('카시야스')
+  expect(selected.textContent).toContain('125,689')
+  expect(selected.textContent).toContain('보유 3업그레이드 1미부여 1')
+  expect(button('전체 서버다른 캐릭터 검색')).toBeUndefined()
+  expect(button('전체 서버캐릭터 불러오기')).toBeUndefined()
+
+  await click(control('해제'))
+  expect(control('선택한 캐릭터')).toBeNull()
+  expect(summary()).toContain('총 예상 비용')
+  expect(document.activeElement).toBe(button('전체 서버캐릭터 불러오기'))
+  await openPicker()
+})
+
 it('비로그인 검색에서 여러 서버의 결과를 고르면 역할과 장착 상태에 따라 추가 비용을 계산한다', async () => {
   server.use(...characterHandlers)
   await renderLoaded()

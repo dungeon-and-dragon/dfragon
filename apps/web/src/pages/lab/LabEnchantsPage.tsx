@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import {
   isEnchantCategory,
   LAB_ITEM_CATEGORIES,
@@ -6,11 +7,26 @@ import {
   type LabItemTier
 } from '@dfragon/lib/lab-items'
 import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
-import { Button, ChipGroup, SearchIcon, Tooltip } from '@dfragon/ui'
-import { useMemo, useState } from 'react'
-import { type EnchantRole, displayJobName } from '#entities/character'
+import {
+  Button,
+  ChipGroup,
+  CloseIcon,
+  ExternalLinkIcon,
+  IconButton,
+  SearchIcon,
+  Tooltip
+} from '@dfragon/ui'
+import { type Ref, useCallback, useId, useMemo, useRef, useState } from 'react'
+import {
+  type CharacterDetailView,
+  CharacterSummary,
+  type EnchantRole,
+  displayJobName
+} from '#entities/character'
 import { isDevelopmentSite } from '#shared/config/development-site'
 import { goldText } from '#shared/lib/gold-text'
+import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
@@ -39,13 +55,16 @@ const ROLE_CHOICES = [
 
 function CharacterPickerTrigger({
   placeholder,
-  onClick
+  onClick,
+  ref
 }: {
   placeholder: string
   onClick: () => void
+  ref?: Ref<HTMLButtonElement>
 }): React.JSX.Element {
   return (
     <button
+      ref={ref}
       type="button"
       aria-haspopup="dialog"
       onClick={onClick}
@@ -58,6 +77,55 @@ function CharacterPickerTrigger({
         <SearchIcon className="size-icon-sm" />
       </span>
     </button>
+  )
+}
+
+function MobileCharacterCard({
+  detail,
+  onClear
+}: {
+  detail: CharacterDetailView
+  onClear: () => void
+}): React.JSX.Element {
+  const summaryId = useId()
+  const { character } = detail
+  const name = character.characterName?.trim()
+  const detailHref = `/c/${encodeURIComponent(character.serverId)}/${encodeURIComponent(character.characterId)}`
+
+  return (
+    <div className="flex min-w-0 items-center gap-x-1 rounded-panel border border-line-input bg-canvas pe-1 max-[360px]:gap-x-0 max-[360px]:pe-0">
+      <a
+        href={detailHref}
+        {...NEW_TAB_LINK}
+        aria-label={name ? `${name} 캐릭터 상세 (새 탭)` : '캐릭터 상세 (새 탭)'}
+        aria-describedby={summaryId}
+        data-clarity-mask="true"
+        className="box-border flex min-h-[56px] min-w-0 flex-1 items-center rounded-panel py-1 ps-2 text-fg no-underline transition-colors focus-ring-inset hover:bg-inset max-[360px]:ps-1"
+      >
+        <span id={summaryId} className="flex min-w-0 grow items-center gap-2 max-[375px]:gap-1">
+          <CharacterSummary
+            character={{
+              ...character,
+              characterName: name || MISSING_VALUE,
+              role: detail.card?.role ?? null
+            }}
+            afterName={
+              <ExternalLinkIcon
+                aria-hidden="true"
+                className="size-icon-sm shrink-0 text-fg-muted"
+              />
+            }
+          />
+        </span>
+      </a>
+      <IconButton
+        type="button"
+        size="md"
+        aria-label="해제"
+        icon={<CloseIcon className="size-icon-sm" />}
+        onClick={onClear}
+      />
+    </div>
   )
 }
 
@@ -93,6 +161,14 @@ function PresetButton({
 
 export function LabEnchantsPage(): React.JSX.Element {
   const result = useLabItems()
+  const mobile = useMediaQuery('(width < 768px)', {})
+  const restorePickerFocus = useRef(false)
+  const pickerTriggerRef = useCallback((button: HTMLButtonElement | null) => {
+    if (button && restorePickerFocus.current) {
+      restorePickerFocus.current = false
+      button.focus()
+    }
+  }, [])
   const [comparison, setComparison] = useState<CharacterComparison | null>(null)
   const character = comparison?.detail ?? null
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -140,6 +216,7 @@ export function LabEnchantsPage(): React.JSX.Element {
   }
 
   function handleClearCharacter(): void {
+    restorePickerFocus.current = mobile
     setComparison(null)
     setChanges({})
   }
@@ -214,50 +291,74 @@ export function LabEnchantsPage(): React.JSX.Element {
     </div>
   )
 
+  const picker = items && character === null && (
+    <div className="flex items-center gap-2 max-[768px]:order-first">
+      <CharacterPickerTrigger
+        ref={pickerTriggerRef}
+        placeholder="캐릭터 불러오기"
+        onClick={openPicker}
+      />
+      {isCustomized && resetButton}
+    </div>
+  )
+
+  const statusBadges = (
+    <div className="lab-enchants-status-badges">
+      <span className="lab-enchants-owned-badge">보유 {formatNumber(characterCounts.owned)}</span>
+      <span className="lab-enchants-upgrade-badge">
+        업그레이드 {formatNumber(characterCounts.upgrade)}
+      </span>
+      {characterCounts.missing > 0 && (
+        <span className="lab-enchants-missing-badge">
+          미부여 {formatNumber(characterCounts.missing)}
+        </span>
+      )}
+    </div>
+  )
+
   return (
     <section aria-label="장비 마법부여" className="lab-enchants">
       {character !== null && (
         <section aria-label="선택한 캐릭터" className="lab-enchants-character">
-          <div className="lab-enchants-character-active">
-            <span className="lab-enchants-character-name">{character.character.characterName}</span>
-            <span className="lab-enchants-character-meta">
-              {[
-                character.character.serverName,
-                displayJobName(character.character, character.card?.role)
-              ]
-                .filter(Boolean)
-                .join(', ')}
-            </span>
-            {character.character.fame !== null && (
-              <span className="lab-enchants-character-fame">
-                명성 {formatNumber(character.character.fame)}
-              </span>
-            )}
-
-            <div className="lab-enchants-status-badges">
-              <span className="lab-enchants-owned-badge">
-                보유 {formatNumber(characterCounts.owned)}
-              </span>
-              <span className="lab-enchants-upgrade-badge">
-                업그레이드 {formatNumber(characterCounts.upgrade)}
-              </span>
-              {characterCounts.missing > 0 && (
-                <span className="lab-enchants-missing-badge">
-                  미부여 {formatNumber(characterCounts.missing)}
+          {mobile ? (
+            <>
+              <MobileCharacterCard detail={character} onClear={handleClearCharacter} />
+              {statusBadges}
+            </>
+          ) : (
+            <>
+              <div className="lab-enchants-character-active">
+                <span className="lab-enchants-character-name">
+                  {character.character.characterName}
                 </span>
-              )}
-            </div>
-          </div>
-          <div className="lab-enchants-character-actions">
-            <CharacterPickerTrigger placeholder="다른 캐릭터 검색" onClick={openPicker} />
-            <Button type="button" variant="secondary" size="sm" onClick={handleClearCharacter}>
-              해제
-            </Button>
-          </div>
+                <span className="lab-enchants-character-meta">
+                  {[
+                    character.character.serverName,
+                    displayJobName(character.character, character.card?.role)
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+                {character.character.fame !== null && (
+                  <span className="lab-enchants-character-fame">
+                    명성 {formatNumber(character.character.fame)}
+                  </span>
+                )}
+                {statusBadges}
+              </div>
+              <div className="lab-enchants-character-actions">
+                <CharacterPickerTrigger placeholder="다른 캐릭터 검색" onClick={openPicker} />
+                <Button type="button" variant="secondary" size="sm" onClick={handleClearCharacter}>
+                  해제
+                </Button>
+              </div>
+            </>
+          )}
         </section>
       )}
 
       <div className="lab-enchants-controls">
+        {mobile && picker}
         <div className="lab-enchants-filters">
           <div className="lab-enchants-role-row">
             <SegmentedChips>
@@ -290,14 +391,8 @@ export function LabEnchantsPage(): React.JSX.Element {
             </div>
           )}
         </div>
-        {items && character === null ? (
-          <div className="flex items-center gap-2">
-            <CharacterPickerTrigger placeholder="캐릭터 불러오기" onClick={openPicker} />
-            {isCustomized && resetButton}
-          </div>
-        ) : (
-          isCustomized && resetButton
-        )}
+        {!mobile && picker}
+        {!picker && isCustomized && resetButton}
       </div>
 
       {items && (
