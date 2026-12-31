@@ -22,6 +22,32 @@ type Story = StoryObj<typeof meta>
 
 export const Playground: Story = {}
 
+export const SmallIcon: Story = {
+  args: { icon: <CloseIcon className="size-icon-sm" /> },
+  play: ({ canvas }) => {
+    const button = canvas.getByRole('button', { name: '닫기' })
+    const icon = button.querySelector('svg')
+
+    if (!icon) {
+      throw new Error('닫기 아이콘을 찾을 수 없습니다.')
+    }
+
+    const buttonRect = button.getBoundingClientRect()
+    const iconRect = icon.getBoundingClientRect()
+    const defaultSize = Number.parseFloat(getComputedStyle(button).fontSize)
+    if (iconRect.width === 0 || iconRect.width >= defaultSize) {
+      throw new Error('기본 크기보다 작은 닫기 아이콘이 필요합니다.')
+    }
+
+    const offsetX = iconRect.x + iconRect.width / 2 - (buttonRect.x + buttonRect.width / 2)
+    const offsetY = iconRect.y + iconRect.height / 2 - (buttonRect.y + buttonRect.height / 2)
+
+    if (offsetX !== 0 || offsetY !== 0) {
+      throw new Error(`닫기 아이콘 중심과 버튼 중심의 차이 (${offsetX}px, ${offsetY}px)`)
+    }
+  }
+}
+
 export const Sizes: Story = {
   render: (args) => (
     <div className="flex flex-wrap items-center gap-3">

@@ -27,7 +27,7 @@ const renderContactTrigger: ComponentProps<typeof Popover.Trigger>['render'] = (
     {...props}
     aria-label={open ? '문의하기 닫기' : '문의하기'}
     size="lg"
-    icon={open ? <CloseIcon /> : <ChatTextIcon className="mx-auto mt-px size-icon-md" />}
+    icon={open ? <CloseIcon /> : <ChatTextIcon className="size-icon-md -translate-y-px" />}
   />
 )
 
