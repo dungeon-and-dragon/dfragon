@@ -12,6 +12,10 @@
 @source '../../web/src';
 @source '../../internal/src';
 
+:root[data-theme='public-web'] {
+  scrollbar-gutter: stable;
+}
+
 @media (width < 768px), (pointer: coarse) {
   :root[data-theme='public-web'] .field-input,
   :root[data-theme='public-web'] .field-inline,

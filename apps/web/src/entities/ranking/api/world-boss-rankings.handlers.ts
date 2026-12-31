@@ -39,6 +39,10 @@ export const worldBossRankingsHandler = http.get(WORLD_BOSS_RANKINGS_URL, () =>
 export const rankingPortrait = http.get(
   'https://img-api.neople.co.kr/df/servers/:serverId/characters/:characterId',
   ({ params }) => {
+    if (String(params.characterId).startsWith('story-character-')) {
+      return
+    }
+
     const number = Number(params.characterId)
 
     if (Number.isInteger(number) && number >= 1 && number <= 12) {

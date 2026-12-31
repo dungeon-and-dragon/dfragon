@@ -1,20 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { useFavoriteCharacterStore } from '#features/favorite-character'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { storyFavoriteCharacters } from '#features/favorite-character/api/favorite-characters.fixture'
 import { FavoritesPage } from './FavoritesPage'
 
 const meta = {
+  component: FavoritesPage,
   title: 'Screens/즐겨찾기',
   parameters: { layout: 'fullscreen' },
-  render: () => (
-    <StoryFrame>
-      <StoryScreen>
-        <FavoritesPage />
-      </StoryScreen>
-    </StoryFrame>
-  )
+  render: () => <StoryRoute path="/favorites" />
 } satisfies Meta
 
 export default meta

@@ -4,28 +4,24 @@ import {
   createSeatOrder,
   PARTY_SEAT_LAYOUT,
   RAID_SEAT_LAYOUT,
-  ScreenCaptureProvider,
   type SearchMode,
   type SeatArrangement,
   type SlotCard,
   type SlotCardActions,
   swapSeats,
-  WEB_CAPTURE_TEXTS,
   useSearchModeStore
 } from '#features/capture-search'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
-import {
-  createStoryMultisearchHost,
-  storyPartyCards,
-  storyRaidCards
-} from '#pages/multisearch/api/multisearch.fixture'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
+import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
+import { storyPartyCards, storyRaidCards } from '#pages/multisearch/api/multisearch.fixture'
 import { PartyScreen } from './PartyScreen'
 import { RaidScreen } from './RaidScreen'
 import { BoardFrame } from './components/BoardFrame'
-import { MultisearchBoard } from './MultisearchPage'
+import { MultisearchPage } from './MultisearchPage'
+import { MULTISEARCH_ONBOARDING_STORAGE_KEY } from './components/multisearch-onboarding-storage'
 
 const meta = {
+  component: MultisearchPage,
   title: 'Screens/멀티서치',
   parameters: { layout: 'fullscreen' }
 } satisfies Meta
@@ -55,11 +51,11 @@ function useStorySeats(mode: SearchMode): SeatArrangement {
 
 function Frame({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <StoryScreen>
+    <StorySearchFrame path="/lab/multisearch">
       <div className="section">
         <BoardFrame>{children}</BoardFrame>
       </div>
-    </StoryScreen>
+    </StorySearchFrame>
   )
 }
 
@@ -75,55 +71,47 @@ function FilledSeats({
   const Screen = mode === 'party' ? PartyScreen : RaidScreen
 
   return (
-    <StoryFrame>
-      <Frame>
-        <Screen resetKey="story" slots={cards} seats={seats} actions={actions} />
-      </Frame>
-    </StoryFrame>
+    <Frame>
+      <Screen resetKey="story" slots={cards} seats={seats} actions={actions} />
+    </Frame>
   )
 }
 
-function Board({
-  mode,
-  initialGuideOpen
-}: {
-  mode: SearchMode
-  initialGuideOpen?: boolean
-}): React.JSX.Element {
-  // 화면 방식은 전역 store가 가지므로 story를 고를 때마다 그 story의 방식으로 맞춘 뒤 그린다.
-  const [host] = useState(() => {
-    useSearchModeStore.getState().changeSearchMode(mode)
+function stage(mode: SearchMode, guide = false): Story {
+  return {
+    beforeEach() {
+      const previous = useSearchModeStore.getState().searchMode
+      const seen = localStorage.getItem(MULTISEARCH_ONBOARDING_STORAGE_KEY)
+      useSearchModeStore.getState().changeSearchMode(mode)
+      if (guide) {
+        localStorage.removeItem(MULTISEARCH_ONBOARDING_STORAGE_KEY)
+      } else {
+        localStorage.setItem(MULTISEARCH_ONBOARDING_STORAGE_KEY, '1')
+      }
 
-    return createStoryMultisearchHost()
-  })
-
-  return (
-    <StoryFrame host={host}>
-      <ScreenCaptureProvider texts={WEB_CAPTURE_TEXTS}>
-        <StoryScreen>
-          <MultisearchBoard host={host} autoOpenGuide={false} initialGuideOpen={initialGuideOpen} />
-        </StoryScreen>
-      </ScreenCaptureProvider>
-    </StoryFrame>
-  )
+      return () => {
+        useSearchModeStore.getState().changeSearchMode(previous)
+        if (seen === null) {
+          localStorage.removeItem(MULTISEARCH_ONBOARDING_STORAGE_KEY)
+        } else {
+          localStorage.setItem(MULTISEARCH_ONBOARDING_STORAGE_KEY, seen)
+        }
+      }
+    },
+    render: () => <StoryRoute path="/lab/multisearch" />
+  }
 }
 
-export const 파티: Story = {
-  render: () => <Board mode="party" />
-}
+export const 파티: Story = stage('party')
 
 export const 파티검색결과: Story = {
   render: () => <FilledSeats mode="party" cards={storyPartyCards} />
 }
 
-export const 공대: Story = {
-  render: () => <Board mode="raid" />
-}
+export const 공대: Story = stage('raid')
 
 export const 공대검색결과: Story = {
   render: () => <FilledSeats mode="raid" cards={storyRaidCards} />
 }
 
-export const 사용방법: Story = {
-  render: () => <Board mode="raid" initialGuideOpen />
-}
+export const 사용방법: Story = stage('raid', true)

@@ -1,19 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { soulPricesHandlers } from './api/soul-prices.handlers'
 import { SoulPricesPage } from './SoulPricesPage'
 
 const meta = {
+  component: SoulPricesPage,
   title: 'Screens/소울 결정 가격',
   parameters: { layout: 'fullscreen' },
-  render: () => (
-    <StoryFrame path="/soul-prices">
-      <StoryScreen>
-        <SoulPricesPage />
-      </StoryScreen>
-    </StoryFrame>
-  )
+  render: () => <StoryRoute path="/soul-prices" />
 } satisfies Meta
 
 export default meta

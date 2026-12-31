@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import type { RequestHandler } from 'msw'
 import type { CharacterDetailView } from '#entities/character'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { skillRatesHandlers } from './api/skill-rates.handlers'
-import { CharacterSkillRatesScreen } from './CharacterSimulatorScreen'
 import { NO_CHANGES } from './model/simulator-draft'
 import { encodeChanges } from './model/simulator-share'
+import { CharacterSkillRatesPage } from './CharacterSimulatorPage'
 
 const meta = {
+  component: CharacterSkillRatesPage,
   title: 'Screens/스킬 퍼쿨',
   parameters: { layout: 'fullscreen' }
 } satisfies Meta
@@ -146,20 +146,11 @@ function screenStory(
 ): Story {
   const detail = storyCharacterDetail('dealer')
   const { serverId, characterId } = detail.character
+  const search = savedChanges ? '?changes=' + encodeURIComponent(savedChanges) : ''
 
   return {
     parameters: { msw: handlers(detail) },
-    render: () => (
-      <StoryFrame>
-        <StoryScreen>
-          <CharacterSkillRatesScreen
-            serverId={serverId}
-            characterId={characterId}
-            savedChanges={savedChanges}
-          />
-        </StoryScreen>
-      </StoryFrame>
-    )
+    render: () => <StoryRoute path={`/c/${serverId}/${characterId}/skill-rates${search}`} />
   }
 }
 

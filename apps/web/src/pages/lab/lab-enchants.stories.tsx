@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { http, HttpResponse } from 'msw'
 import { storySearchedCharacters } from '#pages/character-search/api/character-search.fixture'
 import { characterSearchHandlers } from '#pages/character-search/api/character-search.handlers'
-import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
-import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { bufferComparisonHandlers, comparisonHandlers } from './api/enchant-comparison.handlers'
 import { characterHandlers } from './api/enchant-character.handlers'
@@ -16,6 +16,7 @@ import { accessoryDetailHandlers, LAB_ITEMS_URL, labItemsHandlers } from './api/
 import { LabEnchantsPage } from './LabEnchantsPage'
 
 const meta = {
+  component: LabEnchantsPage,
   title: 'Screens/실험실 마법부여',
   parameters: { layout: 'fullscreen', publicWebTheme: true }
 } satisfies Meta
@@ -23,14 +24,6 @@ const meta = {
 export default meta
 
 type Story = StoryObj<typeof meta>
-
-function Screen(): React.JSX.Element {
-  return (
-    <StorySearchFrame path="/lab/enchants">
-      <LabEnchantsPage />
-    </StorySearchFrame>
-  )
-}
 
 const [, portrait] = characterSearchHandlers(storySearchedCharacters(14))
 
@@ -94,7 +87,7 @@ export const 마법부여: Story = {
       ...characterHandlers
     ]
   },
-  render: () => <Screen />
+  render: () => <StoryRoute path="/lab/enchants" />
 }
 
 export const 후보선택: Story = {
@@ -158,21 +151,21 @@ export const 받는중: Story = {
   parameters: {
     msw: [todayGradeHandlers.grade(50), labItemsHandlers.loading, adventureHandlers.guest]
   },
-  render: () => <Screen />
+  render: () => <StoryRoute path="/lab/enchants" />
 }
 
 export const 받지못함: Story = {
   parameters: {
     msw: [todayGradeHandlers.grade(50), labItemsHandlers.failure, adventureHandlers.guest]
   },
-  render: () => <Screen />
+  render: () => <StoryRoute path="/lab/enchants" />
 }
 
 export const 비었을때: Story = {
   parameters: {
     msw: [todayGradeHandlers.grade(50), labItemsHandlers.empty, adventureHandlers.guest]
   },
-  render: () => <Screen />
+  render: () => <StoryRoute path="/lab/enchants" />
 }
 
 export const 등급별점수: Story = {
@@ -186,7 +179,7 @@ export const 등급별점수: Story = {
       ...characterHandlers
     ]
   },
-  render: () => <Screen />,
+  render: () => <StoryRoute path="/lab/enchants" />,
   play: async (context) => {
     await loadCharacter(context, '캐릭터2')
     await context.canvas.findByText('132,500')

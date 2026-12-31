@@ -1,6 +1,8 @@
 import type { Preview } from '@storybook/react-vite'
 import { setupWorker } from 'msw/browser'
 import { mswLoader } from 'msw-storybook-addon/csf3'
+import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
+import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import './preview.css'
 
 const WEB_STORY_PATH = /(?:^|\/)web\/src\//
@@ -34,7 +36,7 @@ const preview: Preview = {
   // story는 parameters.msw의 handler로 API 응답을 정한다. 캐릭터 이미지 같은 그 밖의 요청은 그대로 보낸다.
   loaders: [
     mswLoader(async () => {
-      const worker = setupWorker()
+      const worker = setupWorker(todayGradeHandlers.grade(85), adventureHandlers.guest)
       await worker.start({ onUnhandledFrame: 'bypass', quiet: true })
 
       return worker
@@ -48,8 +50,10 @@ const preview: Preview = {
         WEB_STORY_PATH.test(context.parameters.fileName)
 
       if (publicWeb) {
+        root.lang = 'ko'
         root.dataset.theme = 'public-web'
       } else {
+        root.removeAttribute('lang')
         delete root.dataset.theme
       }
 
@@ -67,7 +71,17 @@ const preview: Preview = {
       }
     },
     options: {
-      storySort: { order: ['Foundations', 'Components', 'Patterns', 'Screens', 'Boards'] }
+      storySort: {
+        includeNames: true,
+        order: [
+          'Screens',
+          ['메인', ['통합 검색'], '조건 검색', '캐릭터 상세', '모험단'],
+          'Patterns',
+          'Components',
+          'Foundations',
+          'Boards'
+        ]
+      }
     }
   }
 }

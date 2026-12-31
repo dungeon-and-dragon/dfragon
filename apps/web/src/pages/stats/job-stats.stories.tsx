@@ -1,11 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import type { HttpHandler } from 'msw'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
-import type { SetStatsFilter, SkillStats } from '#entities/ranking'
+import type { SkillStats } from '#entities/ranking'
 import { storyItemStats } from '#entities/ranking/api/item-stats.fixture'
 import { storySetStats } from '#entities/ranking/api/set-stats.fixture'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
 import {
   archivedItemStatsHandlers,
@@ -13,9 +12,10 @@ import {
   archivedSkillStatsHandlers
 } from './api/job-stats.handlers'
 import { skillStatsCatalogFixture, skillStatsFixture } from './api/skill-stats.fixture'
-import { JobStatsScreen } from './JobStatsScreen'
+import { JobStatsPage } from './JobStatsPage'
 
 const meta = {
+  component: JobStatsPage,
   title: 'Screens/직업 통계',
   parameters: { layout: 'fullscreen' }
 } satisfies Meta
@@ -24,29 +24,16 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-const FIRST_FILTER: SetStatsFilter = {}
 const COMPUTED_AT = '2026-11-28T15:00:00.000Z'
 
 const catalogHandlers = skillWindowHandlers([skillStatsCatalogFixture])
 const setStats = archivedSetStatsHandlers.of(storySetStats(COMPUTED_AT))
 const itemStats = archivedItemStatsHandlers.of(storyItemStats(COMPUTED_AT))
 
-function ignoreFilterChange(): void {}
-
-function Screen(): React.JSX.Element {
-  return (
-    <StoryFrame>
-      <StoryScreen>
-        <JobStatsScreen filter={FIRST_FILTER} onFilterChange={ignoreFilterChange} />
-      </StoryScreen>
-    </StoryFrame>
-  )
-}
-
 function story(handlers: readonly HttpHandler[]): Story {
   return {
     parameters: { msw: [...handlers, ...catalogHandlers, itemDetailHandlers.detail] },
-    render: () => <Screen />
+    render: () => <StoryRoute path="/stats/jobs" />
   }
 }
 

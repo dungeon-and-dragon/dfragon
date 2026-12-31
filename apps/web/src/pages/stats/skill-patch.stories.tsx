@@ -1,9 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import type { RequestHandler } from 'msw'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
-import type { FameRankingFilter } from '#entities/ranking'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
 import {
   equipmentPatchAfterItems,
   equipmentPatchAfterSets,
@@ -24,9 +22,10 @@ import {
 } from './api/skill-patch.handlers'
 import { skillStatsCatalogFixture } from './api/skill-stats.fixture'
 import { SKILL_PATCH_DATES } from './skill-patch-board'
-import { SkillPatchScreen } from './SkillPatchScreen'
+import { SkillPatchPage } from './SkillPatchPage'
 
 const meta = {
+  component: SkillPatchPage,
   title: 'Screens/패치 후 스킬 변화',
   parameters: { layout: 'fullscreen' }
 } satisfies Meta
@@ -35,25 +34,15 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-const FIRST_FILTER: FameRankingFilter = {}
-
 const catalogHandlers = [
   ...skillWindowHandlers([skillStatsCatalogFixture]),
   patchSkillVisibilityHandler({ hidden: [], shown: [] })
 ]
 
-function ignoreFilterChange(): void {}
-
 function story(...handlers: RequestHandler[]): Story {
   return {
     parameters: { msw: [...handlers, ...catalogHandlers] },
-    render: () => (
-      <StoryFrame>
-        <StoryScreen>
-          <SkillPatchScreen filter={FIRST_FILTER} onFilterChange={ignoreFilterChange} />
-        </StoryScreen>
-      </StoryFrame>
-    )
+    render: () => <StoryRoute path="/stats/skills-before-after" />
   }
 }
 

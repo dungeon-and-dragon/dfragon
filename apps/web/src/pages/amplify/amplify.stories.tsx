@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { raiseSlotTarget, searchAmplifyCharacter } from '#testing/story-support/amplify-settings'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { AmplifyPage } from './AmplifyPage'
 import { amplifyHandlers as handlers } from './api/prices.handlers'
 
 const meta = {
+  component: AmplifyPage,
   title: 'Screens/강화, 증폭 기댓값 계산기',
   parameters: {
     layout: 'fullscreen',
@@ -13,13 +13,7 @@ const meta = {
     msw: [handlers.prices, handlers.search, handlers.detail, handlers.simulation, handlers.portrait]
   },
   args: { path: '/amplify' },
-  render: ({ path }) => (
-    <StoryFrame path={path}>
-      <StoryScreen>
-        <AmplifyPage />
-      </StoryScreen>
-    </StoryFrame>
-  )
+  render: ({ path }) => <StoryRoute path={path} />
 } satisfies Meta<{ path: string }>
 export default meta
 type Story = StoryObj<typeof meta>

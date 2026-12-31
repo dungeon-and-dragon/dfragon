@@ -49,6 +49,10 @@ const details: Record<string, readonly [string, number, string | null]> = {
 }
 
 const itemDetails = http.get(API_BASE_URL + '/items/:itemId', ({ params }) => {
+  if (params.itemId === 'today-grade') {
+    return
+  }
+
   const item = Object.values(professionsPreviewCatalog.items).find(
     (entry) => entry.neopleItemId === params.itemId
   )
