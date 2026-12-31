@@ -112,8 +112,17 @@ it('이력이 없으면 빈 상태와 최신 순 이름 변경 표에 한국 날
   expect(text('p')).toEqual(['저장된 이력이 없습니다.'])
   expect(text('h2')).toEqual(['이름 변경2'])
   expect(text('tbody tr')).toEqual([
-    '01-29모험단명모험단2→모험단1',
-    '25-01-23캐릭터명캐릭터3→캐릭터1'
+    '01-29모험단명모험단2모험단1',
+    '25-01-23캐릭터명캐릭터3캐릭터1'
+  ])
+  expect(
+    [...container.querySelectorAll('tbody [role="img"][aria-label="에서"]')].map((arrow) => [
+      arrow.previousElementSibling?.textContent,
+      arrow.nextElementSibling?.textContent
+    ])
+  ).toEqual([
+    ['모험단2', '모험단1'],
+    ['캐릭터3', '캐릭터1']
   ])
   expect(
     [...container.querySelectorAll<HTMLTimeElement>('tbody time')].map((time) => time.title)

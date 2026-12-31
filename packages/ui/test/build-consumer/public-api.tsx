@@ -6,6 +6,7 @@ import {
   ChipGroup,
   DataTable,
   IconButton,
+  InfoIcon,
   Select,
   StatusChip,
   Switch,
@@ -96,11 +97,7 @@ export const button = (
 )
 export const input = <TextFieldInput ref={createRef<HTMLInputElement>()} placeholder="입력" />
 export const iconButton = (
-  <IconButton
-    aria-label="설정"
-    ref={createRef<HTMLButtonElement>()}
-    icon={<svg aria-hidden="true" />}
-  />
+  <IconButton aria-label="설정" ref={createRef<HTMLButtonElement>()} icon={<InfoIcon />} />
 )
 export const select = (
   <Select.Root defaultValue="siroco">

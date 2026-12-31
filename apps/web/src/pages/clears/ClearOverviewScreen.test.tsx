@@ -423,13 +423,17 @@ it('컨텐츠 카드는 출시가 최근인 것부터 일반과 하드를 한 �
 
   expect(cards()).toEqual([
     '챌린지각인된 악몽더러운 피를 흘리는 자0.3%6',
-    '레이드무너진 성자 미카엘라하드6.0%▲ 0.3%p60일반10.0%▼ 0.6%p100',
+    '레이드무너진 성자 미카엘라하드6.0%0.3%p60일반10.0%0.6%p100',
     '레이드만들어진 신 나벨하드4.0%0.0%p40'
   ])
   const changes = [...container.querySelectorAll('nav[aria-label="컨텐츠"] span')]
     .filter((span) => span.textContent?.endsWith('%p'))
-    .map((span) => span.textContent)
-  expect(changes).toEqual(['▲ 0.3%p', '▼ 0.6%p', '0.0%p'])
+    .map((span) => [span.textContent, span.querySelector('[role="img"]')?.ariaLabel])
+  expect(changes).toEqual([
+    ['0.3%p', '증가'],
+    ['0.6%p', '감소'],
+    ['0.0%p', undefined]
+  ])
 })
 
 it('컨텐츠 카드를 누르면 그 컨텐츠 묶음의 상세를 연다', async () => {

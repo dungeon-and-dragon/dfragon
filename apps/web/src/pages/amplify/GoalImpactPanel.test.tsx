@@ -89,6 +89,12 @@ function simulation(respond: (body: Body) => Response | Promise<Response>, chara
   return bodies
 }
 
+function transition(label: string) {
+  const arrow = stat(label).querySelector('[role="img"][aria-label="에서"]')
+
+  return [arrow?.previousElementSibling?.textContent, arrow?.nextElementSibling?.textContent]
+}
+
 function advance(time: number) {
   return act(() => vi.advanceTimersByTimeAsync(time))
 }
@@ -101,10 +107,10 @@ it('강화와 증폭 목표가 오른 부위만 300ms 뒤 요청하고 같은 �
   expect(bodies).toEqual([])
   await advance(1)
 
-  await vi.waitFor(() => expect(stat('장비 점수').textContent).toContain('1,818 → 1,872'))
+  await vi.waitFor(() => expect(transition('장비 점수')).toEqual(['1,818', '1,872']))
   expect(stat('장비 점수').textContent).toContain('+54')
   expect(stat('명성').textContent).toContain('+898')
-  expect(stat('명성').textContent).toContain('78,050 → 78,948')
+  expect(transition('명성')).toEqual(['78,050', '78,948'])
   expect(bodies).toEqual([
     {
       equipment: [
@@ -116,7 +122,7 @@ it('강화와 증폭 목표가 오른 부위만 300ms 뒤 요청하고 같은 �
 
   await render(mixedGoals.map((item) => ({ ...item })))
   await advance(300)
-  expect(stat('장비 점수').textContent).toContain('1,818 → 1,872')
+  expect(transition('장비 점수')).toEqual(['1,818', '1,872'])
   expect(bodies).toHaveLength(1)
 })
 
@@ -141,7 +147,7 @@ it('목표를 연달아 바꾸면 마지막 목표만 계산하고 늦게 온 �
   expect(bodies).toHaveLength(1)
   await advance(1)
 
-  await vi.waitFor(() => expect(stat('장비 점수').textContent).toContain('1,818 → 1,900'))
+  await vi.waitFor(() => expect(transition('장비 점수')).toEqual(['1,818', '1,900']))
   expect(bodies).toHaveLength(2)
   expect(bodies[1]?.equipment).toContainEqual({
     slotId: 'JACKET',
@@ -154,7 +160,7 @@ it('목표를 연달아 바꾸면 마지막 목표만 계산하고 늦게 온 �
     previous.resolve(response(1872))
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
   })
-  expect(stat('장비 점수').textContent).toContain('1,818 → 1,900')
+  expect(transition('장비 점수')).toEqual(['1,818', '1,900'])
   expect(stat('장비 점수').textContent).not.toContain('1,872')
 })
 
@@ -176,8 +182,8 @@ it('목표가 현재 이하면 요청 없이 버프 점수와 명성의 0을 표
   await advance(300)
 
   expect(bodies).toEqual([])
-  expect(stat('명성').textContent).toContain('0 → 0')
-  expect(stat('버프 점수').textContent).toContain('0 → 0')
+  expect(transition('명성')).toEqual(['0', '0'])
+  expect(transition('버프 점수')).toEqual(['0', '0'])
 })
 
 it('점수 근사값을 표시하고 명성 누락이나 뒤이은 요청 실패에 이전 결과를 쓰지 않는다', async () => {
@@ -202,7 +208,7 @@ it('점수 근사값을 표시하고 명성 누락이나 뒤이은 요청 실패
   )
   expect(stat('장비 점수').querySelector('strong')?.title).toContain('근사값')
   expect(stat('장비 점수').querySelector('[title="근사값"]')?.textContent).toBe('-100')
-  expect(stat('명성').textContent).toContain('78,050 → -')
+  expect(transition('명성')).toEqual(['78,050', '-'])
   expect(stat('명성').querySelector('.badge')).toBeNull()
 
   await render(mixedGoals.map((item) => ({ ...item, reinforce: 15 })))
