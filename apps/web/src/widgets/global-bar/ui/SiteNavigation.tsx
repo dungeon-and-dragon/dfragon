@@ -1,4 +1,5 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   AdventureIcon,
   PlusIcon,
@@ -45,58 +46,45 @@ type MenuItem = {
   Icon: typeof SearchIcon
 }
 
-type MenuGroup = {
-  label: string
-  items: readonly MenuItem[]
-}
-
 const MOBILE_QUERY = '(width < 768px)'
 const ADVENTURE_PATH = /^\/adventures(?:\/|$)/
 const CHARACTER_DETAIL_PATH = /^\/c\/[^/]+\/[^/]+\/?$/
 const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
 const CLEAR_PATH = /^\/clears(?:\/|$)/
 const PROFESSIONS_PATH = /^\/professions(?:\/|$)/
-const DUNGEON_LIFE: MenuItem = { label: '던전앤라이프', to: '/dungeon-life', Icon: HomeIcon }
-const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
-
-const MENU_GROUPS: readonly MenuGroup[] = [
-  {
-    label: '검색',
-    items: [
-      { label: '통합 검색', to: '/', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
-      { label: '조건 검색', to: '/find', Icon: FilterIcon },
-      { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
-    ]
-  },
-  {
-    label: '모험단',
-    items: [
-      { label: '내 모험단', to: '/adventures', currentOn: ADVENTURE_PATH, Icon: AdventureIcon },
-      { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
-      { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
-      { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon }
-    ]
-  },
-  {
-    label: '도구',
-    items: [
-      {
-        label: '장비 시뮬레이터',
-        to: '/simulator',
-        currentOn: CHARACTER_SIMULATOR_PATH,
-        Icon: SimulatorIcon
-      },
-      { label: '스킬 비교', to: '/skill-code', Icon: CopyIcon },
-      { label: '마법부여', to: '/lab/enchants', Icon: EnchantIcon },
-      { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon },
-      { label: '강화, 증폭 기댓값 계산기', to: '/amplify', Icon: PlusIcon },
-      { label: '전문직업 계산기', to: '/professions', currentOn: PROFESSIONS_PATH, Icon: PlusIcon }
-    ]
-  },
-  { label: '콘텐츠', items: [DUNGEON_LIFE, ARCHIVE] }
+const SEARCH_ITEMS: readonly MenuItem[] = [
+  { label: '통합 검색', to: '/', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
+  { label: '조건 검색', to: '/find', Icon: FilterIcon },
+  { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
 ]
-
-const MENU_ITEMS = MENU_GROUPS.flatMap((group) => group.items)
+const ADVENTURE: MenuItem = {
+  label: '내 모험단',
+  to: '/adventures',
+  currentOn: ADVENTURE_PATH,
+  Icon: AdventureIcon
+}
+const TOOL_ITEMS: readonly MenuItem[] = [
+  {
+    label: '장비 시뮬레이터',
+    to: '/simulator',
+    currentOn: CHARACTER_SIMULATOR_PATH,
+    Icon: SimulatorIcon
+  },
+  { label: '스킬 비교', to: '/skill-code', Icon: CopyIcon },
+  { label: '마법부여', to: '/lab/enchants', Icon: EnchantIcon },
+  { label: '강화, 증폭 기댓값 계산기', to: '/amplify', Icon: PlusIcon }
+]
+const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
+const MORE_ITEMS: readonly MenuItem[] = [
+  { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
+  { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
+  { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon },
+  { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon },
+  { label: '전문직업 계산기', to: '/professions', currentOn: PROFESSIONS_PATH, Icon: PlusIcon },
+  { label: '던전앤라이프', to: '/dungeon-life', Icon: HomeIcon },
+  ARCHIVE
+]
+const MENU_ITEMS = [...SEARCH_ITEMS, ADVENTURE, ...TOOL_ITEMS, ...MORE_ITEMS]
 
 function currentItem(path: string): MenuItem | undefined {
   if (CLEAR_PATH.test(path) || path === '/stats/jobs' || path === '/stats/skills-before-after') {
@@ -153,89 +141,74 @@ function NavigationLink({
   )
 }
 
-function useNavigationGroups(pathname: string, current: MenuItem | undefined) {
-  const [closed, setClosed] = useState<readonly MenuGroup[]>([])
-  const [previousPath, setPreviousPath] = useState(pathname)
+function useMoreMenu(path: string, defaultOpen: boolean) {
+  const [open, setOpen] = useState(defaultOpen)
+  const [previousPath, setPreviousPath] = useState(path)
 
-  if (previousPath !== pathname) {
-    setPreviousPath(pathname)
-
-    if (current !== undefined) {
-      setClosed(closed.filter((group) => !group.items.includes(current)))
-    }
+  if (previousPath !== path) {
+    setPreviousPath(path)
+    setOpen(defaultOpen)
   }
 
-  function change(group: MenuGroup, open: boolean): void {
-    if (open) {
-      setClosed((groups) => groups.filter((item) => item !== group))
-    } else {
-      setClosed((groups) => [...groups, group])
-    }
-  }
-
-  return { closed, change }
-}
-
-type NavigationGroups = ReturnType<typeof useNavigationGroups>
-
-function NavigationGroup({
-  group,
-  current,
-  groups,
-  onClick
-}: {
-  group: MenuGroup
-  current: MenuItem | undefined
-  groups: NavigationGroups
-  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
-}) {
-  const open = !groups.closed.includes(group)
-
-  function changeOpen(next: boolean) {
-    groups.change(group, next)
-  }
-
-  return (
-    <Collapsible.Root className="site-nav-group" open={open} onOpenChange={changeOpen}>
-      <Collapsible.Trigger className="site-nav-heading focus-ring-inset">
-        <MotionChevron variant="tree" className="site-nav-chevron" />
-        {group.label}
-      </Collapsible.Trigger>
-      <Collapsible.Panel keepMounted inert={!open}>
-        <ul>
-          {group.items.map((item) => (
-            <li key={item.label}>
-              <NavigationLink item={item} current={current === item} onClick={onClick} />
-            </li>
-          ))}
-        </ul>
-      </Collapsible.Panel>
-    </Collapsible.Root>
-  )
+  return { open, onOpenChange: setOpen }
 }
 
 function Navigation({
-  groups,
+  more,
   current,
   grade,
   onClick
 }: {
-  groups: NavigationGroups
+  more: ReturnType<typeof useMoreMenu>
   current: MenuItem | undefined
   grade: number | null
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
+  const moreId = useId()
+
+  function renderItems(items: readonly MenuItem[]) {
+    return (
+      <ul>
+        {items.map((item) => (
+          <li key={item.to}>
+            <NavigationLink item={item} current={current === item} onClick={onClick} />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
   return (
     <nav className="site-nav" aria-label="사이트 메뉴">
-      {MENU_GROUPS.map((group) => (
-        <NavigationGroup
-          key={group.label}
-          group={group}
-          current={current}
-          groups={groups}
-          onClick={onClick}
-        />
-      ))}
+      <div className="site-nav-group">
+        <h2 className="site-nav-title">검색</h2>
+        {renderItems(SEARCH_ITEMS)}
+      </div>
+      <NavigationLink item={ADVENTURE} current={current === ADVENTURE} onClick={onClick} />
+      <div className="site-nav-group">
+        <h2 className="site-nav-title">도구</h2>
+        {renderItems(TOOL_ITEMS)}
+      </div>
+      <Collapsible.Root className="site-nav-more" {...more}>
+        <Collapsible.Trigger
+          aria-controls={moreId}
+          className="site-nav-more-trigger focus-ring-inset"
+        >
+          <svg aria-hidden="true" className="size-icon-sm" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="4" cy="12" r="1.5" />
+            <circle cx="12" cy="12" r="1.5" />
+            <circle cx="20" cy="12" r="1.5" />
+          </svg>
+          더보기
+          <span className="site-nav-count num" aria-hidden="true">
+            {formatNumber(MORE_ITEMS.length)}
+          </span>
+          <MotionChevron variant="flip" aria-hidden="true" className="size-icon-sm ml-auto" />
+        </Collapsible.Trigger>
+        <Collapsible.Panel id={moreId} keepMounted inert={!more.open}>
+          {renderItems(MORE_ITEMS)}
+        </Collapsible.Panel>
+      </Collapsible.Root>
       <div className="mt-2 px-1 text-right">
         <TodayGrade grade={grade} />
       </div>
@@ -252,8 +225,9 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
   const isMultisearch = isMultisearchPath(pathname)
   const isScreenSharing = useIsScreenSharing()
   const openBrandInNewTab = isMultisearch && isScreenSharing
-  const desktopGroups = useNavigationGroups(pathname, current)
-  const mobileGroups = useNavigationGroups(pathname, current)
+  const currentInMore = current !== undefined && MORE_ITEMS.includes(current)
+  const desktopMore = useMoreMenu(path, currentInMore)
+  const mobileMore = useMoreMenu(path, currentInMore)
   const menuId = useId()
   const menuButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -396,12 +370,7 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
         <Brand onClick={selectFromDrawer} />
         {native ? close : <Drawer.Close render={close} />}
       </header>
-      <Navigation
-        groups={mobileGroups}
-        current={current}
-        grade={grade}
-        onClick={selectFromDrawer}
-      />
+      <Navigation more={mobileMore} current={current} grade={grade} onClick={selectFromDrawer} />
     </div>
   )
 
@@ -444,7 +413,7 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
 
       <aside className="site-sidebar">
         <div className="site-sidebar-inner">
-          <Navigation groups={desktopGroups} current={current} grade={grade} />
+          <Navigation more={desktopMore} current={current} grade={grade} />
         </div>
       </aside>
 

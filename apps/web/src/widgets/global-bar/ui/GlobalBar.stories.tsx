@@ -53,6 +53,16 @@ export const 검색창있는상단바: Story = {
   )
 }
 
+export const 아카이브상단바: Story = {
+  name: '아카이브의 사이트 메뉴',
+  parameters: { msw: [todayGradeHandlers.grade(13)] },
+  render: () => (
+    <StoryFrame path="/archive">
+      <NavigationExample />
+    </StoryFrame>
+  )
+}
+
 export const 화면경로: Story = {
   name: '화면 경로',
   render: () => (
