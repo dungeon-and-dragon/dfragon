@@ -160,14 +160,16 @@ function usageExample(file, node, ref, name) {
   return example.replace(whitespace, ' ')
 }
 
-export function buildCatalog(root, entries, links = examples) {
-  const stories = entries
-    .filter((entry) => entry.type === 'story')
-    .map((entry) => {
-      const file = resolve(root, 'apps/storybook', entry.importPath)
+export function isCatalogStory(entry) {
+  return entry.type === 'story' && !entry.title.startsWith('Boards/')
+}
 
-      return { ...entry, file }
-    })
+export function buildCatalog(root, entries, links = examples) {
+  const stories = entries.filter(isCatalogStory).map((entry) => {
+    const file = resolve(root, 'apps/storybook', entry.importPath)
+
+    return { ...entry, file }
+  })
   const program = project(
     root,
     stories.map((story) => story.file)
@@ -340,5 +342,23 @@ export function searchCatalog(catalog, query) {
     const text = [item.name, item.description, item.importPath].join(' ').toLowerCase()
 
     return terms.every((term) => text.includes(term))
+  })
+}
+
+export function searchWebScreens(entries, query) {
+  const terms = query.toLowerCase().trim().split(whitespace)
+
+  return entries.filter(({ type, title, name, importPath }) => {
+    if (
+      type !== 'story' ||
+      !title.startsWith('Screens/') ||
+      !importPath.startsWith('../web/src/')
+    ) {
+      return false
+    }
+
+    const label = (title + ' ' + name).toLowerCase()
+
+    return terms.every((term) => label.includes(term))
   })
 }

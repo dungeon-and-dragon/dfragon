@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
-import { buildCatalog, searchCatalog } from './ui-catalog.mjs'
+import { buildCatalog, searchCatalog, searchWebScreens } from './ui-catalog.mjs'
 
 const directory = resolve(import.meta.dirname, '..')
 export function storyEntries() {
@@ -38,6 +38,11 @@ if (import.meta.main) {
     console.log(JSON.stringify(matches, null, 2))
   } else {
     const labels = new Map(entries.map((entry) => [entry.id, entry.title + '/' + entry.name]))
+    const screens = searchWebScreens(entries, query)
+    for (const { id, importPath } of screens.slice(0, 3)) {
+      console.log('웹 화면', labels.get(id), 'http://localhost:6006/?path=/story/' + id)
+      console.log('story', importPath)
+    }
     for (const match of matches) {
       console.log(match.name, match.description)
       console.log('import { ' + match.name + " } from '" + match.importPath + "'")
@@ -57,7 +62,7 @@ if (import.meta.main) {
       }
       console.log()
     }
-    if (matches.length === 0) {
+    if (matches.length === 0 && screens.length === 0) {
       console.log('일치하는 공용 UI가 없습니다.')
     }
   }

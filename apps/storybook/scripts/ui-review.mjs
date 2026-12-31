@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { storyEntries } from './find-ui.mjs'
-import { buildCatalog } from './ui-catalog.mjs'
+import { buildCatalog, isCatalogStory } from './ui-catalog.mjs'
 import { changedUiFiles } from './ui-changes.mjs'
 import { duplicateWarnings } from './ui-duplicates.mjs'
 import { tokenWarnings } from './ui-tokens.mjs'
@@ -117,7 +117,7 @@ export function reviewUi(root, files, loadEntries = storyEntries) {
 
     for (const entry of entries) {
       for (const tag of entry.tags ?? []) {
-        if (entry.type === 'story' && tag.startsWith('ui-example-')) {
+        if (isCatalogStory(entry) && tag.startsWith('ui-example-')) {
           stories.set(tag, entry.id)
         }
       }
