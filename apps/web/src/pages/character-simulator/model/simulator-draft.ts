@@ -42,7 +42,7 @@ import type {
   LabEnchantCard,
   LabSlotItemCard,
   LabSlotItemOption
-} from '#pages/character-simulator/api/useEnchantOptions'
+} from '#entities/item'
 import { EMPTY_SLOT_NAME } from './empty-slot'
 import { equippedEnchantLabels, optionEnchantLabels } from './enchant-label'
 import type { AvatarPresetChange } from './simulator-avatar'

@@ -158,6 +158,17 @@ export const labItemsFixture = {
             iconPath: null,
             description: null,
             unitPrice: 88_000_000,
+            tooltip: {
+              typeDetail: null,
+              availableLevel: null,
+              fame: null,
+              card: {
+                slots: ['무기'],
+                enchants: [
+                  { upgrade: 0, status: [{ name: '지능', value: '100' }], reinforceSkill: [] }
+                ]
+              }
+            },
             checkedAt: CHECKED_AT,
             cost: null
           },
@@ -187,6 +198,21 @@ export const labItemsFixture = {
             iconPath: null,
             description: null,
             unitPrice: 268_000_000,
+            tooltip: {
+              typeDetail: null,
+              availableLevel: null,
+              fame: null,
+              card: {
+                slots: ['상의'],
+                enchants: [
+                  {
+                    upgrade: 0,
+                    status: [{ name: '최종 데미지 증가', value: '3%' }],
+                    reinforceSkill: []
+                  }
+                ]
+              }
+            },
             checkedAt: CHECKED_AT,
             cost: null
           }
@@ -218,11 +244,29 @@ export const labItemsFixture = {
           {
             itemName: '천해천 버퍼 상의 카드 (힘, 지능, 체력, 정신력 +210)',
             fame: 232,
-            itemId: null,
+            itemId: 'story-jacket',
             itemRarity: '레전더리',
             iconPath: null,
             description: null,
             unitPrice: 233_000_000,
+            tooltip: {
+              typeDetail: null,
+              availableLevel: null,
+              fame: null,
+              card: {
+                slots: ['상의'],
+                enchants: [
+                  {
+                    upgrade: 0,
+                    status: [
+                      { name: '힘', value: '210' },
+                      { name: '모험가 명성', value: '232' }
+                    ],
+                    reinforceSkill: []
+                  }
+                ]
+              }
+            },
             checkedAt: CHECKED_AT,
             cost: null
           }
@@ -301,6 +345,7 @@ export const labItemsFixture = {
           {
             itemName: '초월한 폭풍의 기세',
             fame: 720,
+            lastSale: { unitPrice: 8_500_000, soldDate: '2026-11-25' },
             itemId: '6997321d175648e99eb75adf5c8e2625',
             itemRarity: '레어',
             iconPath: null,

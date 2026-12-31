@@ -9,6 +9,8 @@ const descriptions = {
   '@dfragon/lib/number-format#formatNumber': '숫자 포맷에 천 단위 쉼표를 넣어 표시한다.',
   '@dfragon/lib/number-format#numberFormatter':
     '천 단위 쉼표가 포함된 숫자 포맷을 여러 값에 적용할 때 쓴다.',
+  '#widgets/character-table#RosterPages':
+    '모험단 캐릭터와 검색 결과를 한 페이지에 12개씩 카드로 보여 준다.',
   '#widgets/character-table#CharacterCardContent':
     '검색 결과와 모험단 캐릭터 카드에 전신 이미지, 이름, 서버, 직업, 명성, 점수를 함께 보여 준다.',
   '#widgets/character-table#CharacterCell':
@@ -34,6 +36,7 @@ const descriptions = {
   '#widgets/auction-orb-choice#AuctionOrbChoice': '경매 보주 선택 카드'
 }
 const examples = {
+  '#widgets/character-table#RosterPages': ['ui-example-enchant-roster'],
   '#widgets/character-table#CharacterCardContent': ['ui-example-character-cards'],
   '#widgets/character-table#CharacterCell': [
     'ui-example-name-overflow',

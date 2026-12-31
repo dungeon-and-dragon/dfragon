@@ -1,6 +1,6 @@
 import { numberFormatter } from '@dfragon/lib/number-format'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
-import type { LabEnchantCard } from '#pages/character-simulator/api/useEnchantOptions'
+import type { LabEnchantCard } from '#entities/item'
 
 const integer = numberFormatter()
 

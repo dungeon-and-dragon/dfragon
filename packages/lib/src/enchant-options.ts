@@ -148,12 +148,14 @@ function isEmphasized(name: string, roles: readonly EnchantRole[]): boolean {
   return roles.some((role) => isEmphasizedEnchant(enchantGroup(name), role))
 }
 
-function buffSkillValues(card: EnchantCard): StageValues {
-  return card.enchants.map(({ reinforceSkill }) => {
+function buffSkillValues(card: EnchantCard, statusValues: StageValues | undefined): StageValues {
+  return card.enchants.map(({ reinforceSkill }, stage) => {
     const level = buffSkillLevel({ reinforceSkill })
 
     if (level === null) {
-      return null
+      const statusValue = statusValues?.[stage] ?? null
+
+      return statusValue
     }
 
     return String(level)
@@ -184,7 +186,7 @@ export function cardOptionRows(card: EnchantCard, role: EnchantRole | undefined)
   const roles = rolesOf(role)
   const groups = groupedStageValues(card)
 
-  groups.set(BUFF_PASSIVE_SKILL, buffSkillValues(card))
+  groups.set(BUFF_PASSIVE_SKILL, buffSkillValues(card, groups.get(BUFF_PASSIVE_SKILL)))
 
   const rows = [...groups].flatMap(([name, stageValues]) => {
     const value = highestStageValue(stageValues)

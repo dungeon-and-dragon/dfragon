@@ -5,7 +5,7 @@ import {
   ENCHANT_CURRENCY_ICON_PATH,
   enchantOptionsFixture
 } from './enchant-options.fixture'
-import { ENCHANT_OPTIONS_PATH, type EnchantOptionsResponse } from './useEnchantOptions'
+import { ENCHANT_OPTIONS_PATH, type EnchantOptionsResponse } from '#entities/item'
 
 export const ENCHANT_OPTIONS_URL = `${API_BASE_URL}${ENCHANT_OPTIONS_PATH}`
 
