@@ -128,6 +128,7 @@ export function RankingSearchForm({
   const rows: readonly FilterRow[] = [
     {
       label: '장비',
+      hideLabelOnMobile: true,
       content: (
         <div className="flex flex-wrap gap-2">
           <WeaponSelect choices={itemChoices} itemIds={itemIds} onChange={changeItems} />
@@ -137,6 +138,7 @@ export function RankingSearchForm({
     },
     {
       label: '세트',
+      hideLabelOnMobile: true,
       content: <RankingSetFilter choices={choices} filter={draft} onChange={changeSets} />
     },
     ...(evolutionRow !== null ? [evolutionRow] : [])

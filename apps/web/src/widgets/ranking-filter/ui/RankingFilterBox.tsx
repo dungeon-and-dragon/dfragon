@@ -13,8 +13,11 @@ const SEARCH_BOX =
 const DIVIDER = 'mt-1 border-t border-line pt-4'
 const FILTER_ROW = 'flex items-start gap-4'
 const DEFAULT_ROW = `${FILTER_ROW} max-sm:flex-col max-sm:gap-1 max-sm:[&_.job-strip]:-mx-4 max-sm:[&_.image-chip-group]:px-4 max-sm:[&_.image-chip-group]:scroll-px-4 max-sm:[&>.label]:h-auto max-sm:[&>.label]:w-auto`
-const SEARCH_ROW = `${FILTER_ROW} max-[600px]:flex-col max-[600px]:gap-1 max-[600px]:[&_.job-strip]:-mx-4 max-[600px]:[&_.job-strip_.image-chip-group]:px-4 max-[600px]:[&_.job-strip_.image-chip-group]:scroll-px-4 max-[600px]:[&>.label]:h-auto max-[600px]:[&>.label]:w-auto`
+const SEARCH_ROW = `${FILTER_ROW} max-[600px]:flex-col max-[600px]:gap-1 max-[600px]:[&_.job-strip]:-mx-4 max-[600px]:[&_.job-strip_.image-chip-group]:px-4 max-[600px]:[&_.job-strip_.image-chip-group]:scroll-px-4`
 const FILTER_LABEL = 'label m-0 flex h-8 w-16 shrink-0 items-center'
+const SEARCH_LABEL = `${FILTER_LABEL} max-[600px]:h-auto max-[600px]:w-auto`
+const SEARCH_SR_LABEL = `${FILTER_LABEL} max-[600px]:sr-only`
+const SEARCH_GROW_SPACING = 'max-[600px]:-mt-1'
 // 900px 미만에서는 칩을 한 줄로 두고 가로로 넘긴다. 넘기는 상자가 고른 칩의 바깥선을 자르지 않도록 위아래 여백을 두고,
 // 600px 미만에서는 줄이 구획 양끝까지 이어지도록 좌우 여백만큼 넓힌다.
 const IMAGE_CHIP_FIELD =
@@ -99,7 +102,11 @@ function jobFilterOf(jobId: string, growRequired: boolean): FameRankingFilter {
   return { jobId }
 }
 
-export type FilterRow = Readonly<{ label: string; content: ReactNode }>
+export type FilterRow = Readonly<{
+  label: string
+  content: ReactNode
+  hideLabelOnMobile?: boolean
+}>
 
 function narrowingOf({
   equipmentSetId,
@@ -152,6 +159,9 @@ export function RankingFilterBox({
   const grouped = criterionRow !== undefined
   const box = grouped ? SEARCH_BOX : `${FILTER_BOX} [&_*]:font-normal`
   const rowClass = grouped ? SEARCH_ROW : DEFAULT_ROW
+  const choiceLabelClass = grouped ? SEARCH_SR_LABEL : FILTER_LABEL
+  const rowLabelClass = grouped ? SEARCH_LABEL : FILTER_LABEL
+  const growSpacing = grouped ? SEARCH_GROW_SPACING : ''
   const sets = narrowingOf(filter)
   const jobLabelId = useId()
   const growLabelId = useId()
@@ -175,7 +185,7 @@ export function RankingFilterBox({
   return (
     <div className={box}>
       <div className={rowClass}>
-        <h2 id={jobLabelId} className={FILTER_LABEL}>
+        <h2 id={jobLabelId} className={choiceLabelClass}>
           직업
         </h2>
         <ImageChoiceField
@@ -185,10 +195,10 @@ export function RankingFilterBox({
           onValueChange={selectJob}
         />
       </div>
-      {job === undefined && <GrowRowPlaceholder />}
+      {job === undefined && <GrowRowPlaceholder spacingClass={growSpacing} />}
       {job !== undefined && (
-        <div className={rowClass}>
-          <h2 id={growLabelId} className={FILTER_LABEL}>
+        <div className={`${rowClass} ${growSpacing}`}>
+          <h2 id={growLabelId} className={choiceLabelClass}>
             전직
           </h2>
           {/* 직업마다 전직 줄을 새로 그려, 앞 직업에서 넘긴 위치가 남지 않게 한다. */}
@@ -206,10 +216,13 @@ export function RankingFilterBox({
           key={row.label}
           row={row}
           rowClass={rowClass}
+          labelClass={grouped && row.hideLabelOnMobile ? SEARCH_SR_LABEL : rowLabelClass}
           divided={grouped && index === 0}
         />
       ))}
-      {criterionRow !== undefined && <LabeledRow row={criterionRow} rowClass={rowClass} divided />}
+      {criterionRow !== undefined && (
+        <LabeledRow row={criterionRow} rowClass={rowClass} labelClass={SEARCH_SR_LABEL} divided />
+      )}
       {(onConfirm !== undefined || onReset !== undefined) && (
         <div className={`flex justify-end gap-2 ${grouped ? DIVIDER : ''}`}>
           {onReset !== undefined && (
@@ -281,9 +294,9 @@ function ImageChoiceField({
 }
 
 // 직업을 고를 때 전직 줄이 생기며 아래 내용이 밀리지 않도록 칩 한 줄 높이를 미리 비워 둔다.
-function GrowRowPlaceholder(): React.JSX.Element {
+function GrowRowPlaceholder({ spacingClass }: { spacingClass: string }): React.JSX.Element {
   return (
-    <div aria-hidden className="invisible">
+    <div aria-hidden className={`invisible ${spacingClass}`}>
       <span className="image-chip box-border" />
     </div>
   )
@@ -292,17 +305,19 @@ function GrowRowPlaceholder(): React.JSX.Element {
 function LabeledRow({
   row: { label, content },
   rowClass,
+  labelClass,
   divided = false
 }: {
   row: FilterRow
   rowClass: string
+  labelClass: string
   divided?: boolean
 }): React.JSX.Element {
   const labelId = useId()
 
   return (
     <div role="group" aria-labelledby={labelId} className={`${rowClass} ${divided ? DIVIDER : ''}`}>
-      <h2 id={labelId} className={FILTER_LABEL}>
+      <h2 id={labelId} className={labelClass}>
         {label}
       </h2>
       {content}
