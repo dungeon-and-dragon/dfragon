@@ -4,6 +4,7 @@ import {
   applyMigrations,
   countFameRanking,
   createDatabaseClient,
+  reactivateCharacter,
   readAdventureNames,
   readFameRanking,
   readGuild,
@@ -252,4 +253,36 @@ test('제거는 현재 모험단에서만 이름 검색, 길드와 명성, 점�
     { ...key, adventureName: moved.name, removed: false }
   ])
   assert.equal(await countFameRanking(client, { equipmentSetId: set.id }), 2)
+})
+
+test('비활성 캐릭터는 이름으로 찾을 수 있고 상세 조회로 복귀하면 명성과 점수 목록, 인원에 다시 포함된다', {
+  skip: port === undefined
+}, async () => {
+  const set = { id: 'returning', name: '복귀 세트' }
+  const key = { serverId: 'cain', characterId: 'returning' }
+  const lastActiveAt = new Date('2026-10-01T00:00:00Z')
+  await createCharacter(key.serverId, key.characterId, { score: 3000, fame: 110000, set })
+  await createCharacter('siroco', key.characterId, { score: 2000, set })
+  await client.character.update({
+    where: { serverId_characterId: key },
+    data: { lastActiveAt, inactiveSince: new Date('2026-11-19T00:00:00Z') }
+  })
+
+  const search = { characterName: '합성returning', serverId: key.serverId, limit: 1 }
+  assert.deepEqual(ids(await searchStoredCharacters(client, search)), ['cain/returning'])
+  async function checkRanking(expected) {
+    for (const sort of ['fame', 'equipmentScore']) {
+      const filter = { sort, equipmentSetId: set.id }
+      assert.deepEqual(ids(await readFameRanking(client, filter, 1)), expected.slice(0, 1))
+      assert.equal(await countFameRanking(client, filter), expected.length)
+    }
+  }
+
+  await checkRanking(['siroco/returning'])
+  assert.equal(await reactivateCharacter(client, key), true)
+  assert.equal(await reactivateCharacter(client, key), false)
+  await checkRanking(['cain/returning', 'siroco/returning'])
+  const stored = await client.character.findUniqueOrThrow({ where: { serverId_characterId: key } })
+  assert.deepEqual(stored.lastActiveAt, lastActiveAt)
+  assert.equal(stored.inactiveSince, null)
 })
