@@ -124,26 +124,38 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
 
   expect(groups).toEqual([
     [
-      '캐릭터',
+      '검색',
       [
-        ['검색', '/'],
+        ['통합 검색', '/'],
         ['조건 검색', '/find'],
-        ['내 모험단', '/adventures'],
-        ['숨은 에소찾기', '/lab/epic-souls'],
-        ['마부 현황', '/lab/auction-orbs'],
-        ['활동 기록', '/lab/activity'],
-        ['멀티서치', '/lab/multisearch'],
-        ['스킬 비교', '/skill-code']
+        ['멀티서치', '/lab/multisearch']
       ]
     ],
     [
-      '장비',
+      '모험단',
+      [
+        ['내 모험단', '/adventures'],
+        ['숨은 에소찾기', '/lab/epic-souls'],
+        ['마부 현황', '/lab/auction-orbs'],
+        ['활동 기록', '/lab/activity']
+      ]
+    ],
+    [
+      '도구',
       [
         ['장비 시뮬레이터', '/simulator'],
+        ['스킬 비교', '/skill-code'],
         ['마법부여', '/lab/enchants'],
         ['소울 결정 가격', '/soul-prices'],
         ['강화, 증폭 기댓값 계산기', '/amplify'],
         ['전문직업 계산기', '/professions']
+      ]
+    ],
+    [
+      '콘텐츠',
+      [
+        ['던전앤라이프', '/dungeon-life'],
+        ['아카이브', '/archive']
       ]
     ]
   ])
@@ -153,9 +165,26 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
       .querySelector('a[aria-current="page"]')
       ?.closest('.site-nav-group')
       ?.querySelector('button[aria-expanded="true"]')?.textContent
-  ).toBe('캐릭터')
+  ).toBe('검색')
   expect(container.querySelector('.site-account-bar')!.textContent).not.toContain('조건 검색')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('조건 검색')
+})
+
+it.each([
+  ['/notices', '공지사항'],
+  ['/blog', '블로그']
+] as const)('모바일 메뉴에서 %s로 이동하면 두 메뉴에서 하단 링크가 선택된다', async (to, label) => {
+  await render('/')
+  await openDrawer()
+  const link = drawer().querySelector<HTMLAnchorElement>(`nav a[href="${to}"]`)!
+  await act(async () => link.click())
+  await expectClosed()
+  await openDrawer()
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const selected = menu.querySelector('a[aria-current="page"]')
+    expect(selected?.textContent).toBe(label)
+    expect(selected?.closest('.site-nav-group')).toBeNull()
+  }
 })
 
 it('모바일 메뉴에서 강화, 증폭 기댓값 계산기를 열면 드로어가 닫힌다', async () => {
@@ -184,41 +213,38 @@ it.each([
   ['/lab/epic-souls', '숨은 에소찾기'],
   ['/lab/auction-orbs', '마부 현황'],
   ['/lab/activity', '활동 기록']
-] as const)(
-  '%s로 이동하면 캐릭터 그룹이 다시 열리고 내 모험단 하위 메뉴가 선택된다',
-  async (to, label) => {
-    const router = await render('/')
-    await openDrawer()
+] as const)('%s로 이동하면 모험단 그룹이 다시 열리고 해당 메뉴가 선택된다', async (to, label) => {
+  const router = await render('/')
+  await openDrawer()
 
-    for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
-      const toggle = menu
-        .querySelector('a[href="/adventures"]')!
-        .closest('.site-nav-group')!
-        .querySelector('button')!
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const toggle = menu
+      .querySelector('a[href="/adventures"]')!
+      .closest('.site-nav-group')!
+      .querySelector('button')!
 
-      expect(toggle.textContent).toBe('캐릭터')
-      await act(async () => toggle.click())
-      expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    }
-
-    await act(async () => router.navigate({ to }))
-    await expectClosed()
-    await openDrawer()
-
-    for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
-      const selected = menu.querySelectorAll('a[aria-current="page"]')
-      expect(selected).toHaveLength(1)
-      expect(selected[0]?.textContent).toBe(label)
-      expect(
-        menu.querySelector(
-          'button[aria-expanded="true"] + [data-open] a[href="/adventures"] + ul > li > a[aria-current="page"]'
-        )
-      ).toBe(selected[0])
-    }
-
-    expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain(label)
+    expect(toggle.textContent).toBe('모험단')
+    await act(async () => toggle.click())
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
   }
-)
+
+  await act(async () => router.navigate({ to }))
+  await expectClosed()
+  await openDrawer()
+
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    const selected = menu.querySelectorAll('a[aria-current="page"]')
+    expect(selected).toHaveLength(1)
+    expect(selected[0]?.textContent).toBe(label)
+    expect(
+      menu.querySelector(
+        'button[aria-expanded="true"] + [data-open] > ul > li > a[aria-current="page"]'
+      )
+    ).toBe(selected[0])
+  }
+
+  expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain(label)
+})
 
 it('그룹을 연달아 접고 펼쳐도 제목에 포커스가 남고 같은 화살표와 메뉴가 다시 열린다', async () => {
   await render('/find')
@@ -253,11 +279,11 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')]
-    expect(links).toHaveLength(15)
+    expect(links).toHaveLength(17)
     expect(links.map((link) => link.pathname)).toContain('/amplify')
     expect(links.slice(-2).map((link) => [link.textContent, link.pathname])).toEqual([
-      ['던전앤라이프', '/dungeon-life'],
-      ['아카이브', '/archive']
+      ['공지사항', '/notices'],
+      ['블로그', '/blog']
     ])
     for (const link of links) {
       expect(
@@ -286,10 +312,10 @@ it.each([
   }
 })
 
-it('캐릭터 상세에서는 검색 메뉴를 선택하고 데스크톱 헤더에서만 검색창을 표시한다', async () => {
+it('캐릭터 상세에서는 통합 검색 메뉴를 선택하고 데스크톱 헤더에서만 검색창을 표시한다', async () => {
   await render('/c/cain/character1')
 
-  expect(desktopMenu().querySelector('a[aria-current="page"]')?.textContent).toBe('검색')
+  expect(desktopMenu().querySelector('a[aria-current="page"]')?.textContent).toBe('통합 검색')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('캐릭터 상세')
   expect(
     container.querySelector('.site-account-bar input[aria-label="캐릭터 이름"]')

@@ -395,7 +395,7 @@ it('페이지 각주는 푸터에 표시하고 각주가 없는 화면으로 이
   expect(note.textContent).toBe('')
 })
 
-it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에는 게임 바와 표를 둔다', async () => {
+it('멀티서치는 검색 분류의 지금 메뉴로 표시되고 본문에는 게임 바와 표를 둔다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 
   const header = container.querySelector('header.site-account-bar')!
@@ -409,7 +409,7 @@ it('멀티서치는 캐릭터 분류의 지금 메뉴로 표시되고 본문에�
     siteMenu().querySelector(
       '.site-nav-group:has(a[aria-current="page"]) > button[aria-expanded="true"]'
     )?.textContent
-  ).toBe('캐릭터')
+  ).toBe('검색')
 
   const main = container.querySelector('main')!
   expect(main.querySelector('nav[aria-label="실험실 종류"]')).toBeNull()
@@ -432,14 +432,14 @@ it('푸터에서 공지사항을 열면 빈 소식 목록과 분류 탭을 보�
   const main = container.querySelector('main')!
   const tabs = [...main.querySelectorAll<HTMLButtonElement>('button[role="tab"]')]
 
-  expect(currentMenu()).toBeNull()
+  expect(currentMenu()).toBe('공지사항')
   expect(footerLink('공지사항').getAttribute('aria-current')).toBe('page')
   expect(main.querySelector('h1')?.textContent).toBe('공지사항')
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
   expect(tabs.map((tab) => tab.textContent)).toEqual(['전체', '도구', '블로그', '통계', '업데이트'])
   expect(siteMenu().querySelector('a[href="/blog/forest-band"]')).toBeNull()
   expect(mainSearchBox()).toBeNull()
-  expect(siteMenu().querySelector('a[href="/"]')?.textContent).toBe('검색')
+  expect(siteMenu().querySelector('a[href="/"]')?.textContent).toBe('통합 검색')
   expect(siteMenu().querySelector('a[href="/soul-prices"]')?.textContent).toBe('소울 결정 가격')
   expect(searchRequests()).toEqual([])
   expect(requestedPaths('/items/soul-prices')).toEqual([])
@@ -591,7 +591,7 @@ it('없는 주소는 전역 바 아래에 열려던 주소, 안내, 첫 화면 �
 
   await waitForPath('/')
   expect(mainSearchBox()).not.toBeNull()
-  expect(currentMenu()).toBe('검색')
+  expect(currentMenu()).toBe('통합 검색')
   expect(container.querySelector('header form[role="search"]')).toBeNull()
 })
 
@@ -784,7 +784,7 @@ it('캐릭터 주소를 직접 열면 주소의 tab으로 요약과 탭을 그�
   expect(selectedTab()).toBe('스킬')
   // 브라우저에서는 loader가 상세를 기다리지 않으므로, 받은 뒤에 제목이 캐릭터 이름으로 바뀐다.
   await vi.waitFor(() => expect(document.title).toBe('하늘 - DFragon'))
-  expect(currentMenu()).toBe('검색')
+  expect(currentMenu()).toBe('통합 검색')
 
   const statusTab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
     (tab) => tab.textContent === '스탯'
@@ -887,7 +887,7 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   await waitForPath(path)
   expect(window.location.search).toBe('?tab=status')
   expect(selectedTab()).toBe('스탯')
-  expect(currentMenu()).toBe('검색')
+  expect(currentMenu()).toBe('통합 검색')
   expect(document.querySelector('meta[name="robots"]')).toBeNull()
   expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
     `https://dfragon.com${path}`
@@ -992,7 +992,7 @@ it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸
   expect(currentMenu()).toBe('마법부여')
 })
 
-it('숨은 에소찾기 주소는 캐릭터 분류에서 현재 메뉴가 되고 제목은 숨은 에소찾기다', async () => {
+it('숨은 에소찾기 주소는 모험단 분류에서 현재 메뉴가 되고 제목은 숨은 에소찾기다', async () => {
   window.history.replaceState(null, '', '/lab/epic-souls')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -1002,7 +1002,7 @@ it('숨은 에소찾기 주소는 캐릭터 분류에서 현재 메뉴가 되고
     siteMenu().querySelector(
       '.site-nav-group:has(a[aria-current="page"]) > button[aria-expanded="true"]'
     )?.textContent
-  ).toBe('캐릭터')
+  ).toBe('모험단')
   await vi.waitFor(() => expect(mainSearchBox()?.getAttribute('aria-label')).toBe('모험단 검색'))
 })
 
@@ -3800,9 +3800,10 @@ it.each(['/', '/?utm_source=share'])(
       'https://dfragon.com/'
     )
     expect(document.querySelector('meta[name="robots"]')).toBeNull()
-    expect(currentMenu()).toBe('검색')
+    expect(currentMenu()).toBe('통합 검색')
     expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
-    expect(siteMenu().querySelector('a[href="/notices"], a[href="/blog"]')).toBeNull()
+    expect(siteMenu().querySelector('a[href="/notices"]')?.textContent).toBe('공지사항')
+    expect(siteMenu().querySelector('a[href="/blog"]')?.textContent).toBe('블로그')
     expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
     expect(mainSearchBox().contains(document.activeElement)).toBe(false)
     const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
@@ -3873,7 +3874,7 @@ it('이름 검색 결과에서 다시 검색하고 뒤로 가면 이름과 서�
   await act(async () => window.history.back())
   await vi.waitFor(() => expect(searchInput().value).toBe('큰검색'))
   expect(searchScope().textContent).toBe('카인')
-  expect(currentMenu()).toBe('검색')
+  expect(currentMenu()).toBe('통합 검색')
   expect(searchResultCards()).toEqual(cainCards)
 
   const nameSearchLink = siteMenu().querySelector<HTMLAnchorElement>('a[aria-current="page"]')!
