@@ -204,7 +204,7 @@ export function AdventureRosterDialog({
   )
 }
 
-function RosterPages({
+export function RosterPages({
   characters,
   current,
   openInNewTab,

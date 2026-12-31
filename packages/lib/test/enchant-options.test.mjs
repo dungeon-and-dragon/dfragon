@@ -201,3 +201,24 @@ test('버프 스킬이 없는 카드는 버프 패시브 스킬 줄이 없다', 
     ['모든 속성 강화']
   )
 })
+
+test('버프 패시브를 상태에 넣은 보주는 강화 단계별 스킬을 우선하고 없는 단계는 상태 값을 쓴다', () => {
+  const card = {
+    slots: ['벨트'],
+    enchants: [
+      stage(0, [['버프 패시브 스킬', '1']], ['2']),
+      stage(1, [
+        ['버프 패시브 스킬', '3'],
+        ['지능', '30']
+      ])
+    ]
+  }
+
+  assert.deepEqual(cardOptionRows(card, 'buffer'), [
+    { name: '버프 패시브 스킬', value: '3', emphasized: true },
+    { name: '올스탯', value: '30', emphasized: true }
+  ])
+  assert.deepEqual(cardOptionRows({ ...card, enchants: card.enchants.slice(0, 1) }, 'buffer'), [
+    { name: '버프 패시브 스킬', value: '2', emphasized: true }
+  ])
+})

@@ -1,9 +1,11 @@
 export { AdventureLink } from './ui/AdventureLink'
 export {
   AdventureRosterDialog,
+  RosterPages,
   type RosterState,
   type RosterCharacter
 } from './ui/AdventureRosterDialog'
+export { rosterCharacterOf } from './ui/roster-character'
 export { CharacterResultsDialog } from './ui/CharacterResultsDialog'
 export { PublicAdventureRosterDialog } from './ui/PublicAdventureRosterDialog'
 export { CharacterCardContent } from './ui/CharacterCardContent'

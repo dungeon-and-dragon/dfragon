@@ -109,8 +109,11 @@ function requestEnchantOptions(): Promise<EnchantOptions> {
   return requestJson(ENCHANT_OPTIONS_PATH, enchantOptionsSchema)
 }
 
-const enchantOptionsKey = ['lab-enchant-options'] as const
+export const enchantOptionsQuery = {
+  queryKey: ['lab-enchant-options'],
+  queryFn: requestEnchantOptions
+} as const
 
 export function useEnchantOptions(): LoadedResult<EnchantOptions> {
-  return useLoadedResult(enchantOptionsKey, requestEnchantOptions)
+  return useLoadedResult(enchantOptionsQuery.queryKey, enchantOptionsQuery.queryFn)
 }

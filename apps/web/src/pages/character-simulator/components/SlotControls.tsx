@@ -14,7 +14,7 @@ import {
 import { ItemTooltip } from '#widgets/item-tooltip'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { useConversionPrices } from '#pages/character-simulator/api/useConversionPrices'
-import type { LabEnchantCard } from '#pages/character-simulator/api/useEnchantOptions'
+import type { LabEnchantCard } from '#entities/item'
 import {
   blackFangConversionOf,
   FULL_POTENCY,

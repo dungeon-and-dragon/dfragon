@@ -3,14 +3,17 @@ import { HttpResponse, http } from 'msw'
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { AccountSessionProvider } from '#entities/account'
+import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { PageNoteTarget } from '#shared/ui/page-note-target'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
-import { ITEM_DETAIL_URL, itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
-import { storyItemDetail } from '#widgets/item-tooltip/api/item-detail.fixture'
-import { LAB_CURRENCY_ICON_PATH } from './api/lab-items.fixture'
-import { LAB_ITEMS_URL, labItemsHandlers } from './api/lab-items.handlers'
+import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
+import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
+import { characterHandlers } from './api/enchant-character.handlers'
+import { LAB_ITEM_ICON_PATH, labItemsFixture } from './api/lab-items.fixture'
+import { accessoryDetailHandlers, LAB_ITEMS_URL, labItemsHandlers } from './api/lab-items.handlers'
 import type { LabItemsResponse } from './api/useLabItems'
 import { LabEnchantsPage } from './LabEnchantsPage'
 
@@ -21,6 +24,8 @@ let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  server.use(adventureHandlers.guest)
   developmentSite.isDevelopmentSite = false
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   // 2026-11-26 14:40 KST. 타이머는 그대로 두고 지금 시각만 고정한다.
@@ -35,6 +40,7 @@ afterEach(async () => {
   container.remove()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 function Screen(): React.JSX.Element {
@@ -53,44 +59,13 @@ async function render(): Promise<void> {
     root.render(
       <TestQueryClient>
         <TestRouter path="/lab/enchants">
-          <Screen />
+          <AccountSessionProvider>
+            <Screen />
+          </AccountSessionProvider>
         </TestRouter>
       </TestQueryClient>
     )
   )
-}
-
-async function renderList(): Promise<void> {
-  await render()
-  await act(async () => chipOf('보기', '리스트').click())
-}
-
-async function renderLoaded(): Promise<void> {
-  server.use(labItemsHandlers.items)
-  await renderList()
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
-}
-
-function enchantTable(): HTMLTableElement {
-  return container.querySelector<HTMLTableElement>('table')!
-}
-
-function accessoryTable(): HTMLTableElement {
-  return container.querySelector<HTMLTableElement>(
-    'section[aria-label="칭호, 크리쳐, 오라"] table'
-  )!
-}
-
-function cellTexts(table: HTMLTableElement): string[][] {
-  return [...table.querySelectorAll('tbody tr')].map((row) =>
-    [...row.children].map((cell) => cell.textContent ?? '')
-  )
-}
-
-function nameOf(table: HTMLTableElement, itemName: string): HTMLElement {
-  return [...table.querySelectorAll<HTMLElement>('td span')].find(
-    (span) => span.textContent === itemName
-  )!
 }
 
 function chipOf(group: string, label: string): HTMLButtonElement {
@@ -102,282 +77,6 @@ function chipOf(group: string, label: string): HTMLButtonElement {
 function roleChip(label: string): HTMLButtonElement {
   return chipOf('역할', label)
 }
-
-function tierChip(label: string): HTMLButtonElement {
-  return chipOf('등급', label)
-}
-
-function goldTotal(): HTMLElement | undefined {
-  return [...container.querySelectorAll<HTMLElement>('p')].find((paragraph) =>
-    paragraph.textContent?.startsWith('총 가격')
-  )
-}
-
-function goldTotalText(): string | null | undefined {
-  return goldTotal()?.querySelector('b')?.textContent
-}
-
-function narrowHiddenCellsOf(table: HTMLTableElement): boolean[] {
-  const firstRow = table.querySelector('tbody tr')!
-
-  return [...firstRow.children].map((cell) => cell.classList.contains('max-sm:hidden'))
-}
-
-function headerClassesOf(table: HTMLTableElement, label: string): DOMTokenList {
-  return [...table.querySelectorAll('thead th')].find((th) => th.textContent === label)!.classList
-}
-
-function slotOf(itemName: string): HTMLButtonElement {
-  return [...container.querySelectorAll<HTMLButtonElement>('section button')].find((button) =>
-    button.textContent?.includes(itemName)
-  )!
-}
-
-it.each(['프로스트의 전설', '멸절의 폭룡왕 바칼 카드'])(
-  '좁은 화면에서 %s 슬롯의 툴팁은 위나 아래에 열린다',
-  async (name) => {
-    vi.stubGlobal('matchMedia', (query: string) =>
-      Object.assign(new EventTarget(), { matches: true, media: query, onchange: null })
-    )
-    server.use(labItemsHandlers.items, itemDetailHandlers.detail)
-    await render()
-    await vi.waitFor(() => expect(slotOf(name)).toBeDefined())
-
-    await hover(slotOf(name))
-
-    await vi.waitFor(() => {
-      const tooltip = document.querySelector('[role="tooltip"]')
-      expect(['top', 'bottom']).toContain(tooltip?.getAttribute('data-side'))
-    })
-  }
-)
-
-it('장비창이 기본이고 대표 카드의 옵션, 명성, 정확한 가격과 다른 후보를 펼쳐 보인다', async () => {
-  server.use(labItemsHandlers.items, itemDetailHandlers.detail)
-  await render()
-  await vi.waitFor(() => expect(slotOf('멸절의 폭룡왕 바칼 카드')).toBeDefined())
-
-  expect(chipOf('보기', '장비창').getAttribute('aria-pressed')).toBe('true')
-  expect(container.querySelector('table')).toBeNull()
-  const slot = slotOf('멸절의 폭룡왕 바칼 카드')
-  expect(slot.textContent).toContain('14.8억')
-  expect(slot.textContent).toContain('+2')
-  expect(goldTotalText()).toBe('18억 9,700만')
-
-  await hover(slot)
-
-  await vi.waitFor(() => {
-    const box = document.querySelector('[role="tooltip"]')
-    expect(box?.querySelector('[data-card-option]')).not.toBeNull()
-    expect(box?.textContent).toContain('명성210')
-    expect(box?.textContent).toContain('최저가14억 8,000만')
-    expect([...box!.querySelectorAll('li')].map((line) => line.textContent)).toEqual([
-      '합성 무기 카드명성 21015억 2,000만',
-      '합성 에픽 무기 카드명성 21098억'
-    ])
-  })
-})
-
-it('보기 전환 뒤에도 역할, 등급 해제와 두 보기의 가격 합계가 유지된다', async () => {
-  server.use(labItemsHandlers.items)
-  await render()
-  await vi.waitFor(() => expect(slotOf('멸절의 폭룡왕 바칼 카드')).toBeDefined())
-
-  await act(async () => roleChip('버퍼').click())
-  await act(async () => tierChip('준종결').click())
-
-  expect(slotOf('합성 여신 카드')).toBeDefined()
-  const total = goldTotalText()
-  expect(total).toBeDefined()
-
-  await act(async () => chipOf('보기', '리스트').click())
-  expect(goldTotalText()).toBe(total)
-  expect(roleChip('버퍼').getAttribute('aria-pressed')).toBe('true')
-  expect(tierChip('준종결').getAttribute('aria-pressed')).toBe('true')
-
-  await act(async () => tierChip('준종결').click())
-  await act(async () => chipOf('보기', '장비창').click())
-
-  expect(goldTotalText()).toBeUndefined()
-  expect(roleChip('버퍼').getAttribute('aria-pressed')).toBe('true')
-  expect(tierChip('준종결').getAttribute('aria-pressed')).toBe('false')
-  const slot = slotOf('합성 여신 카드')
-  expect(slot.textContent).toContain('준종결')
-  expect(slot.textContent).toContain('+1')
-})
-
-it('딜러 마법부여 리스트는 종결 줄만 보이고, 최저가 왼쪽에 명성을 보이며, 가격은 쉼표를 넣고 매물과 거래 내역이 없으면 -로 보인다', async () => {
-  await renderLoaded()
-
-  expect(roleChip('딜러').getAttribute('aria-pressed')).toBe('true')
-  expect(tierChip('종결').getAttribute('aria-pressed')).toBe('true')
-  expect([...enchantTable().querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
-    '부위',
-    '등급',
-    '카드',
-    '명성',
-    '최저가'
-  ])
-  expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '종결', '멸절의 폭룡왕 바칼 카드', '210', '14억 8,000만'],
-    ['상의', '종결', '천해천 딜러 상의 카드 (최종 데미지 3%)', '232', '2억 6,800만']
-  ])
-  expect([...accessoryTable().querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
-    '종류',
-    '등급',
-    '아이템',
-    '명성',
-    '최저가'
-  ])
-})
-
-it('등급 칩으로 고른 등급의 줄만 두 표에 보이고, 총 가격은 부위마다 경매장 최저가 하나를 더하며 재화로만 사는 부위는 빼고, 역할을 바꾸면 다시 센다', async () => {
-  await renderLoaded()
-
-  // 무기 1,480,000,000 + 상의 268,000,000 + 칭호 95,000,000 + 크리쳐 54,000,000. 오라는 매물이 없다.
-  expect(goldTotalText()).toBe('18억 9,700만')
-
-  await act(async () => tierChip('준종결').click())
-
-  expect(tierChip('준종결').getAttribute('aria-pressed')).toBe('true')
-  expect(enchantTable().querySelector('tbody th')?.getAttribute('rowspan')).toBe('2')
-  expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '준종결', '합성 무기 보주', '232', '5'],
-    ['허망한 맹신, 호스디그 카드', '210', '-'],
-    ['상의', '준종결', '중천 딜러 상의 카드 (최종 데미지 2%)', '221', '4,150만']
-  ])
-  expect(accessoryTable()).toBeNull()
-  expect(goldTotalText()).toBe('4,150만')
-
-  await act(async () => tierChip('종결').click())
-  await act(async () => roleChip('버퍼').click())
-
-  // 무기 612,000,000 + 상의 233,000,000 + 칭호 95,000,000 + 크리쳐 54,000,000
-  expect(goldTotalText()).toBe('9억 9,400만')
-})
-
-it('다시 누르면 역할은 유지하고 등급만 풀어 고른 역할의 다른 등급 카드도 보인다', async () => {
-  await renderLoaded()
-
-  await act(async () => roleChip('딜러').click())
-
-  expect(roleChip('딜러').getAttribute('aria-pressed')).toBe('true')
-  expect(tierChip('종결').getAttribute('aria-pressed')).toBe('true')
-  expect(enchantTable().textContent).not.toContain('합성 무기 보주')
-
-  await act(async () => tierChip('종결').click())
-
-  expect(roleChip('딜러').getAttribute('aria-pressed')).toBe('true')
-  expect(tierChip('종결').getAttribute('aria-pressed')).toBe('false')
-  expect(enchantTable().textContent).toContain('멸절의 폭룡왕 바칼 카드')
-  expect(enchantTable().textContent).toContain('합성 무기 보주')
-})
-
-it('총 가격에 마우스를 올리면 더한 부위와 가격을 쉼표 표기로 한 줄씩 보이고 마지막 줄에 총 가격을 보인다', async () => {
-  await renderLoaded()
-
-  await act(async () => {
-    goldTotal()!.dispatchEvent(new MouseEvent('mouseenter'))
-  })
-
-  const lines = [...document.querySelectorAll('dl > div')].map((line) =>
-    [...line.children].map((cell) => cell.textContent)
-  )
-  expect(lines).toEqual([
-    ['무기', '', '1,480,000,000'],
-    ['상의', '+', '268,000,000'],
-    ['칭호', '+', '95,000,000'],
-    ['크리쳐', '+', '54,000,000'],
-    ['총 가격', '', '1,897,000,000']
-  ])
-})
-
-it('휴대폰 폭에서는 명성 열을 늘 숨기고, 등급 열은 등급을 골랐을 때만 숨긴다', async () => {
-  await renderLoaded()
-
-  expect(headerClassesOf(enchantTable(), '명성')).toContain('max-sm:hidden')
-  expect(headerClassesOf(enchantTable(), '등급')).toContain('max-sm:hidden')
-  expect(headerClassesOf(accessoryTable(), '등급')).toContain('max-sm:hidden')
-  expect(narrowHiddenCellsOf(enchantTable())).toEqual([false, true, false, true, false])
-
-  await act(async () => tierChip('종결').click())
-
-  expect(headerClassesOf(enchantTable(), '명성')).toContain('max-sm:hidden')
-  expect(headerClassesOf(enchantTable(), '등급')).not.toContain('max-sm:hidden')
-  expect(headerClassesOf(accessoryTable(), '등급')).not.toContain('max-sm:hidden')
-  expect(narrowHiddenCellsOf(enchantTable())).toEqual([false, false, false, true, false])
-})
-
-it('고른 등급 칩을 다시 눌러 선택을 풀면 모든 등급의 줄을 보이고 총 가격은 숨긴다', async () => {
-  await renderLoaded()
-
-  await act(async () => tierChip('종결').click())
-
-  expect(tierChip('종결').getAttribute('aria-pressed')).toBe('false')
-  expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '종결', '멸절의 폭룡왕 바칼 카드', '210', '14억 8,000만'],
-    ['준종결', '합성 무기 보주', '232', '5'],
-    ['허망한 맹신, 호스디그 카드', '210', '-'],
-    ['상의', '종결', '천해천 딜러 상의 카드 (최종 데미지 3%)', '232', '2억 6,800만'],
-    ['준종결', '중천 딜러 상의 카드 (최종 데미지 2%)', '221', '4,150만']
-  ])
-  expect(goldTotalText()).toBeUndefined()
-})
-
-it('고른 등급에 줄이 하나도 없으면 표 대신 그 등급의 카드가 없다는 한 줄을 보인다', async () => {
-  await renderLoaded()
-
-  await act(async () => tierChip('배럭').click())
-
-  expect(container.querySelector('table')).toBeNull()
-  expect(container.textContent).toContain('배럭 마법부여 카드가 없습니다.')
-  expect(goldTotalText()).toBeUndefined()
-})
-
-it('재화로 교환하는 아이템의 가격 칸은 경매장 가격 대신 개수와 그 뒤의 재화 아이콘만 보인다', async () => {
-  await renderLoaded()
-  await act(async () => tierChip('준종결').click())
-
-  const row = nameOf(enchantTable(), '합성 무기 보주').closest('tr')!
-  const priceCell = row.querySelector('td:last-child')!
-  const icon = priceCell.querySelector('img')!
-
-  expect(priceCell.textContent).toBe('5')
-  expect(icon.previousSibling?.textContent).toBe('5')
-  expect(icon.getAttribute('src')).toBe(`/api${LAB_CURRENCY_ICON_PATH}`)
-  expect(icon.getAttribute('alt')).toBe('합성 교환 주화')
-})
-
-it('버퍼로 바꾸면 마법부여 표만 버퍼 카드로 바뀌고 칭호, 크리쳐, 오라 표는 그대로다', async () => {
-  await renderLoaded()
-  const accessoryRows = [
-    ['칭호', '종결', '프로스트의 전설', '980', '9,500만'],
-    ['진정한 각성을 이룬 자', '910', '1억 2,000만'],
-    ['크리쳐', '종결', '운명을 담는 재단사', '830', '5,400만'],
-    ['오라', '종결', '초월한 폭풍의 기세', '720', '-']
-  ]
-  expect(cellTexts(accessoryTable())).toEqual(accessoryRows)
-
-  await act(async () => roleChip('버퍼').click())
-
-  expect(roleChip('버퍼').getAttribute('aria-pressed')).toBe('true')
-  expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '종결', '뒤쫓는 자 제논 카드', '210', '6억 1,200만'],
-    ['상의', '종결', '천해천 버퍼 상의 카드 (힘, 지능, 체력, 정신력 +210)', '232', '2억 3,300만']
-  ])
-  expect(cellTexts(accessoryTable())).toEqual(accessoryRows)
-})
-
-it('이름은 레전더리면 레전더리 색, 등급을 모르면 기본 글자색으로 보인다', async () => {
-  await renderLoaded()
-  await act(async () => roleChip('버퍼').click())
-
-  expect(nameOf(enchantTable(), '뒤쫓는 자 제논 카드').classList).toContain('text-rarity-legendary')
-
-  await act(async () => tierChip('준종결').click())
-
-  expect(nameOf(enchantTable(), '혼돈의 천사 루치펠 카드').classList).toContain('text-fg')
-})
 
 it('마지막 업데이트는 마법부여와 칭호 묶음을 통틀어 가장 늦은 확인 시각으로 보인다', async () => {
   const item = (itemName: string, checkedAt: string | null) => ({
@@ -417,13 +116,13 @@ it('마지막 업데이트는 마법부여와 칭호 묶음을 통틀어 가장 
   expect(note.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-26T05:35:00.000Z')
 })
 
-it('받는 중에는 역할 칩 아래에 뼈대를 두고 표는 그리지 않는다', async () => {
+it('받는 중에는 역할 칩 아래에 뼈대를 두고 견적은 그리지 않는다', async () => {
   server.use(labItemsHandlers.loading)
   await render()
 
   expect(roleChip('딜러')).toBeDefined()
   expect(container.querySelector('[aria-busy="true"] .skeleton')).not.toBeNull()
-  expect(container.querySelector('table')).toBeNull()
+  expect(container.querySelector('[aria-label="예상 견적"]')).toBeNull()
 })
 
 it('개발 사이트에서도 받지 못하면 역할 칩 아래에 오류 한 줄을 보인다', async () => {
@@ -437,7 +136,7 @@ it('개발 사이트에서도 받지 못하면 역할 칩 아래에 오류 한 �
     )
   )
   expect(roleChip('딜러')).toBeDefined()
-  expect(container.querySelector('table')).toBeNull()
+  expect(container.querySelector('[aria-label="예상 견적"]')).toBeNull()
 })
 
 it('일반 사이트에서 묶음이 없으면 역할 칩 없이 카드가 없다는 한 줄만 보인다', async () => {
@@ -446,468 +145,7 @@ it('일반 사이트에서 묶음이 없으면 역할 칩 없이 카드가 없�
 
   await vi.waitFor(() => expect(container.textContent).toContain('마법부여 카드가 없습니다.'))
   expect(container.querySelector('[aria-label="역할"]')).toBeNull()
-  expect(container.querySelector('table')).toBeNull()
-})
-
-it('개발 사이트에서 받은 묶음이 비어 있으면 역할별 가격 예시를 날짜와 함께 보인다', async () => {
-  developmentSite.isDevelopmentSite = true
-  server.use(labItemsHandlers.empty)
-  await renderList()
-
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
-  expect(container.textContent).toContain('2026. 12. 22. 기준 가격 예시')
-  expect(cellTexts(enchantTable())[0]).toEqual(['무기', '종결', '더 파이퍼 카드', '210', '385만'])
-  expect(goldTotal()).toBeUndefined()
-  expect(container.textContent).not.toContain('마지막 업데이트')
-
-  await act(async () => roleChip('버퍼').click())
-  await act(async () => tierChip('준종결').click())
-
-  expect(cellTexts(enchantTable())[0]).toEqual([
-    '무기',
-    '준종결',
-    '뒤얽힌 사념 : 종언 카드',
-    '196',
-    '2만 7,777'
-  ])
-})
-
-it('개발 사이트에서도 서버가 준 묶음이 있으면 그 카드와 총 가격을 보인다', async () => {
-  developmentSite.isDevelopmentSite = true
-  await renderLoaded()
-
-  expect(cellTexts(enchantTable())[0]).toEqual([
-    '무기',
-    '종결',
-    '멸절의 폭룡왕 바칼 카드',
-    '210',
-    '14억 8,000만'
-  ])
-  expect(container.textContent).not.toContain('가격 예시')
-  expect(goldTotalText()).toBe('18억 9,700만')
-})
-
-function exchangedItems(): LabItemsResponse {
-  return {
-    groups: [
-      {
-        category: 'WEAPON',
-        role: 'dealer',
-        tier: '종결',
-        items: [
-          {
-            itemName: '합성 보주',
-            itemId: 'synthetic-orb',
-            itemRarity: '유니크',
-            iconPath: null,
-            description: null,
-            unitPrice: null,
-            checkedAt: null,
-            cost: {
-              currencyName: '합성 주화',
-              description: '합성 설명\n둘째 줄',
-              count: 5,
-              iconPath: LAB_CURRENCY_ICON_PATH
-            }
-          },
-          {
-            itemName: '합성 카드',
-            itemId: null,
-            itemRarity: null,
-            iconPath: null,
-            description: null,
-            unitPrice: null,
-            checkedAt: null,
-            cost: {
-              currencyName: '합성 동전',
-              description: null,
-              count: 2,
-              iconPath: LAB_CURRENCY_ICON_PATH
-            }
-          }
-        ]
-      }
-    ]
-  }
-}
-
-async function renderExchanged(requestedItemIds: string[]): Promise<void> {
-  server.use(
-    http.get(ITEM_DETAIL_URL, ({ params }) => {
-      const itemId = String(params.itemId)
-      requestedItemIds.push(itemId)
-
-      return HttpResponse.json(storyItemDetail(itemId))
-    }),
-    http.get(LAB_ITEMS_URL, () => HttpResponse.json(exchangedItems()))
-  )
-  await renderList()
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
-}
-
-// Base UI Tooltip은 trigger의 mouseenter, mouseleave를 직접 듣는다.
-async function hover(element: Element): Promise<void> {
-  await act(async () => {
-    element.dispatchEvent(new MouseEvent('mouseenter'))
-  })
-}
-
-async function leave(element: Element): Promise<void> {
-  await act(async () => {
-    element.dispatchEvent(new MouseEvent('mouseleave'))
-  })
-}
-
-function currencyIconOf(itemName: string): HTMLImageElement {
-  return nameOf(enchantTable(), itemName).closest('tr')!.querySelector('td:last-child img')!
-}
-
-function openTooltips(): string[] {
-  return [...document.querySelectorAll('.tooltip-item')].map((box) => box.textContent ?? '')
-}
-
-it('itemId가 있는 아이템 이름에 마우스를 올리면 그 아이템 정보를 tooltip으로 보이고, itemId가 없는 줄에는 tooltip이 없다', async () => {
-  const requestedItemIds: string[] = []
-  await renderExchanged(requestedItemIds)
-
-  await hover(nameOf(enchantTable(), '합성 카드').parentElement!)
-  expect(openTooltips()).toEqual([])
-
-  await hover(nameOf(enchantTable(), '합성 보주').parentElement!)
-
-  await vi.waitFor(() => expect(document.body.textContent).toContain('레벨제한115'))
-  expect(requestedItemIds).toEqual(['synthetic-orb'])
-})
-
-it('재화 아이콘에 마우스를 올리면 아이템 정보를 받지 않고 재화 이름과 설명을 보이며, 설명이 없으면 이름만 보인다', async () => {
-  const requestedItemIds: string[] = []
-  await renderExchanged(requestedItemIds)
-
-  await hover(currencyIconOf('합성 보주'))
-
-  expect(openTooltips()).toEqual(['합성 주화합성 설명\n둘째 줄'])
-  const box = document.querySelector('.tooltip-item')!
-  expect(box.querySelector('img')).toBeNull()
-
-  await leave(currencyIconOf('합성 보주'))
-  await vi.waitFor(() => expect(openTooltips()).toEqual([]))
-  await hover(currencyIconOf('합성 카드'))
-
-  expect(openTooltips()).toEqual(['합성 동전'])
-  expect(requestedItemIds).toEqual([])
-})
-
-it('올린 아이콘이 있으면 Neople 아이콘 대신 같은 origin의 /api 주소로 그리고, 이름과 테두리는 합친 등급 색이다', async () => {
-  const iconPath = '/lab/item-icon?itemName=x&v=1'
-  server.use(
-    http.get(LAB_ITEMS_URL, () =>
-      HttpResponse.json({
-        groups: [
-          {
-            category: 'TITLE',
-            role: 'all',
-            tier: '종결',
-            items: [
-              {
-                itemName: '합성 칭호',
-                itemId: 'synthetic-title',
-                itemRarity: '유니크',
-                iconPath,
-                description: null,
-                unitPrice: 100,
-                checkedAt: null,
-                cost: null
-              }
-            ]
-          }
-        ]
-      } satisfies LabItemsResponse)
-    )
-  )
-  await renderList()
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
-
-  const name = nameOf(accessoryTable(), '합성 칭호')
-  const icon = name.parentElement!.querySelector('img')!
-
-  expect(icon.getAttribute('src')).toBe(`/api${iconPath}`)
-  expect(icon.classList).toContain('text-rarity-unique')
-  expect(name.classList).toContain('text-rarity-unique')
-})
-
-it('itemId가 없고 운영 화면에서 넣은 상세가 있는 아이템은 아이템 정보를 받지 않고 툴팁에 아이콘 없이 등급, 레벨제한, 종류, 부위, 강조한 옵션 줄, 설명을 보인다', async () => {
-  const requestedItemIds: string[] = []
-  const iconPath = '/lab/item-icon?itemName=y&v=2'
-  server.use(
-    http.get(ITEM_DETAIL_URL, ({ params }) => {
-      requestedItemIds.push(String(params.itemId))
-
-      return HttpResponse.json(storyItemDetail(String(params.itemId)))
-    }),
-    http.get(LAB_ITEMS_URL, () =>
-      HttpResponse.json({
-        groups: [
-          {
-            category: 'WEAPON',
-            role: 'dealer',
-            tier: '종결',
-            items: [
-              {
-                itemName: '합성 상자',
-                itemId: null,
-                itemRarity: '유니크',
-                iconPath,
-                description: '합성 설명\n둘째 줄',
-                unitPrice: null,
-                checkedAt: null,
-                cost: null,
-                tooltip: {
-                  typeDetail: '합성 재료',
-                  availableLevel: 115,
-                  fame: 232,
-                  card: {
-                    slots: ['무기', '보조장비'],
-                    enchants: [
-                      {
-                        upgrade: 0,
-                        status: [
-                          { name: '모든 속성 강화', value: '13' },
-                          { name: '힘', value: '90' }
-                        ],
-                        reinforceSkill: []
-                      },
-                      {
-                        upgrade: 1,
-                        status: [{ name: '모든 속성 강화', value: '15' }],
-                        reinforceSkill: []
-                      }
-                    ]
-                  }
-                }
-              }
-            ]
-          }
-        ]
-      } satisfies LabItemsResponse)
-    )
-  )
-  await renderList()
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
-
-  await hover(nameOf(enchantTable(), '합성 상자').parentElement!)
-
-  const box = document.querySelector('.tooltip-item')!
-  const rows = [...box.querySelectorAll('[data-card-option]')]
-  const lines = rows.map((row) => [...row.children].map((cell) => cell.textContent).join(' '))
-  const emphasized = rows
-    .filter((row) => row.firstElementChild?.hasAttribute('data-emphasized'))
-    .map((row) => row.firstElementChild?.textContent)
-  const name = box.querySelector('b')!
-  expect(box.querySelector('img')).toBeNull()
-  expect(name.textContent).toBe('합성 상자')
-  expect(name.dataset.rarity).toBe('unique')
-  for (const text of ['유니크', '레벨제한115', '합성 재료']) {
-    expect(box.textContent).toContain(text)
-  }
-  expect(box.textContent).not.toContain('모험가 명성')
-  expect(box.querySelector('[data-card-slots]')?.textContent).toBe('무기, 보조장비')
-  expect(lines).toEqual(['모든 속성 강화 15', '올스탯 90'])
-  expect(emphasized).toEqual(['모든 속성 강화'])
-  expect(box.textContent).toContain('합성 설명\n둘째 줄')
-  expect(requestedItemIds).toEqual([])
-})
-
-it('카드에 마우스를 올리면 아이템 정보 tooltip에 라벨 없는 부여 부위와 공격력처럼 묶은 옵션마다 가장 높은 강화 단계의 값 하나를 명성 없이 보이고, 카드가 아니면 보이지 않는다', async () => {
-  server.use(itemDetailHandlers.detail)
-  await renderLoaded()
-  const card = nameOf(enchantTable(), '멸절의 폭룡왕 바칼 카드').parentElement!
-
-  await hover(card)
-
-  await vi.waitFor(() =>
-    expect(document.querySelector('.tooltip-item [data-card-slots]')?.textContent).toBe('무기')
-  )
-
-  const rows = [...document.querySelectorAll('.tooltip-item [data-card-option]')]
-  const lines = rows.map((row) => [...row.children].map((cell) => cell.textContent).join(' '))
-  const emphasized = rows
-    .filter((row) => row.firstElementChild?.hasAttribute('data-emphasized'))
-    .map((row) => row.firstElementChild?.textContent)
-
-  expect(document.querySelector('.tooltip-item')?.textContent).not.toContain('모험가 명성')
-  expect(lines).toEqual(['모든 속성 강화 15', '공격력 30'])
-  expect(emphasized).toEqual(['모든 속성 강화'])
-
-  await leave(card)
-  await vi.waitFor(() => expect(document.querySelector('.tooltip-item')).toBeNull())
-  await hover(nameOf(accessoryTable(), '프로스트의 전설').parentElement!)
-
-  await vi.waitFor(() => expect(document.body.textContent).toContain('레벨제한115'))
-  expect(document.querySelector('.tooltip-item [data-card-slots]')).toBeNull()
-  expect(document.querySelector('.tooltip-item [data-card-option]')).toBeNull()
-})
-
-it('카드 옵션 강조는 고른 역할을 따라, 딜러 탭은 속성 강화를, 버퍼 탭은 올스탯 묶음을 이름과 값 모두 강조한다', async () => {
-  const itemId = 'synthetic-dual-card'
-  const card = (role: 'dealer' | 'buffer') => ({
-    category: 'WEAPON' as const,
-    role,
-    tier: '종결' as const,
-    items: [
-      {
-        itemName: '합성 양용 카드',
-        itemId,
-        itemRarity: '유니크',
-        iconPath: null,
-        description: null,
-        unitPrice: 100,
-        checkedAt: null,
-        cost: null
-      }
-    ]
-  })
-
-  server.use(
-    http.get(LAB_ITEMS_URL, () => {
-      const groups = [card('dealer'), card('buffer')]
-
-      return HttpResponse.json({ groups } satisfies LabItemsResponse)
-    }),
-    http.get(ITEM_DETAIL_URL, () =>
-      HttpResponse.json({
-        ...storyItemDetail(itemId),
-        card: {
-          slots: ['무기'],
-          enchants: [
-            {
-              upgrade: 0,
-              status: [
-                { name: '힘', value: '100' },
-                { name: '모든 속성 강화', value: '10' }
-              ],
-              reinforceSkill: []
-            }
-          ]
-        }
-      })
-    )
-  )
-  await renderList()
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
-
-  const emphasizedCells = async () => {
-    const name = nameOf(enchantTable(), '합성 양용 카드').parentElement!
-
-    await hover(name)
-    await vi.waitFor(() =>
-      expect(document.querySelector('.tooltip-item [data-card-option]')).not.toBeNull()
-    )
-
-    const cells = [...document.querySelectorAll('.tooltip-item [data-card-option] > span')]
-      .filter((cell) => cell.hasAttribute('data-emphasized'))
-      .map((cell) => cell.textContent)
-
-    await leave(name)
-    await vi.waitFor(() => expect(document.querySelector('.tooltip-item')).toBeNull())
-
-    return cells
-  }
-
-  expect(await emphasizedCells()).toEqual(['모든 속성 강화', '10'])
-
-  await act(async () => roleChip('버퍼').click())
-
-  expect(await emphasizedCells()).toEqual(['올스탯', '100'])
-})
-
-it('벨트 버퍼 준종결 묶음도 DB에 아이템이 있으면 버퍼 표에 보인다', async () => {
-  server.use(
-    http.get(LAB_ITEMS_URL, () =>
-      HttpResponse.json({
-        groups: [
-          {
-            category: 'WAIST',
-            role: 'buffer',
-            tier: '준종결',
-            items: [
-              {
-                itemName: '합성 벨트 카드',
-                itemId: null,
-                itemRarity: null,
-                iconPath: null,
-                description: null,
-                unitPrice: 300,
-                checkedAt: null,
-                cost: null
-              }
-            ]
-          }
-        ]
-      } satisfies LabItemsResponse)
-    )
-  )
-  await renderList()
-  await vi.waitFor(() => expect(roleChip('버퍼')).toBeDefined())
-
-  await act(async () => roleChip('버퍼').click())
-  await act(async () => tierChip('준종결').click())
-
-  await vi.waitFor(() =>
-    expect(cellTexts(enchantTable())).toEqual([['벨트', '준종결', '합성 벨트 카드', '-', '300']])
-  )
-})
-
-it('버퍼 탭에서 버퍼 카드에 마우스를 올리면 버프 패시브 스킬 줄을 가장 높은 강화 단계의 값과 함께 맨 위에 강조해 보인다', async () => {
-  server.use(itemDetailHandlers.detail)
-  await renderLoaded()
-  await act(async () => roleChip('버퍼').click())
-  await act(async () => tierChip('준종결').click())
-
-  await hover(nameOf(enchantTable(), '합성 여신 카드').parentElement!)
-
-  await vi.waitFor(() =>
-    expect(document.querySelector('.tooltip-item [data-card-option]')).not.toBeNull()
-  )
-
-  const [buffRow] = document.querySelectorAll('.tooltip-item [data-card-option]')
-  const cells = [...buffRow!.children]
-
-  expect(cells.map((cell) => cell.textContent).join(' ')).toBe('버프 패시브 스킬 4')
-  expect(cells[0]?.hasAttribute('data-emphasized')).toBe(true)
-  expect(cells[1]?.hasAttribute('data-emphasized')).toBe(true)
-})
-
-it('API가 배럭 묶음을 주면 등급 열에 배럭으로 보인다', async () => {
-  const item = (itemName: string, unitPrice: number) => ({
-    itemName,
-    itemId: null,
-    itemRarity: null,
-    iconPath: null,
-    description: null,
-    unitPrice,
-    checkedAt: null,
-    cost: null
-  })
-  server.use(
-    http.get(LAB_ITEMS_URL, () =>
-      HttpResponse.json({
-        groups: [
-          { category: 'WEAPON', role: 'dealer', tier: '준종결', items: [item('합성 카드', 200)] },
-          {
-            category: 'WEAPON',
-            role: 'dealer',
-            tier: '배럭',
-            items: [item('합성 배럭 카드', 100_001_234)]
-          }
-        ]
-      } satisfies LabItemsResponse)
-    )
-  )
-  await renderList()
-  await vi.waitFor(() => expect(container.textContent).toContain('종결 마법부여 카드가 없습니다.'))
-  await act(async () => tierChip('배럭').click())
-
-  expect(cellTexts(enchantTable())).toEqual([['무기', '배럭', '합성 배럭 카드', '-', '1억 1,234']])
+  expect(container.querySelector('[aria-label="예상 견적"]')).toBeNull()
 })
 
 type SamePerformanceItem = LabItemsResponse['groups'][number]['items'][number]
@@ -932,7 +170,123 @@ function samePerformanceItem(
   }
 }
 
-it('장비창은 매물과 교환 비용이 없으면 가장 최근에 거래된 칭호를 대표로 표시한다', async () => {
+function control(label: string) {
+  return document.querySelector<HTMLElement>(`[aria-label="${label}"]`)!
+}
+
+function button(text: string) {
+  return [...container.querySelectorAll('button')].find((node) => node.textContent === text)!
+}
+
+function preset(name: string) {
+  return [...control('등급 프리셋').querySelectorAll('button')].find((node) =>
+    node.textContent.startsWith(name)
+  )!
+}
+
+function summary() {
+  return control('예상 견적').textContent
+}
+
+async function click(element: HTMLElement) {
+  await act(async () => element.click())
+}
+
+async function setTier(slot: string, tier: string) {
+  await click(control(`${slot} 등급`))
+  const option = () =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (node) => node.textContent === tier
+    )
+  await vi.waitFor(() => expect(option()).toBeDefined())
+  await click(option()!)
+}
+
+async function renderLoaded() {
+  server.use(labItemsHandlers.items)
+  await render()
+  await vi.waitFor(() => expect(control('예상 견적')).not.toBeNull())
+}
+
+it('매물과 최근 거래 금액을 더해 역할별 프리셋, 장비와 칭호 묶음 소계를 보인다', async () => {
+  await renderLoaded()
+  expect(preset('종결').textContent).toBe('종결19억 550만')
+  expect(preset('준종결').textContent).toBe('준종결4,150만')
+  expect(summary()).toBe(
+    '총 예상 비용5부위19억 550만마법부여17억 4,800만칭호, 크리쳐, 오라1억 5,750만'
+  )
+  expect(control('방어구').textContent).toContain('최종 데미지 증가 +3%')
+  expect(control('칭호, 크리쳐, 오라').textContent).toContain('850만최근 거래 11/25')
+  await click(roleChip('버퍼'))
+  expect(summary()).toContain('5부위10억 250만')
+  expect(preset('준종결').textContent).toBe('준종결1억 3,900만')
+  await click(preset('배럭'))
+  expect(container.textContent).toContain('배럭 마법부여 카드가 없습니다.')
+  await click(preset('준종결'))
+  expect(summary()).toContain('2부위1억 3,900만')
+})
+
+it('그룹과 부위별 체크, 등급 변경, 초기화에 따라 금액과 교환 재화가 바뀐다', async () => {
+  await renderLoaded()
+  const group = control('칭호, 크리쳐, 오라 전체 선택')
+  await click(control('칭호 견적 포함'))
+  expect(group.getAttribute('aria-checked')).toBe('mixed')
+  expect(summary()).toContain('4부위18억 1,050만-9,500만')
+  await click(group)
+  expect(summary()).toContain('5부위19억 550만')
+  await click(group)
+  expect(summary()).toContain('2부위17억 4,800만')
+  expect(control('오라 견적 포함').getAttribute('aria-checked')).toBe('false')
+  await setTier('무기', '준종결')
+  expect(summary()).toContain('2부위2억 6,800만-16억 3,750만')
+  expect(summary()).toContain('합성 교환 주화 5')
+  expect(button('합성 무기 보주').querySelector('img')?.getAttribute('src')).toBe(
+    '/api' + LAB_ITEM_ICON_PATH
+  )
+  expect(control('무기, 악세서리').textContent).toContain('모든 속성 강화 +15')
+  await click(control('무기 견적 포함'))
+  expect(summary()).not.toContain('합성 교환 주화')
+  await click(button('초기화'))
+  expect(summary()).toContain('5부위19억 550만')
+  expect(button('초기화')).toBeUndefined()
+})
+
+it('같은 성능의 후보를 묶고 선택 즉시 해당 아코디언만 접고 차액을 반영한다', async () => {
+  const response: LabItemsResponse = structuredClone(labItemsFixture.items)
+  const weapons = response.groups.find(
+    (group) => group.category === 'WEAPON' && group.tier === '종결' && group.role === 'dealer'
+  )!
+  weapons.items.splice(1, 0, samePerformanceItem('다른 성능 카드', 'different', 2_100_000_000))
+  server.use(http.get(LAB_ITEMS_URL, () => HttpResponse.json(response)))
+  await render()
+  await vi.waitFor(() => expect(control('무기 후보 4개')).not.toBeNull())
+  const weapon = control('무기 후보 4개')
+  const title = control('칭호 후보 2개')
+  await click(title)
+  await click(weapon)
+  const group = control('무기, 악세서리')
+  const lists = [...group.querySelectorAll('ul')].map((list) =>
+    [...list.querySelectorAll('li')].map((item) => item.querySelector('button')?.textContent)
+  )
+  expect(lists).toEqual([
+    ['멸절의 폭룡왕 바칼 카드', '합성 무기 카드', '합성 에픽 무기 카드'],
+    ['다른 성능 카드']
+  ])
+  expect(group.textContent).toContain('최저가')
+  expect(group.textContent).toContain('+4,000만')
+  await click(button('합성 무기 카드'))
+  expect(weapon.getAttribute('aria-expanded')).toBe('false')
+  expect(title.getAttribute('aria-expanded')).toBe('true')
+  expect(summary()).toContain('5부위19억 4,550만+4,000만')
+  expect(group.textContent).toContain('15억 2,000만')
+  await click(button('초기화'))
+  expect(summary()).toContain('5부위19억 550만')
+  expect(button('멸절의 폭룡왕 바칼 카드')).toBeDefined()
+})
+
+it('매물이 없으면 가장 최근 거래를 고르고, 교환 재화와 거래가가 함께 있으면 재화만 센다', async () => {
+  const lastSale = { soldDate: '2026-12-01', unitPrice: 1_000_000 }
+  const cost = { currencyName: '주화', count: 8, iconPath: '/icon', description: null }
   server.use(
     http.get(LAB_ITEMS_URL, () =>
       HttpResponse.json({
@@ -940,185 +294,352 @@ it('장비창은 매물과 교환 비용이 없으면 가장 최근에 거래된
           {
             category: 'TITLE',
             role: 'all',
-            tier: '준종결',
+            tier: '종결',
             items: [
-              samePerformanceItem('2027 한계를 정복한 자', null, null),
-              samePerformanceItem('이전 칭호', null, null, {
-                lastSale: { unitPrice: 1000000, soldDate: '2026-12-01' }
+              samePerformanceItem('최근 칭호', null, null, {
+                lastSale: { soldDate: '2026-12-02', unitPrice: 8_500_000 }
               }),
-              samePerformanceItem('소년의 기억을 담은 책', null, null, {
-                lastSale: { unitPrice: 8500000, soldDate: '2026-12-02' }
-              })
+              samePerformanceItem('이전 칭호', null, null, { lastSale })
             ]
-          }
-        ]
-      } satisfies LabItemsResponse)
-    )
-  )
-  await render()
-  await act(async () => tierChip('준종결').click())
-
-  await vi.waitFor(() => expect(slotOf('소년의 기억을 담은 책')).toBeDefined())
-  expect(slotOf('소년의 기억을 담은 책').textContent).toContain('850만')
-})
-
-it('매물이 없는 카드의 마지막 거래가와 거래일을 표시하고 같은 성능의 가격 비교와 총 가격에 반영한다', async () => {
-  const lastSale = { unitPrice: 35000000, soldDate: '2026-12-08' }
-
-  server.use(
-    http.get(LAB_ITEMS_URL, () =>
-      HttpResponse.json({
-        groups: [
+          },
           {
             category: 'WEAPON',
             role: 'dealer',
             tier: '종결',
             items: [
-              samePerformanceItem('무기 카드 A', 'same', 40000000),
-              samePerformanceItem('무기 카드 B', 'same', null, { lastSale })
+              samePerformanceItem('교환 카드', 'a', null, { lastSale, cost }),
+              samePerformanceItem('할인 카드', 'a', null, { cost: { ...cost, count: 5 } })
             ]
           },
           {
             category: 'JACKET',
             role: 'dealer',
             tier: '종결',
-            items: [samePerformanceItem('상의 카드', null, 50000000, { lastSale })]
+            items: [samePerformanceItem('상의 카드', null, null, { cost, lastSale })]
           }
         ]
       } satisfies LabItemsResponse)
     )
   )
   await render()
-  await vi.waitFor(() => expect(slotOf('무기 카드 A')).toBeDefined())
-
-  expect(slotOf('무기 카드 A').textContent).toContain('4,000만')
-  expect(goldTotalText()).toBe('8,500만')
-
-  await hover(slotOf('무기 카드 A'))
-  await vi.waitFor(() =>
-    expect(document.querySelector('.tooltip-item')?.textContent).toContain(
-      '무기 카드 B3,500만 (12/8 거래)'
-    )
-  )
-
-  await act(async () => chipOf('보기', '리스트').click())
-
-  expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '종결', '무기 카드 B', '-', '3,500만 (12/8 거래)'],
-    ['상의', '종결', '상의 카드', '-', '5,000만']
-  ])
-  expect(goldTotalText()).toBe('8,500만')
+  await vi.waitFor(() => expect(button('최근 칭호')).toBeDefined())
+  expect(button('할인 카드')).toBeDefined()
+  expect(summary()).toContain('3부위850만')
+  expect(summary()).toContain('주화 13')
+  await click(control('무기 후보 2개'))
+  await click(button('교환 카드'))
+  expect(summary()).toContain('주화 16')
+  expect(summary()).toContain('3부위850만')
 })
 
-function samePerformanceLines(): string[][] {
-  return [...document.querySelectorAll('.tooltip-item > div:last-child > ul > li')].map((line) =>
-    [...line.children].slice(1).map((cell) => cell.textContent ?? '')
-  )
+it.each(['프로스트의 전설', '멸절의 폭룡왕 바칼 카드', '합성 무기 보주'])(
+  '좁은 화면에서 %s의 상세 툴팁은 위나 아래에 열린다',
+  async (name) => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), { matches: true, media: query, onchange: null })
+    )
+    server.use(...accessoryDetailHandlers, itemDetailHandlers.detail)
+    await renderLoaded()
+    if (name === '합성 무기 보주') {
+      await click(preset('준종결'))
+    }
+    await act(async () => button(name).dispatchEvent(new MouseEvent('mouseenter')))
+    await vi.waitFor(() => {
+      const tooltip = document.querySelector('.tooltip-item')?.closest('[data-side]')
+      expect(['top', 'bottom']).toContain(tooltip?.getAttribute('data-side'))
+      expect(tooltip?.textContent).toContain(name)
+    })
+  }
+)
+
+it('개발 사이트에서 목록이 비었을 때만 예시 가격과 날짜를 보인다', async () => {
+  developmentSite.isDevelopmentSite = true
+  server.use(labItemsHandlers.empty)
+  await render()
+  await vi.waitFor(() => expect(container.textContent).toContain('2026. 12. 22. 기준 가격 예시'))
+  expect(button('더 파이퍼 카드')).toBeDefined()
+  await click(roleChip('버퍼'))
+  await click(preset('준종결'))
+  expect(button('뒤얽힌 사념 : 종언 카드')).toBeDefined()
+})
+
+async function openPicker() {
+  await click(button('전체 서버캐릭터 불러오기'))
+  await vi.waitFor(() => expect(control('캐릭터 이름')).not.toBeNull())
 }
 
-it('같은 묶음의 performanceKey가 같은 카드는 가장 싼 카드 한 줄로 보이고, 그 tooltip 아래에 나머지 카드를 응답 순서대로 이름과 가격으로 보인다', async () => {
-  server.use(
-    itemDetailHandlers.detail,
-    http.get(LAB_ITEMS_URL, () =>
-      HttpResponse.json({
-        groups: [
-          {
-            category: 'WEAPON',
-            role: 'dealer',
-            tier: '종결',
-            items: [
-              samePerformanceItem('합성 카드 C', 'same', null),
-              samePerformanceItem('합성 카드 A', 'same', 300),
-              samePerformanceItem('합성 카드 B', 'same', 100, { itemId: 'synthetic-card' }),
-              samePerformanceItem('합성 카드 D', null, 50),
-              samePerformanceItem('합성 카드 E', null, 60)
-            ]
-          },
-          {
-            category: 'WEAPON',
-            role: 'dealer',
-            tier: '준종결',
-            items: [samePerformanceItem('합성 카드 F', 'same', 10)]
-          },
-          {
-            category: 'JACKET',
-            role: 'dealer',
-            tier: '종결',
-            items: [samePerformanceItem('합성 카드 G', 'same', 20)]
-          }
-        ]
-      } satisfies LabItemsResponse)
-    )
-  )
-  await render()
-  await vi.waitFor(() => expect(slotOf('합성 카드 D')).toBeDefined())
+function cards() {
+  return [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button.character-card')
+  ]
+}
 
-  expect(slotOf('합성 카드 D').textContent).toContain('+4')
-  await act(async () => chipOf('보기', '리스트').click())
+async function searchCharacter(name: string) {
+  const field = control('캐릭터 이름')
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, name)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await click(control('검색'))
+}
 
-  expect(cellTexts(enchantTable())).toEqual([
-    ['무기', '종결', '합성 카드 B', '-', '100'],
-    ['합성 카드 D', '-', '50'],
-    ['합성 카드 E', '-', '60'],
-    ['상의', '종결', '합성 카드 G', '-', '20']
-  ])
-
-  await hover(nameOf(enchantTable(), '합성 카드 B').parentElement!)
-
-  await vi.waitFor(() => expect(document.body.textContent).toContain('레벨제한115'))
-  expect(samePerformanceLines()).toEqual([
-    ['합성 카드 C', '-'],
-    ['합성 카드 A', '300']
-  ])
-
-  await leave(nameOf(enchantTable(), '합성 카드 B').parentElement!)
-  await vi.waitFor(() => expect(openTooltips()).toEqual([]))
-  await hover(nameOf(enchantTable(), '합성 카드 D').parentElement!)
-  await hover(nameOf(enchantTable(), '합성 카드 G').parentElement!)
-
-  expect(openTooltips()).toEqual([])
+it('비로그인 검색에서 여러 서버의 결과를 고르면 역할과 장착 상태에 따라 추가 비용을 계산한다', async () => {
+  server.use(...characterHandlers)
+  await renderLoaded()
+  await openPicker()
+  expect(document.body.textContent).toContain('캐릭터 이름을 검색해 주세요')
+  await searchCharacter('없음')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('검색 결과가 없어요'))
+  await searchCharacter('캐릭터')
+  await vi.waitFor(() => expect(cards()).toHaveLength(12))
+  await click(cards()[3]!)
+  await vi.waitFor(() => expect(summary()).toContain('추가 예상 비용2부위6억 6,600만'))
+  expect(roleChip('버퍼').getAttribute('aria-pressed')).toBe('true')
+  expect(control('선택한 캐릭터').textContent).toContain('보유 3업그레이드 1미부여 1')
+  expect(control('상의 견적 포함').getAttribute('aria-checked')).toBe('false')
+  expect(control('방어구').textContent).toContain('보유 중')
+  expect(control('무기, 악세서리').textContent).toContain('현재 준종결')
+  expect(control('칭호, 크리쳐, 오라').textContent).toContain('미부여')
+  await setTier('무기', '준종결')
+  expect(summary()).toContain('1부위5,400만')
+  await click(button('초기화'))
+  expect(summary()).toContain('2부위6억 6,600만')
+  await click(preset('준종결'))
+  expect(summary()).toContain('0부위0')
+  await click(button('해제'))
+  expect(summary()).toContain('총 예상 비용2부위1억 3,900만')
 })
 
-it('같은 성능 재화 아이템은 재화 개수가 가장 작은 아이템 한 줄로 보이고, 운영 화면에서 넣은 상세 아래의 나머지 가격은 표처럼 개수와 재화 아이콘이다', async () => {
-  const cost = (count: number) => ({
-    currencyName: '합성 주화',
-    description: null,
-    count,
-    iconPath: LAB_CURRENCY_ICON_PATH
-  })
-  const tooltip = { typeDetail: '합성 재료', availableLevel: 115, fame: null, card: null }
+it('인증 모험단에서 삭제한 캐릭터를 빼고 12개씩 보여 주며 다음 페이지에서 선택할 수 있다', async () => {
+  server.use(adventureHandlers.member, adventureHandlers.single, ...characterHandlers)
+  await renderLoaded()
+  await openPicker()
+  await vi.waitFor(() => expect(cards()).toHaveLength(12))
+  expect(cards()[0]?.textContent).toContain('캐릭터2')
+  await click(control('마지막 페이지'))
+  expect(cards()).toHaveLength(1)
+  expect(cards()[0]?.textContent).toContain('캐릭터14')
+  await click(cards()[0]!)
+  await vi.waitFor(() => expect(control('선택한 캐릭터')?.textContent).toContain('캐릭터14'))
+  expect(summary()).toContain('추가 예상 비용2부위6억 6,600만')
+})
+
+it('이름이 일치하는 한 명을 바로 불러오고 등급을 알 수 없는 장착 옵션은 견적에 남긴다', async () => {
+  server.use(...characterHandlers)
+  await renderLoaded()
+  await openPicker()
+  await searchCharacter('캐릭터1')
+  await vi.waitFor(() => expect(summary()).toContain('추가 예상 비용2부위17억 4,800만'))
+  expect(control('크리쳐 견적 포함').getAttribute('aria-checked')).toBe('false')
+  expect(control('무기 견적 포함').getAttribute('aria-checked')).toBe('true')
+  expect(control('무기, 악세서리').textContent).toContain('현재 올스탯 +100')
+  expect(control('선택한 캐릭터').textContent).toContain('보유 3업그레이드 2')
+})
+
+it('상세 정보를 받지 못하면 기존 견적을 유지하고 다시 검색할 수 있다', async () => {
   server.use(
-    http.get(LAB_ITEMS_URL, () =>
-      HttpResponse.json({
-        groups: [
+    http.get(`${API_BASE_URL}/characters/cain/story-character-1`, () => HttpResponse.error()),
+    ...characterHandlers
+  )
+  await renderLoaded()
+  await openPicker()
+  await searchCharacter('캐릭터1')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('캐릭터를 불러오지 못했어요'))
+  expect(summary()).toContain('총 예상 비용5부위19억 550만')
+  await searchCharacter('캐릭터4')
+  await vi.waitFor(() => expect(summary()).toContain('추가 예상 비용2부위6억 6,600만'))
+})
+
+it('개발 사이트에서 받은 가격이 있으면 예시 대신 받은 카드와 합계를 표시한다', async () => {
+  developmentSite.isDevelopmentSite = true
+  await renderLoaded()
+  expect(button('멸절의 폭룡왕 바칼 카드')).toBeDefined()
+  expect(summary()).toContain('5부위19억 550만')
+  expect(container.textContent).not.toContain('가격 예시')
+  expect(button('더 파이퍼 카드')).toBeUndefined()
+})
+
+it('스탯이 같아도 버프 패시브 레벨이 낮으면 추가 비용에 포함하고 목표 레벨이면 제외한다', async () => {
+  const countOptionsRequests = vi.fn()
+  server.use(
+    http.get(`${API_BASE_URL}/lab/enchant-options`, () => {
+      countOptionsRequests()
+    }),
+    ...characterHandlers
+  )
+  await renderLoaded()
+  await openPicker()
+  expect(countOptionsRequests).not.toHaveBeenCalled()
+  await searchCharacter('캐릭터9')
+  await vi.waitFor(() => expect(summary()).toContain('추가 예상 비용3부위8억 9,900만'))
+  expect(control('상의 견적 포함').getAttribute('aria-checked')).toBe('true')
+  expect(control('방어구').textContent).toContain('버프 패시브 스킬 +3')
+  await click(button('전체 서버다른 캐릭터 검색'))
+  await searchCharacter('캐릭터4')
+  await vi.waitFor(() => expect(summary()).toContain('추가 예상 비용2부위6억 6,600만'))
+  expect(control('상의 견적 포함').getAttribute('aria-checked')).toBe('false')
+  expect(countOptionsRequests).toHaveBeenCalledTimes(1)
+})
+
+it('보유 부위의 체크를 원래대로 돌린 뒤 역할을 바꾸면 새 역할의 기본 견적을 따른다', async () => {
+  server.use(...characterHandlers)
+  await renderLoaded()
+  await openPicker()
+  await searchCharacter('캐릭터4')
+  await vi.waitFor(() => expect(control('선택한 캐릭터')).not.toBeNull())
+  await click(control('상의 견적 포함'))
+  await click(control('상의 견적 포함'))
+  expect(button('초기화')).toBeUndefined()
+  await click(roleChip('딜러'))
+  expect(control('상의 견적 포함').getAttribute('aria-checked')).toBe('true')
+  expect(summary()).toContain('추가 예상 비용3부위18억 200만')
+  expect(button('초기화')).toBeUndefined()
+  await click(control('방어구 전체 선택'))
+  await click(roleChip('버퍼'))
+  await click(roleChip('딜러'))
+  expect(control('상의 견적 포함').getAttribute('aria-checked')).toBe('true')
+})
+
+it.each([
+  ['합성 선택 보주', '단일 속성 강화', '15', false],
+  ['합성 상급 선택 보주', '단일 속성 강화', '16', true],
+  ['합성 모든 속성 카드', '모든 속성 강화', '15', true]
+] as const)(
+  '화속성 강화 +15 착용 시 %s %s +%s의 구매 여부를 구분한다',
+  async (itemName, name, value, included) => {
+    const tooltip = {
+      typeDetail: null,
+      availableLevel: null,
+      fame: null,
+      card: {
+        slots: ['머리어깨'],
+        enchants: [{ upgrade: 0, status: [{ name, value }], reinforceSkill: [] }]
+      }
+    }
+    const response: LabItemsResponse = {
+      groups: [
+        {
+          category: 'SHOULDER',
+          role: 'dealer',
+          tier: '종결',
+          items: [samePerformanceItem(itemName, null, 1_000_000, { tooltip })]
+        }
+      ]
+    }
+    server.use(
+      http.get(LAB_ITEMS_URL, () => HttpResponse.json(response)),
+      ...characterHandlers
+    )
+    await render()
+    await vi.waitFor(() => expect(control('예상 견적')).not.toBeNull())
+    await openPicker()
+    await searchCharacter('캐릭터1')
+    await vi.waitFor(() => expect(control('선택한 캐릭터')).not.toBeNull())
+    expect(control('방어구').textContent).toContain('현재 화속성 강화 +15')
+    expect(control('머리어깨 견적 포함').getAttribute('aria-checked')).toBe(String(included))
+    expect(summary()).toContain(included ? '1부위100만' : '0부위0')
+  }
+)
+
+it('버프 패시브가 상태에만 있는 선택 상자도 핵심 옵션에 스킬 레벨을 표시한다', async () => {
+  const tooltip = {
+    typeDetail: null,
+    availableLevel: null,
+    fame: null,
+    card: {
+      slots: ['벨트'],
+      enchants: [
+        {
+          upgrade: 0,
+          status: [
+            { name: '버프 패시브 스킬', value: '3' },
+            { name: '힘', value: '30' }
+          ],
+          reinforceSkill: []
+        }
+      ]
+    }
+  }
+  const response: LabItemsResponse = {
+    groups: [
+      {
+        category: 'WAIST',
+        role: 'buffer',
+        tier: '종결',
+        items: [samePerformanceItem('합성 선택 상자', null, 1_000_000, { tooltip })]
+      }
+    ]
+  }
+  server.use(http.get(LAB_ITEMS_URL, () => HttpResponse.json(response)))
+  await render()
+  await vi.waitFor(() => expect(container.textContent).toContain('종결 마법부여 카드가 없습니다.'))
+  await click(roleChip('버퍼'))
+  expect(control('방어구').textContent).toContain('버프 패시브 스킬 +3, 올스탯 +30')
+})
+
+it('옵션을 받지 못하면 보유 여부를 추정하지 않고 이전 견적을 유지한다', async () => {
+  server.use(
+    http.get(`${API_BASE_URL}/lab/enchant-options`, () => HttpResponse.error()),
+    ...characterHandlers
+  )
+  await renderLoaded()
+  await openPicker()
+  await searchCharacter('캐릭터4')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('캐릭터를 불러오지 못했어요'))
+  expect(summary()).toContain('총 예상 비용5부위19억 550만')
+  expect(control('선택한 캐릭터')).toBeNull()
+})
+
+it('착용 크리쳐 이름과 판매 알 이름이 달라도 slotItems의 게임 아이템 이름으로 보유 중을 판정한다', async () => {
+  const response: LabItemsResponse = {
+    groups: [
+      {
+        category: 'CREATURE',
+        role: 'all',
+        tier: '종결',
+        items: [samePerformanceItem('운명을 담는 재단사 알', null, 50_000_000)]
+      }
+    ]
+  }
+  const slotOptions = {
+    slots: [],
+    slotItems: [
+      {
+        category: 'creature',
+        tiers: [
           {
-            category: 'WEAPON',
-            role: 'dealer',
             tier: '종결',
-            items: [
-              samePerformanceItem('합성 보주 A', 'same', null, { cost: cost(5), tooltip }),
-              samePerformanceItem('합성 보주 B', 'same', null, { cost: cost(2), tooltip })
+            options: [
+              {
+                id: 'creature-final',
+                cards: [
+                  {
+                    itemId: 'egg-id',
+                    itemName: '운명을 담는 재단사 알',
+                    gameItemName: '운명을 담는 재단사',
+                    itemRarity: null,
+                    iconPath: null,
+                    unitPrice: null,
+                    cost: null
+                  }
+                ]
+              }
             ]
           }
         ]
-      } satisfies LabItemsResponse)
-    )
+      }
+    ]
+  }
+  server.use(
+    http.get(LAB_ITEMS_URL, () => HttpResponse.json(response)),
+    http.get(`${API_BASE_URL}/lab/enchant-options`, () => HttpResponse.json(slotOptions)),
+    ...characterHandlers
   )
   await render()
-  await vi.waitFor(() => expect(slotOf('합성 보주 B')).toBeDefined())
-  expect(slotOf('합성 보주 B').querySelector('img[alt="합성 주화"]')).not.toBeNull()
-
-  await act(async () => chipOf('보기', '리스트').click())
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
-
-  expect(cellTexts(enchantTable())).toEqual([['무기', '종결', '합성 보주 B', '-', '2']])
-
-  await hover(nameOf(enchantTable(), '합성 보주 B').parentElement!)
-
-  expect(document.body.textContent).toContain('레벨제한115')
-  expect(samePerformanceLines()).toEqual([['합성 보주 A', '5']])
-
-  const price = document.querySelector('.tooltip-item > div:last-child > ul > li')!
-    .lastElementChild!
-  expect(price.querySelector('img')?.getAttribute('alt')).toBe('합성 주화')
+  await vi.waitFor(() => expect(control('예상 견적')).not.toBeNull())
+  await openPicker()
+  await searchCharacter('캐릭터1')
+  await vi.waitFor(() => expect(control('선택한 캐릭터')).not.toBeNull())
+  expect(control('크리쳐 견적 포함').getAttribute('aria-checked')).toBe('false')
+  expect(summary()).toContain('추가 예상 비용0부위0')
 })

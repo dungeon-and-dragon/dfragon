@@ -1,11 +1,6 @@
 import type { CharacterIdentity, SearchedCharacter } from '#entities/character'
 import { AdventureRosterDialog, type RosterCharacter } from './AdventureRosterDialog'
-
-function rosterCharacterOf(row: SearchedCharacter): RosterCharacter {
-  const role = row.score?.calculator === 'buff' ? 'buffer' : null
-
-  return { ...row, role, level: null, jobId: null, jobGrowId: null }
-}
+import { rosterCharacterOf } from './roster-character'
 
 export function CharacterResultsDialog({
   name,

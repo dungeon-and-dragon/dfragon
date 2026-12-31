@@ -1,0 +1,954 @@
+.lab-enchants {
+  --enchant-columns: 24px 80px 84px minmax(180px, 1.45fr) minmax(0, 1fr) 72px 156px;
+  display: flex;
+  flex-direction: column;
+}
+
+.lab-enchants-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  height: var(--height-control-sm);
+  width: 264px;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--color-line-input);
+  border-radius: var(--radius-control);
+  background: var(--color-canvas);
+  color: var(--color-fg-placeholder);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-hover) var(--ease-standard),
+    background-color var(--duration-hover) var(--ease-standard);
+}
+
+.lab-enchants-picker-trigger:hover {
+  border-color: var(--color-line-strong);
+  background: var(--color-surface);
+}
+
+.lab-enchants-picker-scope {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding-inline: var(--spacing-3) var(--spacing-2);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.lab-enchants-picker-divider {
+  width: 1px;
+  height: 16px;
+  flex-shrink: 0;
+  background: var(--color-line);
+}
+
+.lab-enchants-picker-placeholder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: var(--spacing-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lab-enchants-picker-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 100%;
+  flex-shrink: 0;
+  color: var(--color-fg-muted);
+}
+
+.lab-enchants-character {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-4);
+  padding: var(--spacing-3) var(--spacing-4);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-canvas);
+}
+
+.lab-enchants-character-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.lab-enchants-character-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.lab-enchants-character-name {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-fg);
+  white-space: nowrap;
+}
+
+.lab-enchants-character-meta {
+  font-size: var(--text-xs);
+  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lab-enchants-character-fame {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-game-fame);
+  white-space: nowrap;
+}
+
+.lab-enchants-status-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.lab-enchants-owned-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--spacing-1);
+  border-radius: var(--radius-badge);
+  background: var(--color-success-weak);
+  color: var(--color-fg-success);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-xs--line-height);
+  white-space: nowrap;
+}
+
+.lab-enchants-upgrade-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--spacing-1);
+  border-radius: var(--radius-badge);
+  background: var(--color-inset);
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-xs--line-height);
+  white-space: nowrap;
+}
+
+.lab-enchants-missing-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--spacing-1);
+  border-radius: var(--radius-badge);
+  background: var(--color-danger-weak);
+  color: var(--color-fg-danger);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-xs--line-height);
+  white-space: nowrap;
+}
+
+.lab-enchants-current-note {
+  max-width: 100%;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-xs);
+  color: var(--color-fg-subtle);
+  white-space: nowrap;
+}
+
+.lab-enchants-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3) var(--spacing-4);
+  padding: var(--spacing-4);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.lab-enchants-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-3) var(--spacing-4);
+}
+
+.lab-enchants-presets {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-canvas);
+  gap: 0;
+}
+
+.lab-enchants-preset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--height-control-sm);
+  padding-inline: var(--spacing-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-hover) var(--ease-standard),
+    color var(--duration-hover) var(--ease-standard);
+}
+
+.lab-enchants-preset-inner {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--spacing-2);
+}
+
+.lab-enchants-preset:hover {
+  background: var(--color-control-hover);
+  color: var(--color-fg);
+}
+
+.lab-enchants-preset[aria-pressed='true'] {
+  background: var(--color-signal);
+  color: var(--color-on-signal);
+}
+
+.lab-enchants-preset[aria-pressed='true']:focus-visible {
+  outline-offset: -2px;
+  outline-color: var(--color-on-signal);
+}
+
+.lab-enchants-preset-price {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-normal);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.82;
+}
+
+.lab-enchants-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-4);
+  padding: var(--spacing-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.lab-enchants-summary-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-4) var(--spacing-6);
+}
+
+.lab-enchants-total-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.lab-enchants-metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  font-size: var(--text-xs);
+  color: var(--color-fg-muted);
+}
+
+.lab-enchants-total-value-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-2);
+}
+
+.lab-enchants-total-value {
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fg);
+}
+
+.lab-enchants-delta {
+  display: inline-flex;
+  align-items: center;
+  height: var(--height-control-xs);
+  padding-inline: var(--spacing-2);
+  border-radius: var(--radius-badge);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-enchants-delta-saving {
+  background: var(--color-success-weak);
+  color: var(--color-fg-success);
+}
+
+.lab-enchants-delta-extra {
+  background: var(--color-warning-weak);
+  color: var(--color-fg-warning);
+}
+
+.lab-enchants-subtotals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-3) var(--spacing-6);
+  padding-left: var(--spacing-6);
+  border-left: 1px solid var(--color-line-strong);
+}
+
+.lab-enchants-subtotal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.lab-enchants-subtotal-value {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fg);
+}
+
+.lab-enchants-summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.lab-enchants-currency-chip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--height-control-xs);
+  padding-inline: var(--spacing-2);
+  border-radius: var(--radius-badge);
+  background: var(--color-inset);
+  color: var(--color-fg);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lab-enchants-colhead {
+  display: grid;
+  grid-template-columns: var(--enchant-columns);
+  align-items: center;
+  gap: var(--spacing-3);
+  height: var(--height-table-head);
+  padding-inline: var(--spacing-4);
+  border-bottom: 1px solid var(--color-line-strong);
+  background: var(--color-canvas);
+  color: var(--color-fg-subtle);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lab-enchants-group {
+  border-bottom: 1px solid var(--color-line-strong);
+}
+
+.lab-enchants-group:last-of-type {
+  border-bottom: 0;
+}
+
+.lab-enchants-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  height: var(--height-table-head);
+  padding-inline: var(--spacing-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.lab-enchants-group-left {
+  display: grid;
+  grid-template-columns: 24px auto auto;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.lab-enchants .checkbox[data-indeterminate] {
+  position: relative;
+  background-color: var(--color-signal);
+  box-shadow: inset 0 0 0 1px var(--color-signal);
+}
+
+.lab-enchants .checkbox[data-indeterminate] .checkbox-indicator {
+  display: none;
+}
+
+.lab-enchants .checkbox[data-indeterminate]::after {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-on-signal);
+}
+
+.lab-enchants-group-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-fg);
+}
+
+.lab-enchants-group-count {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fg-muted);
+}
+
+.lab-enchants-group-subtotal {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fg);
+}
+
+.lab-enchants-row-wrap {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.lab-enchants-row-wrap:last-child {
+  border-bottom: 0;
+}
+
+.lab-enchants-row {
+  display: grid;
+  grid-template-columns: var(--enchant-columns);
+  align-items: center;
+  gap: var(--spacing-3);
+  min-height: var(--height-row);
+  padding: var(--spacing-2) var(--spacing-4);
+  background: var(--color-canvas);
+  transition: background-color var(--duration-hover) var(--ease-standard);
+}
+
+.lab-enchants-row:hover {
+  background: var(--color-surface);
+}
+
+.lab-enchants-row[data-excluded='true'] {
+  opacity: 0.45;
+}
+
+.lab-enchants-row[data-expanded='true'] {
+  background: var(--color-surface);
+}
+
+.lab-enchants-slot {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-fg);
+  white-space: nowrap;
+}
+
+.lab-enchants-tier-cell {
+  display: flex;
+  align-items: center;
+}
+
+.lab-enchants-tier-overridden {
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-selected);
+}
+
+.lab-enchants-item-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.lab-enchants-item-main {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.lab-enchants-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-fg);
+}
+
+.lab-enchants-copy-wrap {
+  flex-shrink: 0;
+  opacity: 0.65;
+  transition: opacity var(--duration-hover) var(--ease-standard);
+}
+
+.lab-enchants-row:hover .lab-enchants-copy-wrap,
+.lab-enchants-copy-wrap:focus-within,
+.lab-enchants-candidate:hover .lab-enchants-copy-wrap {
+  opacity: 1;
+}
+
+.lab-enchants-candidate-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  flex-shrink: 0;
+  height: var(--height-control-xs);
+  padding-inline: var(--spacing-2);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-badge);
+  background: var(--color-canvas);
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-hover) var(--ease-standard),
+    border-color var(--duration-hover) var(--ease-standard),
+    color var(--duration-hover) var(--ease-standard);
+}
+
+.lab-enchants-candidate-trigger:hover {
+  background: var(--color-control-hover);
+  color: var(--color-fg);
+}
+
+.lab-enchants-candidate-trigger[aria-expanded='true'] {
+  border-color: var(--color-signal);
+  background: var(--color-inset);
+  color: var(--color-fg);
+}
+
+.lab-enchants-stats-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+.lab-enchants-stats-line {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: var(--spacing-2);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.lab-enchants-stat-primary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-game-enchant);
+  white-space: nowrap;
+}
+
+.lab-enchants-stat-secondary {
+  flex-shrink: 0;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+}
+
+.lab-enchants-fame-cell {
+  text-align: right;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-game-fame);
+  white-space: nowrap;
+}
+
+.lab-enchants-fame-mobile {
+  display: none;
+}
+
+.lab-enchants-price-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--spacing-1);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-enchants-price-major {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-fg);
+  white-space: nowrap;
+}
+
+.lab-enchants-price-minor {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-normal);
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+}
+
+.lab-enchants-price-excluded {
+  text-decoration: line-through;
+  color: var(--color-fg-subtle);
+}
+
+.lab-enchants-sale-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--spacing-1);
+  border-radius: var(--radius-badge);
+  background: var(--color-warning-weak);
+  color: var(--color-fg-warning);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-xs--line-height);
+  white-space: nowrap;
+}
+
+.lab-enchants-cost-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  height: var(--height-control-xs);
+  padding-inline: var(--spacing-2);
+  border-radius: var(--radius-badge);
+  background: var(--color-inset);
+  color: var(--color-fg);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.lab-enchants-candidates {
+  padding: var(--spacing-3) var(--spacing-4) var(--spacing-3) 128px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-line);
+}
+
+.lab-enchants-candidate-group + .lab-enchants-candidate-group {
+  margin-top: var(--spacing-3);
+  padding-top: var(--spacing-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.lab-enchants-candidate-group-label {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-fg-muted);
+}
+
+.lab-enchants-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lab-enchants-candidate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--color-canvas);
+  transition:
+    border-color var(--duration-hover) var(--ease-standard),
+    background-color var(--duration-hover) var(--ease-standard);
+}
+
+.lab-enchants-candidate:hover {
+  border-color: var(--color-line-strong);
+}
+
+.lab-enchants-candidate[data-selected='true'] {
+  border-color: var(--color-signal);
+  background: var(--color-inset);
+}
+
+.lab-enchants-candidate-select {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+  padding: var(--spacing-1) var(--spacing-0);
+  border: 0;
+  background: transparent;
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lab-enchants-candidate-radio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--color-canvas);
+}
+
+.lab-enchants-candidate[data-selected='true'] .lab-enchants-candidate-radio {
+  border-color: var(--color-signal);
+  background: var(--color-signal);
+}
+
+.lab-enchants-candidate-radio-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--color-on-signal);
+}
+
+.lab-enchants-candidate-price {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lab-enchants-diff-tag {
+  font-size: var(--text-xs);
+  color: var(--color-fg-subtle);
+}
+
+.lab-enchants-cheapest-tag {
+  padding: 0 var(--spacing-1);
+  border-radius: var(--radius-badge);
+  background: var(--color-success-weak);
+  color: var(--color-fg-success);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lab-enchants-role-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+@media (width < 768px) {
+  .lab-enchants-picker .adventure-roster-header {
+    align-items: flex-start;
+    gap: var(--spacing-2);
+  }
+
+  .lab-enchants-picker-trigger {
+    width: 100%;
+    flex: 1;
+  }
+
+  .lab-enchants-character {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--spacing-3);
+    gap: var(--spacing-2);
+  }
+
+  .lab-enchants-character-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .lab-enchants-controls {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--spacing-3);
+    gap: var(--spacing-2);
+  }
+
+  .lab-enchants-filters {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-2);
+  }
+
+  .lab-enchants-role-row {
+    width: 100%;
+  }
+
+  .lab-enchants-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .lab-enchants-preset {
+    height: auto;
+    padding: var(--spacing-1) var(--spacing-2);
+  }
+
+  .lab-enchants-preset-inner {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  .lab-enchants-summary {
+    padding: var(--spacing-3);
+    gap: var(--spacing-3);
+  }
+
+  .lab-enchants-summary-metrics {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-3);
+  }
+
+  .lab-enchants-subtotals {
+    padding-left: 0;
+    padding-top: var(--spacing-2);
+    border-left: 0;
+    border-top: 1px solid var(--color-line);
+    gap: var(--spacing-4);
+  }
+
+  .lab-enchants-colhead {
+    display: none;
+  }
+
+  .lab-enchants-group-head {
+    padding-inline: var(--spacing-3);
+  }
+
+  .lab-enchants-row {
+    display: grid;
+    grid-template-columns: 24px auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'check slot tier price'
+      'check item item item'
+      'check stats stats stats';
+    align-items: center;
+    gap: var(--spacing-1) var(--spacing-2);
+    padding: var(--spacing-3);
+  }
+
+  .lab-enchants-check-cell {
+    grid-area: check;
+    align-self: start;
+    padding-top: var(--spacing-1);
+  }
+
+  .lab-enchants-slot {
+    grid-area: slot;
+  }
+
+  .lab-enchants-tier-cell {
+    grid-area: tier;
+  }
+
+  .lab-enchants-price-cell {
+    grid-area: price;
+  }
+
+  .lab-enchants-item-cell {
+    grid-area: item;
+    flex-wrap: nowrap;
+  }
+
+  .lab-enchants-stats-cell {
+    grid-area: stats;
+    overflow: visible;
+  }
+
+  .lab-enchants-stats-line {
+    flex-wrap: wrap;
+  }
+
+  .lab-enchants-fame-cell {
+    display: none;
+  }
+
+  .lab-enchants-fame-mobile {
+    display: inline;
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-game-fame);
+    white-space: nowrap;
+  }
+
+  .lab-enchants-copy-wrap {
+    opacity: 1;
+  }
+
+  .lab-enchants-candidates {
+    padding: var(--spacing-3);
+  }
+
+  .lab-enchants-candidate {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'select copy'
+      'price price';
+    row-gap: var(--spacing-1);
+  }
+
+  .lab-enchants-candidate-select {
+    grid-area: select;
+  }
+
+  .lab-enchants-candidate .lab-enchants-copy-wrap {
+    grid-area: copy;
+  }
+
+  .lab-enchants-candidate-price {
+    flex-wrap: wrap;
+    grid-area: price;
+    justify-content: flex-end;
+  }
+}
+
+.lab-enchants-picker .adventure-roster-grid {
+  grid-template-rows: none;
+}
