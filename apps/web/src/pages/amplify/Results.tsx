@@ -92,6 +92,44 @@ function Materials({ market, quantities }: { market: Market; quantities: Budget[
   )
 }
 
+function MethodLabel({
+  method,
+  selected,
+  onSelect
+}: {
+  method: string
+  selected?: boolean
+  onSelect?: () => void
+}) {
+  if (!onSelect && method !== '최적 루트') {
+    return method
+  }
+  const button = (
+    <button
+      type="button"
+      aria-pressed={selected}
+      className="focus-ring-inset cursor-pointer aria-pressed:font-semibold"
+      onClick={onSelect}
+    >
+      {method}
+    </button>
+  )
+  if (method !== '최적 루트') {
+    return button
+  }
+
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger delay={0} render={button} />
+      <Tooltip.Popup role="tooltip">
+        <div className="max-w-[280px] whitespace-normal break-keep leading-relaxed">
+          평균 기대 비용이 가장 낮은 루트예요. 운 분포에 따라 다른 방법이 더 저렴할 수 있어요.
+        </div>
+      </Tooltip.Popup>
+    </Tooltip.Root>
+  )
+}
+
 function percentileLabel(percent: number) {
   if (percent <= 50) {
     return `상위 ${formatNumber(percent)}%`
@@ -138,7 +176,9 @@ function Distribution({
         <h2 className="m-0 text-base font-semibold">
           {plan.routes.length > 1 ? '전체 합산 운 분포' : '운 분포'}
         </h2>
-        <span className="text-xs text-fg-muted">{method}</span>
+        <span className="text-xs text-fg-muted">
+          <MethodLabel method={method} />
+        </span>
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong className="text-signal">{percentileLabel(percent)}</strong>
@@ -268,7 +308,7 @@ export function Results({
             <>
               <div className="grid gap-1">
                 <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
-                  {featured.method}
+                  <MethodLabel method={featured.method} />
                   {featured === recommended && (
                     <span className="badge bg-inset text-signal">추천</span>
                   )}
@@ -299,18 +339,11 @@ export function Results({
                 <tr key={row.method} className={row === featured ? 'bg-control-hover' : undefined}>
                   <td>
                     <span className="inline-flex flex-wrap items-center gap-2">
-                      {row.plan ? (
-                        <button
-                          type="button"
-                          aria-pressed={row === featured}
-                          className="focus-ring-inset cursor-pointer aria-pressed:font-semibold"
-                          onClick={choose(row.method)}
-                        >
-                          {row.method}
-                        </button>
-                      ) : (
-                        row.method
-                      )}
+                      <MethodLabel
+                        method={row.method}
+                        selected={row.plan ? row === featured : undefined}
+                        onSelect={row.plan ? choose(row.method) : undefined}
+                      />
                       {row.method === '거지증폭' && <PurificationTooltip />}
                       {row === recommended && (
                         <span className="badge bg-canvas font-semibold text-signal">추천</span>
