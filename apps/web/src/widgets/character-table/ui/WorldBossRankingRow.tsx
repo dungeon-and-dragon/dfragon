@@ -71,7 +71,7 @@ export function WorldBossRankingRow({
       <Link
         to={CHARACTER_PAGE_PATHS[characterPage]}
         params={identity}
-        className={`link ${nameClass}`}
+        className={`link ${nameClass} after:absolute after:inset-0`}
         title={characterName}
       >
         {characterName}
@@ -82,7 +82,7 @@ export function WorldBossRankingRow({
   return (
     <li
       data-rarity={rankRarities[rank - 1]}
-      className={`world-boss-row flex min-w-0 items-center gap-2 border-b border-line ${onSelect ? 'relative h-12 px-2 last:border-b-0' : 'p-2'}`}
+      className={`world-boss-row relative flex min-w-0 items-center gap-2 border-b border-line ${onSelect ? 'h-12 px-2 last:border-b-0' : 'p-2'}`}
     >
       <span className="world-boss-place grid size-6 shrink-0 place-items-center">
         <span className="sr-only">순위 </span>
