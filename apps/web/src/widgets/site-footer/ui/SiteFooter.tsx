@@ -42,12 +42,13 @@ function ContactMenu(): React.JSX.Element {
         side="top"
         align="end"
         sideOffset={12}
-        render={<div className="site-contact-popup grid gap-6 p-4" />}
+        render={<div className="site-contact-popup grid gap-3 p-4" />}
       >
         <div className="grid gap-1">
           <Popover.Title render={<h2 className="text-xl font-bold" />}>문의하기</Popover.Title>
           <span className="text-sm text-fg-muted">개선이 필요하다면 알려 주세요.</span>
         </div>
+        <div aria-hidden="true" className="-mb-px h-px bg-line" />
         <a
           className="site-contact-kakao focus-ring flex items-center gap-2 rounded-panel px-3 py-4 text-fg no-underline"
           href={KAKAOTALK_URL}
