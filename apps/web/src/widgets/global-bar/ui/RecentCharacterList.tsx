@@ -1,24 +1,17 @@
-import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { CloseIcon, Popover, Tabs } from '@dfragon/ui'
 import {
   CHARACTER_PAGE_PATHS,
   type CharacterPage,
-  characterImageUrl,
-  displayJobName,
-  isMaxLevel,
-  ServerBadge,
-  type CharacterDisplay,
-  CardImage
+  CharacterSummary,
+  type CharacterDisplay
 } from '#entities/character'
 import { Link } from '@tanstack/react-router'
 import { type KeyboardEvent, type ReactNode, type RefObject, useId } from 'react'
-import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import { useFavoriteCharacterStore, FavoriteToggle } from '#features/favorite-character'
 import { useRecentCharacterStore } from '#features/recent-characters'
 import { moveItemFocus } from '#shared/ui/move-item-focus'
 
-const integer = numberFormatter()
 const FAVORITE_ROW_LIMIT = 5
 
 const titleClass = 'm-0 flex h-8 items-center border-b border-line px-4 label'
@@ -262,37 +255,8 @@ function RecentItem({
   action: ItemAction
   large?: boolean
 }): React.JSX.Element {
-  const job = displayJobName(character, character.role)
-  const { level } = character
-  const showsLevel = !large && level != null && !isMaxLevel(level)
-
   const className = `flex items-center pl-4 text-fg no-underline transition-colors focus-ring-inset hover:bg-inset focus-visible:bg-inset ${large ? 'box-border h-12 min-w-0 grow gap-3' : 'gap-3 py-2 pr-12'}`
-  const content = (
-    <>
-      <span className="portrait portrait-sm">
-        <CardImage src={characterImageUrl(character)} />
-      </span>
-      <span className="flex min-w-0 grow flex-col">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-semibold">{character.characterName}</span>
-          {job != null && (
-            <span className="shrink-0 text-xs whitespace-nowrap text-fg-muted">{job}</span>
-          )}
-          {showsLevel && (
-            <span className="shrink-0 num text-xs text-fg-subtle">{`Lv ${formatNumber(level)}`}</span>
-          )}
-        </span>
-        <span className="flex min-w-0 items-center gap-2">
-          <ServerBadge serverId={character.serverId} surface="control" />
-          <span
-            className={`num text-xs font-semibold ${character.fame == null ? 'text-fg-subtle' : 'text-game-fame'}`}
-          >
-            {character.fame != null ? integer.format(character.fame) : MISSING_VALUE}
-          </span>
-        </span>
-      </span>
-    </>
-  )
+  const content = <CharacterSummary character={character} showLevel={!large} />
 
   if ('onSelect' in action) {
     const { onSelect, onClose } = action

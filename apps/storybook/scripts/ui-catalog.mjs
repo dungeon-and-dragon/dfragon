@@ -45,6 +45,7 @@ const examples = {
     'ui-example-character-comparison',
     'ui-example-orb-comparison'
   ],
+  '#entities/character#CharacterSummary': ['ui-example-character-summary'],
   '#entities/character#EnchantLines': ['ui-example-buffer-enchants'],
   '#entities/item#AuctionCardPrice': ['ui-example-card-price', 'ui-example-missing-price'],
   '#shared/lib/gold-text#goldText': ['ui-example-card-price'],
