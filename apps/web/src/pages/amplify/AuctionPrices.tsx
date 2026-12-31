@@ -1,13 +1,9 @@
 import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import { Button, Collapsible, MotionChevron, NumericInput } from '@dfragon/ui'
 import { useState } from 'react'
-import {
-  contradictionPrice,
-  CUBES_PER_CRYSTAL,
-  type Slot,
-  type UpgradeKind
-} from '#entities/amplify'
+import { contradictionPrice, CUBES_PER_CRYSTAL, type UpgradeKind } from '#entities/amplify'
 import { formatCount, ItemIcon, itemRarityOfGrade } from '#entities/character'
+import type { TargetSlot } from './settings'
 import type { usePrices } from './api/prices'
 import { MATERIALS, MAX_PRICE, type Market, type Overrides, type Supply } from './market'
 
@@ -49,7 +45,7 @@ export function AuctionPrices({
   onChange
 }: {
   kind: UpgradeKind
-  active: readonly Slot[]
+  active: readonly TargetSlot[]
   market: Market
   overrides: Overrides
   query: ReturnType<typeof usePrices>
@@ -58,12 +54,24 @@ export function AuctionPrices({
   const [expanded, setExpanded] = useState(false)
   const desktop = useMediaQuery('(width >= 768px)', {})
   const open = desktop || expanded
-  const keys: Supply[] =
-    kind === 'amplify'
-      ? ['contradiction', 'clearCube', 'harmony', 'amplifyProtection', 'purifier']
-      : ['clearCube', 'reinforceProtection']
-  if (kind === 'reinforce' && active.some((slot) => slot.gear === 'weapon')) {
-    keys.splice(1, 0, 'ryanCore')
+  const weapon = active.some((slot) => slot.kind === 'reinforce' && slot.gear === 'weapon')
+  const keys: Supply[] = []
+  if (kind === 'amplify') {
+    keys.push('contradiction', 'clearCube', 'harmony')
+  } else {
+    keys.push('clearCube')
+  }
+
+  if (weapon) {
+    keys.push('ryanCore')
+  }
+
+  if (kind === 'amplify') {
+    keys.push('amplifyProtection', 'purifier')
+  }
+
+  if (kind === 'reinforce' || weapon) {
+    keys.push('reinforceProtection')
   }
   const items = keys.map((key) => market.supplies.get(key)!)
 
@@ -107,7 +115,9 @@ export function AuctionPrices({
             초기화
           </Button>
         )}
-        <span className="text-xs text-fg-muted">골드</span>
+        <span className={open ? 'text-xs text-fg-muted' : 'text-xs text-fg-muted max-md:hidden'}>
+          골드
+        </span>
       </div>
       <Collapsible.Panel
         keepMounted

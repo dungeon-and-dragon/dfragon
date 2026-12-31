@@ -6,6 +6,7 @@ import { usePrices } from './api/prices'
 import { AuctionPrices } from './AuctionPrices'
 import { CharacterSearch } from './CharacterSearch'
 import { CharacterEquipment, DirectEquipment, ReinforceOptions } from './Equipment'
+import { GoalImpactPanel } from './GoalImpactPanel'
 import { marketOf, type Overrides } from './market'
 import { Results } from './Results'
 import { activeSlots, type Bonus, type Equipment, RUSH } from './settings'
@@ -60,17 +61,19 @@ export function AmplifyPage() {
 
   return (
     <Tabs.Root key={revision} value={kind} onValueChange={changeMode} className="site-panels">
-      <div className="site-panel">
+      <div className="site-panel flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 max-md:pt-2 md:px-3">
+        <div className="shrink-0 max-md:order-last max-md:-mx-4 max-md:w-[calc(100%+32px)] max-md:border-t max-md:border-line max-md:px-4">
+          <Tabs.List aria-label="계산기">
+            <Tabs.Tab value="amplify">증폭</Tabs.Tab>
+            <Tabs.Tab value="reinforce">강화</Tabs.Tab>
+          </Tabs.List>
+        </div>
         <CharacterSearch
           loaded={!!equipment}
           current={detail?.character}
           onLoad={loadCharacter}
           onReset={resetCharacter}
         />
-        <Tabs.List aria-label="계산기">
-          <Tabs.Tab value="amplify">증폭</Tabs.Tab>
-          <Tabs.Tab value="reinforce">강화</Tabs.Tab>
-        </Tabs.List>
       </div>
       <Tabs.Panel key={kind} value={kind} className="focus-ring-inset">
         <div className="grid items-start gap-4 min-[1080px]:grid-cols-[minmax(22rem,2fr)_minmax(0,3fr)]">
@@ -109,15 +112,20 @@ export function AmplifyPage() {
               query={query}
             />
           </div>
-          <Results
-            kind={kind}
-            active={active}
-            slot={equipment ? null : slot}
-            market={market}
-            bonuses={bonuses}
-            rush={rush}
-            loading={query.isPending}
-          />
+          <div className="site-panels min-w-0">
+            {equipment && detail && (
+              <GoalImpactPanel detail={detail} equipment={equipment} kind={kind} />
+            )}
+            <Results
+              kind={kind}
+              active={active}
+              slot={equipment ? null : slot}
+              market={market}
+              bonuses={bonuses}
+              rush={rush}
+              loading={query.isPending}
+            />
+          </div>
         </div>
       </Tabs.Panel>
     </Tabs.Root>
