@@ -21,6 +21,11 @@ import { developmentEnchantGroups } from './development-enchants'
 import { EnchantComparison, EnchantScore } from './EnchantComparison'
 import { EnchantGroup } from './EnchantGroup'
 import {
+  EnchantPickerSkeleton,
+  EnchantPresetsSkeleton,
+  EnchantQuoteSkeleton
+} from './EnchantLoading'
+import {
   formatUnifiedGold,
   lastCheckedAtOf,
   type QuoteChanges,
@@ -97,6 +102,7 @@ function PresetButton({
 
 export function LabEnchantsPage(): React.JSX.Element {
   const result = useLabItems()
+  const loading = result.status === 'loading'
   const mobile = useMediaQuery('(width < 768px)', {})
   const restorePickerFocus = useRef(false)
   const pickerTriggerRef = useCallback((button: HTMLButtonElement | null) => {
@@ -240,6 +246,8 @@ export function LabEnchantsPage(): React.JSX.Element {
     </div>
   )
 
+  const characterPicker = loading ? <EnchantPickerSkeleton /> : picker
+
   const statusBadges = (
     <div className="lab-enchants-status-badges">
       <span className="lab-enchants-owned-badge">보유 {formatNumber(characterCounts.owned)}</span>
@@ -296,7 +304,7 @@ export function LabEnchantsPage(): React.JSX.Element {
       )}
 
       <div className="lab-enchants-controls">
-        {mobile && picker}
+        {mobile && characterPicker}
         <div className="lab-enchants-filters">
           <div className="lab-enchants-role-row">
             <SegmentedChips>
@@ -315,6 +323,7 @@ export function LabEnchantsPage(): React.JSX.Element {
               </div>
             )}
           </div>
+          {loading && <EnchantPresetsSkeleton />}
           {items && (
             <div role="group" aria-label="등급 프리셋" className="lab-enchants-presets">
               {presets.map(({ tier, total }) => (
@@ -329,7 +338,7 @@ export function LabEnchantsPage(): React.JSX.Element {
             </div>
           )}
         </div>
-        {!mobile && picker}
+        {!mobile && characterPicker}
         {!picker && isCustomized && resetButton}
       </div>
 
@@ -340,11 +349,7 @@ export function LabEnchantsPage(): React.JSX.Element {
         onCharacterLoaded={applyCharacter}
       />
 
-      {result.status === 'loading' && (
-        <div aria-busy="true" className="p-4">
-          <span className="skeleton h-[280px]" />
-        </div>
-      )}
+      {loading && <EnchantQuoteSkeleton role={role} />}
       {result.status === 'error' && (
         <p role="alert" className="section state state-error">
           마법부여 카드를 받지 못했습니다.

@@ -121,13 +121,39 @@ it('마지막 업데이트는 마법부여와 칭호 묶음을 통틀어 가장 
   expect(note.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-26T05:35:00.000Z')
 })
 
-it('받는 중에는 역할 칩 아래에 뼈대를 두고 견적은 그리지 않는다', async () => {
-  server.use(labItemsHandlers.loading)
+it('받는 중에는 화면 구조에 맞춘 뼈대를 보이고 변경한 역할로 견적을 표시한다', async () => {
+  const { promise, resolve } = Promise.withResolvers<LabItemsResponse>()
+  server.use(http.get(LAB_ITEMS_URL, async () => HttpResponse.json(await promise)))
   await render()
 
-  expect(roleChip('딜러')).toBeDefined()
-  expect(container.querySelector('[aria-busy="true"] .skeleton')).not.toBeNull()
+  const loading = container.querySelector('[aria-busy="true"]')!
+  expect(loading.firstElementChild?.getAttribute('aria-hidden')).toBe('true')
+  expect(
+    container.querySelector('[aria-hidden="true"].lab-enchants-picker-trigger .skeleton-text')
+  ).not.toBeNull()
+  expect(
+    container.querySelectorAll('[aria-hidden="true"].lab-enchants-presets .lab-enchants-preset')
+  ).toHaveLength(3)
+  expect(loading.querySelectorAll('.lab-enchants-comparison tbody tr')).toHaveLength(3)
+  expect(loading.querySelector('.lab-enchants-summary .skeleton-text')).not.toBeNull()
+  const slotGroups = [...loading.querySelectorAll('.lab-enchants-group')]
+  expect(slotGroups.map((group) => group.querySelectorAll('.lab-enchants-row').length)).toEqual([
+    5, 4, 3, 3
+  ])
+  expect([...container.querySelectorAll('button, input, [tabindex]')]).toEqual([
+    roleChip('딜러'),
+    roleChip('버퍼')
+  ])
   expect(container.querySelector('[aria-label="예상 견적"]')).toBeNull()
+
+  await click(roleChip('버퍼'))
+  expect(roleChip('버퍼').getAttribute('aria-pressed')).toBe('true')
+  expect(loading.querySelectorAll('.lab-enchants-comparison tbody tr')).toHaveLength(2)
+
+  resolve(labItemsFixture.items)
+  await vi.waitFor(() => expect(container.querySelector('[aria-label="예상 견적"]')).not.toBeNull())
+  expect(container.querySelector('[aria-busy="true"]')).toBeNull()
+  expect(control('핵심 옵션').textContent).toContain('버프 패시브 스킬')
 })
 
 it('개발 사이트에서도 받지 못하면 역할 칩 아래에 오류 한 줄을 보인다', async () => {

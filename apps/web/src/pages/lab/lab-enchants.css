@@ -1096,3 +1096,44 @@
     padding-bottom: 6px;
   }
 }
+
+.lab-enchants-picker-skeleton,
+.lab-enchants-presets-skeleton,
+.lab-enchants-quote-skeleton {
+  pointer-events: none;
+}
+
+.lab-enchants-comparison-skeleton .skeleton-text {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.lab-enchants-picker-skeleton,
+.lab-enchants-presets-skeleton .lab-enchants-preset {
+  box-sizing: border-box;
+}
+
+.lab-enchants-quote-skeleton .lab-enchants-metric-label {
+  min-height: 1lh;
+}
+
+@media (width < 768px) {
+  .lab-enchants-picker-skeleton {
+    order: -1;
+    flex: none;
+  }
+
+  .lab-enchants-presets-skeleton .lab-enchants-preset {
+    min-height: var(--height-row);
+  }
+
+  .lab-enchants-presets-skeleton .lab-enchants-preset-inner {
+    gap: var(--spacing-2);
+  }
+
+  .lab-enchants-quote-skeleton .lab-enchants-row {
+    grid-template-rows: var(--height-control-xs) var(--height-control-sm) var(
+        --text-xs--line-height
+      );
+  }
+}
