@@ -49,7 +49,7 @@ it('운영에서 공개한 글을 목록과 상세에 표시하고 다시 숨기
   expect(feed.match(MAIN)?.[0]).toContain(forestBand.title)
   expect(await (await renderPage(noticePath)).text()).toContain('점검 내용')
   const index = await (await renderPage('/blog')).text()
-  expect(index.match(MENU)?.[0]).not.toContain('href="/blog/')
+  expect(index.match(MENU)?.[0]).not.toContain('href="/blog')
   expect(index.match(MAIN)?.[0]).toContain('href="/blog/forest-band"')
   expect(index).not.toContain('name="robots" content="noindex"')
   const article = await (await renderPage('/blog/forest-band')).text()

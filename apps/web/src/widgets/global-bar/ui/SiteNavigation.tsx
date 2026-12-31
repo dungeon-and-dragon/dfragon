@@ -1,7 +1,6 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
 import {
   AdventureIcon,
-  BlogIcon,
   PlusIcon,
   Collapsible,
   MotionChevron,
@@ -97,11 +96,7 @@ const MENU_GROUPS: readonly MenuGroup[] = [
   { label: '콘텐츠', items: [DUNGEON_LIFE, ARCHIVE] }
 ]
 
-const SITE_LINKS: readonly MenuItem[] = [
-  { label: '공지사항', to: '/notices', Icon: HomeIcon },
-  { label: '블로그', to: '/blog', Icon: BlogIcon }
-]
-const MENU_ITEMS = [...MENU_GROUPS.flatMap((group) => group.items), ...SITE_LINKS]
+const MENU_ITEMS = MENU_GROUPS.flatMap((group) => group.items)
 
 function currentItem(path: string): MenuItem | undefined {
   if (CLEAR_PATH.test(path) || path === '/stats/jobs' || path === '/stats/skills-before-after') {
@@ -241,11 +236,6 @@ function Navigation({
           onClick={onClick}
         />
       ))}
-      <div className="mt-1 flex flex-col gap-1 border-t border-line pt-2">
-        {SITE_LINKS.map((item) => (
-          <NavigationLink key={item.to} item={item} current={current === item} onClick={onClick} />
-        ))}
-      </div>
       <div className="mt-2 px-1 text-right">
         <TodayGrade grade={grade} />
       </div>

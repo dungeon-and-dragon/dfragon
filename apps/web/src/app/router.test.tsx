@@ -432,7 +432,7 @@ it('푸터에서 공지사항을 열면 빈 소식 목록과 분류 탭을 보�
   const main = container.querySelector('main')!
   const tabs = [...main.querySelectorAll<HTMLButtonElement>('button[role="tab"]')]
 
-  expect(currentMenu()).toBe('공지사항')
+  expect(currentMenu()).toBeNull()
   expect(footerLink('공지사항').getAttribute('aria-current')).toBe('page')
   expect(main.querySelector('h1')?.textContent).toBe('공지사항')
   expect(main.querySelector('[role="tabpanel"]')?.textContent).toBe('아직 등록된 소식이 없습니다.')
@@ -3802,8 +3802,7 @@ it.each(['/', '/?utm_source=share'])(
     expect(document.querySelector('meta[name="robots"]')).toBeNull()
     expect(currentMenu()).toBe('통합 검색')
     expect(siteMenu().querySelector('a[href="/find"]')?.textContent).toBe('조건 검색')
-    expect(siteMenu().querySelector('a[href="/notices"]')?.textContent).toBe('공지사항')
-    expect(siteMenu().querySelector('a[href="/blog"]')?.textContent).toBe('블로그')
+    expect(siteMenu().querySelector('a[href="/notices"], a[href="/blog"]')).toBeNull()
     expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
     expect(mainSearchBox().contains(document.activeElement)).toBe(false)
     const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')

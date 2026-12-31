@@ -106,7 +106,7 @@ it('한글 주소의 공개 글을 직접 열면 글과 발행 시각, 목차, �
   expect(response.status).toBe(200)
   expect(html).toContain('<title>같은 이름의 파티원 찾기 - DFragon</title>')
   expect(html).toContain(`href="https://dfragon.com${pathname}"`)
-  expect(nav).not.toContain('href="/blog/')
+  expect(nav).not.toContain('href="/blog')
   expect(header).toContain('2026-12-19 18:20')
   expect(html).toContain('href="#results"')
   expect(html).toContain('id="results"')
