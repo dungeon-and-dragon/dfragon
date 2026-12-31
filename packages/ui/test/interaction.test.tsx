@@ -1,3 +1,4 @@
+import gsap from 'gsap'
 import { act, createRef, useRef, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { HeartIcon as PhosphorHeart } from '@phosphor-icons/react/dist/ssr/Heart'
@@ -1661,4 +1662,67 @@ it('바텀시트는 제목과 설명을 연결하고 닫으면 지정한 버튼�
 
   await vi.waitFor(() => expect(queryByRole('dialog', '장비')).toBeNull())
   await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+})
+
+it('처음부터 열린 바텀시트도 화면 아래에서 시작하고 배경과 함께 움직인다', async () => {
+  const style = document.createElement('style')
+  style.textContent = '.bottom-sheet-panel { --duration-state: 250ms; }'
+  document.head.append(style)
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: query === '(prefers-reduced-motion: no-preference)',
+      addListener() {},
+      removeListener() {}
+    })
+  )
+  const tweenClock = gsap.globalTimeline.pause()
+  const onOpenChange = vi.fn()
+
+  function sheet(open: boolean) {
+    return (
+      <BottomSheet open={open} onOpenChange={onOpenChange} title="장비">
+        장비 목록
+      </BottomSheet>
+    )
+  }
+
+  try {
+    await render(sheet(true))
+    const panel = getByRole('dialog', '장비')
+    const backdrop = document.querySelector<HTMLElement>('.bottom-sheet-backdrop')!
+    expect(panel.style.translate).toBe('0px 100%')
+    expect(backdrop.style.opacity).toBe('0')
+
+    await act(async () => {
+      tweenClock.time(tweenClock.time() + 0.125)
+    })
+    const opacity = Number(backdrop.style.opacity)
+    expect(opacity).toBeGreaterThan(0)
+    expect(opacity).toBeLessThan(1)
+    expect(Number.parseFloat(panel.style.translate.split(' ')[1])).toBeCloseTo((1 - opacity) * 100)
+
+    await render(sheet(false))
+    expect(panel.hasAttribute('data-ending-style')).toBe(true)
+    expect(panel.isConnected).toBe(true)
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    await render(sheet(true))
+    await act(async () => {
+      tweenClock.time(tweenClock.time() + 0.25)
+    })
+    expect(getByRole('dialog', '장비')).toBe(panel)
+    expect(panel.style.translate).toBe('0px 0%')
+    expect(backdrop.style.opacity).toBe('1')
+
+    await render(sheet(false))
+    await act(async () => {
+      tweenClock.time(tweenClock.time() + 0.25)
+    })
+    expect(panel.isConnected).toBe(false)
+    expect(backdrop.isConnected).toBe(false)
+  } finally {
+    tweenClock.resume()
+    style.remove()
+    vi.unstubAllGlobals()
+  }
 })

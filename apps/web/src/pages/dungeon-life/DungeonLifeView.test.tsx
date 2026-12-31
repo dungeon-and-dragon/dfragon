@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import gsap from 'gsap'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { mockMotionPreference } from '#testing/test-support/motion-preference'
 import { dungeonLifeFixture } from './api/catalog.fixture'
 import { parseDungeonLifeCatalog } from './catalog'
 import { DungeonLifeView } from './DungeonLifeView'
@@ -19,6 +21,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -304,27 +307,29 @@ it('모바일에서 옷을 확대하면 시트 위에 배경이 따로 생기고
 
 it('모바일에서 작물 효율을 열면 시트가 닫힐 때까지 재료를 유지하고 다음에는 새 재료를 표시한다', async () => {
   await mount(true)
-  await click('재료 도감')
-  await click('별콩')
-  const sheet = detail()
-  const contents = sheet.textContent
-  const animation = Promise.withResolvers<void>()
-
-  // jsdom에서 닫기 전환이 끝나기 전의 시트 내용을 확인한다.
-  const getAnimations = vi.fn(() => [{ finished: animation.promise }])
-  Object.assign(sheet, { getAnimations })
-
+  mockMotionPreference()
+  const style = document.createElement('style')
+  style.textContent = '.bottom-sheet-panel { --duration-state: 250ms; }'
+  document.head.append(style)
+  const tweenClock = gsap.globalTimeline.pause()
   try {
+    await click('재료 도감')
+    await click('별콩')
+    const sheet = detail()
+    const contents = sheet.textContent
     await click('작물 효율 보기', sheet)
-    await vi.waitFor(() => expect(getAnimations).toHaveBeenCalled())
     expect(sheet.isConnected).toBe(true)
     expect(sheet.hasAttribute('data-ending-style')).toBe(true)
     expect(sheet.textContent).toBe(contents)
+    await act(async () => {
+      tweenClock.time(tweenClock.time() + 0.25)
+    })
+    await vi.waitFor(() => expect(sheet.isConnected).toBe(false))
   } finally {
-    await act(async () => animation.resolve())
+    tweenClock.resume()
+    style.remove()
   }
 
-  await vi.waitFor(() => expect(sheet.isConnected).toBe(false))
   expect(document.activeElement?.textContent).toBe('작물 효율')
   await click('재료 도감')
   await click('달콩')
