@@ -1,1 +1,1 @@
-export { AuctionPriceService } from './service.js'
+export { auctionBoxName, AuctionPriceService } from './service.js'

@@ -1842,6 +1842,58 @@ test('매물이 없는 실험실 아이템은 해당 경매 ID의 최신 거래 
   )
 })
 
+test('2027 각성의 서는 매물이 없으면 칭호 상자와 공용 오라 상자의 마지막 거래가를 표시한다', async (t) => {
+  const rows = [
+    { ...row('TITLE', 'all', '준종결', '2027 한계를 정복한 자', null), auctionItemIds: ['title'] },
+    { ...row('AURA', 'all', '준종결', '극한을 꿰뚫은 자', null), auctionItemIds: [] },
+    { ...row('AURA', 'all', '준종결', '극한을 돌파한 자', null), auctionItemIds: [] }
+  ]
+  const ids = new Map([
+    ['2027 각성의 서 칭호 상자', 'title-box'],
+    ['2027 각성의 서 오라 상자', 'aura-box']
+  ])
+  const findItem: FindGameItem = async (name) => {
+    const itemId = ids.get(name)
+
+    if (itemId === undefined) {
+      return null
+    }
+
+    return { itemId, itemRarity: '레어' }
+  }
+  const calls: string[] = []
+  const request = await startApi(
+    t,
+    rows,
+    undefined,
+    undefined,
+    noCatalog,
+    findItem,
+    undefined,
+    async (id) => {
+      calls.push(id)
+
+      const unitPrice = id === 'title-box' ? 500 : 700
+
+      return { unitPrice, soldAt: '2026-12-31 12:00' }
+    }
+  )
+  const response = await request('/lab/items')
+  const { groups } = (await response.json()) as LabItemsResponse
+  const prices = Object.fromEntries(
+    groups.flatMap(({ items }) =>
+      items.map(({ itemName, lastSale }) => [itemName, lastSale?.unitPrice])
+    )
+  )
+
+  assert.deepEqual(prices, {
+    '2027 한계를 정복한 자': 500,
+    '극한을 꿰뚫은 자': 700,
+    '극한을 돌파한 자': 700
+  })
+  assert.deepEqual(calls.sort(), ['aura-box', 'title-box'])
+})
+
 test('오라와 크리쳐의 본체에 매물이 없으면 상자와 알의 거래 내역도 확인한다', async (t) => {
   const rows = [
     { ...row('AURA', 'all', '종결', '합성 빛', null), auctionItemIds: [] },

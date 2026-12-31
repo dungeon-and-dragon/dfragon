@@ -504,6 +504,33 @@ test(SAVES_CREATURE_EGG_LISTING, async () => {
   })
 })
 
+test('2027 각성의 서 칭호와 오라는 상자별로 한 번씩 조회해 각 착용 이름에 가격을 저장한다', async () => {
+  const titleBox = '2027 각성의 서 칭호 상자'
+  const auraBox = '2027 각성의 서 오라 상자'
+  const { neople, requested, frontRequested } = auctionNeople((itemName) => {
+    const unitPrice = itemName === titleBox ? 500 : 700
+
+    return jsonResponse({
+      rows: [{ itemName, itemId: 'a'.repeat(32), itemRarity: '레어', unitPrice }]
+    })
+  })
+  const { saved, repository } = memoryPrices()
+  const service = priceService(neople, repository, [
+    listed('2027 한계를 정복한 자', ['TITLE']),
+    listed('극한을 꿰뚫은 자', ['AURA']),
+    listed('극한을 돌파한 자', ['AURA'])
+  ])
+
+  await Promise.all([service.refresh(), service.refresh()])
+  await service.refresh()
+
+  assert.deepEqual(requested.toSorted(), [titleBox, auraBox].sort())
+  assert.deepEqual(frontRequested, [])
+  assert.equal(saved.get('2027 한계를 정복한 자')?.unitPrice, 500)
+  assert.equal(saved.get('극한을 꿰뚫은 자')?.unitPrice, 700)
+  assert.equal(saved.get('극한을 돌파한 자')?.unitPrice, 700)
+})
+
 test(SAVES_AURA_BOX_LISTING, async () => {
   const listing = (id: string, itemName: string, itemRarity: string, unitPrice: number) => {
     const itemId = id.repeat(32)
