@@ -87,23 +87,30 @@ async function click(name: string, scope: ParentNode = container) {
   await act(async () => control(name, scope).click())
 }
 
+function mockMobileWidth() {
+  const matchMedia = window.matchMedia.bind(window)
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    Object.assign(matchMedia(query), { matches: query === '(width < 768px)' })
+  )
+}
+
 const pickerTriggerLabel = '전체 서버캐릭터 불러오기'
 
-function picker() {
+function activeDialog() {
   return document.querySelector<HTMLElement>('[role="dialog"]')!
 }
 
 async function openPicker() {
   await click(pickerTriggerLabel)
-  await vi.waitFor(() => expect(picker()).not.toBeNull())
+  await vi.waitFor(() => expect(activeDialog()).not.toBeNull())
 }
 
 function cards() {
-  return [...picker().querySelectorAll<HTMLButtonElement>('li button')]
+  return [...activeDialog().querySelectorAll<HTMLButtonElement>('li button')]
 }
 
 async function searchCharacter(name: string) {
-  const dialog = picker()
+  const dialog = activeDialog()
   await fill('캐릭터 이름', name, dialog)
   await click('검색', dialog)
 }
@@ -132,8 +139,8 @@ function routeLines() {
   return [...container.querySelectorAll('ol')].map((list) => list.parentElement?.textContent)
 }
 
-function ready() {
-  return vi.waitFor(() => expect(field('무색 큐브 조각 단가')).not.toBeNull())
+function ready(scope: ParentNode = container) {
+  return vi.waitFor(() => expect(field('무색 큐브 조각 단가', scope)).not.toBeNull())
 }
 
 it('경매장 응답을 받기 전에는 단가와 결과에 예시 금액을 표시하지 않는다', async () => {
@@ -406,23 +413,114 @@ it.each([
   }
 )
 
-it('경매장 단가를 다시 펼치면 수동 단가가 남고 초기화로 시세를 복원한다', async () => {
+it('데스크톱에서는 장비와 이벤트, 경매장 단가를 본문에서 바로 편집한다', async () => {
   await render()
   await ready()
-  const toggle = control('경매장 단가')
-  expect(toggle.getAttribute('aria-expanded')).toBe('false')
-  expect(field('모순의 결정체 단가').closest('[inert]')).not.toBeNull()
-  await click('경매장 단가')
-  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(container.querySelector('button[aria-label="증폭 설정"]')).toBeNull()
+  expect(field('목표').value).toBe('11')
+  expect(control('평상시').getAttribute('aria-pressed')).toBe('true')
   expect(field('모순의 결정체 단가').closest('[inert]')).toBeNull()
+  expect(field('모순의 결정체 단가').value).toBe('82,000')
   await fill('모순의 결정체 단가', '70000')
-  await click('경매장 단가')
-  expect(toggle.getAttribute('aria-expanded')).toBe('false')
-  expect(field('모순의 결정체 단가').closest('[inert]')).not.toBeNull()
-  await click('경매장 단가')
   expect(field('모순의 결정체 단가').value).toBe('70,000')
   await click('초기화')
   expect(field('모순의 결정체 단가').value).toBe('82,000')
+})
+
+it('모바일에서 장비와 이벤트, 경매장 단가를 수정하면 시트를 닫아도 요약과 입력을 유지한다', async () => {
+  mockMobileWidth()
+  await render('/amplify?slot=other:6:8')
+  const trigger = control('증폭 설정')
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(trigger.textContent).toContain('방어구 +6 → +8')
+  expect(trigger.textContent).toContain('평상시')
+  expect(field('목표')).toBeNull()
+  expect(field('모순의 결정체 단가')).toBeNull()
+  await click('증폭 설정')
+  const sheet = activeDialog()
+  expect(sheet.querySelector('h2')?.textContent).toBe('증폭 설정')
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  expect(control('장비, 이벤트', sheet).getAttribute('aria-selected')).toBe('true')
+  await fill('목표', '9', sheet)
+  await click('증폭 이벤트', sheet)
+  await click('경매장 단가', sheet)
+  await ready(sheet)
+  expect(field('모순의 결정체 단가', sheet).value).toBe('82,000')
+  const originalCost = cost('일반')
+  await fill('모순의 결정체 단가', '70000', sheet)
+  expect(cost('일반')).not.toBe(originalCost)
+  expect(control('경매장 단가 (1)', sheet).getAttribute('aria-selected')).toBe('true')
+  await click('닫기', sheet)
+  await vi.waitFor(() => expect(activeDialog()).toBeNull())
+  expect(document.activeElement).toBe(trigger)
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(trigger.textContent).toContain('방어구 +6 → +9')
+  expect(trigger.textContent).toContain('증폭 이벤트')
+  expect(trigger.textContent).toContain('단가 1')
+  await click('강화')
+  expect(control('강화 설정').textContent).not.toContain('단가 1')
+  await click('증폭')
+  expect(control('증폭 설정').textContent).toContain('단가 1')
+
+  await click('증폭 설정')
+  const reopened = activeDialog()
+  await click('경매장 단가 (1)', reopened)
+  expect(field('모순의 결정체 단가', reopened).value).toBe('70,000')
+  await click('초기화', reopened)
+  expect(field('모순의 결정체 단가', reopened).value).toBe('82,000')
+  expect(control('경매장 단가', reopened).getAttribute('aria-selected')).toBe('true')
+  expect(control('증폭 설정').textContent).not.toContain('단가 1')
+  await click('장비, 이벤트', reopened)
+  expect(field('목표', reopened).value).toBe('9')
+  expect(control('증폭 이벤트', reopened).getAttribute('aria-pressed')).toBe('true')
+})
+
+it('모바일 강화 설정의 보정은 요약과 일반 강화 비용에 반영된다', async () => {
+  mockMobileWidth()
+  await render('/amplify?kind=reinforce&slot=weapon:4:5&bonuses=[]')
+  const trigger = control('강화 설정')
+  await vi.waitFor(() => expect(field('운 분포')).not.toBeNull())
+  await click('일반')
+  expect(expectedCost()).toBe('44만 9,375 골드')
+  expect(trigger.textContent).toContain('무기 +4 → +5')
+  expect(trigger.textContent).toContain('일반 강화 +0%p')
+  await click('강화 설정')
+  const sheet = activeDialog()
+  expect(control('장비, 성공 확률', sheet).getAttribute('aria-selected')).toBe('true')
+  await click('코스튬', sheet)
+  await click('닫기', sheet)
+  await vi.waitFor(() => expect(activeDialog()).toBeNull())
+  expect(trigger.textContent).toContain('일반 강화 +1%p')
+  expect(expectedCost()).toBe('44만 3,827 골드')
+  await click('안전')
+  expect(expectedCost()).toBe('31만 7,675 골드')
+})
+
+it('모바일 증폭 설정의 캐릭터 요약에 강화 유지 무기의 목표를 반영한다', async () => {
+  mockMobileWidth()
+  const equipment = [
+    { id: 'WEAPON', current: 10, currentKind: 'reinforce', amplify: 11, reinforce: 13 },
+    { id: 'JACKET', current: 6, currentKind: 'amplify', amplify: 11, reinforce: 12 }
+  ]
+  await render('/amplify?' + new URLSearchParams({ equipment: JSON.stringify(equipment) }))
+  const trigger = control('증폭 설정')
+  expect(trigger.textContent).toContain('2부위 목표 +11~+13')
+  await click('증폭 설정')
+  const sheet = activeDialog()
+  expect(field('무기 목표', sheet).value).toBe('+13')
+  await fill('무기 목표', '14', sheet)
+  await click('닫기', sheet)
+  await vi.waitFor(() => expect(activeDialog()).toBeNull())
+  expect(trigger.textContent).toContain('2부위 목표 +11~+14')
+  await click('증폭 설정')
+  await fill('일괄 목표', '13', activeDialog())
+  await click('적용', activeDialog())
+  await click('닫기', activeDialog())
+  await vi.waitFor(() => expect(activeDialog()).toBeNull())
+  await click('증폭 설정')
+  expect(field('일괄 목표', activeDialog()).value).toBe('+13')
+  expect(field('상의 목표', activeDialog()).value).toBe('+13')
+  expect(field('무기 목표', activeDialog()).value).toBe('+14')
 })
 
 it('시세 조회 실패 후 직접 입력하거나 다시 조회할 수 있다', async () => {
@@ -655,7 +753,7 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   expect(link.textContent).toContain('125,689')
   expect(field('일괄 목표').closest('section')?.textContent).not.toContain('캐릭터1')
   expect(document.activeElement).toBe(link)
-  expect(picker()).toBeNull()
+  expect(activeDialog()).toBeNull()
   expect(container.textContent).not.toContain(pickerTriggerLabel)
   expect(container.textContent).not.toContain('직접 입력')
   const median = cost('일반')
@@ -667,7 +765,6 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   expect(field('운 분포').value).toBe('99')
   expect(field('보조장비 목표').closest('tr')?.cells[1].textContent).toBe('+6')
   expect(field('칭호 목표')).toBeNull()
-  await click('경매장 단가')
   const price = field('모순의 결정체 단가')
   price.focus()
   await fill('모순의 결정체 단가', '81000')
@@ -763,19 +860,21 @@ it('이름 검색 결과 없음과 장비 요청 오류를 구분하고 같은 �
   await render()
   await openPicker()
   await searchCharacter('다른이름')
-  await vi.waitFor(() => expect(picker().textContent).toContain('검색 결과가 없어요'))
+  await vi.waitFor(() => expect(activeDialog().textContent).toContain('검색 결과가 없어요'))
   server.use(handlers.detailFailure)
   await searchCharacter('캐릭터1')
   await vi.waitFor(() =>
-    expect(picker().querySelector('[role="alert"]')?.textContent).toBe('캐릭터를 불러오지 못했어요')
+    expect(activeDialog().querySelector('[role="alert"]')?.textContent).toBe(
+      '캐릭터를 불러오지 못했어요'
+    )
   )
-  expect(picker().textContent).not.toContain('검색 결과가 없어요')
+  expect(activeDialog().textContent).not.toContain('검색 결과가 없어요')
 
   server.use(handlers.detail)
-  await click('검색', picker())
+  await click('검색', activeDialog())
   await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
   expect(characterLink('캐릭터1')?.getAttribute('href')).toBe('/c/cain/story-buffer')
-  expect(picker()).toBeNull()
+  expect(activeDialog()).toBeNull()
 })
 
 it('동명이인 선택을 취소해 다시 검색하고 해제 후 다른 서버의 장비를 불러온다', async () => {
@@ -784,10 +883,10 @@ it('동명이인 선택을 취소해 다시 검색하고 해제 후 다른 서�
   const trigger = control(pickerTriggerLabel)
   trigger.focus()
   await openPicker()
-  expect(control('검색 대상', picker()).textContent).toBe('전체 서버')
-  expect(picker().textContent).toContain('캐릭터 이름을 검색해 주세요')
+  expect(control('검색 대상', activeDialog()).textContent).toBe('전체 서버')
+  expect(activeDialog().textContent).toContain('캐릭터 이름을 검색해 주세요')
   await vi.waitFor(() => {
-    expect(picker().contains(document.activeElement)).toBe(true)
+    expect(activeDialog().contains(document.activeElement)).toBe(true)
     expect(document.activeElement?.textContent).toBe('캐릭터 불러오기')
   })
   await searchCharacter('캐릭터1')
@@ -796,21 +895,21 @@ it('동명이인 선택을 취소해 다시 검색하고 해제 후 다른 서�
   expect(cards()[1].textContent).toContain('카인')
   expect(cards()[1].textContent).not.toContain('캐릭터12')
   expect(field('무기 목표')).toBeNull()
-  await click('닫기', picker())
+  await click('닫기', activeDialog())
   await vi.waitFor(() => {
-    expect(picker()).toBeNull()
+    expect(activeDialog()).toBeNull()
     expect(document.activeElement).toBe(trigger)
   })
   expect(field('무기 목표')).toBeNull()
 
   await openPicker()
-  expect(field('캐릭터 이름', picker()).value).toBe('')
+  expect(field('캐릭터 이름', activeDialog()).value).toBe('')
   await searchCharacter('캐릭터1')
   await vi.waitFor(() => expect(cards()).toHaveLength(2))
   await act(async () => cards()[1].click())
   await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
   expect(characterLink('캐릭터1')?.getAttribute('href')).toBe('/c/cain/story-buffer')
-  expect(picker()).toBeNull()
+  expect(activeDialog()).toBeNull()
 
   await click('해제')
   expect(characterLink('캐릭터1')).toBeNull()
@@ -820,7 +919,7 @@ it('동명이인 선택을 취소해 다시 검색하고 해제 후 다른 서�
   expect(href()).not.toContain('equipment')
 
   await openPicker()
-  expect(field('캐릭터 이름', picker()).value).toBe('')
+  expect(field('캐릭터 이름', activeDialog()).value).toBe('')
   await searchCharacter('캐릭터1')
   await vi.waitFor(() => expect(cards()).toHaveLength(2))
   await act(async () => cards()[0].click())
@@ -832,7 +931,7 @@ it('서버를 지정하고 검색하면 해당 서버에서 접두 일치하는 
   server.use(handlers.namesakes, handlers.prefixDetail)
   await render()
   await openPicker()
-  await click('검색 대상', picker())
+  await click('검색 대상', activeDialog())
   const option = () =>
     [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
       (node) => node.textContent === '카인'
@@ -857,7 +956,7 @@ it('접두 일치하는 캐릭터가 하나면 장비를 바로 불러온다', a
   await vi.waitFor(() =>
     expect(characterLink('캐릭터1')?.getAttribute('href')).toBe('/c/cain/story-buffer')
   )
-  expect(picker()).toBeNull()
+  expect(activeDialog()).toBeNull()
 })
 
 it('빈 이름 칸의 최근 목록에서 고른 캐릭터의 장비를 계산기에 불러온다', async () => {
@@ -866,7 +965,7 @@ it('빈 이름 칸의 최근 목록에서 고른 캐릭터의 장비를 계산�
   try {
     await render()
     await openPicker()
-    await act(async () => field('캐릭터 이름', picker()).focus())
+    await act(async () => field('캐릭터 이름', activeDialog()).focus())
     const recent = () =>
       document.querySelector<HTMLButtonElement>(
         '[aria-label="최근 본 캐릭터와 즐겨찾기"] [data-search-history-item]'
