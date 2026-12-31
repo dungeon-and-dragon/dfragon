@@ -45,6 +45,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  vi.restoreAllMocks()
   container.remove()
   probe.remove()
 })
@@ -448,4 +449,49 @@ it('서약 데이터가 없으면 서약 본체에 아이콘을 두지 않는다
   expect(
     section('서약 결정').querySelector('button > span:first-child > span:first-child > img')
   ).toBeNull()
+})
+
+function mockMobileWidth(): void {
+  const matchMedia = window.matchMedia.bind(window)
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    Object.assign(matchMedia(query), { matches: query === '(width < 768px)' })
+  )
+}
+
+async function closeSheet(): Promise<void> {
+  const close = upgradeDialog()?.querySelector<HTMLButtonElement>('button[aria-label="닫기"]')
+  expect(close).toBeTruthy()
+  await act(async () => close?.click())
+  await vi.waitFor(() => expect(upgradeDialog()).toBeNull())
+}
+
+it('모바일에서는 시트에서 다른 서약 옵션을 비교해도 착용한 옵션이 유지된다', async () => {
+  mockMobileWidth()
+  await render(characterDetailFixture('dealer'), oathCatalogHandlers.catalog(OATH_CATALOG))
+  const [equipped, rage] = section('서약 상세').querySelectorAll('button')
+  await act(async () => rage.click())
+  const sheet = upgradeDialog()
+  expect(sheet?.querySelector('h2')?.textContent).toBe('용투 : 용의 분노')
+  expect(sheet?.querySelector('p')?.textContent).toBe('분노')
+  const choices = sheet?.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')
+  expect(choices).toHaveLength(3)
+  await act(async () => choices?.[2].click())
+  expect(sheet?.querySelector('h2')?.textContent).toBe('용투 : 승리의 함성')
+  expect(sheet?.querySelector('p')?.textContent).toBe('[함성]')
+  expect(choices?.[2].getAttribute('aria-pressed')).toBe('true')
+  await closeSheet()
+  expect(equipped.getAttribute('aria-current')).toBe('true')
+  await act(async () => equipped.click())
+  expect(upgradeDialog()?.textContent).toContain('모든 속도 +20%')
+})
+
+it('모바일에서 결정과 진의 시트를 각각 열고 닫는다', async () => {
+  mockMobileWidth()
+  await render(characterDetailFixture('dealer'))
+  await act(async () => section('서약 결정').querySelector('button')?.click())
+  expect(upgradeDialog()?.querySelectorAll('li')).toHaveLength(11)
+  await closeSheet()
+  await act(async () => upgradeTrigger().click())
+  expect(upgradeEffects()['최종 데미지 증가']).toBe('26.5%')
+  await closeSheet()
 })
