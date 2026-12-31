@@ -108,7 +108,7 @@ export function EnchantComparison({
             {columns.map(({ tier, stats }) => (
               <th key={tier} scope="col" aria-current={active === tier}>
                 {tier}
-                <span className="block font-normal text-fg-muted">
+                <span className="lab-enchants-comparison-count font-normal text-fg-muted">
                   {integer.format(stats.count)}부위
                 </span>
               </th>
@@ -121,7 +121,11 @@ export function EnchantComparison({
               <th scope="row">{label}</th>
               {columns.map(({ tier, stats }) => {
                 if (!stats.count || !stats.complete) {
-                  return <td key={tier}>{MISSING_VALUE}</td>
+                  return (
+                    <td key={tier} data-selected={active === tier}>
+                      {MISSING_VALUE}
+                    </td>
+                  )
                 }
 
                 const delta = baseline
@@ -129,7 +133,7 @@ export function EnchantComparison({
                   : null
 
                 return (
-                  <td key={tier}>
+                  <td key={tier} data-selected={active === tier}>
                     {decimal.format(stats[key]) + unit}
                     {delta && <span className={`block ${delta.tone}`}>({delta.text})</span>}
                   </td>
@@ -143,7 +147,7 @@ export function EnchantComparison({
             <tr className="lab-enchants-score">
               <th scope="row">{role === 'dealer' ? '장비 점수' : '버프 점수'}</th>
               {columns.map(({ tier, sections }) => (
-                <td key={tier}>
+                <td key={tier} data-selected={active === tier}>
                   <EnchantScore comparison={comparison} role={role} sections={sections} />
                 </td>
               ))}
