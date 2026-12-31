@@ -3,7 +3,7 @@ import { blogPostPath, listSitePosts } from '#entities/blog'
 import { isDevelopmentSite } from '#shared/config/development-site'
 import { siteUrl } from '#shared/lib/page-head'
 
-type Page = { path: string; title: string; description?: string; lastmod?: string }
+type Page = { path: string; title: string; description?: string }
 
 const screens: Page[] = [
   {
@@ -80,14 +80,14 @@ function postPages(posts: readonly SitePostSummary[]): Page[] {
     pages.push({ path: '/blog', title: '블로그' })
   }
 
-  for (const { kind, slug, title, summary, publishedAt, hasBody } of posts) {
+  for (const { kind, slug, title, summary, hasBody } of posts) {
     if (kind === 'notice' && !hasBody) {
       continue
     }
 
     const path = kind === 'blog' ? blogPostPath(slug) : '/notices/' + encodeURIComponent(slug)
     const description = summary.replace(SPACE, ' ').trim()
-    pages.push({ path, title, description: description || undefined, lastmod: publishedAt })
+    pages.push({ path, title, description: description || undefined })
   }
 
   return pages
@@ -95,12 +95,7 @@ function postPages(posts: readonly SitePostSummary[]): Page[] {
 
 export function sitemap(posts: readonly SitePostSummary[]) {
   const pages = [...screens, ...postPages(posts), ...terms]
-  const urls = pages.map(({ path, lastmod }) => {
-    const loc = '<loc>' + siteUrl(path) + '</loc>'
-    const modified = lastmod ? '<lastmod>' + lastmod + '</lastmod>' : ''
-
-    return '  <url>' + loc + modified + '</url>'
-  })
+  const urls = pages.map(({ path }) => '  <url><loc>' + siteUrl(path) + '</loc></url>')
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
