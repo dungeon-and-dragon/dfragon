@@ -74,6 +74,11 @@
   background: var(--color-canvas);
 }
 
+.site-main:not(:has(.site-panels, .site-panel)),
+.site-panel:not(:has(.site-panels)) {
+  box-shadow: var(--shadow-panel);
+}
+
 .site-search-panel {
   padding: var(--spacing-4);
 }
@@ -542,6 +547,12 @@ body:has(dialog.site-drawer[open]) {
     padding: 0;
   }
 
+  .site-frame .site-content {
+    /* 카드 위치를 유지하면서 그림자가 잘리지 않도록 좌우 여백을 확보한다. */
+    margin-inline: calc(-1 * var(--spacing-1));
+    padding-inline: var(--spacing-1);
+  }
+
   .site-sidebar {
     border: 0;
     background: transparent;
@@ -553,6 +564,7 @@ body:has(dialog.site-drawer[open]) {
     padding: var(--spacing-3);
     border-radius: var(--radius-panel);
     background: var(--color-web-sidebar);
+    box-shadow: var(--shadow-panel);
   }
 
   .site-sidebar .site-sidebar-header {
@@ -647,6 +659,7 @@ body:has(dialog.site-drawer[open]) {
     justify-content: space-between;
     color: var(--color-fg-muted);
     font-size: var(--text-xs);
+    box-shadow: var(--shadow-panel);
   }
 
   .site-sidebar {

@@ -80,6 +80,7 @@ const FONT_FILE_WEIGHT_PATTERN = /-(Regular|Medium|SemiBold|Bold)\.woff2$/
 const WEAK_TOKEN_PATTERN = /(--color-[a-z-]+-weak):\s*light-dark\(([^,]+),\s*([^)]+)\)/g
 const OPAQUE_HEX_PATTERN = /^#[0-9a-f]{6}$/
 const FOCUS_OUTLINE_PATTERN = /outline:\s*2px solid var\(--color-signal\);/
+const PANEL_SHADOW_PATTERN = /--shadow-panel:\s*0 1px 2px rgb\(16 18 24 \/ 6%\);/
 const FONT_FILE_WEIGHTS = { Regular: '400', Medium: '500', SemiBold: '600', Bold: '700' }
 
 const theme = await readFile(new URL('../theme.css', import.meta.url), 'utf8')
@@ -328,6 +329,7 @@ test('그림자, animate는 theme.css의 단계로만 만들고 z-index와 줄 �
     'z-raised',
     'z-popover',
     'z-tooltip',
+    'shadow-panel',
     'shadow-popover',
     'shadow-selected',
     'animate-spin',
@@ -350,6 +352,8 @@ test('그림자, animate는 theme.css의 단계로만 만들고 z-index와 줄 �
   for (const name of closedUtilities) {
     assert.ok(!css.includes(`.${name} {`), name)
   }
+
+  assert.match(css, PANEL_SHADOW_PATTERN)
 })
 
 test('시간을 적지 않은 전환은 hover 시간과 곡선을 쓴다', () => {
