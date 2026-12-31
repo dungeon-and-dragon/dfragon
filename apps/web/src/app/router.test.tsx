@@ -783,7 +783,7 @@ it('캐릭터 주소를 직접 열면 주소의 tab으로 요약과 탭을 그�
   await vi.waitFor(() => expect(container.querySelector('main h1')?.textContent).toBe('하늘'))
   expect(selectedTab()).toBe('스킬')
   // 브라우저에서는 loader가 상세를 기다리지 않으므로, 받은 뒤에 제목이 캐릭터 이름으로 바뀐다.
-  await vi.waitFor(() => expect(document.title).toBe('하늘 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('하늘 - DFragon 디프래곤'))
   expect(currentMenu()).toBe('통합 검색')
 
   const statusTab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
@@ -813,7 +813,7 @@ it('장비 시뮬레이터 주소를 열면 캐릭터 요약 아래 시뮬레이
     '하늘'
   ])
   expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain('초기화')
-  expect(document.title).toBe('장비 시뮬레이터 - DFragon')
+  expect(document.title).toBe('장비 시뮬레이터 - DFragon 디프래곤')
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   expect(document.querySelector('link[rel="canonical"]')).toBeNull()
   expect(document.querySelector('script[type="application/ld+json"]')).toBeNull()
@@ -951,7 +951,7 @@ it('스킬 퍼쿨 주소를 직접 열면 스킬 퍼쿨 화면을 그린다', as
     )
     expect(panel?.querySelectorAll('tbody tr')).toHaveLength(3)
   })
-  expect(document.title).toBe('스킬 퍼쿨 - DFragon')
+  expect(document.title).toBe('스킬 퍼쿨 - DFragon 디프래곤')
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 })
 
@@ -969,7 +969,7 @@ it('던전앤라이프 주소를 열면 옷 탭과 첫 옷 상세를 그리고 �
       '별빛 망토'
     )
   })
-  expect(document.title).toBe('던전앤라이프 - DFragon')
+  expect(document.title).toBe('던전앤라이프 - DFragon 디프래곤')
   expect(currentMenu()).toBe('던전앤라이프')
   expect(container.querySelector('.site-account-bar')!.textContent).not.toContain('던전앤라이프')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('던전앤라이프')
@@ -983,7 +983,7 @@ it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸
 
   await waitForPath('/lab/enchants')
   expect(window.history.length).toBe(historyLength)
-  expect(document.title).toBe('마법부여 - DFragon')
+  expect(document.title).toBe('마법부여 - DFragon 디프래곤')
   await vi.waitFor(() =>
     expect(
       container.querySelector('main section[aria-label="장비 마법부여"] button')
@@ -996,7 +996,7 @@ it('숨은 에소찾기 주소는 모험단 분류에서 현재 메뉴가 되고
   window.history.replaceState(null, '', '/lab/epic-souls')
   await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() => expect(document.title).toBe('숨은 에소찾기 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('숨은 에소찾기 - DFragon 디프래곤'))
   expect(currentMenu()).toBe('숨은 에소찾기')
   expect(
     siteMenu().querySelector(
@@ -1012,7 +1012,7 @@ it('사이트 메뉴에서 마부 현황을 열면 모험단 검색을 표시하
   const link = siteMenu().querySelector<HTMLAnchorElement>('a[href="/lab/auction-orbs"]')!
   await act(async () => link.click())
   await waitForPath('/lab/auction-orbs')
-  await vi.waitFor(() => expect(document.title).toBe('마부 현황 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('마부 현황 - DFragon 디프래곤'))
   await vi.waitFor(() => expect(mainSearchBox()?.getAttribute('aria-label')).toBe('모험단 검색'))
   expect(container.querySelector('main h1')).toBeNull()
   expect(currentMenu()).toBe('마부 현황')
@@ -1041,7 +1041,7 @@ it('활동 기록은 URL의 모험단명을 우선하고 시즌 변경과 같은
   try {
     await openAccountPath('/lab/activity?adventureName=모험단1&season=11')
     await vi.waitFor(() => {
-      expect(document.title).toBe('활동 기록 - DFragon')
+      expect(document.title).toBe('활동 기록 - DFragon 디프래곤')
       expect(container.querySelector('main h1')?.textContent).toBe('모험단1')
       expect(container.querySelector('nav[aria-label="시즌"] [aria-current]')?.textContent).toBe(
         '천해천'
@@ -2091,7 +2091,7 @@ it('옛 멀티서치 주소는 기록을 늘리지 않고 실험실 멀티서치
 
   await waitForPath('/lab/multisearch')
   expect(window.history.length).toBe(historyLength)
-  expect(document.title).toBe('멀티서치 - DFragon')
+  expect(document.title).toBe('멀티서치 - DFragon 디프래곤')
   await vi.waitFor(() =>
     expect(container.querySelector('section[aria-label="멀티서치 시작"]')).not.toBeNull()
   )
@@ -2110,7 +2110,7 @@ it('옛 검색 주소는 기록을 늘리지 않고 검색 조건을 그대로 �
   await act(async () => root.render(<WebApp host={host} />))
 
   await waitForPath('/find')
-  await vi.waitFor(() => expect(document.title).toBe('조건 검색 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('조건 검색 - DFragon 디프래곤'))
   expect(window.history.length).toBe(historyLength)
   expect(new URLSearchParams(window.location.search).get('jobId')).toBe(job!.jobId)
   expect(new URLSearchParams(window.location.search).get('fameFrom')).toBe('136000')
@@ -2125,7 +2125,7 @@ it('길드 주소를 열면 길드를 받은 뒤 제목이 길드 이름으로 �
   window.history.replaceState(null, '', '/guilds/guild-1')
   await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() => expect(document.title).toBe('길드1 길드 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('길드1 길드 - DFragon 디프래곤'))
   expect(requested.filter((url) => url.pathname.includes('/guilds/'))).toHaveLength(1)
 })
 
@@ -3914,7 +3914,7 @@ it('첫 화면 메뉴에서 계산기를 두 번 열어도 시세 캐시를 유�
   await clickText('aside nav a[href="/amplify"]', '강화, 증폭 기댓값 계산기')
   await waitForPath('/amplify')
   await vi.waitFor(() => expect(container.querySelector('main input[type="range"]')).not.toBeNull())
-  expect(document.title).toBe('강화, 증폭 기댓값 계산기 - DFragon')
+  expect(document.title).toBe('강화, 증폭 기댓값 계산기 - DFragon 디프래곤')
   expect(currentMenu()).toBe('강화, 증폭 기댓값 계산기')
   expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
   await openHome()
@@ -3989,7 +3989,7 @@ it('소울 결정 가격은 전용 주소에서만 보이고 첫 화면을 다�
     expect(priceRows()[0]).toEqual(['레어 소울 결정', '1,250', '625', '30,625'])
   )
   expect(container.querySelector('main h1')?.textContent).toBe('소울 결정 가격')
-  expect(document.title).toBe('소울 결정 가격 - DFragon')
+  expect(document.title).toBe('소울 결정 가격 - DFragon 디프래곤')
   expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
     'https://dfragon.com/soul-prices'
   )
@@ -4014,7 +4014,7 @@ it('시뮬레이터 첫 화면은 통합 검색처럼 로고를 표시하고 캐
   window.history.replaceState(null, '', '/simulator')
   await act(async () => root.render(<WebApp host={host} />))
 
-  await vi.waitFor(() => expect(document.title).toBe('장비 시뮬레이터 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('장비 시뮬레이터 - DFragon 디프래곤'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   expect(container.querySelector('header form[role="search"]')).toBeNull()
   expect(currentMenu()).toBe('장비 시뮬레이터')
@@ -4365,7 +4365,7 @@ it('직업 통계 주소를 직접 열면 아카이브에서 주소의 전직 �
   expect(requestedPaths('/stats/settings')).toHaveLength(0)
   expect(window.location.search).toBe(jobSearch)
   expectArchiveMenu()
-  await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('직업 통계 - DFragon 디프래곤'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   await vi.waitFor(() =>
     expect(container.querySelector('footer .site-footer-details')?.textContent).toMatch(
@@ -4396,7 +4396,7 @@ it('패치 후 스킬 변화 주소를 직접 열면 아카이브에서 주소�
   expect(requestedPaths('/stats/settings')).toHaveLength(0)
   expect(window.location.search).toBe(jobSearch)
   expectArchiveMenu()
-  await vi.waitFor(() => expect(document.title).toBe('패치 후 스킬 변화 - DFragon'))
+  await vi.waitFor(() => expect(document.title).toBe('패치 후 스킬 변화 - DFragon 디프래곤'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
 
   const skillCompareLinks = [...container.querySelectorAll<HTMLAnchorElement>('main a')].filter(

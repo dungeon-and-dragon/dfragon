@@ -119,7 +119,7 @@ it('개발 사이트의 숲속의 유랑악단 글은 판매 종료 전후 모�
     expect(response.status).toBe(200)
     expect(html).not.toContain('rel="canonical"')
     expect(html).toContain('name="robots" content="noindex"')
-    expect(html).toContain('<title>숲속의 유랑악단 패키지 주또주 분석 - DFragon</title>')
+    expect(html).toContain('<title>숲속의 유랑악단 패키지 주또주 분석 - DFragon 디프래곤</title>')
     const [summary, rewards] = html.match(PACKAGE_SUMMARY) ?? []
     expect(summary).toContain('380,000원')
     expect(html).toContain('192,000원')

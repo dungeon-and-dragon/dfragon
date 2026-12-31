@@ -53,8 +53,9 @@ it.each([
   const [head] = (await response.text()).split('</head>')
 
   expect(response.status).toBe(200)
-  expect(head).toContain(`<title>${title} - DFragon</title>`)
-  expect(head).toContain(`property="og:title" content="${title} - DFragon"`)
+  expect(head).toContain(`<title>${title} - DFragon 디프래곤</title>`)
+  expect(head).toContain(`property="og:title" content="${title} - DFragon 디프래곤"`)
+  expect(head?.split('property="og:title"')).toHaveLength(2)
   expect(head).toContain(`property="og:url" content="https://dfragon.com${path}"`)
   expect(head?.split('rel="canonical"')).toHaveLength(2)
   expect(head).toContain(`<link rel="canonical" href="https://dfragon.com${path}"/>`)
@@ -77,8 +78,8 @@ it.each([
     const [head] = (await response.text()).split('</head>')
 
     expect(response.status).toBe(200)
-    expect(head).toContain(`<title>${title} - DFragon</title>`)
-    expect(head).toContain(`property="og:title" content="${title} - DFragon"`)
+    expect(head).toContain(`<title>${title} - DFragon 디프래곤</title>`)
+    expect(head).toContain(`property="og:title" content="${title} - DFragon 디프래곤"`)
     expect(head).toContain('name="robots" content="noindex"')
     expect(head).not.toContain('rel="canonical"')
     expect(requested).not.toHaveBeenCalled()
@@ -88,11 +89,12 @@ it.each([
 })
 
 it.each([
+  '/missing',
   '/c/invalid/sample',
   '/c/prey/sample%21',
   '/c/invalid/sample/simulator',
   '/c/prey/sample%21/simulator'
-])('%s는 API 조회 없이 404와 noindex를 낸다', async (path) => {
+])('%s는 API 조회 없이 404와 기본 제목, noindex를 낸다', async (path) => {
   const requested = vi.fn()
   server.events.on('request:start', requested)
 
@@ -101,6 +103,8 @@ it.each([
     const [head] = (await response.text()).split('</head>')
 
     expect(response.status).toBe(404)
+    expect(head).toContain('<title>DFragon 디프래곤</title>')
+    expect(head).toContain('property="og:title" content="DFragon 디프래곤"')
     expect(head).toContain('name="robots" content="noindex"')
     expect(head).not.toContain('rel="canonical"')
     expect(requested).not.toHaveBeenCalled()
@@ -118,7 +122,7 @@ it.each(['/find?utm_source=share', '/find?foo=bar'])(
     const [head] = (await response.text()).split('</head>')
 
     expect(response.status).toBe(200)
-    expect(head).toContain('<title>조건 검색 - DFragon</title>')
+    expect(head).toContain('<title>조건 검색 - DFragon 디프래곤</title>')
     expect(head).not.toContain('"@type":"ItemList"')
     expect(ranking).not.toHaveBeenCalled()
   }
@@ -137,6 +141,8 @@ it.each([
     const [head] = (await response.text()).split('</head>')
 
     expect(response.status).toBe(200)
+    expect(head).toContain(`<title>${post.title} - DFragon 디프래곤</title>`)
+    expect(head).toContain(`property="og:title" content="${post.title} - DFragon 디프래곤"`)
     expect(head).toContain(`name="description" content="${post.summary}"`)
     expect(head).toContain(`property="og:description" content="${post.summary}"`)
     expect(head?.split('name="description"')).toHaveLength(2)
@@ -213,7 +219,7 @@ it.each(['/notices', '/notices?category=unknown'])(
       const html = await response.text()
 
       expect(response.status).toBe(200)
-      expect(html).toContain('<title>공지사항 - DFragon</title>')
+      expect(html).toContain('<title>공지사항 - DFragon 디프래곤</title>')
       expect(html).toContain('<link rel="canonical" href="https://dfragon.com/notices"/>')
       expect(html).toMatch(SELECTED_ALL_TAB)
       expect(html).toContain('아직 등록된 소식이 없습니다.')
