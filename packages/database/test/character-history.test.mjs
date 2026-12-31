@@ -235,6 +235,56 @@ test('jsonb key 순서만 다른 섹션은 바뀐 것으로 보지 않는다', {
   assert.deepEqual(await sectionCounts(key), oneEach)
 })
 
+test('스킬 코드만 바뀐 이력을 구분하고 스냅샷에는 당시 코드와 장비를 유지한다', {
+  skip: port === undefined
+}, async () => {
+  const key = await createCharacter('history-skill-code')
+  const firstStyle = { active: [{ skillId: 'skill-a', level: 10 }], passive: [] }
+  const changedStyle = { ...firstStyle, active: [{ skillId: 'skill-a', level: 11 }] }
+  const withoutCode = { skill: { style: firstStyle } }
+  const firstCode = { skill: { hash: 'first-code', style: firstStyle } }
+  const nextCode = { skill: { hash: 'next-code', style: firstStyle } }
+  const changed = { skill: { ...nextCode.skill, style: changedStyle } }
+  const equipment = { equipment: [{ slotId: 'WEAPON', itemId: 'item-a', reinforce: 13 }] }
+
+  await recordCharacterHistory(
+    client,
+    historyOf(key, nov16At2200, { sections: { ...sections, skill_style: withoutCode } })
+  )
+  await recordCharacterHistory(
+    client,
+    historyOf(key, nov17At0900, { sections: { ...sections, skill_style: firstCode } })
+  )
+  await recordCharacterHistory(
+    client,
+    historyOf(key, nov17At1000, { sections: { ...sections, equipment, skill_style: nextCode } })
+  )
+  await recordCharacterHistory(
+    client,
+    historyOf(key, nov17At1100, { sections: { ...sections, equipment, skill_style: changed } })
+  )
+
+  const firstCodeSnapshot = await readCharacterHistorySnapshot(client, key, nov17At0900)
+  assert.deepEqual(firstCodeSnapshot.sections.skill_style, firstCode)
+  const nextCodeSnapshot = await readCharacterHistorySnapshot(client, key, nov17At1000)
+  assert.deepEqual(nextCodeSnapshot.sections.skill_style, nextCode)
+  assert.deepEqual(nextCodeSnapshot.sections.equipment, equipment)
+
+  assert.deepEqual(await readCharacterSectionHistory(client, key, ['equipment', 'skill_style']), [
+    {
+      section: 'equipment',
+      observedAt: nov16At2200,
+      data: sections.equipment,
+      skillCodeOnly: false
+    },
+    { section: 'skill_style', observedAt: nov16At2200, data: withoutCode, skillCodeOnly: false },
+    { section: 'skill_style', observedAt: nov17At0900, data: firstCode, skillCodeOnly: true },
+    { section: 'equipment', observedAt: nov17At1000, data: equipment, skillCodeOnly: false },
+    { section: 'skill_style', observedAt: nov17At1000, data: nextCode, skillCodeOnly: true },
+    { section: 'skill_style', observedAt: nov17At1100, data: changed, skillCodeOnly: false }
+  ])
+})
+
 test('last_seen_at보다 이르거나 같은 시각의 결과는 값이 달라도 아무것도 바꾸지 않는다', {
   skip: port === undefined
 }, async () => {
@@ -560,9 +610,14 @@ test('섹션 이력 읽기는 고른 섹션의 행만 받은 시각 순으로 �
   const rows = await readCharacterSectionHistory(client, key, ['equipment', 'creature'])
 
   assert.deepEqual(rows, [
-    { section: 'creature', observedAt: nov16At2200, data: sections.creature },
-    { section: 'equipment', observedAt: nov16At2200, data: sections.equipment },
-    { section: 'equipment', observedAt: nov17At0900, data: changedEquipment }
+    { section: 'creature', observedAt: nov16At2200, data: sections.creature, skillCodeOnly: false },
+    {
+      section: 'equipment',
+      observedAt: nov16At2200,
+      data: sections.equipment,
+      skillCodeOnly: false
+    },
+    { section: 'equipment', observedAt: nov17At0900, data: changedEquipment, skillCodeOnly: false }
   ])
 })
 
