@@ -1,6 +1,6 @@
 import { LAB_ITEM_TIERS, type LabItemCategory, type LabItemTier } from '@dfragon/lib/lab-items'
 import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
-import { Checkbox, Collapsible, MotionChevron, Select, Tooltip } from '@dfragon/ui'
+import { BottomSheet, Checkbox, Collapsible, MotionChevron, Select, Tooltip } from '@dfragon/ui'
 import { useRef, useState } from 'react'
 import { type EnchantRole, ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
@@ -265,13 +265,49 @@ type SlotActions = {
   onSelectCandidate: (category: LabItemCategory, itemName: string) => void
 }
 
+function CandidateList({
+  slot,
+  role,
+  onSelect
+}: {
+  slot: ResolvedSlot
+  role: EnchantRole
+  onSelect: (itemName: string) => void
+}): React.JSX.Element {
+  const candidateSections = groupCandidates(slot.candidates, role)
+  const cheapestGold = cheapestGoldAmong(slot.candidates)
+
+  return (
+    <>
+      {candidateSections.map((section) => (
+        <div key={section.key} className="lab-enchants-candidate-group">
+          <p className="lab-enchants-candidate-group-label">{section.label}</p>
+          <ul className="lab-enchants-candidate-list">
+            {section.items.map((candidate) => (
+              <CandidateRow
+                key={candidate.itemName}
+                candidate={candidate}
+                isSelected={candidate.itemName === slot.selected?.itemName}
+                cheapestGold={cheapestGold}
+                onSelect={onSelect}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  )
+}
+
 function SlotRow({
   slot,
+  mobile,
   role,
   isAccessory,
   actions
 }: {
   slot: ResolvedSlot
+  mobile: boolean
   role: EnchantRole
   isAccessory: boolean
   actions: SlotActions
@@ -300,10 +336,16 @@ function SlotRow({
     actions.onInclude([slot], checked)
   }
 
+  function openCandidateSheet(): void {
+    setOpen(true)
+  }
+
   function handleCandidateSelect(itemName: string): void {
     actions.onSelectCandidate(category, itemName)
     setOpen(false)
-    trigger.current?.focus({ preventScroll: true })
+    if (!mobile) {
+      trigger.current?.focus({ preventScroll: true })
+    }
   }
 
   if (selected === undefined) {
@@ -331,12 +373,19 @@ function SlotRow({
 
   const rarity = itemRarityOfGrade(selected.itemRarity)
   const stats = summarizeCardStats(selected, role)
-  const candidateSections = isOpen ? groupCandidates(candidates, role) : []
-  const cheapestGold = cheapestGoldAmong(candidates)
+  const candidateCount = formatNumber(candidates.length)
+  const candidateLabel = `${slotName} 후보 ${candidateCount}개`
+  const triggerContent = (
+    <>
+      <span>후보 {candidateCount}</span>
+      <MotionChevron variant="flip" open={isOpen} className="size-icon-sm" />
+    </>
+  )
+  const candidateList = <CandidateList slot={slot} role={role} onSelect={handleCandidateSelect} />
 
   return (
     <Collapsible.Root open={isOpen} onOpenChange={setOpen} className="lab-enchants-row-wrap">
-      <div className="lab-enchants-row" data-excluded={!included} data-expanded={isOpen}>
+      <div className="lab-enchants-row" data-excluded={!included} data-expanded={!mobile && isOpen}>
         <div className="lab-enchants-check-cell">
           <Checkbox
             aria-label={`${slotName} 견적 포함`}
@@ -364,16 +413,28 @@ function SlotRow({
           <span className="lab-enchants-copy-wrap">
             <ClipboardCopyButton text={selected.itemName} />
           </span>
-          {candidates.length > 1 && (
-            <Collapsible.Trigger
-              ref={trigger}
-              aria-label={`${slotName} 후보 ${formatNumber(candidates.length)}개`}
-              className="lab-enchants-candidate-trigger focus-ring"
-            >
-              <span>후보 {formatNumber(candidates.length)}</span>
-              <MotionChevron variant="flip" open={isOpen} className="size-icon-sm" />
-            </Collapsible.Trigger>
-          )}
+          {candidates.length > 1 &&
+            (mobile ? (
+              <button
+                type="button"
+                ref={trigger}
+                aria-haspopup="dialog"
+                aria-expanded={isOpen}
+                aria-label={candidateLabel}
+                className="lab-enchants-candidate-trigger focus-ring"
+                onClick={openCandidateSheet}
+              >
+                {triggerContent}
+              </button>
+            ) : (
+              <Collapsible.Trigger
+                ref={trigger}
+                aria-label={candidateLabel}
+                className="lab-enchants-candidate-trigger focus-ring"
+              >
+                {triggerContent}
+              </Collapsible.Trigger>
+            ))}
         </div>
 
         <div className="lab-enchants-stats-cell">
@@ -408,38 +469,33 @@ function SlotRow({
         <SlotPriceCell item={selected} included={included} characterStatus={characterStatus} />
       </div>
 
-      {candidates.length > 1 && (
-        <Collapsible.Panel>
-          <div className="lab-enchants-candidates">
-            {candidateSections.map((section) => (
-              <div key={section.key} className="lab-enchants-candidate-group">
-                <p className="lab-enchants-candidate-group-label">{section.label}</p>
-                <ul className="lab-enchants-candidate-list">
-                  {section.items.map((candidate) => (
-                    <CandidateRow
-                      key={candidate.itemName}
-                      candidate={candidate}
-                      isSelected={candidate.itemName === selected.itemName}
-                      cheapestGold={cheapestGold}
-                      onSelect={handleCandidateSelect}
-                    />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </Collapsible.Panel>
-      )}
+      {candidates.length > 1 &&
+        (mobile ? (
+          <BottomSheet
+            open={isOpen}
+            title={candidateLabel}
+            onOpenChange={setOpen}
+            finalFocus={trigger}
+          >
+            {candidateList}
+          </BottomSheet>
+        ) : (
+          <Collapsible.Panel>
+            <div className="lab-enchants-candidates">{candidateList}</div>
+          </Collapsible.Panel>
+        ))}
     </Collapsible.Root>
   )
 }
 
 export function EnchantGroup({
   section,
+  mobile,
   role,
   actions
 }: {
   section: QuoteSection
+  mobile: boolean
   role: EnchantRole
   actions: SlotActions
 }): React.JSX.Element {
@@ -477,6 +533,7 @@ export function EnchantGroup({
       {rows.map((slot) => (
         <SlotRow
           key={slot.category}
+          mobile={mobile}
           slot={slot}
           role={role}
           isAccessory={group.isAccessory}

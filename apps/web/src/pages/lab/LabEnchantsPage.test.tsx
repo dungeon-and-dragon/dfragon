@@ -292,6 +292,35 @@ it('같은 성능의 후보를 묶고 선택 즉시 해당 아코디언만 접�
   expect(button('멸절의 폭룡왕 바칼 카드')).toBeDefined()
 })
 
+it('모바일에서는 부위 아래를 펼치지 않고 시트에서 후보를 선택하면 견적을 갱신하고 닫는다', async () => {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: query === '(width < 768px)',
+      media: query,
+      onchange: null
+    })
+  )
+  await renderLoaded()
+  const trigger = control('무기 후보 3개')
+  await click(trigger)
+  await click(
+    document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="닫기"]')!
+  )
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+  expect(button('멸절의 폭룡왕 바칼 카드')).toBeDefined()
+  await click(trigger)
+  const sheet = document.querySelector('[role="dialog"]')!
+  expect(sheet.textContent).toContain('무기 후보 3개')
+  expect(button('합성 무기 카드')).toBeUndefined()
+  const candidate = [...sheet.querySelectorAll('button')].find(
+    (node) => node.textContent === '합성 무기 카드'
+  )!
+  await click(candidate)
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+  expect(button('합성 무기 카드')).toBeDefined()
+  expect(summary()).toContain('5부위19억 4,550만')
+})
+
 it('매물이 없으면 가장 최근 거래를 고르고, 교환 재화와 거래가가 함께 있으면 재화만 센다', async () => {
   const lastSale = { soldDate: '2026-12-01', unitPrice: 1_000_000 }
   const cost = { currencyName: '주화', count: 8, iconPath: '/icon', description: null }
