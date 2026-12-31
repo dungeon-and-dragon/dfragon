@@ -55,11 +55,13 @@ function cheapestGoldAmong(candidates: readonly LabItem[]): number | null {
 }
 
 function SlotTierSelect({
+  mobile,
   slotName,
   tier,
   overridden,
   onChange
 }: {
+  mobile: boolean
   slotName: string
   tier: LabItemTier
   overridden: boolean
@@ -79,7 +81,7 @@ function SlotTierSelect({
           <Select.Trigger size="2xs" aria-label={`${slotName} 등급`}>
             <Select.Value />
           </Select.Trigger>
-          <Select.Popup aria-label={`${slotName} 등급 선택`}>
+          <Select.Popup sheet={mobile} aria-label={`${slotName} 등급 선택`}>
             {LAB_ITEM_TIERS.map((optionTier) => (
               <Select.Item key={optionTier} value={optionTier}>
                 <Select.ItemText>{optionTier}</Select.ItemText>
@@ -357,6 +359,7 @@ function SlotRow({
           </div>
           <span className="lab-enchants-slot">{slotName}</span>
           <SlotTierSelect
+            mobile={mobile}
             slotName={slotName}
             tier={tier}
             overridden={overridden}
@@ -397,6 +400,7 @@ function SlotRow({
         <span className="lab-enchants-slot">{slotName}</span>
 
         <SlotTierSelect
+          mobile={mobile}
           slotName={slotName}
           tier={tier}
           overridden={overridden}
