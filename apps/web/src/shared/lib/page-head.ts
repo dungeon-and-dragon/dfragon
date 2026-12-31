@@ -2,13 +2,13 @@ import { PRODUCT_NAME } from '@dfragon/lib'
 
 // 검색 엔진과 링크 미리보기에 내는 주소는 dev나 로컬에서 그려도 운영 사이트의 주소다.
 const SITE_ORIGIN = 'https://dfragon.com'
+const SITE_TITLE = `${PRODUCT_NAME} 디프래곤`
 
 // schema.org의 구조화 데이터(JSON-LD)다. '@context'는 pageHead가 붙인다.
 type StructuredData = Readonly<{ '@type': string } & Record<string, unknown>>
 
 type PageHeadOptions = Readonly<{
   title: string | null
-  titleSuffix?: string
   path: string
   description?: string | null
   ogType?: 'website' | 'article'
@@ -40,9 +40,14 @@ export function siteUrl(path: string): string {
   return `${SITE_ORIGIN}${path}`
 }
 
+export function pageTitleMeta(title: string | null): PageMeta[] {
+  const fullTitle = title !== null ? `${title} - ${SITE_TITLE}` : SITE_TITLE
+
+  return [{ title: fullTitle }, { property: 'og:title', content: fullTitle }]
+}
+
 export function pageHead({
   title,
-  titleSuffix = PRODUCT_NAME,
   path,
   description,
   ogType,
@@ -50,13 +55,8 @@ export function pageHead({
   indexed = true,
   structuredData = null
 }: PageHeadOptions): PageHead {
-  const fullTitle = title !== null ? `${title} - ${titleSuffix}` : titleSuffix
   const url = siteUrl(path)
-  const meta: PageMeta[] = [
-    { title: fullTitle },
-    { property: 'og:title', content: fullTitle },
-    { property: 'og:url', content: url }
-  ]
+  const meta: PageMeta[] = [...pageTitleMeta(title), { property: 'og:url', content: url }]
 
   if (description) {
     meta.push(

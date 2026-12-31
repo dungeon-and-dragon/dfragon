@@ -5,7 +5,7 @@ import { RootDocument } from '#app/RootDocument'
 import { RootLayout } from '#app/RootLayout'
 import siteCss from '#app/site.css?url'
 import { NotFoundPage } from '#pages/not-found'
-import { siteUrl } from '#shared/lib/page-head'
+import { pageTitleMeta, siteUrl } from '#shared/lib/page-head'
 
 const SITE_DESCRIPTION =
   'DFragon(디프래곤). 던전앤파이터 캐릭터 정보, 장비 통계. 파티와 공대는 스크린샷으로 한 번에 조회.'
@@ -15,8 +15,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: 'UTF-8' },
-      // route가 제목을 정하지 않는 없는 주소 화면은 이 제목을 쓴다.
-      { title: PRODUCT_NAME },
+      ...pageTitleMeta(null),
       { name: 'description', content: SITE_DESCRIPTION },
       { property: 'og:type', content: 'website' },
       { property: 'og:site_name', content: PRODUCT_NAME },
