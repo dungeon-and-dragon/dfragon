@@ -103,7 +103,7 @@ export function SkillViewer({
 
   return (
     <SkillWindowColumns
-      sideWidth="character"
+      sideWidth="comparison"
       main={
         <>
           <div ref={grid}>
