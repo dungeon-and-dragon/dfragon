@@ -163,12 +163,12 @@ it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR
   expect(html).toContain('href="/skill-code"')
   for (const href of ['href="/notices"', 'href="/blog"']) {
     expect(html.match(FOOTER)?.[0]).toContain(href)
-    expect(html.match(MENU_SIDEBAR)?.[0]).not.toContain(href)
-    expect(html.match(MENU_DIALOG)?.[0]).not.toContain(href)
+    expect(html.match(MENU_SIDEBAR)?.[0]).toContain(href)
+    expect(html.match(MENU_DIALOG)?.[0]).toContain(href)
   }
 })
 
-it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 가리키고 두 그룹의 링크가 열려 있다', async () => {
+it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 가리키고 네 그룹의 링크가 열려 있다', async () => {
   const response = await renderPath('/notices')
   const html = await response.text()
   const dialog = html.match(MENU_DIALOG)
@@ -182,6 +182,8 @@ it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 �
   expect(closer).toContain('aria-label="사이트 메뉴 닫기"')
   expect(closer).toContain(commandTarget)
   expect(dialog?.[0]).toContain('href="/find"')
+  expect(dialog?.[0]).toContain('href="/adventures"')
+  expect(dialog?.[0]).toContain('href="/archive"')
   expect(dialog?.[0]).toContain('href="/skill-code"')
   expect(dialog?.[0]).toContain('href="/lab/enchants"')
   expect(dialog?.[0]).not.toContain('aria-expanded="false"')

@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
 import {
   AdventureIcon,
+  BlogIcon,
   PlusIcon,
   Collapsible,
   MotionChevron,
@@ -47,7 +48,7 @@ type MenuItem = {
 
 type MenuGroup = {
   label: string
-  items: readonly (MenuItem & { children?: readonly MenuItem[] })[]
+  items: readonly MenuItem[]
 }
 
 const MOBILE_QUERY = '(width < 768px)'
@@ -61,27 +62,24 @@ const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon
 
 const MENU_GROUPS: readonly MenuGroup[] = [
   {
-    label: '캐릭터',
+    label: '검색',
     items: [
-      { label: '검색', to: '/', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
+      { label: '통합 검색', to: '/', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
       { label: '조건 검색', to: '/find', Icon: FilterIcon },
-      {
-        label: '내 모험단',
-        to: '/adventures',
-        currentOn: ADVENTURE_PATH,
-        Icon: AdventureIcon,
-        children: [
-          { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
-          { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
-          { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon }
-        ]
-      },
-      { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon },
-      { label: '스킬 비교', to: '/skill-code', Icon: CopyIcon }
+      { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
     ]
   },
   {
-    label: '장비',
+    label: '모험단',
+    items: [
+      { label: '내 모험단', to: '/adventures', currentOn: ADVENTURE_PATH, Icon: AdventureIcon },
+      { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
+      { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
+      { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon }
+    ]
+  },
+  {
+    label: '도구',
     items: [
       {
         label: '장비 시뮬레이터',
@@ -89,33 +87,28 @@ const MENU_GROUPS: readonly MenuGroup[] = [
         currentOn: CHARACTER_SIMULATOR_PATH,
         Icon: SimulatorIcon
       },
+      { label: '스킬 비교', to: '/skill-code', Icon: CopyIcon },
       { label: '마법부여', to: '/lab/enchants', Icon: EnchantIcon },
       { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon },
       { label: '강화, 증폭 기댓값 계산기', to: '/amplify', Icon: PlusIcon },
       { label: '전문직업 계산기', to: '/professions', currentOn: PROFESSIONS_PATH, Icon: PlusIcon }
     ]
-  }
+  },
+  { label: '콘텐츠', items: [DUNGEON_LIFE, ARCHIVE] }
 ]
 
-function groupLinks(group: MenuGroup): MenuItem[] {
-  return group.items.flatMap((item) => [item, ...(item.children ?? [])])
-}
+const SITE_LINKS: readonly MenuItem[] = [
+  { label: '공지사항', to: '/notices', Icon: HomeIcon },
+  { label: '블로그', to: '/blog', Icon: BlogIcon }
+]
+const MENU_ITEMS = [...MENU_GROUPS.flatMap((group) => group.items), ...SITE_LINKS]
 
 function currentItem(path: string): MenuItem | undefined {
-  if (path === DUNGEON_LIFE.to) {
-    return DUNGEON_LIFE
-  }
-
-  if (
-    path === ARCHIVE.to ||
-    CLEAR_PATH.test(path) ||
-    path === '/stats/jobs' ||
-    path === '/stats/skills-before-after'
-  ) {
+  if (CLEAR_PATH.test(path) || path === '/stats/jobs' || path === '/stats/skills-before-after') {
     return ARCHIVE
   }
 
-  return MENU_GROUPS.flatMap(groupLinks).find(({ to, currentOn }) => {
+  return MENU_ITEMS.find(({ to, currentOn }) => {
     return to === path || currentOn?.test(path) === true
   })
 }
@@ -173,7 +166,7 @@ function useNavigationGroups(pathname: string, current: MenuItem | undefined) {
     setPreviousPath(pathname)
 
     if (current !== undefined) {
-      setClosed(closed.filter((group) => !groupLinks(group).includes(current)))
+      setClosed(closed.filter((group) => !group.items.includes(current)))
     }
   }
 
@@ -218,15 +211,6 @@ function NavigationGroup({
           {group.items.map((item) => (
             <li key={item.label}>
               <NavigationLink item={item} current={current === item} onClick={onClick} />
-              {item.children && (
-                <ul>
-                  {item.children.map((child) => (
-                    <li key={child.label}>
-                      <NavigationLink item={child} current={current === child} onClick={onClick} />
-                    </li>
-                  ))}
-                </ul>
-              )}
             </li>
           ))}
         </ul>
@@ -257,8 +241,11 @@ function Navigation({
           onClick={onClick}
         />
       ))}
-      <NavigationLink item={DUNGEON_LIFE} current={current === DUNGEON_LIFE} onClick={onClick} />
-      <NavigationLink item={ARCHIVE} current={current === ARCHIVE} onClick={onClick} />
+      <div className="mt-1 flex flex-col gap-1 border-t border-line pt-2">
+        {SITE_LINKS.map((item) => (
+          <NavigationLink key={item.to} item={item} current={current === item} onClick={onClick} />
+        ))}
+      </div>
       <div className="mt-2 px-1 text-right">
         <TodayGrade grade={grade} />
       </div>
