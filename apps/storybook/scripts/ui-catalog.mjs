@@ -19,6 +19,8 @@ const descriptions = {
   '#widgets/character-table#ScoreValue': '장비 점수, 버프 점수의 근사값 정보가 있는 목록에서 쓴다.',
   '#widgets/character-table#CharacterComparisonTable':
     '장비 교체 비교표, 증감. 현재 마법부여와 명성, 점수 변화를 비교한다.',
+  '#entities/character#SelectedCharacterCard':
+    '선택한 캐릭터 요약 카드에 상세 링크와 해제 버튼을 표시한다.',
   '#entities/character#EnchantLines':
     '마법부여 부스탯, 주요 스탯. 좁은 화면에서 부 스탯을 숨기려면 hideMinorOnMobile을 쓴다.',
   '#entities/item#AuctionCardPrice':
@@ -53,6 +55,7 @@ const examples = {
     'ui-example-orb-comparison'
   ],
   '#entities/character#CharacterSummary': ['ui-example-character-summary'],
+  '#entities/character#SelectedCharacterCard': ['ui-example-selected-character'],
   '#entities/character#EnchantLines': ['ui-example-buffer-enchants'],
   '#entities/item#AuctionCardPrice': ['ui-example-card-price', 'ui-example-missing-price'],
   '#shared/lib/gold-text#goldText': ['ui-example-card-price'],

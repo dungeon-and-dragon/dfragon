@@ -87,6 +87,10 @@ async function click(name: string) {
   await act(async () => control(name).click())
 }
 
+function characterLink(name: string) {
+  return container.querySelector<HTMLAnchorElement>(`a[aria-label="${name} 캐릭터 상세 (새 탭)"]`)
+}
+
 function cost(method: string) {
   const row = [...container.querySelectorAll<HTMLTableRowElement>('tbody tr')].find((row) =>
     row.cells[0].textContent.startsWith(method)
@@ -615,12 +619,21 @@ it('안전 무기 강화의 천장과 같은 표본의 재료를 표시하고 �
 it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 개별 목표를 익명으로 복원한다', async () => {
   await render()
   await ready()
-  const input = field('캐릭터 이름')
-  await act(async () => input.focus())
+  await act(async () => field('캐릭터 이름').focus())
   await fill('캐릭터 이름', '캐릭터1')
   await click('검색')
   await vi.waitFor(() => expect(container.textContent).toContain('12부위 합산'))
-  expect(document.activeElement).not.toBe(input)
+  const link = characterLink('캐릭터1')!
+  expect(link.getAttribute('href')).toBe('/c/cain/story-buffer')
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.querySelector('img')?.getAttribute('src')).toContain('/cain/characters/story-buffer')
+  expect(link.textContent).toContain('캐릭터1')
+  expect(link.textContent).toContain('뮤즈')
+  expect(link.textContent).toContain('카인')
+  expect(link.textContent).toContain('125,689')
+  expect(document.activeElement).toBe(link)
+  expect(field('캐릭터 이름')).toBeNull()
+  expect(container.textContent).not.toContain('직접 입력')
   const median = cost('일반')
   await click('99%')
   expect(cost('일반')).not.toBe(median)
@@ -636,7 +649,7 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   await fill('모순의 결정체 단가', '81000')
   await vi.waitFor(() => expect(href()).toContain('81000'))
   expect(document.activeElement).toBe(price)
-  expect(container.querySelector('h2')?.textContent).toBe('캐릭터1')
+  expect(characterLink('캐릭터1')).toBe(link)
   expect(field('무기 목표').closest('tr')?.querySelector('img')).not.toBeNull()
   await click('초기화')
   await fill('일괄 목표', '3')
@@ -656,6 +669,9 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   await ready()
   expect(field('무기 목표').value).toBe('+4')
   expect(field('상의 목표').value).toBe('+3')
+  expect(field('캐릭터 이름')).not.toBeNull()
+  expect(characterLink('캐릭터1')).toBeNull()
+  expect(container.textContent).not.toContain('직접 입력')
   expect(container.textContent).toContain('전체 합산 운 분포')
   expect(container.querySelector('dl')).toBeNull()
   await fill('일괄 목표', '0')
@@ -667,8 +683,9 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   expect(field('운 분포')).toBeNull()
   expect(expectedCost()).toBe('0 골드')
   expect(routeLines()).toEqual([])
-  await click('직접 입력')
+  await click('해제')
   expect(field('현재').value).toBe('0')
+  expect(document.activeElement).toBe(field('캐릭터 이름'))
   expect(href()).not.toContain('equipment')
 })
 
@@ -729,8 +746,8 @@ it('이름 검색 결과 없음과 장비 요청 오류를 구분한다', async 
   expect(container.textContent).not.toContain('검색 결과가 없어요')
 })
 
-it('정확히 일치하는 동명이인 카드에서 고른 캐릭터의 장비를 불러온다', async () => {
-  server.use(handlers.namesakes)
+it('동명이인 선택을 취소해 다시 검색하고 해제 후 다른 서버의 장비를 불러온다', async () => {
+  server.use(handlers.namesakes, handlers.namesakeDetail)
   await render()
   expect(control('검색 대상').textContent).toBe('전체 서버')
   await fill('캐릭터 이름', '캐릭터1')
@@ -744,21 +761,37 @@ it('정확히 일치하는 동명이인 카드에서 고른 캐릭터의 장비�
   expect(cards()[1].textContent).not.toContain('캐릭터12')
   expect(document.activeElement).not.toBe(submit)
   expect(field('무기 목표')).toBeNull()
-  await act(async () => cards()[1].click())
-  await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
-  expect(document.querySelector('[role="dialog"]')).toBeNull()
-  expect(document.activeElement).toBe(field('캐릭터 이름'))
-
-  await click('검색')
-  await vi.waitFor(() => expect(cards()).toHaveLength(2))
-  expect(cards()[1].getAttribute('aria-current')).toBe('true')
   const close = document.querySelector<HTMLButtonElement>(
     '[role="dialog"] button[aria-label="닫기"]'
   )
   await act(async () => close?.click())
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+  expect(field('캐릭터 이름').value).toBe('캐릭터1')
   expect(document.activeElement).toBe(field('캐릭터 이름'))
-  expect(field('무기 목표')).not.toBeNull()
+  expect(field('무기 목표')).toBeNull()
+
+  await click('검색')
+  await vi.waitFor(() => expect(cards()).toHaveLength(2))
+  await act(async () => cards()[1].click())
+  await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
+  expect(characterLink('캐릭터1')?.getAttribute('href')).toBe('/c/cain/story-buffer')
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(field('캐릭터 이름')).toBeNull()
+
+  await click('해제')
+  expect(characterLink('캐릭터1')).toBeNull()
+  expect(field('무기 목표')).toBeNull()
+  expect(field('현재').value).toBe('0')
+  expect(field('캐릭터 이름').value).toBe('')
+  expect(document.activeElement).toBe(field('캐릭터 이름'))
+  expect(href()).not.toContain('equipment')
+
+  await fill('캐릭터 이름', '캐릭터1')
+  await click('검색')
+  await vi.waitFor(() => expect(cards()).toHaveLength(2))
+  await act(async () => cards()[0].click())
+  await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
+  expect(characterLink('캐릭터1')?.getAttribute('href')).toBe('/c/prey/story-namesake')
 })
 
 it('서버를 지정하고 검색하면 해당 서버에서 접두 일치하는 캐릭터를 고를 수 있다', async () => {
@@ -778,7 +811,9 @@ it('서버를 지정하고 검색하면 해당 서버에서 접두 일치하는 
   expect(cards().every((card) => card.textContent.includes('카인'))).toBe(true)
   const selected = cards().find((card) => card.textContent.includes('캐릭터12'))
   await act(async () => selected?.click())
-  await vi.waitFor(() => expect(container.querySelector('h2')?.textContent).toBe('캐릭터12'))
+  await vi.waitFor(() =>
+    expect(characterLink('캐릭터12')?.getAttribute('href')).toBe('/c/cain/story-prefix')
+  )
   expect(field('무기 목표')).not.toBeNull()
 })
 
@@ -786,7 +821,9 @@ it('접두 일치하는 캐릭터가 하나면 장비를 바로 불러온다', a
   await render()
   await fill('캐릭터 이름', '캐릭터')
   await click('검색')
-  await vi.waitFor(() => expect(container.querySelector('h2')?.textContent).toBe('캐릭터1'))
+  await vi.waitFor(() =>
+    expect(characterLink('캐릭터1')?.getAttribute('href')).toBe('/c/cain/story-buffer')
+  )
   expect(document.querySelector('[role="dialog"]')).toBeNull()
 })
 

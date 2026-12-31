@@ -2,7 +2,10 @@ import { delay, http, HttpResponse } from 'msw'
 import { EQUIPMENT_SIMULATION_PATH } from '#entities/character-detail'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { searchedCharacterRow } from '#pages/character-search/api/character-search.fixture'
-import { CHARACTER_SEARCH_URL } from '#pages/character-search/api/character-search.handlers'
+import {
+  CHARACTER_SEARCH_URL,
+  characterSearchHandlers
+} from '#pages/character-search/api/character-search.handlers'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { pricesFixture } from './prices.fixture'
 
@@ -58,7 +61,12 @@ const dealer = searchedCharacterRow({
   characterName: '캐릭터1'
 })
 
+const [, portrait] = characterSearchHandlers(
+  [character, dealer, namesake, prefix].map((row) => ({ ...row, score: null }))
+)
+
 export const amplifyHandlers = {
+  portrait,
   dealerSearch: searchCharacters(dealer),
   dealerDetail: http.get(detailUrl(dealer), () => {
     const detail = storyCharacterDetail('dealer')

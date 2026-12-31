@@ -1,7 +1,7 @@
 import { Chip, Tabs } from '@dfragon/ui'
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { eventRules, type Slot } from '#entities/amplify'
-import type { CharacterDetailView } from '#entities/character'
+import { type CharacterDetailView, SelectedCharacterCard } from '#entities/character'
 import { usePrices } from './api/prices'
 import { AuctionPrices } from './AuctionPrices'
 import { CharacterSearch } from './CharacterSearch'
@@ -20,6 +20,17 @@ export function AmplifyPage() {
   const active = useMemo(() => activeSlots(state), [state])
   const slot = slots[kind]
   const rush = eventRules({ kind, preset, slots: [slot] }, RUSH)
+  const searchField = useRef<HTMLInputElement>(null)
+  const detailLink = useRef<HTMLAnchorElement>(null)
+  const restoreFocus = useRef(false)
+
+  useLayoutEffect(() => {
+    if (restoreFocus.current) {
+      restoreFocus.current = false
+      const target = detail ? detailLink.current : searchField.current
+      target?.focus({ preventScroll: true })
+    }
+  }, [detail, equipment])
 
   function changeMode(value: unknown) {
     if (value === 'amplify' || value === 'reinforce') {
@@ -28,10 +39,14 @@ export function AmplifyPage() {
   }
 
   function loadCharacter(character: CharacterDetailView, equipment: Equipment) {
+    const focused = document.activeElement
+    restoreFocus.current =
+      focused === document.body || searchField.current?.form?.contains(focused) === true
     update({ equipment }, character)
   }
 
   function resetCharacter() {
+    restoreFocus.current = true
     update({ equipment: undefined })
   }
 
@@ -68,12 +83,17 @@ export function AmplifyPage() {
             <Tabs.Tab value="reinforce">강화</Tabs.Tab>
           </Tabs.List>
         </div>
-        <CharacterSearch
-          loaded={!!equipment}
-          current={detail?.character}
-          onLoad={loadCharacter}
-          onReset={resetCharacter}
-        />
+        {detail ? (
+          <div className="min-w-0 max-md:w-full md:min-w-[264px] md:py-2">
+            <SelectedCharacterCard detail={detail} linkRef={detailLink} onClear={resetCharacter} />
+          </div>
+        ) : (
+          <CharacterSearch
+            key={equipment ? 'equipment' : 'slot'}
+            field={searchField}
+            onLoad={loadCharacter}
+          />
+        )}
       </div>
       <Tabs.Panel key={kind} value={kind} className="focus-ring-inset">
         <div className="grid items-start gap-4 min-[1080px]:grid-cols-[minmax(22rem,2fr)_minmax(0,3fr)]">
@@ -84,6 +104,7 @@ export function AmplifyPage() {
                 detail={detail}
                 equipment={equipment}
                 onChange={changeEquipment}
+                onClear={resetCharacter}
               />
             ) : (
               <DirectEquipment state={slot} onChange={changeSlot} />
