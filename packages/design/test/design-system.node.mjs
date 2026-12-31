@@ -96,7 +96,7 @@ test('artifact 토큰은 theme.css의 공용 변수와 이름이 하나씩 맞�
 
   assert.deepEqual(new Set(names), themeVariableNames(theme))
   assert.equal(names.length, themeVariableNames(theme).size)
-  assert.deepEqual(Object.keys(tokens.type.families), ['sans', 'mono'])
+  assert.deepEqual(Object.keys(tokens.type.families), ['sans'])
   assert.ok(
     tokens.fontWeight.tokens.every((token) => {
       const isWeight = token.name.startsWith('font-weight-')
@@ -180,7 +180,7 @@ test('base.css의 글꼴 파일을 모두 fonts에 넣고 tokens.json에 적는�
   )
 
   assert.equal(tokens.type.fonts.length, readFontFaces(baseCss).length)
-  assert.deepEqual([...families], ['IBM Plex Sans KR', 'Monoplex KR'])
+  assert.deepEqual([...families], ['IBM Plex Sans KR'])
 
   for (const font of tokens.type.fonts) {
     const copied = await stat(join(projectDirectory, font.file))
@@ -188,22 +188,6 @@ test('base.css의 글꼴 파일을 모두 fonts에 넣고 tokens.json에 적는�
 
     assert.equal(copied.size, original.size, font.file)
   }
-})
-
-test('숫자 스타일은 모든 굵기에서 0부터 9까지만 Monoplex KR로 표시하고 나머지는 본문 글꼴을 쓴다', async () => {
-  const { type } = await readJson('tokens.json')
-  const digits = type.fonts.filter((font) => font.family === 'Monoplex KR')
-
-  assert.deepEqual(
-    digits.map(({ weight, unicodeRange }) => [weight, unicodeRange]),
-    [
-      ['400', 'U+0030-0039'],
-      ['500', 'U+0030-0039'],
-      ['600', 'U+0030-0039'],
-      ['700', 'U+0030-0039']
-    ]
-  )
-  assert.equal(type.families.mono, "'Monoplex KR', var(--font-sans)")
 })
 
 test('컴파일한 CSS는 저장소 토큰이 artifact의 tokens.css를 이기게 theme layer 밖에 둔다', async () => {

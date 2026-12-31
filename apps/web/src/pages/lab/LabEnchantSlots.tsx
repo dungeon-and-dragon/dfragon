@@ -102,13 +102,13 @@ function SlotDetails({
       <dl className="m-0 grid gap-1">
         <div className="flex items-baseline justify-between gap-2">
           <dt className="text-fg-muted">명성</dt>
-          <dd className="m-0 font-mono text-game-fame tabular-nums">
+          <dd className="m-0 text-game-fame tabular-nums">
             {item.fame !== null ? formatNumber(item.fame) : MISSING_VALUE}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-2">
           <dt className="text-fg-muted">{priceLabel}</dt>
-          <dd className="m-0 text-right font-mono font-semibold tabular-nums">
+          <dd className="m-0 text-right font-semibold tabular-nums">
             <LabItemPrice item={item} variant="detail" />
           </dd>
         </div>

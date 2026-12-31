@@ -113,7 +113,8 @@
 /* 이름 옆의 레벨, 합계처럼 헤더 오른쪽에 두는 값 */
 .tooltip-card-head-value {
   flex-shrink: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-normal);
 }
 
@@ -241,7 +242,8 @@
 .tooltip-receipt-code {
   display: flex;
   gap: 1ch;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-variant-ligatures: none;
   white-space: pre;
 }

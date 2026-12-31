@@ -136,7 +136,7 @@ function GoldTotal({ terms }: { terms: readonly GoldTerm[] }): React.JSX.Element
         }
       >
         <span className="text-fg-muted">총 가격</span>
-        <b className="font-mono">{goldText(total)}</b>
+        <b className="num">{goldText(total)}</b>
       </Tooltip.Trigger>
       <Tooltip.Popup side="bottom" align="end" sideOffset={8}>
         <dl className="tooltip-card m-0 grid grid-cols-[auto_auto_auto] gap-x-2 px-2 py-1 tabular-nums">

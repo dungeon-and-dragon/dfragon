@@ -141,7 +141,7 @@ function TooltipInputs({
           rows={3}
           value={value.options}
           onChange={inputOf('options')}
-          className={`${FIELD_INPUT} h-auto resize-y py-2 font-mono text-sm`}
+          className={`${FIELD_INPUT} h-auto resize-y py-2 text-sm`}
         />
       </div>
     </div>

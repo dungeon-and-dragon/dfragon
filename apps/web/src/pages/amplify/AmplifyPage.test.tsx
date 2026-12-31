@@ -96,11 +96,11 @@ function cost(method: string) {
 }
 
 function expectedCost() {
-  return container.querySelector('section[aria-busy] strong.font-mono')?.textContent
+  return container.querySelector('section[aria-busy] strong.num.text-xl')?.textContent
 }
 
 function distributionCost() {
-  return field('운 분포').closest('section')!.querySelector('strong.font-mono')?.textContent
+  return field('운 분포').closest('section')!.querySelector('strong.num.text-xl')?.textContent
 }
 
 function routeLines() {
@@ -611,7 +611,7 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   await fill('일괄 목표', '0')
   await click('적용')
   expect(field('운 분포')).toBeNull()
-  expect(container.querySelector('.font-mono.text-signal')?.textContent).toBe('0 골드')
+  expect(expectedCost()).toBe('0 골드')
   expect(routeLines()).toEqual([])
   await click('직접 입력')
   expect(field('현재').value).toBe('0')

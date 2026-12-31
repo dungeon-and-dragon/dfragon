@@ -63,7 +63,7 @@ const DEFAULT_GRAY_UTILITY_PATTERN = /\.bg-gray-500/
 const BODY_TEXT_UTILITY_PATTERN =
   /\.text-sm\s*\{\s*font-size:\s*var\(--text-sm\);\s*line-height:\s*var\(--tw-leading, var\(--text-sm--line-height\)\)/
 const SEMIBOLD_UTILITY_PATTERN = /\.font-semibold\s*\{/
-const MONO_FONT_UTILITY_PATTERN = /\.font-mono\s*\{/
+const SANS_FONT_UTILITY_PATTERN = /\.font-sans\s*\{/
 const RADIUS_STEPS = {
   badge: ['6px', '10px'],
   icon: ['7px', '13px'],
@@ -260,13 +260,14 @@ test('글자, breakpoint, 곡선 utility는 theme.css의 단계로만 만든다'
   const css = await compiledUtilities([
     'text-sm',
     'font-semibold',
-    'font-mono',
+    'font-sans',
     'max-sm:hidden',
     'max-md:hidden',
     'md:hidden',
     'text-lg',
     'font-thin',
     'font-serif',
+    'font-mono',
     'lg:hidden',
     'leading-tight',
     'tracking-wide',
@@ -274,7 +275,7 @@ test('글자, breakpoint, 곡선 utility는 theme.css의 단계로만 만든다'
   ])
   assert.match(css, BODY_TEXT_UTILITY_PATTERN)
   assert.match(css, SEMIBOLD_UTILITY_PATTERN)
-  assert.match(css, MONO_FONT_UTILITY_PATTERN)
+  assert.match(css, SANS_FONT_UTILITY_PATTERN)
   assert.match(css, NARROW_SCREEN_VARIANT_PATTERN)
   assert.match(css, MIDDLE_SCREEN_VARIANT_PATTERN)
   assert.match(css, WIDE_SCREEN_VARIANT_PATTERN)
@@ -282,6 +283,7 @@ test('글자, breakpoint, 곡선 utility는 theme.css의 단계로만 만든다'
     'text-lg',
     'font-thin',
     'font-serif',
+    'font-mono',
     'lg\\\\:hidden',
     'leading-tight',
     'tracking-wide',

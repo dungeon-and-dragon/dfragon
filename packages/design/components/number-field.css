@@ -69,7 +69,7 @@
   outline: none;
   background-color: transparent;
   color: inherit;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   font-weight: var(--font-weight-medium);
   font-variant-numeric: tabular-nums;

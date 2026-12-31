@@ -7,7 +7,7 @@
  * 숫자의 크기와 굵기는 숫자가 놓인 자리의 글자 단계를 따른다.
  */
 .num {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -26,7 +26,7 @@
 }
 
 .stat-value {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-xl);
   line-height: var(--text-xl--line-height);
   font-weight: var(--font-weight-semibold);

@@ -107,7 +107,7 @@ button.lab-enchant-slot[data-popup-open] {
   top: 10px;
   right: var(--spacing-3);
   border: 1px solid var(--color-line);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -159,7 +159,7 @@ button.lab-enchant-slot[data-popup-open] {
 
 .lab-enchant-slot-price {
   margin-top: auto;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-sm);
   font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;

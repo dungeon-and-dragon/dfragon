@@ -279,7 +279,7 @@ function CompactMetricChart({
                   x={PAD_LEFT - 8}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-fg-subtle font-mono text-2xs tabular-nums"
+                  className="fill-fg-subtle text-2xs tabular-nums"
                 >
                   {formatNumber(tick)}
                 </text>
@@ -299,7 +299,7 @@ function CompactMetricChart({
                 x={point.x}
                 y={CHART_HEIGHT - 4}
                 textAnchor={tickAnchorOf(index, points.length)}
-                className="fill-fg-subtle font-mono text-2xs tabular-nums"
+                className="fill-fg-subtle text-2xs tabular-nums"
               >
                 {formatShortDate(point.record.observedAt)}
               </text>

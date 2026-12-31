@@ -417,8 +417,6 @@
   --font-sans:
     'IBM Plex Sans KR', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo',
     'Malgun Gothic', sans-serif;
-  /* 숫자 스타일에서도 단위와 기호는 본문 글꼴로 표시한다. */
-  --font-mono: 'Monoplex KR', var(--font-sans);
 
   /* 본문 */
   --font-weight-normal: 400;

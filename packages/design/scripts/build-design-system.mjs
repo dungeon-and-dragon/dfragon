@@ -25,7 +25,6 @@ const FONT_FAMILY_PATTERN = /font-family:\s*'([^']+)'/
 const FONT_SOURCE_PATTERN = /url\('(\.\/fonts\/[^']+)'\)/
 const FONT_WEIGHT_PATTERN = /font-weight:\s*([^;]+);/
 const FONT_STYLE_PATTERN = /font-style:\s*([^;]+);/
-const FONT_UNICODE_RANGE_PATTERN = /unicode-range:\s*([^;]+);/
 const TEXT_PROPERTY_SEPARATOR = '--'
 const BLANK_LINE_PATTERN = /^[ \t]*\n/
 const WHITESPACE_PATTERN = /\s/
@@ -415,16 +414,13 @@ export function readFontFaces(baseCss) {
     const style = body.match(FONT_STYLE_PATTERN)?.[1].trim() ?? 'normal'
     const family = body.match(FONT_FAMILY_PATTERN)[1]
     const file = `fonts/${basename(source)}`
-    const unicodeRange = body.match(FONT_UNICODE_RANGE_PATTERN)?.[1].trim()
-    const unicodeRangeField = unicodeRange !== undefined ? { unicodeRange } : {}
 
     return {
       family,
       source,
       file,
       weight,
-      style,
-      ...unicodeRangeField
+      style
     }
   })
 }
