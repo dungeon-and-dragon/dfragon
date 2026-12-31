@@ -99,8 +99,18 @@ export const 마법부여: Story = {
 
 export const 후보선택: Story = {
   ...마법부여,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: '무기 후보 3개' }))
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const trigger = await canvas.findByRole('button', { name: '무기 후보 3개' })
+    await userEvent.click(trigger)
+    if (trigger.getAttribute('aria-haspopup') === 'dialog') {
+      const sheet = canvasElement.ownerDocument.querySelector('[role="dialog"]')
+      if (!sheet?.textContent.includes('동일 성능 3개')) {
+        throw new Error('무기 후보 시트에서 동일 성능 3개를 찾지 못했습니다.')
+      }
+
+      return
+    }
+
     await canvas.findByText('동일 성능 3개')
   }
 }

@@ -449,7 +449,8 @@ export function LabEnchantsPage(): React.JSX.Element {
 
           {summary.sections.map((section) => (
             <EnchantGroup
-              key={section.group.id}
+              key={`${section.group.id}-${mobile}`}
+              mobile={mobile}
               section={section}
               role={role}
               actions={{ onInclude, onTierChange, onSelectCandidate }}

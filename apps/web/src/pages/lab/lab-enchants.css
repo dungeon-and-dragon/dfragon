@@ -914,10 +914,6 @@
     opacity: 1;
   }
 
-  .lab-enchants-candidates {
-    padding: var(--spacing-3);
-  }
-
   .lab-enchants-candidate {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
