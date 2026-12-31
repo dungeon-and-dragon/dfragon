@@ -146,6 +146,16 @@ it('공유한 변경을 열면 장비 점수 오른쪽에 솔플 점수를 두�
     container.querySelector('section[aria-label="장비"] + section[aria-label="솔플"]')
   await expect.poll(() => solo()?.textContent).toBe('솔플2,510-90')
   expect(solo()?.previousElementSibling?.textContent).toBe('장비9,000+1,000')
+  await vi.waitFor(() => expect(textsOf('세례의 불길').퍼쿨).toBe('20,303'))
+
+  const reset = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === '초기화'
+  )
+  await act(async () => reset!.click())
+  expect(solo()?.textContent).toBe('솔플2,600')
+  expect(solo()?.previousElementSibling?.textContent).toBe('장비8,000')
+  expect(textsOf('세례의 불길')).toMatchObject({ 퍼쿨: '22,333', 변화: '' })
+  expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
 })
 
 it('솔플 점수가 없는 응답에서도 장비 점수를 표시하고 차이가 0이면 생략한다', async () => {
@@ -284,6 +294,33 @@ it('장비 점수 응답이 먼저 와도 퍼쿨 표가 다시 계산되는 동�
     expect(textsOf('세례의 불길').퍼쿨).toBe('20,303')
     expect(container.querySelector('[role="progressbar"]')).toBeNull()
   })
+})
+
+it('다음 변경을 기다리는 동안 도착한 퍼쿨 표는 직전 표와 증감을 덮지 않는다', async () => {
+  const previous = Promise.withResolvers<Response>()
+  const respond = skillRatesResponse()
+  await render((body) => (body.equipment[0]?.reinforce === 12 ? previous.promise : respond(body)))
+  await vi.waitFor(() => expect(textsOf('세례의 불길').퍼쿨).toBe('22,333'))
+  const increase = container.querySelector<HTMLButtonElement>('[aria-label="무기 수치 올리기"]')!
+  await act(async () => increase.click())
+  await vi.waitFor(() => expect(textsOf('세례의 불길').퍼쿨).toBe('20,303'))
+  await act(async () => increase.click())
+  await vi.waitFor(() => expect(bodies.at(-1)?.equipment[0]?.reinforce).toBe(12))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    await act(async () => increase.click())
+    previous.resolve(HttpResponse.json({ skillRates: null }))
+    await act(() => vi.advanceTimersByTimeAsync(299))
+    expect(textsOf('세례의 불길')).toMatchObject({ 퍼쿨: '20,303', 변화: '-9.1%' })
+    expect(panel().getAttribute('aria-busy')).toBe('true')
+    expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
+    await act(() => vi.advanceTimersByTimeAsync(1))
+  } finally {
+    vi.useRealTimers()
+  }
+  await vi.waitFor(() => expect(container.querySelector('[role="progressbar"]')).toBeNull())
+  expect(bodies.at(-1)?.equipment[0]?.reinforce).toBe(13)
+  expect(textsOf('세례의 불길')).toMatchObject({ 퍼쿨: '20,303', 변화: '-9.1%' })
 })
 
 it('계산 내역이 있는 스킬의 아이콘에 마우스를 올리면 바꾼 장비의 계산 영수증을 보인다', async () => {

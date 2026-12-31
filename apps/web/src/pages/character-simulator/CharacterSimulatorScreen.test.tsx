@@ -437,12 +437,46 @@ it('초기화하면 모든 부위를 착용한 값으로 되돌리고 원본 점
   await act(async () => resetButton().click())
 
   expect(reinforceOf('무기')).toBe('+10')
-  await waitForScores([
+  expect(container.querySelector('[role="progressbar"]')).toBeNull()
+  expect(scoreRows()).toEqual([
     ['현재', '1,000,000'],
     ['변경 후', '1,000,000'],
     ['차이', '0']
   ])
   expect(resetButton().disabled).toBe(true)
+})
+
+it('추가 입력 직후 앞 요청이 실패해도 마지막 점수와 증감을 유지한다', async () => {
+  const pending = Promise.withResolvers<Response>()
+  await render(characterDetailFixture('dealer'), (body) =>
+    body.equipment[0]?.reinforce === 12 ? pending.promise : scoresFor(body)
+  )
+  await waitForScores(UNCHANGED_SCORES)
+  await step('무기 수치 올리기', 1)
+  const previous = [
+    ['현재', '1,000,000'],
+    ['변경 후', '1,000,011'],
+    ['차이', '+11']
+  ]
+  await waitForScores(previous)
+  await step('무기 수치 올리기', 1)
+  await vi.waitFor(() => expect(bodies.at(-1)?.equipment[0]?.reinforce).toBe(12))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    await step('무기 수치 올리기', 1)
+    pending.resolve(new HttpResponse(null, { status: 500 }))
+    await act(() => vi.advanceTimersByTimeAsync(299))
+    expect(scoreRows()).toEqual(previous)
+    expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
+    await act(() => vi.advanceTimersByTimeAsync(1))
+  } finally {
+    vi.useRealTimers()
+  }
+  await waitForScores([
+    ['현재', '1,000,000'],
+    ['변경 후', '1,000,013'],
+    ['차이', '+13']
+  ])
 })
 
 it('늦게 온 앞 요청의 응답은 지금 값의 점수를 덮지 않는다', async () => {
