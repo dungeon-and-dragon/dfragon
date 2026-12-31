@@ -57,6 +57,7 @@ const found: CardCharacter = {
   adventure: '찾은모험단',
   guild: '찾은길드',
   job: '眞 웨펀마스터',
+  jobName: '귀검사(남)',
   fame: 125850,
   card: dealerCard
 }
@@ -179,6 +180,23 @@ it('한 행은 자리부터 스냅샷까지 아홉 열을 채운다', async () =
   expect(cell('명성')?.textContent).toBe('125,850')
   expect(visibleText(cell('점수')!)).toBe('330,556')
   expect(cell('스냅샷')?.textContent).toBe('1')
+})
+
+it.each([
+  { screen: 'party', left: '-192.5%', top: '-177.5%', width: '500%' },
+  { screen: 'raid', left: '-320%', top: '-400%', width: '800%' }
+] as const)('$screen 행의 초상화는 해당 화면의 얼굴 구도를 쓴다', async ({ screen, ...style }) => {
+  await render({
+    screen,
+    state: 'success',
+    character: {
+      ...found,
+      image: 'https://img-api.neople.co.kr/df/servers/cain/characters/synthetic-cain?zoom=1',
+      face: { x: 80, y: 100, width: 25, height: 25 }
+    }
+  })
+
+  expect(cell('캐릭터')?.querySelector('img')?.style).toMatchObject(style)
 })
 
 it.each(['party', 'raid'] as const)(
@@ -616,7 +634,15 @@ it('추정 행은 모험단, 길드, 직업을 그대로 두고 원인은 추정
 function choiceOf(serverId: string, serverName: string, fame: number): CharacterChoice {
   const characterId = `synthetic-${serverId}`
 
-  return { characterId, characterName: found.name, serverId, serverName, fame, adventureName: null }
+  return {
+    characterId,
+    characterName: found.name,
+    serverId,
+    serverName,
+    fame,
+    adventureName: null,
+    jobName: null
+  }
 }
 
 const picker: CandidatePicker = {

@@ -125,7 +125,8 @@ describe('toSlotCards', () => {
       serverId: 'siroco',
       serverName: '시로코',
       fame: 250,
-      adventureName: null
+      adventureName: null,
+      jobName: '거너(남)'
     }
     const picker = { choices: [choice], shownServerId: 'siroco', picking: choice }
 
@@ -138,6 +139,7 @@ describe('toSlotCards', () => {
       name: '합성',
       serverId: 'siroco',
       fame: 250,
+      jobName: '거너(남)',
       image: 'https://img-api.neople.co.kr/df/servers/siroco/characters/synthetic-siroco?zoom=1'
     })
   })

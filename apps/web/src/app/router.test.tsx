@@ -2494,9 +2494,11 @@ it('미연동 계정은 즉시 인증으로 이동하고 이름별 발급 제한
   expect(form.textContent).toContain('웨펀마스터')
   expect(form.textContent).not.toContain('眞')
   expect(form.textContent).toContain('136,647')
-  expect(form.querySelector('img')?.getAttribute('src')).toBe(
+  const portrait = form.querySelector('img')
+  expect(portrait?.getAttribute('src')).toBe(
     'https://img-api.neople.co.kr/df/servers/cain/characters/story-character-1?zoom=1'
   )
+  expect(portrait?.style).toMatchObject({ left: '-192.5%', top: '-177.5%', width: '500%' })
   const equipment = form.querySelector('strong:has(img)')!
   expect(equipment.textContent).toBe('벨트')
   expect(equipment.querySelector('img')?.getAttribute('src')).toBe(

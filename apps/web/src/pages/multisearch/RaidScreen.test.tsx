@@ -61,6 +61,7 @@ const member: CardCharacter = {
   adventure: '공대모험단',
   guild: '공대길드',
   job: '공대직업',
+  jobName: null,
   serverId: 'cain',
   fame: 120000,
   card: { ...dealerCard, role: null }
