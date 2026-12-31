@@ -1,7 +1,8 @@
-import { act, createRef, useState, type ReactNode } from 'react'
+import { act, createRef, useRef, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  BottomSheet,
   Button,
   Checkbox,
   Chip,
@@ -822,10 +823,12 @@ const servers = [
 
 function ServerSelect({
   onValueChange,
-  columns
+  columns,
+  sheet
 }: {
   onValueChange: (value: string | null) => void
   columns?: number
+  sheet?: boolean
 }) {
   const [value, setValue] = useState<string | null>('siroco')
 
@@ -841,7 +844,7 @@ function ServerSelect({
       <Select.Trigger size="xs" aria-label="서버">
         <Select.Value />
       </Select.Trigger>
-      <Select.Popup aria-label="서버 목록" columns={columns}>
+      <Select.Popup aria-label="서버 목록" columns={columns} sheet={sheet}>
         {servers.map((server) => (
           <Select.Item key={server.id} value={server.id}>
             <Select.ItemText>{server.label}</Select.ItemText>
@@ -853,30 +856,36 @@ function ServerSelect({
 }
 
 describe('Select의 키보드 선택과 포커스 복귀', () => {
-  it('trigger에서 목록을 열고 화살표와 Enter로 고르면 값을 전달하고 trigger로 돌아온다', async () => {
-    const onValueChange = vi.fn<(value: string | null) => void>()
-    await render(<ServerSelect onValueChange={onValueChange} />)
-    const trigger = getByRole('combobox', '서버')
-    expect(trigger.textContent).toContain('시로코')
-    trigger.focus()
+  it.each([
+    { sheet: false, name: '드롭다운' },
+    { sheet: true, name: '바텀시트' }
+  ])(
+    '$name 목록에서 화살표와 Enter로 고르면 값을 전달하고 trigger로 돌아온다',
+    async ({ sheet }) => {
+      const onValueChange = vi.fn<(value: string | null) => void>()
+      await render(<ServerSelect onValueChange={onValueChange} sheet={sheet} />)
+      const trigger = getByRole('combobox', '서버')
+      expect(trigger.textContent).toContain('시로코')
+      trigger.focus()
 
-    await press(trigger, 'ArrowDown')
-    const listbox = await vi.waitFor(() => getByRole('listbox'))
-    expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    const current = getByRole('option', '시로코', listbox)
-    expect(current.getAttribute('aria-selected')).toBe('true')
-    await vi.waitFor(() => expect(document.activeElement).toBe(current))
+      await press(trigger, 'ArrowDown')
+      const listbox = await vi.waitFor(() => getByRole('listbox'))
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      const current = getByRole('option', '시로코', listbox)
+      expect(current.getAttribute('aria-selected')).toBe('true')
+      await vi.waitFor(() => expect(document.activeElement).toBe(current))
 
-    await press(current, 'ArrowUp')
-    const previous = getByRole('option', '디레지에', listbox)
-    await vi.waitFor(() => expect(document.activeElement).toBe(previous))
-    await press(previous, 'Enter')
+      await press(current, 'ArrowUp')
+      const previous = getByRole('option', '디레지에', listbox)
+      await vi.waitFor(() => expect(document.activeElement).toBe(previous))
+      await press(previous, 'Enter')
 
-    expect(onValueChange).toHaveBeenLastCalledWith('diregie')
-    await vi.waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
-    expect(trigger.textContent).toContain('디레지에')
-    await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
-  })
+      expect(onValueChange).toHaveBeenLastCalledWith('diregie')
+      await vi.waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
+      expect(trigger.textContent).toContain('디레지에')
+      await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+    }
+  )
 
   it('columns를 주면 목록을 그 수의 열로 늘어놓고 화살표로 읽는 순서대로 옮긴다', async () => {
     const onValueChange = vi.fn<(value: string | null) => void>()
@@ -904,6 +913,23 @@ describe('Select의 키보드 선택과 포커스 복귀', () => {
     await click(trigger)
     const listbox = await vi.waitFor(() => getByRole('listbox', '서버 목록'))
     expect(listbox.classList.contains('listbox-grid')).toBe(false)
+  })
+
+  it('바텀시트 닫기 버튼은 선택값을 바꾸지 않고 trigger로 포커스를 돌려준다', async () => {
+    const onValueChange = vi.fn<(value: string | null) => void>()
+    await render(<ServerSelect onValueChange={onValueChange} sheet />)
+    const trigger = getByRole('combobox', '서버')
+    trigger.focus()
+
+    await press(trigger, 'ArrowDown')
+    const close = await vi.waitFor(() => getByRole('button', '닫기'))
+
+    await click(close)
+
+    await vi.waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+    expect(trigger.textContent).toContain('시로코')
+    expect(onValueChange).not.toHaveBeenCalled()
   })
 
   it('Escape로 닫으면 값을 바꾸지 않고 trigger로 focus를 돌려준다', async () => {
@@ -1563,3 +1589,42 @@ it.each([false, 'trap-focus'] as const)(
     expect(document.querySelector('.dialog-backdrop')).toBeNull()
   }
 )
+
+it('바텀시트는 제목과 설명을 연결하고 닫으면 지정한 버튼으로 포커스를 돌려준다', async () => {
+  function Example() {
+    const [open, setOpen] = useState(false)
+    const trigger = useRef<HTMLButtonElement>(null)
+
+    function openSheet() {
+      setOpen(true)
+    }
+
+    return (
+      <>
+        <Button ref={trigger} onClick={openSheet}>
+          편집
+        </Button>
+        <BottomSheet
+          open={open}
+          onOpenChange={setOpen}
+          title="장비"
+          description="변경할 장비를 골라 주세요."
+          finalFocus={trigger}
+        >
+          장비 목록
+        </BottomSheet>
+      </>
+    )
+  }
+
+  await render(<Example />)
+  const trigger = getByRole('button', '편집')
+  await click(trigger)
+  const sheet = await vi.waitFor(() => getByRole('dialog', '장비'))
+  expect(describedTexts(sheet)).toEqual(['변경할 장비를 골라 주세요.'])
+
+  await click(getByRole('button', '닫기', sheet))
+
+  await vi.waitFor(() => expect(queryByRole('dialog', '장비')).toBeNull())
+  await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+})
