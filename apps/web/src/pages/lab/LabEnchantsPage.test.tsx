@@ -318,6 +318,33 @@ it('같은 성능의 후보를 묶고 선택 즉시 해당 아코디언만 접�
   expect(button('멸절의 폭룡왕 바칼 카드')).toBeDefined()
 })
 
+it.each([
+  { screen: '모바일', mobile: true },
+  { screen: 'PC', mobile: false }
+])('$screen 화면에서 부위 등급 선택 방식과 선택한 아이템을 확인한다', async ({ mobile }) => {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: mobile && query === '(width < 768px)',
+      media: query,
+      onchange: null
+    })
+  )
+  await renderLoaded()
+  const trigger = control('무기 등급')
+  await click(trigger)
+  await vi.waitFor(() => expect(document.querySelector('[role="listbox"]')).not.toBeNull())
+  const list = document.querySelector('[role="listbox"]')!
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  expect(list.closest('[data-sheet-panel]') !== null).toBe(mobile)
+  const option = [...list.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (node) => node.textContent === '준종결'
+  )!
+  await click(option)
+  await vi.waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
+  expect(trigger.textContent).toBe('준종결')
+  expect(button('합성 무기 보주')).toBeDefined()
+})
+
 it('모바일에서는 부위 아래를 펼치지 않고 시트에서 후보를 선택하면 견적을 갱신하고 닫는다', async () => {
   vi.stubGlobal('matchMedia', (query: string) =>
     Object.assign(new EventTarget(), {
