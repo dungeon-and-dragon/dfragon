@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 import {
   CHARACTER_PAGE_PATHS,
   type CharacterDisplay,
+  type CharacterPage,
   characterIdentitySchema,
   characterImageUrl,
   displayJobName,
@@ -18,10 +19,12 @@ const rankRarities = ['primordial', 'epic', 'legendary'] as const
 export function WorldBossRankingRow({
   entry,
   rank,
+  characterPage = 'detail',
   onSelect
 }: {
   entry: WorldBossRankingEntry
   rank: number
+  characterPage?: CharacterPage
   onSelect?: (
     character: Pick<CharacterDisplay, 'serverId' | 'characterId' | 'characterName'>
   ) => void
@@ -66,7 +69,7 @@ export function WorldBossRankingRow({
 
     return (
       <Link
-        to={CHARACTER_PAGE_PATHS.detail}
+        to={CHARACTER_PAGE_PATHS[characterPage]}
         params={identity}
         className={`link ${nameClass}`}
         title={characterName}

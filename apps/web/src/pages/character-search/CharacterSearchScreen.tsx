@@ -1,5 +1,5 @@
 import { useHydrated, useLocation } from '@tanstack/react-router'
-import type { CharacterSearchQuery } from '#entities/character'
+import type { CharacterPage, CharacterSearchQuery } from '#entities/character'
 import { TitleBox, TitleStat } from '#shared/ui/TitleBox'
 import { searchScopeOptions } from '#shared/config/server-options'
 import { CharacterSearchBox } from '#widgets/global-bar'
@@ -15,21 +15,36 @@ declare module '@tanstack/react-router' {
 }
 
 export function CharacterSearchScreen({
-  query
-}: {
-  query?: CharacterSearchQuery | { adventureName: string } | undefined
-}): React.JSX.Element {
+  query,
+  characterPage = 'detail'
+}:
+  | {
+      query?: CharacterSearchQuery | { adventureName: string } | undefined
+      characterPage?: 'detail'
+    }
+  | { query: CharacterSearchQuery; characterPage: 'simulator' }): React.JSX.Element {
   const hydrated = useHydrated()
   const draft = useLocation({
-    select: ({ state }) => (hydrated ? state.adventureDraft : undefined)
+    select: ({ state }) =>
+      hydrated && characterPage === 'detail' ? state.adventureDraft : undefined
   })
+  const characterQuery = query !== undefined && 'characterName' in query ? query : undefined
 
-  if (query === undefined) {
+  if (
+    query === undefined ||
+    (characterPage === 'simulator' && characterQuery?.characterName === '')
+  ) {
     return (
       <SearchPanel showLogo>
-        <CharacterSearchBox key={draft} size="large" adventureDraft={draft} />
+        <CharacterSearchBox
+          key={draft}
+          size="large"
+          characterPage={characterPage}
+          initialQuery={characterQuery}
+          adventureDraft={draft}
+        />
         <div className="world-boss-slot w-full max-w-[640px]">
-          {hydrated && <WorldBossRankings />}
+          {hydrated && <WorldBossRankings characterPage={characterPage} />}
         </div>
       </SearchPanel>
     )
@@ -37,25 +52,26 @@ export function CharacterSearchScreen({
 
   const adventureName = 'adventureName' in query ? query.adventureName : undefined
 
-  const characterQuery = 'characterName' in query ? query : undefined
   const results = (
     <>
       {characterQuery !== undefined && (
-        <CharacterSearchResult query={characterQuery} characterPage="detail" />
+        <CharacterSearchResult query={characterQuery} characterPage={characterPage} />
       )}
       {adventureName !== undefined && <AdventureSearchResult adventureName={adventureName} />}
     </>
   )
 
-  return <CharacterSearchPanel query={query} results={results} />
+  return <CharacterSearchPanel query={query} results={results} characterPage={characterPage} />
 }
 
 export function CharacterSearchPanel({
   query,
-  results
+  results,
+  characterPage = 'detail'
 }: {
   query: CharacterSearchQuery | { adventureName: string }
   results: React.ReactNode
+  characterPage?: CharacterPage
 }): React.JSX.Element {
   const serverId = 'serverId' in query ? query.serverId : undefined
   const server = searchScopeOptions.find(({ id }) => id === serverId)
@@ -68,7 +84,12 @@ export function CharacterSearchPanel({
           {server !== undefined && <TitleStat label="서버" value={server.label} numeric={false} />}
         </TitleBox>
       </div>
-      <CharacterSearchBox key={searchKey} size="large" initialQuery={query} />
+      <CharacterSearchBox
+        key={searchKey}
+        size="large"
+        characterPage={characterPage}
+        initialQuery={query}
+      />
     </SearchPanel>
   )
 }
