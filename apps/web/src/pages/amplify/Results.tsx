@@ -295,7 +295,17 @@ export function Results({
         <div className="grid gap-2 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="m-0 text-base font-semibold">
-              {active.length > 1 ? `${formatNumber(active.length)}부위 합산` : '기대 비용'}
+              <Tooltip.Root>
+                <Tooltip.Trigger delay={0} className="focus-ring-inset cursor-help">
+                  {active.length > 1 ? `${formatNumber(active.length)}부위 합산` : '기대 비용'}
+                </Tooltip.Trigger>
+                <Tooltip.Popup role="tooltip">
+                  <div className="max-w-[280px] whitespace-normal break-keep leading-relaxed">
+                    목표 단계까지 도달하는 데 드는 평균 비용이에요. 운 분포 50%의 비용과는 다를 수
+                    있어요.
+                  </div>
+                </Tooltip.Popup>
+              </Tooltip.Root>
             </h2>
             <span className="text-xs text-fg-muted">{summaryOf(slot, active)}</span>
           </div>
