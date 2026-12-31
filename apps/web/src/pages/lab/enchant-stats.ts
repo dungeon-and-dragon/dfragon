@@ -61,7 +61,8 @@ export function enchantStats(
   sections: readonly QuoteSection[],
   role: EnchantRole,
   slots: CharacterComparison['slots'],
-  detail?: CharacterDetailView
+  detail?: CharacterDetailView,
+  source: 'quote' | 'worn' = 'quote'
 ) {
   let finalDamageMultiplier = 1
   let allElements = 0
@@ -77,7 +78,7 @@ export function enchantStats(
         continue
       }
 
-      const replacement = detail && !included ? undefined : selected
+      const replacement = source === 'worn' || (detail && !included) ? undefined : selected
       const enchant = replacement
         ? selectedEnchantOf(slots, role, category, replacement)
         : detail && wornEnchantOf(detail, category)
