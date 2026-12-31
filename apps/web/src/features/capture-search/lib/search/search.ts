@@ -1,4 +1,5 @@
 import type {
+  CharacterCandidate,
   CharacterPortrait,
   CharacterSearchRow,
   SelectedCharacterSummary
@@ -63,7 +64,8 @@ export type OcrSearchInput = Readonly<{
 }>
 export type OcrSearchObservation = SearchObservation & OcrSearchInput
 
-export type CharacterChoice = CharacterSearchRow & Readonly<{ adventureName: string | null }>
+export type CharacterChoice = CharacterSearchRow &
+  Pick<CharacterCandidate, 'adventureName' | 'jobName'>
 
 export const SEARCH_SLOT_STATES = ['idle', 'pending', 'success', 'empty', 'failure'] as const
 type SearchSlotState = (typeof SEARCH_SLOT_STATES)[number]

@@ -30,6 +30,7 @@ export function toCharacterCard(
     name: summary.characterName,
     adventure,
     job,
+    jobName: summary.jobName,
     serverId: summary.serverId,
     fame: summary.fame,
     guildId: summary.guildId,
@@ -41,7 +42,6 @@ export function toCharacterCard(
   }
 }
 
-/** 누른 후보의 상세를 받기 전에는 후보 검색이 준 이름, 서버, 명성과 초상화만 안다. */
 export function toChoiceCharacterCard(choice: CharacterChoice): CardCharacter | undefined {
   if (!isServerId(choice.serverId)) {
     return undefined
@@ -54,6 +54,7 @@ export function toChoiceCharacterCard(choice: CharacterChoice): CardCharacter | 
     name: choice.characterName,
     adventure,
     job: MISSING_VALUE,
+    jobName: choice.jobName,
     serverId: choice.serverId,
     fame: choice.fame,
     card: null,

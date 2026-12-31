@@ -61,9 +61,12 @@ const dealer = searchedCharacterRow({
   characterName: '캐릭터1'
 })
 
-const [, portrait] = characterSearchHandlers(
-  [character, dealer, namesake, prefix].map((row) => ({ ...row, score: null }))
-)
+const [, portrait] = characterSearchHandlers([
+  { ...character, score: null, portraitNumber: 8 },
+  { ...dealer, score: null, portraitNumber: 15 },
+  { ...namesake, score: null, portraitNumber: 21 },
+  { ...prefix, score: null, portraitNumber: 13 }
+])
 
 export const amplifyHandlers = {
   portrait,

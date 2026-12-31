@@ -13,6 +13,7 @@ export const previewCharacter: CardCharacter = {
   adventure: '샘플모험단',
   guild: '샘플길드',
   job: '眞 웨펀마스터',
+  jobName: '귀검사(남)',
   serverId: 'siroco',
   fame: 125850,
   card: dealerCard,
@@ -24,6 +25,7 @@ const bufferPreviewCharacter: CardCharacter = {
   ...previewCharacter,
   name: '미리보기인챈',
   job: '眞 인챈트리스',
+  jobName: null,
   fame: 129770,
   card: bufferCard
 }
@@ -164,7 +166,8 @@ function previewChoice(
     serverId,
     serverName,
     fame,
-    adventureName
+    adventureName,
+    jobName: null
   }
 }
 

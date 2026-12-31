@@ -5,7 +5,7 @@ import { isMaxLevel } from '#entities/character/lib/character-level'
 import { displayJobName } from '#entities/character/lib/job-display'
 import { characterImageUrl } from '#entities/character/model/character-summary'
 import type { CharacterDisplay } from '#entities/character/model/stored-character'
-import { CardImage } from './CardImage'
+import { Portrait } from './Portrait'
 import { ServerBadge } from './ServerBadge'
 
 const integer = numberFormatter()
@@ -28,7 +28,7 @@ export function CharacterSummary({
   return (
     <>
       <span className="portrait portrait-sm">
-        <CardImage src={characterImageUrl(character)} />
+        <Portrait src={characterImageUrl(character)} jobName={character.jobName} />
       </span>
       <span className="flex min-w-0 grow flex-col">
         <span className="flex min-w-0 items-center gap-2">

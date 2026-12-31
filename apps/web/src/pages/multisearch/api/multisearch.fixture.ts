@@ -132,7 +132,15 @@ function candidateSlot(slot: number): SearchSlot {
     const fame = index === 3 ? null : 131_204 - index * 9850
     const adventureName = index % 2 === 0 ? `모험단${index + 4}` : null
 
-    return { characterId, characterName: name, serverId, serverName, fame, adventureName }
+    return {
+      characterId,
+      characterName: name,
+      serverId,
+      serverName,
+      fame,
+      adventureName,
+      jobName: null
+    }
   })
   const shown = choices[0]!
 

@@ -295,13 +295,25 @@ function VariantColumn({ variant }: { variant: SquircleVariant }): React.JSX.Ele
         <h3 className="squircle3048-group-label">초상화</h3>
         <div className="squircle3048-row items-end">
           <span className="portrait portrait-sm">
-            <Portrait src={previewCharacter.image} face={previewCharacter.face} />
+            <Portrait
+              src={previewCharacter.image}
+              face={previewCharacter.face}
+              jobName={previewCharacter.jobName}
+            />
           </span>
           <span className="portrait portrait-md">
-            <Portrait src={previewCharacter.image} face={previewCharacter.face} />
+            <Portrait
+              src={previewCharacter.image}
+              face={previewCharacter.face}
+              jobName={previewCharacter.jobName}
+            />
           </span>
           <span className="portrait portrait-lg">
-            <Portrait src={previewCharacter.image} face={previewCharacter.face} />
+            <Portrait
+              src={previewCharacter.image}
+              face={previewCharacter.face}
+              jobName={previewCharacter.jobName}
+            />
           </span>
         </div>
       </div>

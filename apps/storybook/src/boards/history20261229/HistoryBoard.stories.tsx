@@ -11,7 +11,7 @@ const dealer = storyCharacterDetail('dealer')
 const portrait = new URL(characterImageUrl(dealer.character))
 
 const portraitHandler = http.get(`${portrait.origin}${portrait.pathname}`, async () => {
-  const url = new URL('./boards/adventure2978/01.png', window.location.href)
+  const url = new URL('./boards/adventure2978/15.png', window.location.href)
   const image = await fetch(url)
 
   return HttpResponse.arrayBuffer(await image.arrayBuffer(), {

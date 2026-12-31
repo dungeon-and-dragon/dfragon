@@ -160,9 +160,10 @@ function isConfident(
 }
 
 function toChoice(candidate: CharacterCandidate): CharacterChoice {
-  const { characterId, characterName, serverId, serverName, fame, adventureName } = candidate
+  const { characterId, characterName, serverId, serverName, fame, adventureName, jobName } =
+    candidate
 
-  return { characterId, characterName, serverId, serverName, fame, adventureName }
+  return { characterId, characterName, serverId, serverName, fame, adventureName, jobName }
 }
 
 export type RaidIdentificationServices = Pick<IdentificationServices, 'findCandidates'>

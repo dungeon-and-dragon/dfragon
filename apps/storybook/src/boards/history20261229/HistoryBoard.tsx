@@ -78,7 +78,7 @@ function CharacterBoardShell({
           className="site-panel section grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 md:grid-cols-[auto_minmax(0,320px)_1fr_auto] md:gap-6 md:px-3"
         >
           <div className="portrait portrait-lg">
-            <Portrait src={characterImageUrl(character)} />
+            <Portrait src={characterImageUrl(character)} jobName={character.jobName} />
           </div>
           <div className="flex min-w-0 flex-col gap-2 max-md:col-span-2">
             <h1 className="screen-title min-w-0 truncate">{character.characterName}</h1>

@@ -92,7 +92,7 @@ export function CharacterSummary({
   return (
     <section aria-label="캐릭터 요약" aria-busy={refreshing || undefined} className={SUMMARY}>
       <div className="portrait portrait-lg">
-        <Portrait src={characterImageUrl(character)} />
+        <Portrait src={characterImageUrl(character)} jobName={character.jobName} />
       </div>
       <div className={IDENTITY}>
         <div className="flex items-start gap-2">
