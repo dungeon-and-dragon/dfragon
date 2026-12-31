@@ -216,6 +216,12 @@ function currentMenu(): string | null {
   return current.textContent
 }
 
+async function openMoreMenu(): Promise<void> {
+  const toggle = siteMenu().querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!
+  await act(async () => toggle.click())
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+}
+
 function expectArchiveMenu(): void {
   const menuLinks = [...siteMenu().querySelectorAll<HTMLAnchorElement>('a[href]')]
   const paths = menuLinks.map((link) => link.pathname)
@@ -406,9 +412,7 @@ it('멀티서치는 검색 분류의 지금 메뉴로 표시되고 본문에는 
   expect(siteMenu().closest('aside')?.querySelector('a[aria-label="DFragon 첫 화면"]')).toBeNull()
   expect(currentMenu()).toBe('멀티서치')
   expect(
-    siteMenu().querySelector(
-      '.site-nav-group:has(a[aria-current="page"]) > button[aria-expanded="true"]'
-    )?.textContent
+    siteMenu().querySelector('.site-nav-group:has(a[aria-current="page"]) > h2')?.textContent
   ).toBe('검색')
 
   const main = container.querySelector('main')!
@@ -992,17 +996,16 @@ it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸
   expect(currentMenu()).toBe('마법부여')
 })
 
-it('숨은 에소찾기 주소는 모험단 분류에서 현재 메뉴가 되고 제목은 숨은 에소찾기다', async () => {
+it('숨은 에소찾기 주소는 펼쳐진 더보기에서 현재 메뉴가 되고 제목은 숨은 에소찾기다', async () => {
   window.history.replaceState(null, '', '/lab/epic-souls')
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => expect(document.title).toBe('숨은 에소찾기 - DFragon 디프래곤'))
   expect(currentMenu()).toBe('숨은 에소찾기')
-  expect(
-    siteMenu().querySelector(
-      '.site-nav-group:has(a[aria-current="page"]) > button[aria-expanded="true"]'
-    )?.textContent
-  ).toBe('모험단')
+  const toggle = siteMenu().querySelector('button[aria-controls]')!
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!
+  expect(panel.querySelector('a[aria-current="page"]')?.textContent).toBe('숨은 에소찾기')
   await vi.waitFor(() => expect(mainSearchBox()?.getAttribute('aria-label')).toBe('모험단 검색'))
 })
 
@@ -2915,6 +2918,7 @@ it('공유한 클리어 개요 주소에서 고른 주와 브라우저 기록을
 
 it('사이트 메뉴로 아카이브를 열면 기록 네 종류의 링크를 보여 준다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
+  await openMoreMenu()
   const archive = await vi.waitFor(() => {
     const link = siteMenu().querySelector<HTMLAnchorElement>('a[href="/archive"]')
     expect(link).not.toBeNull()
@@ -4003,6 +4007,7 @@ it('소울 결정 가격은 전용 주소에서만 보이고 첫 화면을 다�
   expect(priceRows()).toEqual([])
   expect(requestedPaths('/items/soul-prices')).toHaveLength(1)
 
+  await openMoreMenu()
   const menuLink = siteMenu().querySelector<HTMLAnchorElement>('a[href="/soul-prices"]')!
   await act(async () => menuLink.click())
   await waitForPath('/soul-prices')

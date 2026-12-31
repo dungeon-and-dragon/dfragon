@@ -14,6 +14,10 @@ const MENU_DIALOG =
 const FOOTER = /<footer\b[^>]*>[\s\S]*?<\/footer>/
 const MENU_OPEN = /<button\b[^>]*command="show-modal"[^>]*>/
 const MENU_CLOSE = /<button\b[^>]*command="close"[^>]*>/
+const MENU_NAV = /<nav\b[^>]*aria-label="사이트 메뉴"[^>]*>([\s\S]*?)<\/nav>/
+const MENU_LINK = /<a\b[^>]*href="([^"]+)"/g
+const MORE_TRIGGER = /<button\b[^>]*aria-expanded="false"[^>]*>[\s\S]*?더보기[\s\S]*?<\/button>/
+const MORE_PANEL = /<div\b[^>]* inert=""[^>]*>([\s\S]*?)<\/div>/
 const SEARCH_FORM = /<form[^>]*role="search"/
 
 vi.hoisted(() => {
@@ -181,7 +185,7 @@ it('첫 화면은 한글 읽기가 포함된 제목, 검색창, 대표 주소, W
   }
 })
 
-it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 가리키고 네 그룹의 링크가 열려 있다', async () => {
+it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 가리키고 더보기만 접혀 있다', async () => {
   const response = await renderPath('/notices')
   const html = await response.text()
   const dialog = html.match(MENU_DIALOG)
@@ -194,13 +198,30 @@ it('공지사항의 서버 HTML에서 메뉴 열기와 닫기가 같은 창을 �
   expect(opener).toContain(commandTarget)
   expect(closer).toContain('aria-label="사이트 메뉴 닫기"')
   expect(closer).toContain(commandTarget)
-  expect(dialog?.[0]).toContain('href="/find"')
-  expect(dialog?.[0]).toContain('href="/adventures"')
-  expect(dialog?.[0]).toContain('href="/archive"')
-  expect(dialog?.[0]).toContain('href="/skill-code"')
-  expect(dialog?.[0]).toContain('href="/lab/enchants"')
-  expect(dialog?.[0]).not.toContain('aria-expanded="false"')
-  expect(dialog?.[0]).not.toContain(' inert=')
+  const nav = dialog![0].match(MENU_NAV)![1]
+  const [primary, more] = nav.split(MORE_TRIGGER)
+  expect(primary).not.toContain(' inert=')
+  expect(primary).not.toContain(' hidden=')
+  expect([...primary.matchAll(MENU_LINK)].map((match) => match[1])).toEqual([
+    '/',
+    '/find',
+    '/lab/multisearch',
+    '/adventures',
+    '/simulator',
+    '/skill-code',
+    '/lab/enchants',
+    '/amplify'
+  ])
+  const panel = more.match(MORE_PANEL)![1]
+  expect([...panel.matchAll(MENU_LINK)].map((match) => match[1])).toEqual([
+    '/lab/epic-souls',
+    '/lab/auction-orbs',
+    '/lab/activity',
+    '/soul-prices',
+    '/professions',
+    '/dungeon-life',
+    '/archive'
+  ])
 })
 
 it.each(['/notices', '/notices?category=unknown'])(

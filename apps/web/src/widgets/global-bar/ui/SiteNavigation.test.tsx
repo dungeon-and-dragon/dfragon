@@ -113,59 +113,58 @@ async function expectClosed(): Promise<void> {
   })
 }
 
-it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에서도 현재 항목을 연다', async () => {
+function moreButton(menu: HTMLElement): HTMLButtonElement {
+  return menu.querySelector<HTMLButtonElement>('button[aria-expanded]')!
+}
+
+function morePanel(menu: HTMLElement): HTMLElement {
+  return document.getElementById(moreButton(menu).getAttribute('aria-controls')!)!
+}
+
+it('검색과 도구 사이에 내 모험단을 두고 더보기의 일곱 항목만 접는다', async () => {
   await render('/find?jobId=test')
+  await openDrawer()
 
-  const menu = desktopMenu()
-  const groups = [...menu.querySelectorAll('.site-nav-group:has(> button)')].map((group) => [
-    group.querySelector('button')?.textContent,
-    [...group.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')])
-  ])
-
-  expect(groups).toEqual([
-    [
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    expect([...menu.querySelectorAll('h2')].map((heading) => heading.textContent)).toEqual([
       '검색',
-      [
-        ['통합 검색', '/'],
-        ['조건 검색', '/find'],
-        ['멀티서치', '/lab/multisearch']
-      ]
-    ],
-    [
-      '모험단',
-      [
-        ['내 모험단', '/adventures'],
-        ['숨은 에소찾기', '/lab/epic-souls'],
-        ['마부 현황', '/lab/auction-orbs'],
-        ['활동 기록', '/lab/activity']
-      ]
-    ],
-    [
-      '도구',
-      [
-        ['장비 시뮬레이터', '/simulator'],
-        ['스킬 비교', '/skill-code'],
-        ['마법부여', '/lab/enchants'],
-        ['소울 결정 가격', '/soul-prices'],
-        ['강화, 증폭 기댓값 계산기', '/amplify'],
-        ['전문직업 계산기', '/professions']
-      ]
-    ],
-    [
-      '콘텐츠',
-      [
-        ['던전앤라이프', '/dungeon-life'],
-        ['아카이브', '/archive']
-      ]
-    ]
-  ])
-  expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe('조건 검색')
-  expect(
-    menu
-      .querySelector('a[aria-current="page"]')
-      ?.closest('.site-nav-group')
-      ?.querySelector('button[aria-expanded="true"]')?.textContent
-  ).toBe('검색')
+      '도구'
+    ])
+    expect(menu.querySelector(':scope > a')?.textContent).toBe('내 모험단')
+    expect(menu.querySelectorAll('button[aria-expanded]')).toHaveLength(1)
+    expect(moreButton(menu).textContent).toBe('더보기7')
+    expect(moreButton(menu).getAttribute('aria-expanded')).toBe('false')
+    const panel = morePanel(menu)
+    expect(panel.hidden).toBe(true)
+    expect(panel.hasAttribute('inert')).toBe(true)
+    const links = [...menu.querySelectorAll('a')]
+    expect(
+      links
+        .filter((link) => !link.closest('[hidden], [inert]'))
+        .map((link) => [link.textContent, link.pathname])
+    ).toEqual([
+      ['통합 검색', '/'],
+      ['조건 검색', '/find'],
+      ['멀티서치', '/lab/multisearch'],
+      ['내 모험단', '/adventures'],
+      ['장비 시뮬레이터', '/simulator'],
+      ['스킬 비교', '/skill-code'],
+      ['마법부여', '/lab/enchants'],
+      ['강화, 증폭 기댓값 계산기', '/amplify']
+    ])
+    expect(
+      [...panel.querySelectorAll('a')].map((link) => [link.textContent, link.pathname])
+    ).toEqual([
+      ['숨은 에소찾기', '/lab/epic-souls'],
+      ['마부 현황', '/lab/auction-orbs'],
+      ['활동 기록', '/lab/activity'],
+      ['소울 결정 가격', '/soul-prices'],
+      ['전문직업 계산기', '/professions'],
+      ['던전앤라이프', '/dungeon-life'],
+      ['아카이브', '/archive']
+    ])
+    expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe('조건 검색')
+  }
   expect(container.querySelector('.site-account-bar')!.textContent).not.toContain('조건 검색')
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('조건 검색')
 })
@@ -208,18 +207,17 @@ it('스킬 비교에서 PC와 모바일 메뉴의 현재 링크가 같은 페이
 it.each([
   ['/lab/epic-souls', '숨은 에소찾기'],
   ['/lab/auction-orbs', '마부 현황'],
-  ['/lab/activity', '활동 기록']
-] as const)('%s로 이동하면 모험단 그룹이 다시 열리고 해당 메뉴가 선택된다', async (to, label) => {
-  const router = await render('/')
+  ['/lab/activity', '활동 기록'],
+  ['/soul-prices', '소울 결정 가격'],
+  ['/professions', '전문직업 계산기'],
+  ['/dungeon-life', '던전앤라이프'],
+  ['/archive', '아카이브']
+] as const)('%s로 이동하면 접어 둔 더보기가 열리고 해당 메뉴가 선택된다', async (to, label) => {
+  const router = await render('/clears')
   await openDrawer()
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
-    const toggle = menu
-      .querySelector('a[href="/adventures"]')!
-      .closest('.site-nav-group')!
-      .querySelector('button')!
-
-    expect(toggle.textContent).toBe('모험단')
+    const toggle = moreButton(menu)
     await act(async () => toggle.click())
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
   }
@@ -232,36 +230,51 @@ it.each([
     const selected = menu.querySelectorAll('a[aria-current="page"]')
     expect(selected).toHaveLength(1)
     expect(selected[0]?.textContent).toBe(label)
-    expect(
-      menu.querySelector(
-        'button[aria-expanded="true"] + [data-open] > ul > li > a[aria-current="page"]'
-      )
-    ).toBe(selected[0])
+    expect(moreButton(menu).getAttribute('aria-expanded')).toBe('true')
+    expect(morePanel(menu).hasAttribute('inert')).toBe(false)
+    expect(morePanel(menu).querySelector('a[aria-current="page"]')).toBe(selected[0])
   }
 
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain(label)
 })
 
-it('그룹을 연달아 접고 펼쳐도 제목에 포커스가 남고 같은 화살표와 메뉴가 다시 열린다', async () => {
+it('더보기에서 상단 페이지로 이동하면 두 메뉴 모두 다시 접힌다', async () => {
+  const router = await render('/professions/alchemist')
+  await openDrawer()
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    expect(moreButton(menu).getAttribute('aria-expanded')).toBe('true')
+    expect(morePanel(menu).querySelector('a[aria-current="page"]')?.textContent).toBe(
+      '전문직업 계산기'
+    )
+  }
+
+  await act(async () => router.navigate({ to: '/adventures' }))
+  await expectClosed()
+  await openDrawer()
+  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+    expect(menu.querySelector('a[aria-current="page"]')?.textContent).toBe('내 모험단')
+    expect(moreButton(menu).getAttribute('aria-expanded')).toBe('false')
+  }
+})
+
+it('더보기를 연달아 펼치고 접어도 버튼에 포커스가 남고 같은 화살표와 메뉴가 유지된다', async () => {
   await render('/find')
   await openDrawer()
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
-    const toggle = menu
-      .querySelector('a[href="/simulator"]')!
-      .closest('.site-nav-group')!
-      .querySelector('button')!
-    const arrow = toggle.querySelector('svg.motion-chevron-tree')
-    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!
+    const toggle = moreButton(menu)
+    const arrow = toggle.querySelector('svg.motion-chevron-flip')
+    const panel = morePanel(menu)
 
     expect(arrow).not.toBeNull()
-    expect(panel.textContent).toContain('장비 시뮬레이터')
+    expect(panel.textContent).toContain('아카이브')
     toggle.focus()
 
-    for (const open of [false, true, false, true]) {
+    for (const open of [true, false, true, false]) {
       await act(async () => toggle.click())
       expect(toggle.hasAttribute('data-panel-open')).toBe(open)
-      expect(toggle.querySelector('svg')).toBe(arrow)
+      expect(toggle.getAttribute('aria-expanded')).toBe(String(open))
+      expect(toggle.querySelector('svg.motion-chevron-flip')).toBe(arrow)
       expect(panel.hasAttribute('inert')).toBe(!open)
       expect(panel.hidden).toBe(!open)
       expect(document.activeElement).toBe(toggle)
@@ -269,18 +282,13 @@ it('그룹을 연달아 접고 펼쳐도 제목에 포커스가 남고 같은 �
   }
 })
 
-it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하나씩 보인다', async () => {
+it('데스크톱과 모바일의 각 메뉴 링크에 장식용 아이콘이 하나씩 보인다', async () => {
   await render('/')
   await openDrawer()
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')]
     expect(links).toHaveLength(15)
-    expect(links.map((link) => link.pathname)).toContain('/amplify')
-    expect(links.slice(-2).map((link) => [link.textContent, link.pathname])).toEqual([
-      ['던전앤라이프', '/dungeon-life'],
-      ['아카이브', '/archive']
-    ])
     for (const link of links) {
       expect(
         link.querySelectorAll('svg.site-nav-icon[aria-hidden="true"]'),
@@ -303,6 +311,8 @@ it.each([
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
     const selected = menu.querySelector('a[aria-current="page"]')
+    expect(moreButton(menu).getAttribute('aria-expanded')).toBe('true')
+    expect(morePanel(menu).hidden).toBe(false)
     expect(selected?.textContent).toBe('아카이브')
     expect(selected?.getAttribute('href')).toBe('/archive')
   }
@@ -440,13 +450,13 @@ async function clickAt(target: HTMLElement, clientX: number, clientY: number) {
   })
 }
 
-it('closedBy가 없으면 메뉴 안의 여백과 그룹 제목을 눌러도 열어 두고 바깥을 누르면 닫는다', async () => {
+it('closedBy가 없으면 메뉴 안의 여백과 더보기를 눌러도 열어 두고 바깥을 누르면 닫는다', async () => {
   const dialog = await hydrateOpenMenu(undefined)
-  const group = dialog.querySelector<HTMLButtonElement>('.site-nav-heading')!
+  const toggle = moreButton(dialog.querySelector('nav')!)
 
   await clickAt(dialog, 155, 951)
-  await clickAt(group, 360, 300)
-  expect(group.getAttribute('aria-expanded')).toBe('false')
+  await clickAt(toggle, 360, 300)
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
   expect(dialog.open).toBe(true)
   expect(trigger().getAttribute('aria-expanded')).toBe('true')
 
@@ -539,16 +549,24 @@ it('주소 기록에서 뒤로 가면 드로어를 닫고 본문으로 포커스
   expect(document.activeElement).toBe(container.querySelector('main'))
 })
 
-it('Escape로 닫고 다시 열어도 접어 둔 그룹을 유지한다', async () => {
-  await render('/')
-  await openDrawer()
-  const group = () => drawer().querySelector<HTMLButtonElement>('.site-nav-heading')!
-  await act(async () => group().click())
-  await act(async () => {
-    group().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-  })
-  await expectClosed()
-  expect(document.activeElement).toBe(trigger())
-  await openDrawer()
-  expect(group().getAttribute('aria-expanded')).toBe('false')
-})
+it.each([
+  ['/', false],
+  ['/archive', true]
+] as const)(
+  '%s에서 Escape로 닫았다 열어도 모바일에서만 바꾼 더보기 상태를 유지한다',
+  async (path, initiallyOpen) => {
+    await render(path)
+    await openDrawer()
+    const toggle = () => moreButton(drawer().querySelector('nav')!)
+    expect(toggle().getAttribute('aria-expanded')).toBe(String(initiallyOpen))
+    await act(async () => toggle().click())
+    await act(async () => {
+      toggle().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    await expectClosed()
+    expect(document.activeElement).toBe(trigger())
+    await openDrawer()
+    expect(toggle().getAttribute('aria-expanded')).toBe(String(!initiallyOpen))
+    expect(moreButton(desktopMenu()).getAttribute('aria-expanded')).toBe(String(initiallyOpen))
+  }
+)
