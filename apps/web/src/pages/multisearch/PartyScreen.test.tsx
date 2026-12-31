@@ -44,6 +44,7 @@ const character: CardCharacter = {
   serverId: 'cain',
   adventure: '모험단',
   job: '직업',
+  jobName: null,
   level: 115,
   fame: 0,
   card: null,

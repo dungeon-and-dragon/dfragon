@@ -31,7 +31,7 @@ export function CharacterPageHeader({
   return (
     <header className={STRIP}>
       <div className="portrait portrait-lg">
-        <Portrait src={characterImageUrl(character)} />
+        <Portrait src={characterImageUrl(character)} jobName={character.jobName} />
       </div>
       <div className={IDENTITY}>
         <h1 className="screen-title">{title}</h1>

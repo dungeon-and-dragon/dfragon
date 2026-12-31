@@ -626,7 +626,9 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   const link = characterLink('캐릭터1')!
   expect(link.getAttribute('href')).toBe('/c/cain/story-buffer')
   expect(link.getAttribute('target')).toBe('_blank')
-  expect(link.querySelector('img')?.getAttribute('src')).toContain('/cain/characters/story-buffer')
+  const portrait = link.querySelector('img')
+  expect(portrait?.getAttribute('src')).toContain('/cain/characters/story-buffer')
+  expect(portrait?.style).toMatchObject({ left: '-177.5%', top: '-227.5%', width: '500%' })
   expect(link.textContent).toContain('캐릭터1')
   expect(link.textContent).toContain('뮤즈')
   expect(link.textContent).toContain('카인')

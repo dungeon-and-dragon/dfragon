@@ -13,6 +13,7 @@ import { MAX_OWNED_ADVENTURES, useAccountSession, useOwnedAdventures } from '#en
 import {
   ItemIcon,
   Portrait,
+  RANKING_JOBS,
   ServerBadge,
   characterImageUrl,
   formatJobName
@@ -329,6 +330,22 @@ function confirmationFailure(
   return failure?.message
 }
 
+function challengePortraitJobName(jobName: string): string | null {
+  const name = formatJobName(jobName)
+  if (RANKING_JOBS.some((job) => job.name === name)) {
+    return name
+  }
+
+  const matches = RANKING_JOBS.filter(({ grows }) =>
+    grows.some((grow) => formatJobName(grow.name) === name)
+  )
+  if (matches.length !== 1) {
+    return null
+  }
+
+  return matches[0].name
+}
+
 function ChallengeDetails({
   challenge,
   adventureName
@@ -340,7 +357,10 @@ function ChallengeDetails({
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex items-center gap-3 sm:gap-4">
         <div className="portrait size-[88px] sm:size-[112px]">
-          <Portrait src={characterImageUrl(challenge)} />
+          <Portrait
+            src={characterImageUrl(challenge)}
+            jobName={challengePortraitJobName(challenge.jobName)}
+          />
         </div>
         <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
           <span className="text-xs text-fg-muted">{adventureName}</span>

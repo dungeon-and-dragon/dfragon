@@ -4,7 +4,9 @@ import { API_BASE_URL } from '#shared/api/dfragon-api'
 
 export const CHARACTER_SEARCH_URL = `${API_BASE_URL}/characters`
 
-export function characterSearchHandlers(rows: readonly SearchedCharacter[]) {
+type StoryCharacter = SearchedCharacter & { portraitNumber?: number }
+
+export function characterSearchHandlers(rows: readonly StoryCharacter[]) {
   return [
     http.get(CHARACTER_SEARCH_URL, () => HttpResponse.json({ rows })),
     http.get(
@@ -19,7 +21,9 @@ export function characterSearchHandlers(rows: readonly SearchedCharacter[]) {
           return HttpResponse.error()
         }
 
-        return fetch(`./boards/adventure2978/${String(index + 1).padStart(2, '0')}.png`)
+        const number = rows[index].portraitNumber ?? index + 1
+
+        return fetch(`./boards/adventure2978/${String(number).padStart(2, '0')}.png`)
       }
     )
   ]

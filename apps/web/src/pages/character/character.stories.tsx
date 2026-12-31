@@ -62,6 +62,14 @@ const storyOathCatalog = {
 
 const avatarPrices = [12_800_000, 24_500_000, null, 3_900_000, 'error', 7_600_000] as const
 
+const portraitFiles: Record<string, string> = {
+  '마법사(여)': '02.png',
+  '귀검사(여)': '04.png',
+  '프리스트(남)': '05.png',
+  아처: '08.png',
+  '프리스트(여)': '15.png'
+}
+
 function tabStory(
   tab: CharacterTab,
   detail = storyCharacterDetail('dealer'),
@@ -90,7 +98,8 @@ function tabStory(
       return HttpResponse.json({ prices })
     }),
     http.get(`${portrait.origin}${portrait.pathname}`, async () => {
-      const url = new URL('./boards/adventure2978/01.png', window.location.href)
+      const file = portraitFiles[character.jobName ?? ''] ?? '01.png'
+      const url = new URL(`./boards/adventure2978/${file}`, window.location.href)
       const image = await fetch(url)
 
       return HttpResponse.arrayBuffer(await image.arrayBuffer(), {

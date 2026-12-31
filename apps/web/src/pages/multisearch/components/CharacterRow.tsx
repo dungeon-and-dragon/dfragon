@@ -169,7 +169,7 @@ function RowPortrait({
   character: CardCharacter
   face: CardCharacter['face']
 }): React.JSX.Element {
-  const portrait = <Portrait src={character.image} face={face} />
+  const portrait = <Portrait src={character.image} face={face} jobName={character.jobName} />
   if (character.characterId === undefined) {
     return portrait
   }

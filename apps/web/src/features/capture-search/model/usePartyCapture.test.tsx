@@ -314,7 +314,7 @@ function selectedSummary(serverId: string): NonNullable<SearchSlot['selected']> 
 }
 
 function choice(serverId: string): CharacterChoice {
-  return { ...searchRow, serverId, adventureName: null }
+  return { ...searchRow, serverId, adventureName: null, jobName: null }
 }
 
 function withSlot(slot: SearchSlot): SearchSnapshot {

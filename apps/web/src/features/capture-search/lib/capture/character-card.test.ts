@@ -28,6 +28,7 @@ it('선택한 기본 정보와 명성 0을 보존하고 main이 넘기지 않은
     serverId: 'cain',
     adventure: '-',
     job: '직업',
+    jobName: '직업',
     level: 115,
     fame: 0,
     guildId: null,
@@ -146,13 +147,14 @@ it('파티 카드의 최고 명성 선택은 후보 창 여부와 무관하게 �
   const choices = [
     { ...summary, adventureName: null },
     { ...summary, serverId: 'siroco', serverName: '시로코', adventureName: null }
-  ].map(({ characterId, characterName, serverId, serverName, fame, adventureName }) => ({
+  ].map(({ characterId, characterName, serverId, serverName, fame, adventureName, jobName }) => ({
     characterId,
     characterName,
     serverId,
     serverName,
     fame,
-    adventureName
+    adventureName,
+    jobName
   }))
 
   expect(searchSlotNotice(slot)).toBeUndefined()
@@ -171,13 +173,14 @@ describe('공대 카드의 선택 근거 안내', () => {
     selected: summary
   }
   const choices = [{ ...summary, adventureName: null }].map(
-    ({ characterId, characterName, serverId, serverName, fame, adventureName }) => ({
+    ({ characterId, characterName, serverId, serverName, fame, adventureName, jobName }) => ({
       characterId,
       characterName,
       serverId,
       serverName,
       fame,
-      adventureName
+      adventureName,
+      jobName
     })
   )
 

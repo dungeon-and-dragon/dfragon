@@ -3,7 +3,7 @@ import { CheckIcon, MotionChevron, Popover } from '@dfragon/ui'
 import { type KeyboardEvent, useRef, useState } from 'react'
 import { type CandidatePicker, type CharacterChoice } from '#features/capture-search'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
-import { CardImage, characterImageUrl } from '#entities/character'
+import { Portrait, characterImageUrl } from '#entities/character'
 
 const integer = numberFormatter()
 
@@ -111,7 +111,7 @@ function CandidateTile({
       className={`relative flex w-[104px] shrink-0 cursor-pointer flex-col rounded-control border text-left text-fg transition-colors ${shown ? 'border-signal shadow-selected' : 'border-transparent hover:border-line-input'} focus-ring`}
     >
       <span className="portrait aspect-square w-full">
-        <CardImage src={characterImageUrl(choice)} />
+        <Portrait src={characterImageUrl(choice)} jobName={choice.jobName} />
       </span>
       {shown && (
         <span className="absolute top-[2px] right-[2px] flex size-4 items-center justify-center rounded-badge bg-signal text-on-signal">

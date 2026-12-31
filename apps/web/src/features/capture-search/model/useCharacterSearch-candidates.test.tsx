@@ -43,7 +43,8 @@ function choice(serverId: string, serverName: string, fame: number): CharacterCh
     serverId,
     serverName,
     fame,
-    adventureName: null
+    adventureName: null,
+    jobName: null
   }
 }
 

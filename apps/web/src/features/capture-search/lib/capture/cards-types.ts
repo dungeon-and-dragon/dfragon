@@ -15,6 +15,7 @@ export interface CardCharacter {
   guildId?: string | null
   guild?: string | null
   job: string
+  jobName: string | null
   serverId: ServerId
   fame: number | null
   level?: number | null

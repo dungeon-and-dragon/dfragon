@@ -24,7 +24,8 @@ function choice(
   serverId: string,
   serverName: string,
   fame: number | null,
-  adventureName: string | null = null
+  adventureName: string | null = null,
+  jobName: string | null = null
 ): CharacterChoice {
   return {
     characterId: `synthetic-${serverId}`,
@@ -32,13 +33,14 @@ function choice(
     serverId,
     serverName,
     fame,
-    adventureName
+    adventureName,
+    jobName
   }
 }
 
 const picker: CandidatePicker = {
   choices: [
-    choice('bakal', '바칼', 142977, '흰늑대'),
+    choice('bakal', '바칼', 142977, '흰늑대', '아처'),
     choice('cain', '카인', 131204),
     choice('casillas', '카시야스', null)
   ],
@@ -98,6 +100,20 @@ it('타일의 명성 숫자는 명성 색이고 명성이 없는 타일의 -는 
     ['fame'],
     []
   ])
+})
+
+it('후보 타일은 기본 직업이 있으면 얼굴을 확대하고 이미지가 실패하면 대체 표시를 보인다', async () => {
+  const dialog = await open(await render())
+  const [known, unknown] = tiles(dialog)
+  const portrait = known.querySelector('img')!
+
+  expect(portrait.style).toMatchObject({ left: '-177.5%', top: '-227.5%', width: '500%' })
+  expect(unknown.querySelector('img')?.classList.contains('scale-170')).toBe(true)
+
+  await act(async () => portrait.dispatchEvent(new Event('error')))
+
+  expect(known.querySelector('img')).toBeNull()
+  expect(known.querySelector('[aria-label="캐릭터 이미지 없음"]')).not.toBeNull()
 })
 
 it('타일을 한 번 누르면 그 서버를 알리고 창을 닫는다', async () => {
