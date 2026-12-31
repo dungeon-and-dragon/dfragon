@@ -326,13 +326,13 @@ it('비교표에서 최적 루트를 터치하면 해당 루트를 선택하고 
   })
 })
 
-it('증폭대란을 적용한 안전 비용과 천장, 최적 루트를 공유 주소에서 복원한다', async () => {
+it('증폭 이벤트를 적용한 안전 비용과 천장, 최적 루트를 공유 주소에서 복원한다', async () => {
   await render('/amplify?slot=other:6:8')
   await ready()
   await fill('조화의 결정체 단가', '0')
   const normal = cost('일반')
   expect(expectedCost()).toBe('400만 913 골드')
-  await click('증폭대란')
+  await click('증폭 이벤트')
   expect(cost('일반')).toBe(normal)
   expect(expectedCost()).toBe('288만 8,938 골드')
   expect(cost('최적 루트')).toBe(distributionCost())
@@ -344,11 +344,11 @@ it('증폭대란을 적용한 안전 비용과 천장, 최적 루트를 공유 �
   expect(expectedCost()).toBe('400만 913 골드')
   await render(shared)
   await ready()
-  expect(control('증폭대란').getAttribute('aria-pressed')).toBe('true')
+  expect(control('증폭 이벤트').getAttribute('aria-pressed')).toBe('true')
   expect(expectedCost()).toBe('288만 8,938 골드')
 })
 
-it('강화 탭에서 증폭대란을 적용하지 않고 공유 주소로 돌아와도 증폭 탭의 선택은 유지한다', async () => {
+it('강화 탭에서 증폭 이벤트를 적용하지 않고 공유 주소로 돌아와도 증폭 탭의 선택은 유지한다', async () => {
   await render('/amplify?kind=reinforce&slot=weapon:4:5')
   await ready()
   const normal = cost('일반')
@@ -356,7 +356,7 @@ it('강화 탭에서 증폭대란을 적용하지 않고 공유 주소로 돌아
   await click('증폭')
   await click('99%')
   expect(distributionCost()).toBe(cost('최적 루트'))
-  await click('증폭대란')
+  await click('증폭 이벤트')
   await click('강화')
   expect(field('운 분포').value).toBe('50')
   expect(distributionCost()).toBe(cost('안전'))
@@ -366,7 +366,7 @@ it('강화 탭에서 증폭대란을 적용하지 않고 공유 주소로 돌아
   await ready()
   expect(cost('안전')).toBe(safe)
   await click('증폭')
-  expect(control('증폭대란').getAttribute('aria-pressed')).toBe('true')
+  expect(control('증폭 이벤트').getAttribute('aria-pressed')).toBe('true')
 })
 
 it.each([

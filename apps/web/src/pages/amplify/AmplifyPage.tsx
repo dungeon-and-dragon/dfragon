@@ -117,7 +117,7 @@ export function AmplifyPage() {
                     평상시
                   </Chip>
                   <Chip pressed={preset === 'amplifyRush'} onPressedChange={selectRush}>
-                    증폭대란
+                    증폭 이벤트
                   </Chip>
                 </div>
               </section>

@@ -7,7 +7,7 @@ const slots: Slot[] = [
   { gear: 'other', current: 0, target: 10 }
 ]
 
-it('증폭대란은 안전 증폭의 초기 성공률만 바꾸고 실패 보정과 1회 비용은 유지한다', () => {
+it('증폭 이벤트는 안전 증폭의 초기 성공률만 바꾸고 실패 보정과 1회 비용은 유지한다', () => {
   const options: Calculation = { kind: 'amplify', strategy: 'safe', prices: { harmony: 24000 } }
   const usual = calculateUpgrade(slots, options)
   const rush = calculateUpgrade(slots, { ...options, amplifyRush: RUSH })
@@ -30,7 +30,7 @@ it('증폭대란은 안전 증폭의 초기 성공률만 바꾸고 실패 보정
   }
 })
 
-it('증폭대란은 일반 증폭의 성공률과 1회 비용을 바꾸지 않는다', () => {
+it('증폭 이벤트는 일반 증폭의 성공률과 1회 비용을 바꾸지 않는다', () => {
   const options: Calculation = {
     kind: 'amplify',
     strategy: 'normal',
