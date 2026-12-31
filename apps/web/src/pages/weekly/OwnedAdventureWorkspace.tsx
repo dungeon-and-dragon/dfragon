@@ -253,10 +253,10 @@ function ManagementView({
       <div
         role="status"
         aria-atomic="true"
-        className="pointer-events-none fixed inset-x-0 top-4 z-popover flex justify-center px-4"
+        className="pointer-events-none fixed inset-x-0 top-2 z-popover flex justify-center px-4 md:top-4"
       >
         {actions.notice !== null && (
-          <span className="rounded-control border border-line bg-surface px-4 py-2 text-sm font-semibold text-fg-success shadow-popover">
+          <span className="rounded-panel bg-fg px-6 py-3 text-center text-[18px]/[24px] font-semibold text-canvas shadow-popover">
             {actions.notice.message}
           </span>
         )}
