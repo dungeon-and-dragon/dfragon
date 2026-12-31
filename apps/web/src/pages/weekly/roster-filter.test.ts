@@ -8,6 +8,7 @@ import {
   matchesRosterFilter,
   matchesRosterMinFame,
   rosterRoleOptions,
+  rosterSorting,
   toRosterColumnFilters
 } from './roster-filter'
 
@@ -120,4 +121,10 @@ it('역할 옵션은 선택된 값과 시너지 존재 여부를 보존한다', 
     'buffer',
     'synergy'
   ])
+})
+
+it('명성과 점수는 높은 순으로 정렬하고 기본순은 저장한 순서로 돌아간다', () => {
+  expect(rosterSorting('fame')).toEqual([{ id: 'fame', desc: true }])
+  expect(rosterSorting('score')).toEqual([{ id: 'score', desc: true }])
+  expect(rosterSorting('default')).toEqual([])
 })

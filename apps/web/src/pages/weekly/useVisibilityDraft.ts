@@ -78,10 +78,14 @@ export function useVisibilityDraft(
     setDraft(new Map())
   }
 
-  async function save(): Promise<void> {
+  async function save(): Promise<boolean> {
     if (!unavailable && changes.size > 0 && (await actions.saveVisibility([...changes.values()]))) {
       cancel()
+
+      return true
     }
+
+    return false
   }
 
   const count = changes.size

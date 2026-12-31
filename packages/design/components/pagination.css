@@ -61,7 +61,18 @@ button.pagination-page:disabled {
   font-weight: var(--font-weight-semibold);
 }
 
+:root[data-theme='public-web'] .pagination > .btn:disabled {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-fg-disabled);
+}
+
 @container (width < 360px) {
+  .pagination > .btn {
+    width: var(--height-control-sm);
+    padding-inline: 0;
+  }
+
   .pagination-label {
     position: absolute;
     width: 1px;

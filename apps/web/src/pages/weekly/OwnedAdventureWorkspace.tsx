@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
@@ -204,53 +205,52 @@ function ManagementView({
 
   return (
     <div className="site-panels">
-      <section className="site-panel overflow-clip">
-        <header className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-3">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="screen-title">내 모험단</h1>
-            {adventures.length === 1 && active !== undefined && !showSettings && (
-              <h2 className="flex min-w-0 text-sm font-semibold text-fg">
+      {!showSettings && (
+        <section className="site-panel overflow-clip">
+          <h1 className="sr-only">내 모험단</h1>
+          <header className="flex flex-col md:flex-row md:items-center md:justify-between">
+            {adventures.length === 1 && active !== undefined ? (
+              <h2 className="flex min-h-(--height-row) min-w-0 items-center px-3 text-sm font-semibold text-fg max-md:border-b max-md:border-line">
                 <AdventureRosterLabel
                   name={active.adventureName}
                   color={ADVENTURE_COLORS[active.color]}
                 />
               </h2>
+            ) : (
+              <Tabs.Root className="min-w-0" value={activeId} onValueChange={pick}>
+                <Tabs.List aria-label="모험단 선택" render={<div className="md:shadow-none" />}>
+                  <Tabs.Tab value="all">전체 보기</Tabs.Tab>
+                  {adventures.map((adventure) => (
+                    <Tabs.Tab key={adventure.adventureId} value={adventure.adventureId}>
+                      <AdventureRosterLabel
+                        name={adventure.adventureName}
+                        color={ADVENTURE_COLORS[adventure.color]}
+                      />
+                    </Tabs.Tab>
+                  ))}
+                </Tabs.List>
+              </Tabs.Root>
             )}
-          </div>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {!showSettings && <VisibilityActions draft={draft} />}
-            {!showSettings && active !== undefined && (
-              <Button size="sm" onClick={openSettings}>
-                수정
-              </Button>
-            )}
-            {!showSettings && refreshTargets.length > 0 && (
-              <AdventureRefreshButton
-                targets={refreshTargets}
-                onRefreshComplete={showRefreshNotice}
-              />
-            )}
-            <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
-              <PlusIcon aria-hidden="true" className="size-icon-sm" /> 모험단 연동
-            </Link>
-          </div>
-        </header>
-        {adventures.length > 1 && (
-          <Tabs.Root value={activeId} onValueChange={pick}>
-            <Tabs.List aria-label="모험단 선택">
-              <Tabs.Tab value="all">전체 보기</Tabs.Tab>
-              {adventures.map((adventure) => (
-                <Tabs.Tab key={adventure.adventureId} value={adventure.adventureId}>
-                  <AdventureRosterLabel
-                    name={adventure.adventureName}
-                    color={ADVENTURE_COLORS[adventure.color]}
-                  />
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-          </Tabs.Root>
-        )}
-      </section>
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-3 py-2">
+              {draft.count > 0 && <VisibilityActions draft={draft} />}
+              {active !== undefined && (
+                <Button size="sm" onClick={openSettings}>
+                  수정
+                </Button>
+              )}
+              {refreshTargets.length > 0 && (
+                <AdventureRefreshButton
+                  targets={refreshTargets}
+                  onRefreshComplete={showRefreshNotice}
+                />
+              )}
+              <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
+                <PlusIcon aria-hidden="true" className="size-icon-sm" /> 모험단 연동
+              </Link>
+            </div>
+          </header>
+        </section>
+      )}
       <div
         role="status"
         aria-atomic="true"
@@ -325,6 +325,8 @@ function AllAdventuresView({
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
   const [filter, setFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
+  const mobile = useMediaQuery('(width < 768px)', {})
+  const [groupSorting, setGroupSorting] = useState<TableSort[]>([])
   const [combinedSorting, setCombinedSorting] = useState<TableSort[]>([])
   const preferences = useRosterPreferences()
   const { pageSize, groupPageSize } = preferences
@@ -348,7 +350,8 @@ function AllAdventuresView({
   const filteredCount = allRows.filter((row) =>
     matchesRosterFilter(row, visibleColumnsByAdventure.get(row.adventureId) ?? [], filter)
   ).length
-  const hasSorting = view === 'combined' && combinedSorting.length > 0
+  const activeGroupSorting = mobile ? groupSorting : undefined
+  const sorting = view === 'combined' ? combinedSorting : (activeGroupSorting ?? [])
   const groupPageCount = Math.ceil(groups.length / groupPageSize)
   const safeGroupPage = groupPageCount > 0 ? Math.min(Math.max(1, groupPage), groupPageCount) : 1
   if (groupPageCount > 0 && groupPage > groupPageCount) {
@@ -408,14 +411,20 @@ function AllAdventuresView({
     }
   }
 
-  function handleClearSorting(): void {
-    setCombinedSorting([])
-    setCombinedPageIndex(0)
+  function handleSortingChange(next: TableSort[]): void {
+    if (view === 'combined') {
+      setCombinedSorting(next)
+      setCombinedPageIndex(0)
+    } else {
+      setGroupSorting(next)
+      setGroupPage(1)
+    }
   }
 
   function handleReset(): void {
     setFilter(EMPTY_ROSTER_FILTER)
     setCombinedSorting([])
+    setGroupSorting([])
     setCombinedPageIndex(0)
     setGroupPage(1)
     resetRosterPreferences()
@@ -435,9 +444,9 @@ function AllAdventuresView({
         totalCount={allRows.length}
         filteredCount={filteredCount}
         columnSettings={columnSettings}
-        hasSorting={hasSorting}
+        sorting={sorting}
         canReset={canReset}
-        onClearSorting={handleClearSorting}
+        onSortingChange={handleSortingChange}
         onReset={handleReset}
       />
     )
@@ -498,6 +507,8 @@ function AllAdventuresView({
         visibleGroups.map((group, index) => (
           <GroupCard
             key={`${accountId}:${group.adventure.adventureId}`}
+            sorting={activeGroupSorting}
+            onSortingChange={mobile ? handleSortingChange : undefined}
             rosterKey={`${accountId}:${group.adventure.adventureId}:${resetVersion}`}
             group={group}
             visibleClearColumns={visibleColumnsByAdventure.get(group.adventure.adventureId) ?? []}
@@ -510,8 +521,8 @@ function AllAdventuresView({
         ))}
       {showGroupPagination && (
         <section className="site-panel">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 md:px-3">
-            <div className="min-w-0 flex-[1_1_252px] [&>.pagination]:justify-start [&>.pagination]:border-t-0">
+          <div className="roster-pagination flex items-center justify-between gap-2 px-3 py-2 max-[360px]:flex-col">
+            <div className="min-w-0 flex-1 max-[360px]:w-full">
               <Pagination
                 aria-label="모험단 페이지"
                 page={safeGroupPage}
@@ -529,7 +540,7 @@ function AllAdventuresView({
               <Select.Trigger size="sm" aria-label="페이지당 모험단 수">
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup aria-label="페이지당 모험단 수">
+              <Select.Popup aria-label="페이지당 모험단 수" sheet>
                 {GROUP_PAGE_SIZE_ITEMS.map((item) => (
                   <Select.Item key={item.value} value={item.value}>
                     <Select.ItemText>{item.label}</Select.ItemText>
@@ -545,6 +556,8 @@ function AllAdventuresView({
 }
 
 type RosterActions = {
+  onSortingChange?: (sorting: TableSort[]) => void
+  sorting?: readonly TableSort[]
   registerChangedGroup?: () => () => void
   draft: VisibilityDraft
 }
@@ -567,8 +580,6 @@ function Roster({
   showAdventure?: boolean
   filter?: RosterFilterState
   renderLayout?: RosterLayout
-  sorting?: readonly TableSort[]
-  onSortingChange?: (sorting: TableSort[]) => void
   pageIndex?: number
   onPageIndexChange?: (next: number) => void
 }): React.JSX.Element | null {
@@ -680,7 +691,7 @@ function GroupCard({
               color={ADVENTURE_COLORS[adventure.color]}
             />
           </Collapsible.Trigger>
-          <div className="col-start-2 row-start-1 flex items-center gap-1 @min-[520px]/group-card:col-start-3 @max-[520px]/group-card:[&_.btn]:h-(--height-control-md)">
+          <div className="col-start-2 row-start-1 flex items-center gap-1 @min-[520px]/group-card:col-start-3">
             <Button size="sm" variant="ghost" onClick={openManage}>
               관리
             </Button>
