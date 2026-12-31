@@ -270,7 +270,7 @@ function RecentItem({
   action: ItemAction
   large?: boolean
 }): React.JSX.Element {
-  const className = `flex items-center pl-4 text-fg no-underline transition-colors focus-ring-inset hover:bg-inset focus-visible:bg-inset ${large ? 'box-border h-12 min-w-0 grow gap-3' : 'gap-3 py-2 pr-12'}`
+  const className = `flex items-center pl-4 text-fg no-underline transition-colors focus-ring-inset hover:bg-inset focus-visible:bg-inset ${large ? 'box-border h-12 min-w-0 grow gap-3' : 'w-full gap-3 py-2 pr-12'}`
   const content = <CharacterSummary character={character} showLevel={!large} />
 
   if ('onSelect' in action) {
