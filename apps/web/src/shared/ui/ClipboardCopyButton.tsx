@@ -1,4 +1,4 @@
-import { Button, CheckIcon, CopyIcon } from '@dfragon/ui'
+import { Button, CheckIcon, CopyIcon, WarningCircleIcon } from '@dfragon/ui'
 import { useClipboardCopy } from '#shared/lib/useClipboardCopy'
 import { HeaderTooltip, tooltipTriggerClass } from './HeaderTooltip'
 
@@ -21,12 +21,7 @@ export function ClipboardCopyButton({
           title={FAILURE_MESSAGE}
           className="m-0 flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-fg-muted"
         >
-          <span
-            aria-hidden="true"
-            className="flex size-4 shrink-0 items-center justify-center rounded-badge bg-danger-weak font-semibold text-fg-danger"
-          >
-            !
-          </span>
+          <WarningCircleIcon className="size-icon-sm shrink-0 text-fg-danger" />
           <span className="min-w-0 truncate">{FAILURE_MESSAGE}</span>
         </p>
       )}

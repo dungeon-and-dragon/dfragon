@@ -441,8 +441,12 @@ it('컨텐츠 줄에 종류와 출시일, 이름, 단계, 클리어 캐릭터와
   )
 
   expect(panel('컨텐츠')?.textContent).toBe(
-    '레이드 · 출시 2026-08-06무너진 성자 미카엘라하드일반클리어 캐릭터57 5.7%클리어 모험단75 15.0%지난주 대비▼ 0.4%p13주차14주차15주차'
+    '레이드 · 출시 2026-08-06무너진 성자 미카엘라하드일반클리어 캐릭터57 5.7%클리어 모험단75 15.0%지난주 대비0.4%p13주차14주차15주차'
   )
+  const change = [...(panel('컨텐츠')?.querySelectorAll('dt') ?? [])].find(
+    (term) => term.textContent === '지난주 대비'
+  )?.nextElementSibling
+  expect(change?.querySelector('[role="img"]')?.ariaLabel).toBe('감소')
 })
 
 it('단계를 고르면 그 단계를 알리고, 고른 단계의 컨텐츠 집계를 받아 컨텐츠 줄을 그 단계 값으로 바꾸며 모험단 분모가 없는 주는 모험단 수만 보인다', async () => {

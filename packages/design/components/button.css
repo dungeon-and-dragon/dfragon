@@ -1,6 +1,6 @@
 /*
  * <button class="btn btn-secondary btn-md">. 변형은 btn-primary, btn-secondary, btn-ghost, btn-danger,
- * 크기는 btn-sm, btn-md, btn-lg다. data-loading을 붙이면 글자를 투명하게 가리고 같은 색의 호를 돌린다.
+ * 크기는 btn-sm, btn-md, btn-lg다. data-loading을 붙이면 글자를 투명하게 가리고 btn-spinner를 돌린다.
  */
 .btn {
   --btn-fg: var(--color-fg);
@@ -114,22 +114,19 @@
   color: transparent;
 }
 
-.btn[data-loading]::after {
-  content: '';
+.btn-spinner {
   position: absolute;
   inset: 0;
   width: 1.25em;
   height: 1.25em;
   margin: auto;
-  border: 2px solid var(--btn-fg);
-  border-right-color: transparent;
-  border-radius: 50%;
-  corner-shape: round;
+  color: var(--btn-fg);
+  pointer-events: none;
   animation: var(--animate-spin);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn[data-loading]::after {
+  .btn-spinner {
     animation: none;
   }
 }

@@ -2,6 +2,7 @@ import { formatNumber } from '@dfragon/lib/number-format'
 import {
   AdventureIcon,
   Button,
+  DotsSixVerticalIcon,
   Checkbox,
   Collapsible,
   MotionChevron,
@@ -315,7 +316,7 @@ function HeaderCell({
         <div className="tanstack-heading">
           {canMove && (
             <span aria-hidden="true" className="tanstack-grip" draggable onDragStart={startDrag}>
-              ⠿
+              <DotsSixVerticalIcon className="size-icon-sm" />
             </span>
           )}
           <button

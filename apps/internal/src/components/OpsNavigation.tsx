@@ -1,5 +1,5 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
-import { CloseIcon, Drawer, ExternalLinkIcon, IconButton } from '@dfragon/ui'
+import { CloseIcon, Drawer, ExternalLinkIcon, IconButton, ListIcon } from '@dfragon/ui'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { OPS_PAGES, type OpsPageId } from '#ops-app/pages'
 
@@ -117,7 +117,7 @@ export function OpsMobileMenu({ page }: { page: OpsPageId }): React.JSX.Element 
             <IconButton
               size="sm"
               aria-label="운영 메뉴 열기"
-              icon={<span className="ops-menu-icon" />}
+              icon={<ListIcon className="size-icon-sm" />}
             />
           }
         />

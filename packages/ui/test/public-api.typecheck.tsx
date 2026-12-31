@@ -7,6 +7,7 @@ import {
   ChipGroup,
   DataTable,
   IconButton,
+  InfoIcon,
   NumberField,
   NumericInput,
   Popover,
@@ -195,7 +196,7 @@ export const designExamples = (
       size="sm"
       aria-label="설정"
       aria-haspopup="dialog"
-      icon={<svg aria-hidden="true" />}
+      icon={<InfoIcon />}
       disabled
       onClick={(event) => {
         expectTypeOf(event).toEqualTypeOf<MouseEvent<HTMLButtonElement>>()
@@ -267,7 +268,7 @@ export const behaviorExamples = (
     </Popover.Root>
     <Tooltip.Provider>
       <Tooltip.Root>
-        <Tooltip.Trigger render={<IconButton aria-label="도움말" icon={<svg />} />} />
+        <Tooltip.Trigger render={<IconButton aria-label="도움말" icon={<InfoIcon />} />} />
         <Tooltip.Popup>설명</Tooltip.Popup>
       </Tooltip.Root>
     </Tooltip.Provider>
@@ -277,13 +278,13 @@ export const behaviorExamples = (
 export const invalidDesignExamples = (
   <>
     {/* @ts-expect-error 아이콘만 보이는 IconButton은 접근 가능한 이름을 요구한다. */}
-    <IconButton icon={<svg aria-hidden="true" />} />
+    <IconButton icon={<InfoIcon />} />
     {/* @ts-expect-error IconButton의 임의 className은 공개 prop이 아니다. */}
-    <IconButton className="square" aria-label="설정" icon={<svg />} />
+    <IconButton className="square" aria-label="설정" icon={<InfoIcon />} />
     {/* @ts-expect-error StatusChip tone은 디자인 상태 tone 중 하나여야 한다. 대기 톤은 주의 톤으로 바뀌었다. */}
     <StatusChip tone="waiting">상태</StatusChip>
     {/* @ts-expect-error IconButton은 외형 variant를 받지 않는다. */}
-    <IconButton variant="ghost" aria-label="설정" icon={<svg />} />
+    <IconButton variant="ghost" aria-label="설정" icon={<InfoIcon />} />
     {/* @ts-expect-error ChipGroup 크기는 sm, md 중 하나다. */}
     <ChipGroup items={[]} value="" size="lg" onValueChange={() => undefined} />
     {/* @ts-expect-error Select trigger는 lg보다 큰 크기를 받지 않는다. */}

@@ -1,4 +1,4 @@
-import { Tooltip } from '@dfragon/ui'
+import { Tooltip, WarningCircleIcon } from '@dfragon/ui'
 import type { WeeklyCharacter } from '#entities/adventure-guild'
 
 type Warnings = WeeklyCharacter['setupWarnings']
@@ -32,11 +32,7 @@ export function SetupWarnings({ warnings }: { warnings: Warnings }): React.JSX.E
         closeDelay={0}
         className="flex size-icon-sm shrink-0 cursor-help items-center text-xs text-fg-danger focus-ring"
       >
-        <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="size-icon-sm">
-          <circle cx="8" cy="7.5" r="6.5" />
-          <rect x="7.1" y="3.5" width="1.8" height="5" rx="0.9" fill="white" />
-          <circle cx="8" cy="10.75" r="1" fill="white" />
-        </svg>
+        <WarningCircleIcon className="size-icon-sm" />
       </Tooltip.Trigger>
       <Tooltip.Popup side="top" sideOffset={6}>
         <ul className="m-0 flex list-none flex-col gap-1 whitespace-normal break-keep p-0 text-left">

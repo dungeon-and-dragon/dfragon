@@ -1,6 +1,7 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
+  DotsSixVerticalIcon,
   Checkbox,
   ChipGroup,
   Collapsible,
@@ -44,24 +45,6 @@ const VIEW_MODE_ITEMS = [
 ] as const
 
 type ViewMode = (typeof VIEW_MODE_ITEMS)[number]['value']
-
-function GripIcon(): React.JSX.Element {
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-icon-sm text-fg-subtle"
-      viewBox="0 0 16 16"
-      fill="currentColor"
-    >
-      <circle cx="5.5" cy="4" r="1.2" />
-      <circle cx="10.5" cy="4" r="1.2" />
-      <circle cx="5.5" cy="8" r="1.2" />
-      <circle cx="10.5" cy="8" r="1.2" />
-      <circle cx="5.5" cy="12" r="1.2" />
-      <circle cx="10.5" cy="12" r="1.2" />
-    </svg>
-  )
-}
 
 function TermsView({
   onCancel,
@@ -424,7 +407,7 @@ function DraggableGuildChip({
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      <GripIcon />
+      <DotsSixVerticalIcon className="size-icon-sm text-fg-subtle" />
       <span aria-hidden="true" className={`adv2876-dot ${guild.colorClass}`} />
       <span>{guild.name}</span>
     </button>

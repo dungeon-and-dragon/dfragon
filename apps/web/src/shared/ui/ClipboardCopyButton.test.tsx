@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { CheckIcon, CopyIcon, WarningCircleIcon } from '@dfragon/ui'
+import { expectIcon } from '#testing/test-support/expect-icon'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -36,10 +38,6 @@ function button(): HTMLButtonElement {
   return container.querySelector<HTMLButtonElement>('button[aria-label="클립보드로 복사"]')!
 }
 
-function showsCopyIcon(): boolean {
-  return button().querySelector('rect') != null
-}
-
 function failure(): string | null {
   const message = container.querySelector('p[title]')
   if (message == null) {
@@ -52,14 +50,14 @@ function failure(): string | null {
 it('클립보드로 복사 버튼을 누르면 지금 글자를 쓰고 잠깐 체크 아이콘을 보인다', async () => {
   vi.useFakeTimers()
   await render('[]')
-  expect(showsCopyIcon()).toBe(true)
+  expectIcon(button(), <CopyIcon />)
 
   await act(async () => button().click())
 
   expect(writeText).toHaveBeenCalledExactlyOnceWith('[]')
-  expect(showsCopyIcon()).toBe(false)
+  expectIcon(button(), <CheckIcon />)
   await act(async () => vi.advanceTimersByTime(1500))
-  expect(showsCopyIcon()).toBe(true)
+  expectIcon(button(), <CopyIcon />)
 })
 
 it('체크 아이콘이 보이는 동안 다시 복사하면 그때부터 1.5초 동안 체크를 유지한다', async () => {
@@ -70,23 +68,24 @@ it('체크 아이콘이 보이는 동안 다시 복사하면 그때부터 1.5초
   await act(async () => vi.advanceTimersByTime(1000))
   await act(async () => button().click())
   await act(async () => vi.advanceTimersByTime(1000))
-  expect(showsCopyIcon()).toBe(false)
+  expectIcon(button(), <CheckIcon />)
 
   await act(async () => vi.advanceTimersByTime(500))
-  expect(showsCopyIcon()).toBe(true)
+  expectIcon(button(), <CopyIcon />)
 })
 
-it('쓰기가 실패하면 ! 오류 문구를 보이고 다음 복사가 성공하면 걷는다', async () => {
+it('쓰기가 실패하면 경고 아이콘과 오류 문구를 보이고 다음 복사가 성공하면 걷는다', async () => {
   writeText.mockRejectedValueOnce(new Error('CLIPBOARD_NOT_ALLOWED'))
   await render()
 
   await act(async () => button().click())
-  expect(failure()).toBe(`!${FAILURE}`)
-  expect(showsCopyIcon()).toBe(true)
+  expectIcon(container.querySelector('p[title]'), <WarningCircleIcon />)
+  expect(failure()).toBe(FAILURE)
+  expectIcon(button(), <CopyIcon />)
 
   await act(async () => button().click())
   expect(failure()).toBeNull()
-  expect(showsCopyIcon()).toBe(false)
+  expectIcon(button(), <CheckIcon />)
 })
 
 it('연달아 누르면 늦게 끝난 앞 복사의 실패가 마지막 성공을 덮지 않는다', async () => {
@@ -96,11 +95,11 @@ it('연달아 누르면 늦게 끝난 앞 복사의 실패가 마지막 성공�
 
   await act(async () => button().click())
   await act(async () => button().click())
-  expect(showsCopyIcon()).toBe(false)
+  expectIcon(button(), <CheckIcon />)
   await act(async () => first.reject(new Error('late failure')))
 
   expect(failure()).toBeNull()
-  expect(showsCopyIcon()).toBe(false)
+  expectIcon(button(), <CheckIcon />)
 })
 
 it('Clipboard API가 없는 페이지에서는 복사 실패를 보인다', async () => {
@@ -109,7 +108,7 @@ it('Clipboard API가 없는 페이지에서는 복사 실패를 보인다', asyn
 
   await act(async () => button().click())
 
-  expect(failure()).toBe(`!${FAILURE}`)
+  expect(failure()).toBe(FAILURE)
 })
 
 it('라벨 버튼도 쓰기가 실패하면 화면에 실패 문구를 보이고, 성공하면 복사 아이콘을 바꾼다', async () => {
@@ -120,10 +119,10 @@ it('라벨 버튼도 쓰기가 실패하면 화면에 실패 문구를 보이고
   )!
 
   await act(async () => codeButton.click())
-  expect(failure()).toBe(`!${FAILURE}`)
+  expect(failure()).toBe(FAILURE)
 
   await act(async () => codeButton.click())
   expect(writeText).toHaveBeenLastCalledWith('ABCD-1234')
   expect(failure()).toBeNull()
-  expect(codeButton.querySelector('rect')).toBeNull()
+  expectIcon(codeButton, <CheckIcon />)
 })

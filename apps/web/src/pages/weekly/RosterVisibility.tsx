@@ -4,8 +4,11 @@ import {
   Button,
   Checkbox,
   type DataTableResult,
+  EyeIcon,
+  EyeSlashIcon,
   type TableHeaderState,
-  type TableRowState
+  type TableRowState,
+  TrashIcon
 } from '@dfragon/ui'
 import { characterVisibilitySchema } from '#entities/account'
 import type { CharacterVisibility, VisibilityChange } from './api/owned-management'
@@ -194,43 +197,10 @@ export function RosterVisibility({
 
 function StatusIcon({ visibility }: { visibility: CharacterVisibility }) {
   if (visibility === 'removed') {
-    return (
-      <svg
-        aria-hidden="true"
-        className="size-icon-sm"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M4 7h16" />
-        <path d="M10 11v6" />
-        <path d="M14 11v6" />
-        <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
-        <path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
-      </svg>
-    )
+    return <TrashIcon className="size-icon-sm" />
   }
 
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-icon-sm"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4.2 10.65C6.45 8.25 9 7.25 12 7.25s5.55 1 7.8 3.4a1.95 1.95 0 0 1 0 2.7c-2.25 2.4-4.8 3.4-7.8 3.4s-5.55-1-7.8-3.4a1.95 1.95 0 0 1 0-2.7Z" />
-      {visibility === 'public' ? (
-        <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" opacity="0.7" />
-      ) : (
-        <path d="m5 5 14 14" />
-      )}
-    </svg>
-  )
+  const Icon = visibility === 'public' ? EyeIcon : EyeSlashIcon
+
+  return <Icon className="size-icon-sm" />
 }

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { SpinnerIcon } from './icons'
 import { Button, type ButtonSize, type ButtonVariant } from './button'
 
 const VARIANTS: readonly ButtonVariant[] = ['primary', 'secondary', 'ghost', 'danger']
@@ -85,6 +86,7 @@ export const Html: Story = {
           </button>
           <button type="button" className={`btn btn-${variant} btn-md`} data-loading="">
             진행 중
+            <SpinnerIcon className="btn-spinner" />
           </button>
         </div>
       ))}

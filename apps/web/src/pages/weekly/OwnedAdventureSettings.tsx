@@ -14,7 +14,9 @@ import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import {
   Button,
   ConfirmPopover,
+  DotsSixVerticalIcon,
   IconButton,
+  InfoIcon,
   Popover,
   Switch,
   TableScroll,
@@ -336,9 +338,7 @@ function AdventureOrderItem({
         onDrop={drop}
         onKeyDown={keyDown}
       >
-        <span aria-hidden="true" className="text-fg-muted">
-          ⠿
-        </span>
+        <DotsSixVerticalIcon className="size-icon-sm shrink-0 text-fg-muted" />
         <AdventureRosterLabel name={adventureName} color={ADVENTURE_COLORS[adventure.color]} />
       </button>
       <div className="inline-flex shrink-0 items-center">
@@ -672,18 +672,7 @@ function CharacterDetailsTooltip({
           <IconButton
             size="sm"
             aria-label={`${character.characterName} 정보 보기`}
-            icon={
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path strokeLinecap="round" d="M12 11v5m0-8h.01" />
-              </svg>
-            }
+            icon={<InfoIcon />}
           />
         }
       />
@@ -739,7 +728,7 @@ function CharacterOrderCell({
           aria-label={`${row.characterName} 순서 변경`}
           className={`focus-ring-inset btn btn-ghost btn-sm w-8 cursor-grab px-0 ${ROSTER_WIDE_ONLY}`}
         >
-          <span aria-hidden="true">⠿</span>
+          <DotsSixVerticalIcon className="size-icon-sm" />
         </button>
         <div className="flex">
           <OrderButtons name={row.characterName} targets={targets} disabled={false} onMove={move} />

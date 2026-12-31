@@ -7,6 +7,7 @@ import {
   MotionChevron,
   CloseIcon,
   CopyIcon,
+  DotsThreeIcon,
   Drawer,
   EnchantIcon,
   EnchantStatusIcon,
@@ -14,6 +15,7 @@ import {
   FilterIcon,
   HomeIcon,
   IconButton,
+  ListIcon,
   MonitorIcon,
   PinIcon,
   SearchIcon,
@@ -194,11 +196,7 @@ function Navigation({
           aria-controls={moreId}
           className="site-nav-more-trigger focus-ring-inset"
         >
-          <svg aria-hidden="true" className="size-icon-sm" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="4" cy="12" r="1.5" />
-            <circle cx="12" cy="12" r="1.5" />
-            <circle cx="20" cy="12" r="1.5" />
-          </svg>
+          <DotsThreeIcon className="size-icon-sm" />
           더보기
           <span className="site-nav-count num" aria-hidden="true">
             {formatNumber(MORE_ITEMS.length)}
@@ -393,7 +391,7 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
                 <IconButton
                   size="sm"
                   aria-label="사이트 메뉴 열기"
-                  icon={<span className="site-menu-icon" />}
+                  icon={<ListIcon className="size-icon-sm" />}
                 />
               }
             />
