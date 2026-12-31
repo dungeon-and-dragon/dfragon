@@ -64,6 +64,10 @@ const SIZE_CLASSES = {
     ...largeControlClasses,
     box: 'h-control-lg w-[640px] max-w-full'
   },
+  dialog: {
+    ...largeControlClasses,
+    box: 'h-control-md min-w-0 flex-1 max-w-[640px]'
+  },
   header: {
     ...largeControlClasses,
     box: 'ms-3 h-[38px] w-[384px] max-w-full'
@@ -79,7 +83,9 @@ export function CharacterSearchBox({
   onCharacterSearch,
   onCharacterSelect,
   onQueryChange,
-  searchInput
+  searchInput,
+  historyAnchor,
+  hideEmptyHistorySections = false
 }: {
   adventureDraft?: string | undefined
   size?: keyof typeof SIZE_CLASSES
@@ -90,9 +96,11 @@ export function CharacterSearchBox({
   onCharacterSelect?: (character: CharacterDisplay) => void
   onQueryChange?: () => void
   searchInput?: RefObject<HTMLInputElement | null>
+  historyAnchor?: RefObject<HTMLElement | null>
+  hideEmptyHistorySections?: boolean
 }): React.JSX.Element {
   const sizeClasses = SIZE_CLASSES[size]
-  const historySize = size === 'large' ? 'large' : 'medium'
+  const historySize = size === 'large' || size === 'dialog' ? 'large' : 'medium'
   const supportsAdventures = characterPage === 'detail' && !onCharacterSearch
   const serverOptions = onCharacterSearch ? serverSearchOptions : characterSearchServerOptions
   const scopeOptions = supportsAdventures ? searchScopeOptions : serverOptions
@@ -303,10 +311,11 @@ export function CharacterSearchBox({
           characterFilter={
             onCharacterSelect && scope !== ALL_CHARACTER_SERVERS ? matchesScope : undefined
           }
-          anchor={boxRef}
+          anchor={historyAnchor ?? boxRef}
           input={inputRef}
           popup={popupRef}
           focusOnOpen={!onCharacterSelect}
+          hideEmptySections={hideEmptyHistorySections}
           onClose={recent.close}
           {...(onCharacterSelect
             ? { onSelect: selectRecentCharacter }

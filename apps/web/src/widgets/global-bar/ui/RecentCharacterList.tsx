@@ -35,6 +35,7 @@ export function RecentCharacterList({
   input,
   popup,
   focusOnOpen = true,
+  hideEmptySections = false,
   ...action
 }: ItemAction & {
   open: boolean
@@ -45,6 +46,7 @@ export function RecentCharacterList({
   input: RefObject<HTMLInputElement | null>
   popup: RefObject<HTMLDivElement | null>
   focusOnOpen?: boolean
+  hideEmptySections?: boolean
 }): React.JSX.Element {
   const large = size === 'large'
   const recent = useRecentCharacterStore((state) => state.recentCharacters)
@@ -82,7 +84,10 @@ export function RecentCharacterList({
   }
 
   return (
-    <Popover.Root open={open && (large || hasSavedCharacters)} onOpenChange={handleOpenChange}>
+    <Popover.Root
+      open={open && ((large && !hideEmptySections) || hasSavedCharacters)}
+      onOpenChange={handleOpenChange}
+    >
       <Popover.Popup
         anchor={anchor}
         side="bottom"
@@ -101,6 +106,7 @@ export function RecentCharacterList({
               recentCharacters={recentCharacters}
               recentAlternative={recentAlternative}
               favoriteCharacters={favoriteCharacters}
+              hideEmptySections={hideEmptySections}
               action={action}
               onFavoriteToggle={focusInput}
               onRemove={remove}
@@ -147,6 +153,7 @@ function SavedCharacterSections({
   recentCharacters,
   recentAlternative,
   favoriteCharacters,
+  hideEmptySections,
   action,
   onFavoriteToggle,
   onRemove
@@ -154,27 +161,35 @@ function SavedCharacterSections({
   recentCharacters: CharacterDisplay[]
   recentAlternative?: RecentAlternative
   favoriteCharacters: CharacterDisplay[]
+  hideEmptySections: boolean
   action: ItemAction
   onFavoriteToggle: () => void
   onRemove: (character: CharacterDisplay) => void
 }): React.JSX.Element {
+  const showRecent = !hideEmptySections || recentCharacters.length > 0 || recentAlternative != null
+  const showFavorites = !hideEmptySections || favoriteCharacters.length > 0
+
   return (
     <>
-      <SavedCharacterSection
-        title="최근 본 캐릭터"
-        emptyMessage="최근 본 캐릭터가 없습니다."
-        characters={recentCharacters}
-        alternative={recentAlternative}
-        action={action}
-        onRemove={onRemove}
-      />
-      <SavedCharacterSection
-        title="즐겨찾기"
-        emptyMessage="즐겨찾기한 캐릭터가 없습니다."
-        characters={favoriteCharacters.slice(0, FAVORITE_ROW_LIMIT)}
-        action={action}
-        onFavoriteToggle={onFavoriteToggle}
-      />
+      {showRecent && (
+        <SavedCharacterSection
+          title="최근 본 캐릭터"
+          emptyMessage="최근 본 캐릭터가 없습니다."
+          characters={recentCharacters}
+          alternative={recentAlternative}
+          action={action}
+          onRemove={onRemove}
+        />
+      )}
+      {showFavorites && (
+        <SavedCharacterSection
+          title="즐겨찾기"
+          emptyMessage="즐겨찾기한 캐릭터가 없습니다."
+          characters={favoriteCharacters.slice(0, FAVORITE_ROW_LIMIT)}
+          action={action}
+          onFavoriteToggle={onFavoriteToggle}
+        />
+      )}
     </>
   )
 }
