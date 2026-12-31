@@ -27,6 +27,10 @@ const descriptions = {
     '골드 숫자 포맷. 카드 가격에서 단위를 뺀 숫자만 필요할 때 쓴다.',
   '#entities/character#ItemIcon': '아이템 아이콘, 등급 테두리를 표시한다.',
   '#shared/ui/ListBox#ListBox': '빈 상태, 오류 상태에서 제목과 목록을 감싼다.',
+  '#shared/ui/TopLoadingBar#TopLoadingProvider':
+    '상단 로딩 바를 한 번만 표시하고 마지막 작업이 끝나면 숨긴다.',
+  '#shared/ui/use-top-loading#useTopLoading':
+    '상단 로딩 바에 재계산, 추가 조회의 진행 상태를 연결한다.',
   '#shared/ui/LoadingLine#LoadingLine': '로딩 상태의 진행 표시를 상태 문구와 함께 쓴다.',
   '#shared/ui/StateMessage#StateMessage':
     '빈 상태, 오류 상태, 로딩 상태의 문구를 표시한다. 재시도와 표 스켈레톤은 화면이 맡는다.',
@@ -63,6 +67,8 @@ const examples = {
     'ui-example-error',
     'ui-example-pending'
   ],
+  '#shared/ui/TopLoadingBar#TopLoadingProvider': ['ui-example-top-loading'],
+  '#shared/ui/use-top-loading#useTopLoading': ['ui-example-top-loading'],
   '#shared/ui/LoadingLine#LoadingLine': ['ui-example-pending']
 }
 const excluded = /(?:\/(?:testing|__tests__|fixtures?)\/|\.(?:test|spec|fixture|handlers)\.)/u
@@ -71,6 +77,7 @@ const sharedUi = /^apps\/web\/src\/(shared\/ui\/.+)\.tsx$/u
 const componentName = /^[A-Z][a-zA-Z0-9]*$/u
 const whitespace = /\s+/gu
 const publicModules = {
+  'apps/web/src/shared/ui/use-top-loading.ts': '#shared/ui/use-top-loading',
   'apps/web/src/shared/lib/gold-text.ts': '#shared/lib/gold-text',
   'packages/lib/src/number-format.ts': '@dfragon/lib/number-format',
   'packages/ui/src/index.tsx': '@dfragon/ui'

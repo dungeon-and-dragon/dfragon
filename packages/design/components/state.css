@@ -64,12 +64,14 @@
   z-index: var(--z-index-tooltip);
   inset: 0 0 auto;
   width: auto;
+  height: 4px;
   pointer-events: none;
 }
 
 .loading-line-viewport > span {
   left: 37.5%;
   width: 25%;
+  background-color: var(--color-top-loading);
 }
 
 @media (prefers-reduced-motion: no-preference) {

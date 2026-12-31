@@ -1,42 +1,39 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useEffect } from 'react'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
 import { AmplifyPage } from '#pages/amplify'
 import { LabEnchantsPage } from '#pages/lab'
-import { useTopLoading } from '#shared/ui/use-top-loading'
+import { SearchHttpFailure } from '#shared/api/api-error'
+import { useQueryClient } from '#testing/test-support/test-query-client'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { boardParameters, boardViewport } from '../board-viewport'
 import { amplifyBoardHandlers, enchantBoardHandlers } from './recalculation.handlers'
-import './recalculation3449.css'
 
-type ScreenKind = 'amplify' | 'enchants'
+type BoardArgs = { screen: 'amplify' | 'enchants'; pending?: boolean }
 
-type BoardArgs = {
-  screen: ScreenKind
-  topLoadingCount: number
-}
-
-function TopLoadingTask(): null {
-  useTopLoading(true)
+function KeepCalculationPending(): null {
+  const client = useQueryClient()
+  useEffect(() => {
+    // MSW가 응답을 보류해도 HTTP 시간 제한이 지나면 오류가 된다. 대기 시안의 캐릭터 요청만 다시 기다린다.
+    client.setQueryDefaults(['character'], {
+      retry: (_, error) => error instanceof SearchHttpFailure && error.code === 'SEARCH_TIMEOUT'
+    })
+  }, [client])
 
   return null
 }
 
-function RecalculationBoard({ screen, topLoadingCount }: BoardArgs): React.JSX.Element {
+function RecalculationBoard({ screen, pending }: BoardArgs): React.JSX.Element {
   const path = screen === 'amplify' ? '/amplify' : '/lab/enchants'
-  const tasks = Array.from({ length: topLoadingCount }, (_, index) => index)
 
   return (
-    <div className="recalculation3449-board">
-      <StoryFrame path={path}>
-        {tasks.map((index) => (
-          <TopLoadingTask key={index} />
-        ))}
-        <AccountSessionProvider>
-          <SiteFrame>{screen === 'amplify' ? <AmplifyPage /> : <LabEnchantsPage />}</SiteFrame>
-        </AccountSessionProvider>
-      </StoryFrame>
-    </div>
+    <StoryFrame path={path}>
+      {pending && <KeepCalculationPending />}
+      <AccountSessionProvider>
+        <SiteFrame>{screen === 'amplify' ? <AmplifyPage /> : <LabEnchantsPage />}</SiteFrame>
+      </AccountSessionProvider>
+    </StoryFrame>
   )
 }
 
@@ -128,15 +125,17 @@ async function raiseSlotTarget(
   }
 }
 
-async function waitForImpactSettled(
+async function waitForImpact(
   canvasElement: HTMLElement,
-  expectedText: string
+  expectedText: string,
+  pending = false
 ): Promise<void> {
-  await pause(350)
   await waitForCondition(
     () =>
-      !canvasElement.textContent?.includes('계산 중') &&
-      (canvasElement.textContent?.includes(expectedText) ?? false),
+      canvasElement
+        .querySelector(`section[aria-live="polite"][aria-busy="${pending}"]`)
+        ?.textContent?.includes(expectedText) === true &&
+      canvasElement.querySelectorAll('[role="progressbar"]').length === Number(pending),
     `목표 결과(${expectedText})가 표시되지 않았습니다.`
   )
 }
@@ -144,16 +143,21 @@ async function waitForImpactSettled(
 async function loadEnchantCharacterAndPick(
   context: PlayContext,
   tier: string,
-  expectedScore: string
+  expectedScore: string,
+  pending = false
 ): Promise<void> {
   const { canvas, userEvent, canvasElement } = context
   await userEvent.click(await canvas.findByRole('button', { name: '전체 서버 캐릭터 불러오기' }))
   await userEvent.click(await selectRosterCharacter(canvasElement.ownerDocument, '캐릭터2'))
   await canvas.findByText('132,500')
-  await pickSlotTier(canvasElement, '머리어깨', tier)
-  await pause(350)
+  await pickSlotTier(canvasElement, '머리어깨', '준종결')
+  await canvas.findByText('128,400')
+  if (tier !== '준종결') {
+    await pickSlotTier(canvasElement, '머리어깨', tier)
+  }
   await waitForCondition(
     () =>
+      canvasElement.querySelectorAll('[role="progressbar"]').length === Number(pending) &&
       canvasElement.querySelectorAll('.skeleton').length === 0 &&
       (canvasElement.textContent?.includes(expectedScore) ?? false),
     `마법부여 점수(${expectedScore})가 표시되지 않았습니다.`
@@ -180,66 +184,79 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const firstCalculation: Story = {
-  args: { screen: 'amplify', topLoadingCount: 1 },
+  args: { screen: 'amplify', pending: true },
   parameters: { msw: amplifyBoardHandlers.firstCalculationPending },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
     await context.canvas.findByRole('heading', { name: '캐릭터1' })
-    await waitForImpactSettled(context.canvasElement, '136,647 → 136,647')
+    await waitForImpact(context.canvasElement, '136,647', true)
+    const arrow = context.canvasElement.querySelector(
+      'section[aria-live="polite"] [role="img"][aria-label="에서"]'
+    )
+    if (
+      arrow?.previousElementSibling?.textContent !== '136,647' ||
+      arrow.nextElementSibling?.textContent !== '136,647'
+    ) {
+      throw new Error('첫 목표 계산 중 현재 명성이 표시되지 않았습니다.')
+    }
   }
 }
 
 const recalculateBefore: Story = {
-  args: { screen: 'amplify', topLoadingCount: 0 },
+  args: { screen: 'amplify' },
   parameters: { msw: amplifyBoardHandlers.recalculateBefore },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
     await context.canvas.findByRole('heading', { name: '캐릭터1' })
     await raiseSlotTarget(context, '무기', 1)
-    await waitForImpactSettled(context.canvasElement, '+898')
+    await waitForImpact(context.canvasElement, '+898')
   }
 }
 
 const recalculatePending: Story = {
-  args: { screen: 'amplify', topLoadingCount: 1 },
+  args: { screen: 'amplify', pending: true },
   parameters: { msw: amplifyBoardHandlers.recalculatePending },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
     await context.canvas.findByRole('heading', { name: '캐릭터1' })
-    await raiseSlotTarget(context, '무기', 2)
-    await waitForImpactSettled(context.canvasElement, '+898')
+    await raiseSlotTarget(context, '무기', 1)
+    await waitForImpact(context.canvasElement, '+898')
+    await raiseSlotTarget(context, '무기', 1)
+    await waitForImpact(context.canvasElement, '+898', true)
   }
 }
 
 const recalculateDone: Story = {
-  args: { screen: 'amplify', topLoadingCount: 0 },
+  args: { screen: 'amplify' },
   parameters: { msw: amplifyBoardHandlers.recalculateDone },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
     await context.canvas.findByRole('heading', { name: '캐릭터1' })
     await raiseSlotTarget(context, '무기', 2)
-    await waitForImpactSettled(context.canvasElement, '+1,347')
+    await waitForImpact(context.canvasElement, '+1,347')
   }
 }
 
 const bufferRecalculatePending: Story = {
-  args: { screen: 'amplify', topLoadingCount: 1 },
+  args: { screen: 'amplify', pending: true },
   parameters: { msw: amplifyBoardHandlers.bufferRecalculatePending },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터2')
     await context.canvas.findByRole('heading', { name: '캐릭터2' })
-    await raiseSlotTarget(context, '상의', 2)
-    await waitForImpactSettled(context.canvasElement, '+449')
+    await raiseSlotTarget(context, '상의', 1)
+    await waitForImpact(context.canvasElement, '+449')
+    await raiseSlotTarget(context, '상의', 1)
+    await waitForImpact(context.canvasElement, '+449', true)
   }
 }
 
 const marketLoading: Story = {
-  args: { screen: 'amplify', topLoadingCount: 0 },
+  args: { screen: 'amplify' },
   parameters: { msw: amplifyBoardHandlers.marketLoading }
 }
 
 const initialLookup: Story = {
-  args: { screen: 'amplify', topLoadingCount: 0 },
+  args: { screen: 'amplify' },
   parameters: { msw: amplifyBoardHandlers.initialLookup },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
@@ -251,7 +268,7 @@ const initialLookup: Story = {
 }
 
 const emptySearch: Story = {
-  args: { screen: 'amplify', topLoadingCount: 0 },
+  args: { screen: 'amplify' },
   parameters: { msw: amplifyBoardHandlers.emptySearch },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터3')
@@ -260,46 +277,46 @@ const emptySearch: Story = {
 }
 
 const calculationError: Story = {
-  args: { screen: 'amplify', topLoadingCount: 0 },
+  args: { screen: 'amplify' },
   parameters: { msw: amplifyBoardHandlers.calculationError },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
     await context.canvas.findByRole('heading', { name: '캐릭터1' })
     await raiseSlotTarget(context, '무기', 1)
-    await waitForImpactSettled(context.canvasElement, '계산 오류')
+    await waitForImpact(context.canvasElement, '계산 오류')
   }
 }
 
 const enchantBefore: Story = {
-  args: { screen: 'enchants', topLoadingCount: 0 },
+  args: { screen: 'enchants' },
   parameters: { msw: enchantBoardHandlers.before },
   play: (context) => loadEnchantCharacterAndPick(context, '준종결', '128,400')
 }
 
 const enchantPending: Story = {
-  args: { screen: 'enchants', topLoadingCount: 3 },
+  args: { screen: 'enchants', pending: true },
   parameters: { msw: enchantBoardHandlers.pending },
-  play: (context) => loadEnchantCharacterAndPick(context, '배럭', '128,400')
+  play: (context) => loadEnchantCharacterAndPick(context, '배럭', '128,400', true)
 }
 
 const enchantDone: Story = {
-  args: { screen: 'enchants', topLoadingCount: 0 },
+  args: { screen: 'enchants' },
   parameters: { msw: enchantBoardHandlers.done },
   play: (context) => loadEnchantCharacterAndPick(context, '배럭', '126,200')
 }
 
 const enchantInitial: Story = {
-  args: { screen: 'enchants', topLoadingCount: 0 },
+  args: { screen: 'enchants' },
   parameters: { msw: enchantBoardHandlers.initial }
 }
 
 const enchantEmpty: Story = {
-  args: { screen: 'enchants', topLoadingCount: 0 },
+  args: { screen: 'enchants' },
   parameters: { msw: enchantBoardHandlers.empty }
 }
 
 const enchantError: Story = {
-  args: { screen: 'enchants', topLoadingCount: 0 },
+  args: { screen: 'enchants' },
   parameters: { msw: enchantBoardHandlers.error }
 }
 

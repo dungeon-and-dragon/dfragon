@@ -153,19 +153,33 @@ function amplifySimulation(
     baseline: CharacterCardScore
     simulated: CharacterCardScore
     fame: { baseline: number; simulated: number }
-  }
+  },
+  pendingSlot?: string,
+  pendingLevel?: number
 ) {
-  return http.post(SIMULATION_URL, () => HttpResponse.json(respond()))
+  return http.post<Record<string, string>, { equipment: EquipmentSimulationChange[] }>(
+    SIMULATION_URL,
+    async ({ request }) => {
+      const { equipment } = await request.json()
+      if (
+        equipment.some(
+          ({ slotId, reinforce }) => slotId === pendingSlot && reinforce === pendingLevel
+        )
+      ) {
+        await delay('infinite')
+      }
+
+      return HttpResponse.json(respond())
+    }
+  )
 }
 
 export const amplifyBoardHandlers = {
   firstCalculationPending: [
     ...commonAmplifyHandlers,
-    amplifySimulation(() => ({
-      baseline: DEALER_BASE_SCORE,
-      simulated: DEALER_BASE_SCORE,
-      fame: { baseline: DEALER_BASE_FAME, simulated: DEALER_BASE_FAME }
-    }))
+    http.post(SIMULATION_URL, async () => {
+      await delay('infinite')
+    })
   ],
   recalculateBefore: [
     ...commonAmplifyHandlers,
@@ -177,11 +191,15 @@ export const amplifyBoardHandlers = {
   ],
   recalculatePending: [
     ...commonAmplifyHandlers,
-    amplifySimulation(() => ({
-      baseline: DEALER_BASE_SCORE,
-      simulated: approximateScore('equipment', (DEALER_BASE_SCORE.value ?? 0) + 12_400),
-      fame: { baseline: DEALER_BASE_FAME, simulated: DEALER_BASE_FAME + 898 }
-    }))
+    amplifySimulation(
+      () => ({
+        baseline: DEALER_BASE_SCORE,
+        simulated: approximateScore('equipment', (DEALER_BASE_SCORE.value ?? 0) + 12_400),
+        fame: { baseline: DEALER_BASE_FAME, simulated: DEALER_BASE_FAME + 898 }
+      }),
+      'WEAPON',
+      15
+    )
   ],
   recalculateDone: [
     ...commonAmplifyHandlers,
@@ -193,11 +211,15 @@ export const amplifyBoardHandlers = {
   ],
   bufferRecalculatePending: [
     ...commonAmplifyHandlers,
-    amplifySimulation(() => ({
-      baseline: BUFFER_BASE_SCORE,
-      simulated: simulationScore('buff', { value: (BUFFER_BASE_SCORE.value ?? 0) + 12_400 }),
-      fame: { baseline: BUFFER_BASE_FAME, simulated: BUFFER_BASE_FAME + 449 }
-    }))
+    amplifySimulation(
+      () => ({
+        baseline: BUFFER_BASE_SCORE,
+        simulated: simulationScore('buff', { value: (BUFFER_BASE_SCORE.value ?? 0) + 12_400 }),
+        fame: { baseline: BUFFER_BASE_FAME, simulated: BUFFER_BASE_FAME + 449 }
+      }),
+      'JACKET',
+      13
+    )
   ],
   marketLoading: [
     todayGradeHandlers.grade(13),
@@ -403,7 +425,7 @@ function enchantSimulationHandler(mode: 'before' | 'pending' | 'done') {
 
     if (key === 'jacket-0+shoulder-2') {
       if (mode === 'pending') {
-        return enchantScoreResponse(128_400, true)
+        await delay('infinite')
       }
 
       return enchantScoreResponse(126_200, true)

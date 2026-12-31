@@ -68,6 +68,7 @@ function ListEnd(): React.JSX.Element {
 }
 
 export const 목록끝: Story = {
+  tags: ['ui-example-top-loading'],
   render: () => (
     <TopLoadingProvider>
       <ListEnd />
