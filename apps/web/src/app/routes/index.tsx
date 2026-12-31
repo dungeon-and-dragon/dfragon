@@ -21,6 +21,7 @@ export const Route = createFileRoute('/')({
   head: ({ match }) => {
     const indexed =
       match.search.characterName === undefined && match.search.adventureName === undefined
+    const titleSuffix = indexed ? `${PRODUCT_NAME} 디프래곤` : PRODUCT_NAME
     const url = siteUrl('/')
     const structuredData = {
       '@type': 'WebSite',
@@ -29,7 +30,7 @@ export const Route = createFileRoute('/')({
       url
     }
 
-    return pageHead({ title: '검색', path: '/', indexed, structuredData })
+    return pageHead({ title: '검색', titleSuffix, path: '/', indexed, structuredData })
   },
   component: CharacterSearchPage
 })

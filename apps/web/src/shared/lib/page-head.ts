@@ -8,6 +8,7 @@ type StructuredData = Readonly<{ '@type': string } & Record<string, unknown>>
 
 type PageHeadOptions = Readonly<{
   title: string | null
+  titleSuffix?: string
   path: string
   description?: string | null
   ogType?: 'website' | 'article'
@@ -41,6 +42,7 @@ export function siteUrl(path: string): string {
 
 export function pageHead({
   title,
+  titleSuffix = PRODUCT_NAME,
   path,
   description,
   ogType,
@@ -48,7 +50,7 @@ export function pageHead({
   indexed = true,
   structuredData = null
 }: PageHeadOptions): PageHead {
-  const fullTitle = title !== null ? `${title} - ${PRODUCT_NAME}` : PRODUCT_NAME
+  const fullTitle = title !== null ? `${title} - ${titleSuffix}` : titleSuffix
   const url = siteUrl(path)
   const meta: PageMeta[] = [
     { title: fullTitle },

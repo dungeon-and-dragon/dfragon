@@ -3795,7 +3795,7 @@ it.each(['/', '/?utm_source=share'])(
     window.history.replaceState(null, '', path)
     await act(async () => root.render(<WebApp host={host} />))
 
-    await vi.waitFor(() => expect(document.title).toBe('검색 - DFragon'))
+    await vi.waitFor(() => expect(document.title).toBe('검색 - DFragon 디프래곤'))
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
       'https://dfragon.com/'
     )
