@@ -13,6 +13,7 @@ import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
 import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
+import { comparisonHandlers } from './api/enchant-comparison.handlers'
 import { characterHandlers } from './api/enchant-character.handlers'
 import { LAB_ITEM_ICON_PATH, labItemsFixture } from './api/lab-items.fixture'
 import { accessoryDetailHandlers, LAB_ITEMS_URL, labItemsHandlers } from './api/lab-items.handlers'
@@ -27,7 +28,7 @@ let root: Root
 
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  server.use(adventureHandlers.guest)
+  server.use(adventureHandlers.guest, ...characterHandlers)
   developmentSite.isDevelopmentSite = false
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   // 2026-11-26 14:40 KST. 타이머는 그대로 두고 지금 시각만 고정한다.
@@ -235,14 +236,16 @@ it('그룹과 부위별 체크, 등급 변경, 초기화에 따라 금액과 교
   const group = control('칭호, 크리쳐, 오라 전체 선택')
   await click(control('칭호 견적 포함'))
   expect(group.getAttribute('aria-checked')).toBe('mixed')
-  expect(summary()).toContain('4부위18억 1,050만-9,500만')
+  expect(summary()).toContain('4부위18억 1,050만')
+  expect(summary()).not.toContain('-9,500만')
   await click(group)
   expect(summary()).toContain('5부위19억 550만')
   await click(group)
   expect(summary()).toContain('2부위17억 4,800만')
   expect(control('오라 견적 포함').getAttribute('aria-checked')).toBe('false')
   await setTier('무기', '준종결')
-  expect(summary()).toContain('2부위2억 6,800만-16억 3,750만')
+  expect(summary()).toContain('2부위2억 6,800만')
+  expect(summary()).not.toContain('-16억 3,750만')
   expect(summary()).toContain('합성 교환 주화 5')
   expect(button('합성 무기 보주').querySelector('img')?.getAttribute('src')).toBe(
     '/api' + LAB_ITEM_ICON_PATH
@@ -255,7 +258,7 @@ it('그룹과 부위별 체크, 등급 변경, 초기화에 따라 금액과 교
   expect(button('초기화')).toBeUndefined()
 })
 
-it('같은 성능의 후보를 묶고 선택 즉시 해당 아코디언만 접고 차액을 반영한다', async () => {
+it('같은 성능의 후보를 묶고 선택 즉시 해당 아코디언만 접고 총액을 갱신한다', async () => {
   const response: LabItemsResponse = structuredClone(labItemsFixture.items)
   const weapons = response.groups.find(
     (group) => group.category === 'WEAPON' && group.tier === '종결' && group.role === 'dealer'
@@ -281,7 +284,8 @@ it('같은 성능의 후보를 묶고 선택 즉시 해당 아코디언만 접�
   await click(button('합성 무기 카드'))
   expect(weapon.getAttribute('aria-expanded')).toBe('false')
   expect(title.getAttribute('aria-expanded')).toBe('true')
-  expect(summary()).toContain('5부위19억 4,550만+4,000만')
+  expect(summary()).toContain('5부위19억 4,550만')
+  expect(summary()).not.toContain('+4,000만')
   expect(group.textContent).toContain('15억 2,000만')
   await click(button('초기화'))
   expect(summary()).toContain('5부위19억 550만')
@@ -473,7 +477,7 @@ it('스탯이 같아도 버프 패시브 레벨이 낮으면 추가 비용에 �
   )
   await renderLoaded()
   await openPicker()
-  expect(countOptionsRequests).not.toHaveBeenCalled()
+  expect(countOptionsRequests).toHaveBeenCalledTimes(1)
   await searchCharacter('캐릭터9')
   await vi.waitFor(() => expect(summary()).toContain('추가 예상 비용3부위8억 9,900만'))
   expect(control('상의 견적 포함').getAttribute('aria-checked')).toBe('true')
@@ -683,4 +687,28 @@ it('캐릭터 불러오기 팝업을 열 때 자동 포커스하지 않고, 입�
   const popup = document.body.querySelector('[aria-label="최근 본 캐릭터와 즐겨찾기"]')!
   expect(popup.textContent).toContain('최근캐릭')
   expect(popup.textContent).not.toContain('즐겨찾기한 캐릭터가 없습니다.')
+})
+
+it('캐릭터를 고르면 세 등급을 모두 계산하고 부위 변경과 초기화에 같은 결과를 재사용한다', async () => {
+  const requested: string[] = []
+  server.use(...comparisonHandlers((id) => requested.push(id)))
+  await render()
+  await vi.waitFor(() => expect(control('핵심 옵션').textContent).toContain('3%2%1%'))
+  expect(requested).toHaveLength(0)
+  await openPicker()
+  await searchCharacter('캐릭터1')
+  await vi.waitFor(() =>
+    expect(control('핵심 옵션').textContent).toContain(
+      '132,500(+12,500)124,300(+4,300)120,100(+100)'
+    )
+  )
+  await setTier('상의', '준종결')
+  await vi.waitFor(() => expect(summary()).toContain('변경 후 점수124,300(+4,300)'))
+  expect(summary()).toContain('추가 예상 비용1부위200만')
+  expect(summary()).not.toContain('-100만')
+  await click(button('초기화'))
+  expect(summary()).not.toContain('변경 후 점수')
+  expect(requested.toSorted()).toEqual(['jacket-0', 'jacket-1', 'jacket-2'])
+  await click(roleChip('버퍼'))
+  expect(control('핵심 옵션').textContent).not.toContain('132,500')
 })

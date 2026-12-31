@@ -1,0 +1,360 @@
+// @vitest-environment jsdom
+import type { SlotItemCategory } from '@dfragon/lib/lab-items'
+import { HttpResponse, http } from 'msw'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { EnchantRole } from '#entities/character'
+import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
+import { characterUrl } from '#entities/character-detail/api/character-detail.handlers'
+import { simulationScore } from '#pages/character-simulator/api/simulation.fixture'
+import { server } from '#testing/test-support/msw-server'
+import { TestQueryClient } from '#testing/test-support/test-query-client'
+import type { LabItem, LabItemGroup } from './api/useLabItems'
+import { quoteOf, quoteOptionsOf, type QuoteChanges, type QuoteSection } from './enchant-quote'
+import type { CharacterComparison } from './equipped-slot'
+import { useEnchantScore } from './useEnchantScore'
+
+const BASELINE = simulationScore('equipment', { value: 1_000_000 })
+
+function item(itemName: string, itemId: string | null = null): LabItem {
+  return {
+    itemName,
+    itemId,
+    itemRarity: null,
+    iconUrl: null,
+    description: null,
+    unitPrice: null,
+    checkedAt: null,
+    cost: null,
+    tooltip: null,
+    fame: null,
+    performanceKey: null
+  }
+}
+
+function slotItem(
+  category: SlotItemCategory,
+  card: LabItem,
+  gameItemName = card.itemName
+): CharacterComparison['slotItems'][number] {
+  const option = { id: `${category}-option`, cards: [{ ...card, gameItemName }] }
+
+  return { category, tiers: [{ tier: '종결', options: [option] }] }
+}
+
+const earring = item('귀걸이 카드')
+const alternateEarring = item('다른 귀걸이 카드')
+const thirdEarring = item('세 번째 귀걸이 카드')
+const title = item('새 칭호', 'synthetic-title')
+const creature = item('새 크리쳐 알', 'synthetic-creature-egg')
+const aura = item('새 오라', 'synthetic-aura')
+const earringGroup: LabItemGroup = {
+  category: 'EARRING',
+  role: 'dealer',
+  tier: '종결',
+  items: [earring, alternateEarring, thirdEarring]
+}
+const groups: LabItemGroup[] = [
+  earringGroup,
+  { category: 'WAIST', role: 'dealer', tier: '종결', items: [item('제외할 벨트 카드')] },
+  { category: 'TITLE', role: 'all', tier: '종결', items: [title] },
+  { category: 'CREATURE', role: 'all', tier: '종결', items: [creature] },
+  { category: 'AURA', role: 'all', tier: '종결', items: [aura] }
+]
+const compared: CharacterComparison = {
+  detail: { ...characterDetailFixture('dealer'), card: { role: 'dealer', score: BASELINE } },
+  slots: [
+    {
+      slotId: 'EARRING',
+      role: 'dealer',
+      tiers: [
+        {
+          tier: '종결',
+          options: [earring, alternateEarring, thirdEarring].map((card, index) => ({
+            id: `earring-${index + 1}`,
+            display: [{ name: '모든 속성 강화', value: 50 + index }],
+            skillLevel: null,
+            cards: [card]
+          }))
+        }
+      ]
+    }
+  ],
+  slotItems: [
+    slotItem('title', title),
+    slotItem('creature', creature, '새 크리쳐'),
+    slotItem('aura', aura)
+  ]
+}
+const excluded = { included: false }
+const accessoryExclusions = { WAIST: excluded, TITLE: excluded, CREATURE: excluded, AURA: excluded }
+
+let root: Root
+let container: HTMLDivElement
+
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+})
+
+afterEach(async () => {
+  vi.useRealTimers()
+  await act(async () => root.unmount())
+  container.remove()
+})
+
+function sections(changes: QuoteChanges, comparison = compared): QuoteSection[] {
+  return quoteOf(quoteOptionsOf(groups, 'dealer', comparison), '종결', changes).sections
+}
+
+function Score({
+  comparison,
+  role,
+  quote,
+  debounceInitial
+}: {
+  comparison: CharacterComparison | null
+  role: EnchantRole
+  quote: QuoteSection[]
+  debounceInitial: boolean
+}) {
+  const result = useEnchantScore(comparison, role, quote, debounceInitial)
+
+  return <output>{JSON.stringify(result)}</output>
+}
+
+async function render(
+  quotes: QuoteSection[][],
+  comparison: CharacterComparison | null = compared,
+  role: EnchantRole = 'dealer',
+  debounceInitial = false
+) {
+  await act(async () => {
+    root.render(
+      <TestQueryClient>
+        {quotes.map((quote, index) => (
+          <Score
+            key={index}
+            quote={quote}
+            comparison={comparison}
+            role={role}
+            debounceInitial={debounceInitial}
+          />
+        ))}
+      </TestQueryClient>
+    )
+  })
+}
+
+function scores() {
+  return Array.from(container.querySelectorAll('output'), (output) => JSON.parse(output.value))
+}
+
+function simulation(
+  respond: (body: unknown) => Response | Promise<Response>,
+  comparison = compared
+) {
+  const bodies: unknown[] = []
+  server.use(
+    http.post(characterUrl(comparison.detail.character, '/simulation'), async ({ request }) => {
+      const body: unknown = await request.json()
+      bodies.push(body)
+
+      return respond(body)
+    })
+  )
+
+  return bodies
+}
+
+function response(simulated: number) {
+  return HttpResponse.json({
+    baseline: BASELINE,
+    simulated: simulationScore('equipment', { value: simulated })
+  })
+}
+
+it('세 견적은 병렬로 계산하고 같은 변경의 요청을 공유한다', async () => {
+  const waiting = Promise.withResolvers<void>()
+  const bodies = simulation(async (body) => {
+    await waiting.promise
+
+    if (body !== null && typeof body === 'object' && 'creature' in body) {
+      return HttpResponse.json({
+        baseline: BASELINE,
+        simulated: simulationScore('equipment', {
+          value: null,
+          skipped: { kind: 'simulation', message: '근사 점수' },
+          approximate: { value: 1_200_000, source: 'synthetic', warning: '근사 점수' }
+        })
+      })
+    }
+
+    return response(1_100_000)
+  })
+
+  const all = sections({ WAIST: excluded })
+  await render([all, sections({ WAIST: excluded }), sections(accessoryExclusions)])
+  await vi.waitFor(() => expect(bodies).toHaveLength(2))
+  expect(scores()).toEqual(Array(3).fill({ status: 'loading' }))
+  const equipment = [
+    {
+      slotId: 'EARRING',
+      enchantId: 'earring-1',
+      reinforce: 8,
+      amplified: true,
+      variantId: null,
+      tune: null,
+      potency: null,
+      release: null
+    }
+  ]
+  expect(bodies).toEqual(
+    expect.arrayContaining([
+      { equipment, title: 'title-option', creature: 'creature-option', aura: 'aura-option' },
+      { equipment }
+    ])
+  )
+
+  waiting.resolve()
+  const success = { status: 'success', baseline: 1_000_000 }
+  const approximate = {
+    ...success,
+    simulated: 1_200_000,
+    scoreNote: expect.stringContaining('근사값'),
+    deltaNote: expect.stringContaining('근사값')
+  }
+  await vi.waitFor(() =>
+    expect(scores()).toEqual([approximate, approximate, { ...success, simulated: 1_100_000 }])
+  )
+  expect(bodies).toHaveLength(2)
+})
+
+it('버퍼 견적의 선택지를 적용하고 버프 점수를 표시한다', async () => {
+  const comparison: CharacterComparison = {
+    detail: characterDetailFixture('buffer'),
+    slots: compared.slots.map((slot) => ({ ...slot, role: 'buffer' })),
+    slotItems: []
+  }
+  const { sections } = quoteOf(
+    quoteOptionsOf([{ ...earringGroup, role: 'buffer' }], 'buffer', comparison),
+    '종결'
+  )
+  const bodies = simulation(
+    () =>
+      HttpResponse.json({
+        baseline: simulationScore('buff', { value: 4_000_000 }),
+        simulated: simulationScore('buff', { value: 4_200_000 })
+      }),
+    comparison
+  )
+
+  await render([sections], comparison, 'buffer')
+  await vi.waitFor(() =>
+    expect(scores()).toEqual([{ status: 'success', baseline: 4_000_000, simulated: 4_200_000 }])
+  )
+  expect(bodies).toMatchObject([{ equipment: [{ slotId: 'EARRING', enchantId: 'earring-1' }] }])
+})
+
+it('견적 편집이 멈춘 뒤 마지막 변경만 요청하고 이전 응답을 표시하지 않는다', async () => {
+  const previous = Promise.withResolvers<Response>()
+  const bodies = simulation((body) =>
+    JSON.stringify(body).includes('earring-1') ? previous.promise : response(1_300_000)
+  )
+  const original = sections(accessoryExclusions)
+  await render([original, original])
+  await vi.waitFor(() => expect(bodies).toHaveLength(1))
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  await render([
+    sections({ ...accessoryExclusions, EARRING: { itemName: alternateEarring.itemName } }),
+    original
+  ])
+  await act(() => vi.advanceTimersByTimeAsync(200))
+  await render([
+    sections({ ...accessoryExclusions, EARRING: { itemName: thirdEarring.itemName } }),
+    original
+  ])
+  await act(() => vi.advanceTimersByTimeAsync(299))
+  expect(scores()).toEqual([{ status: 'loading' }, { status: 'loading' }])
+  expect(bodies).toHaveLength(1)
+  await act(() => vi.advanceTimersByTimeAsync(1))
+
+  const updated = {
+    status: 'success',
+    baseline: 1_000_000,
+    simulated: 1_300_000
+  }
+  await vi.waitFor(() => expect(bodies).toHaveLength(2))
+  await vi.waitFor(() => expect(scores()).toEqual([updated, { status: 'loading' }]))
+  vi.useRealTimers()
+  expect(bodies[1]).toMatchObject({ equipment: [{ enchantId: 'earring-3' }] })
+  await act(async () => previous.resolve(response(900_000)))
+  await vi.waitFor(() => expect(scores()).toEqual([updated, { ...updated, simulated: 900_000 }]))
+})
+
+it('커스텀 견적의 첫 계산도 편집이 멈출 때까지 기다린다', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const bodies = simulation(() => response(1_100_000))
+  await render([sections(accessoryExclusions)], compared, 'dealer', true)
+  await act(() => vi.advanceTimersByTimeAsync(299))
+  expect(scores()).toEqual([{ status: 'loading' }])
+  expect(bodies).toEqual([])
+
+  await act(() => vi.advanceTimersByTimeAsync(1))
+  await vi.waitFor(() =>
+    expect(scores()).toEqual([{ status: 'success', baseline: 1_000_000, simulated: 1_100_000 }])
+  )
+  expect(bodies).toHaveLength(1)
+})
+
+it('캐릭터나 적용할 변경이 없거나 견적을 계산할 수 없으면 요청을 보내지 않는다', async () => {
+  const bodies = simulation(() => response(1_100_000))
+  const quote = sections(accessoryExclusions)
+  await render([quote], null)
+  expect(scores()).toEqual([{ status: 'hidden' }])
+
+  await render([sections({ ...accessoryExclusions, EARRING: excluded })])
+  expect(scores()).toEqual([{ status: 'success', baseline: 1_000_000, simulated: 1_000_000 }])
+
+  await render([quote], compared, 'buffer')
+  expect(scores()).toEqual([{ status: 'unavailable' }])
+
+  await render([sections({ TITLE: excluded, CREATURE: excluded, AURA: excluded })])
+  expect(scores()).toEqual([{ status: 'unavailable' }])
+
+  const { detail } = compared
+  const equipment = detail.equipment.equipment.filter(({ slotId }) => slotId !== 'EARRING')
+  await render([quote], {
+    ...compared,
+    detail: { ...detail, equipment: { ...detail.equipment, equipment } }
+  })
+  expect(scores()).toEqual([{ status: 'unavailable' }])
+  expect(bodies).toEqual([])
+})
+
+it('현재 점수만 근사값이면 변경 후 점수는 정확한 값으로 두고 증감에만 이유를 표시한다', async () => {
+  simulation(() =>
+    HttpResponse.json({
+      baseline: simulationScore('equipment', {
+        value: null,
+        skipped: { kind: 'simulation', message: '근사 점수' },
+        approximate: { value: 900000, source: 'missing_switching_item', warning: '근사 점수' }
+      }),
+      simulated: BASELINE
+    })
+  )
+  await render([sections(accessoryExclusions)])
+  await vi.waitFor(() =>
+    expect(scores()).toEqual([
+      {
+        status: 'success',
+        baseline: 900000,
+        simulated: 1000000,
+        deltaNote: expect.stringContaining('판별하지 못한 버프 강화 아이템')
+      }
+    ])
+  )
+})
