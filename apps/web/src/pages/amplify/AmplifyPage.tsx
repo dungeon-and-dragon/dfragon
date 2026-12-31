@@ -4,7 +4,7 @@ import { eventRules, type Slot } from '#entities/amplify'
 import { type CharacterDetailView, SelectedCharacterCard } from '#entities/character'
 import { usePrices } from './api/prices'
 import { AuctionPrices } from './AuctionPrices'
-import { CharacterSearch } from './CharacterSearch'
+import { CalculatorCharacterPicker } from './CalculatorCharacterPicker'
 import { CharacterEquipment, DirectEquipment, ReinforceOptions } from './Equipment'
 import { GoalImpactPanel } from './GoalImpactPanel'
 import { marketOf, type Overrides } from './market'
@@ -20,14 +20,14 @@ export function AmplifyPage() {
   const active = useMemo(() => activeSlots(state), [state])
   const slot = slots[kind]
   const rush = eventRules({ kind, preset, slots: [slot] }, RUSH)
-  const searchField = useRef<HTMLInputElement>(null)
+  const pickerTrigger = useRef<HTMLButtonElement>(null)
   const detailLink = useRef<HTMLAnchorElement>(null)
   const restoreFocus = useRef(false)
 
   useLayoutEffect(() => {
     if (restoreFocus.current) {
       restoreFocus.current = false
-      const target = detail ? detailLink.current : searchField.current
+      const target = detail ? detailLink.current : pickerTrigger.current
       target?.focus({ preventScroll: true })
     }
   }, [detail, equipment])
@@ -39,9 +39,7 @@ export function AmplifyPage() {
   }
 
   function loadCharacter(character: CharacterDetailView, equipment: Equipment) {
-    const focused = document.activeElement
-    restoreFocus.current =
-      focused === document.body || searchField.current?.form?.contains(focused) === true
+    restoreFocus.current = true
     update({ equipment }, character)
   }
 
@@ -88,9 +86,9 @@ export function AmplifyPage() {
             <SelectedCharacterCard detail={detail} linkRef={detailLink} onClear={resetCharacter} />
           </div>
         ) : (
-          <CharacterSearch
+          <CalculatorCharacterPicker
             key={equipment ? 'equipment' : 'slot'}
-            field={searchField}
+            trigger={pickerTrigger}
             onLoad={loadCharacter}
           />
         )}

@@ -129,7 +129,7 @@ it('받는 중에는 화면 구조에 맞춘 뼈대를 보이고 변경한 역�
   const loading = container.querySelector('[aria-busy="true"]')!
   expect(loading.firstElementChild?.getAttribute('aria-hidden')).toBe('true')
   expect(
-    container.querySelector('[aria-hidden="true"].lab-enchants-picker-trigger .skeleton-text')
+    container.querySelector('[aria-hidden="true"].character-picker-trigger .skeleton-text')
   ).not.toBeNull()
   expect(
     container.querySelectorAll('[aria-hidden="true"].lab-enchants-presets .lab-enchants-preset')

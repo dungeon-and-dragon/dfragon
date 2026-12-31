@@ -7,16 +7,25 @@ import {
   type LabItemTier
 } from '@dfragon/lib/lab-items'
 import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
-import { Button, ChipGroup, SearchIcon, Tooltip } from '@dfragon/ui'
-import { type Ref, useCallback, useMemo, useRef, useState } from 'react'
-import { type EnchantRole, SelectedCharacterCard, displayJobName } from '#entities/character'
+import { Button, ChipGroup, Tooltip } from '@dfragon/ui'
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import {
+  type CharacterIdentity,
+  type EnchantRole,
+  SelectedCharacterCard,
+  displayJobName
+} from '#entities/character'
+import { characterDetailQuery } from '#entities/character-detail'
+import { enchantOptionsQuery } from '#entities/item'
 import { isDevelopmentSite } from '#shared/config/development-site'
 import { goldText } from '#shared/lib/gold-text'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
+import { CharacterPickerDialog, CharacterPickerTrigger } from '#widgets/character-table'
+import { CharacterSearchBox } from '#widgets/global-bar'
 import { useLabItems } from './api/useLabItems'
-import { CharacterPickerDialog } from './CharacterPickerDialog'
 import { developmentEnchantGroups } from './development-enchants'
 import { EnchantComparison, EnchantScore } from './EnchantComparison'
 import { EnchantGroup } from './EnchantGroup'
@@ -42,33 +51,6 @@ const ROLE_CHOICES = [
   { value: 'dealer', label: '딜러' },
   { value: 'buffer', label: '버퍼' }
 ] as const
-
-function CharacterPickerTrigger({
-  placeholder,
-  onClick,
-  ref
-}: {
-  placeholder: string
-  onClick: () => void
-  ref?: Ref<HTMLButtonElement>
-}): React.JSX.Element {
-  return (
-    <button
-      ref={ref}
-      type="button"
-      aria-haspopup="dialog"
-      onClick={onClick}
-      className="lab-enchants-picker-trigger focus-ring"
-    >
-      <span className="lab-enchants-picker-scope">전체 서버</span>
-      <span className="lab-enchants-picker-divider" aria-hidden="true" />
-      <span className="lab-enchants-picker-placeholder">{placeholder}</span>
-      <span className="lab-enchants-picker-icon" aria-hidden="true">
-        <SearchIcon className="size-icon-sm" />
-      </span>
-    </button>
-  )
-}
 
 function PresetButton({
   tier,
@@ -101,6 +83,7 @@ function PresetButton({
 }
 
 export function LabEnchantsPage(): React.JSX.Element {
+  const client = useQueryClient()
   const result = useLabItems()
   const loading = result.status === 'loading'
   const mobile = useMediaQuery('(width < 768px)', {})
@@ -147,6 +130,17 @@ export function LabEnchantsPage(): React.JSX.Element {
   const characterCounts = summary.counts
   const lastCheckedAt = lastCheckedAtOf(groups ?? [])
   const totalLabel = character !== null ? '추가 예상 비용' : '총 예상 비용'
+
+  async function loadCharacterComparison(
+    identity: CharacterIdentity
+  ): Promise<CharacterComparison> {
+    const [detail, options] = await Promise.all([
+      client.fetchQuery(characterDetailQuery(identity)),
+      client.fetchQuery(enchantOptionsQuery)
+    ])
+
+    return { detail, slots: options.slots, slotItems: options.slotItems }
+  }
 
   function applyCharacter(selection: CharacterComparison): void {
     setComparison(selection)
@@ -237,11 +231,7 @@ export function LabEnchantsPage(): React.JSX.Element {
 
   const picker = items && character === null && (
     <div className="flex items-center gap-2 max-[768px]:order-first">
-      <CharacterPickerTrigger
-        ref={pickerTriggerRef}
-        placeholder="캐릭터 불러오기"
-        onClick={openPicker}
-      />
+      <CharacterPickerTrigger ref={pickerTriggerRef} onClick={openPicker} />
       {isCustomized && resetButton}
     </div>
   )
@@ -346,6 +336,8 @@ export function LabEnchantsPage(): React.JSX.Element {
         open={pickerOpen}
         current={character?.character}
         onOpenChange={setPickerOpen}
+        SearchBox={CharacterSearchBox}
+        loadCharacter={loadCharacterComparison}
         onCharacterLoaded={applyCharacter}
       />
 
