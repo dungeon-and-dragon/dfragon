@@ -139,7 +139,7 @@
 
 .section-title-count {
   color: var(--color-fg-subtle);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
   line-height: var(--text-xs--line-height);
   font-weight: var(--font-weight-medium);

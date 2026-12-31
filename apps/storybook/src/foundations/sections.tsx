@@ -15,14 +15,14 @@ const CUBIC_BEZIER_PATTERN = /^cubic-bezier\(([^)]+)\)$/u
 function TokenName({ token }: { token: ThemeToken }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <code className="font-mono text-xs text-fg">{token.name}</code>
+      <code className="font-sans text-xs text-fg">{token.name}</code>
       {token.note !== null && <span className="text-xs text-fg-muted">{token.note}</span>}
     </div>
   )
 }
 
 function TokenValue({ children }: { children: ReactNode }) {
-  return <code className="font-mono text-xs break-all text-fg-subtle">{children}</code>
+  return <code className="font-sans text-xs break-all text-fg-subtle">{children}</code>
 }
 
 function TokenRows({ children }: { children: ReactNode }) {
@@ -60,7 +60,7 @@ export function PrimitiveScale({ tokens }: { tokens: readonly ThemeToken[] }) {
       {tokens.map((token) => (
         <div key={token.name} className="grid gap-1">
           <div className="h-12 border border-line" style={{ background: `var(${token.name})` }} />
-          <code className="font-mono text-xs text-fg">{token.name}</code>
+          <code className="font-sans text-xs text-fg">{token.name}</code>
           <TokenValue>{token.value}</TokenValue>
         </div>
       ))}
@@ -446,7 +446,7 @@ export function IconSet({
     <TokenRows>
       {icons.map(({ name, Icon, props }) => (
         <TokenRow key={name}>
-          <code className="font-mono text-xs text-fg">{name}</code>
+          <code className="font-sans text-xs text-fg">{name}</code>
           <div className="flex items-center gap-6 text-fg">
             {sizes.map((size) => (
               <Icon
@@ -472,7 +472,7 @@ export function ClassSamples({
     <TokenRows>
       {samples.map(({ name, sample }) => (
         <TokenRow key={name}>
-          <code className="font-mono text-xs text-fg">{name}</code>
+          <code className="font-sans text-xs text-fg">{name}</code>
           <div className="flex min-w-0 flex-wrap items-center gap-6 text-sm">{sample}</div>
         </TokenRow>
       ))}

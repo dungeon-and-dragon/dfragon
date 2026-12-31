@@ -159,7 +159,7 @@ function Distribution({
         <strong className="text-signal">
           {percent <= 50 ? `상위 ${percent}%` : `하위 ${100 - percent}%`}
         </strong>
-        <strong className="font-mono text-xl">
+        <strong className="num text-xl">
           {gold(baseAmount !== null ? baseAmount * 0.84 * factor : null)}
         </strong>
       </div>
@@ -279,7 +279,7 @@ export function Results({
           {loading ? (
             <span className="skeleton h-control-md w-1/2" />
           ) : (
-            <strong className="font-mono text-xl text-signal">{gold(featured.amount)}</strong>
+            <strong className="num text-xl text-signal">{gold(featured.amount)}</strong>
           )}
           {routeDescription && <span className="text-xs text-fg-muted">{routeDescription}</span>}
         </div>

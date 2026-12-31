@@ -182,7 +182,7 @@ function Distribution({
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong className="text-signal">{percentileLabel(percent)}</strong>
-        <strong className="font-mono text-xl">{gold(samples.total[percent - 1])}</strong>
+        <strong className="num text-xl">{gold(samples.total[percent - 1])}</strong>
       </div>
       <input
         type="range"
@@ -312,7 +312,7 @@ export function Results({
           {loading ? (
             <span className="skeleton h-control-md w-1/2" />
           ) : (
-            <strong className="font-mono text-xl text-signal">{gold(total)}</strong>
+            <strong className="num text-xl text-signal">{gold(total)}</strong>
           )}
           {featured && plan && (
             <>

@@ -1,4 +1,4 @@
-/* 두 글꼴 모두 variable 파일이 없어 굵기마다 파일을 둔다. 브라우저는 화면이 쓰는 굵기의 파일만 받는다. */
+/* 브라우저는 화면이 쓰는 굵기의 파일만 받는다. */
 @font-face {
   font-family: 'IBM Plex Sans KR';
   src: url('./fonts/IBMPlexSansKR-Regular.woff2') format('woff2');
@@ -29,42 +29,6 @@
   font-weight: 700;
   font-style: normal;
   font-display: swap;
-}
-
-@font-face {
-  font-family: 'Monoplex KR';
-  src: url('./fonts/MonoplexKR-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0030-0039;
-}
-
-@font-face {
-  font-family: 'Monoplex KR';
-  src: url('./fonts/MonoplexKR-Medium.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0030-0039;
-}
-
-@font-face {
-  font-family: 'Monoplex KR';
-  src: url('./fonts/MonoplexKR-SemiBold.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0030-0039;
-}
-
-@font-face {
-  font-family: 'Monoplex KR';
-  src: url('./fonts/MonoplexKR-Bold.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0030-0039;
 }
 
 /* 기본은 시스템 설정을 따르고, 사용자가 고른 모드는 html의 data-color-mode가 color-scheme만 고정한다. */

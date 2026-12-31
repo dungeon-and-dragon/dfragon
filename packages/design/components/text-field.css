@@ -195,7 +195,7 @@
 }
 
 :root[data-theme='public-web'] :is(.field-input, .field-inline)[inputmode='numeric'] {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }

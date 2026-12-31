@@ -124,7 +124,7 @@ export const Color: Story = {
           {webSurfaces.map((name) => (
             <div key={name} className="flex items-center gap-3">
               <span className="size-8 border border-line" style={{ background: `var(${name})` }} />
-              <code className="font-mono text-xs">{name}</code>
+              <code className="font-sans text-xs">{name}</code>
             </div>
           ))}
         </div>

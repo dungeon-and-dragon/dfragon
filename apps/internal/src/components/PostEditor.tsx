@@ -262,7 +262,7 @@ export function PostEditor({ post, kind, save, close }: EditorProps) {
           <label className={LABEL}>
             Markdown 본문
             <textarea
-              className="post-text font-mono"
+              className="post-text font-sans"
               rows={18}
               required={blog}
               value={body}
