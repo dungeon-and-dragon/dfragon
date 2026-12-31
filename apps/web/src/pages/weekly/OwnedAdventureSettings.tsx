@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import { formatNumber } from '@dfragon/lib/number-format'
 import { type DragOperation, Modifier, type Plugins } from '@dnd-kit/abstract'
 import { RestrictToVerticalAxis } from '@dnd-kit/abstract/modifiers'
@@ -16,11 +17,12 @@ import {
   ConfirmPopover,
   DotsSixVerticalIcon,
   IconButton,
-  InfoIcon,
+  ChevronLeftIcon,
+  Collapsible,
+  MotionChevron,
   Popover,
   Switch,
-  TableScroll,
-  Tooltip
+  TableScroll
 } from '@dfragon/ui'
 import {
   type DragEvent,
@@ -32,15 +34,13 @@ import {
   useState
 } from 'react'
 import type { OwnedAdventure } from '#entities/account'
-import { displayJobName, isMaxLevel } from '#entities/character'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import { AdventureRosterLabel, ROSTER_COMPACT_ONLY, ROSTER_WIDE_ONLY } from './AdventureRosterTable'
 import {
   BulkVisibility,
-  RosterVisibility,
+  VisibilityChips,
   SelectRosterRow,
-  SelectRosterRows,
-  VisibilityActions
+  SelectRosterRows
 } from './RosterVisibility'
 import { rosterRowKey, type VisibilityDraft } from './useVisibilityDraft'
 import { OrderButtons } from './OrderButtons'
@@ -138,6 +138,7 @@ export function OwnedAdventureSettings({
   draft: VisibilityDraft
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
+  const mobile = useMediaQuery('(width < 768px)', {})
   const { adventure, roster } = group
   const { adventureId, adventureName } = adventure
   const multipleAdventures = adventures.length > 1
@@ -154,9 +155,16 @@ export function OwnedAdventureSettings({
   const hasUnsavedCharacterOrder =
     !blocked && (characterOrder.changed || (roster === undefined && characterOrder.hasDraft))
 
-  const { confirmDiscard, permitNextNavigation } = useUnsavedChangesGuard(
-    (multipleAdventures && adventureOrder.changed) || hasUnsavedCharacterOrder || draft.count > 0
-  )
+  const dirtyCount =
+    draft.count +
+    Number(multipleAdventures && adventureOrder.changed) +
+    Number(hasUnsavedCharacterOrder)
+  const { confirmDiscard, permitNextNavigation } = useUnsavedChangesGuard(dirtyCount > 0)
+  const canSave =
+    dirtyCount > 0 &&
+    !actions.pending &&
+    !draft.unavailable &&
+    (!hasUnsavedCharacterOrder || roster !== undefined)
 
   function back(): void {
     onNavigate({ adventureId })
@@ -166,19 +174,30 @@ export function OwnedAdventureSettings({
     actions.changeDefaultVisibility(adventureId, defaultVisible)
   }
 
-  async function saveAdventureOrder(): Promise<void> {
-    if (adventureOrder.changed && (await actions.changeOrder(adventureOrder.keys))) {
-      adventureOrder.reset()
-    }
+  function discard(): void {
+    draft.cancel()
+    adventureOrder.reset()
+    characterOrder.reset()
   }
 
-  async function saveCharacterOrder(): Promise<void> {
-    const characters = characterOrder.ordered.map(({ serverId, characterId }) => ({
-      serverId,
-      characterId
-    }))
-    if (characterOrder.changed && (await actions.changeCharacterOrder(adventureId, characters))) {
+  async function save(): Promise<void> {
+    if (!canSave || (draft.count > 0 && !(await draft.save()))) {
+      return
+    }
+
+    if (characterOrder.changed) {
+      const targets = characterOrder.ordered.map(({ serverId, characterId }) => ({
+        serverId,
+        characterId
+      }))
+      if (!(await actions.changeCharacterOrder(adventureId, targets))) {
+        return
+      }
       characterOrder.reset()
+    }
+
+    if (adventureOrder.changed && (await actions.changeOrder(adventureOrder.keys))) {
+      adventureOrder.reset()
     }
   }
 
@@ -198,88 +217,96 @@ export function OwnedAdventureSettings({
     <>
       <section className="site-panel">
         <div className="section-title">
-          <h2>모험단 설정</h2>
-          <span className="truncate text-xs text-fg-subtle">{adventureName}</span>
-          <div className="section-title-actions">
-            <Button size="sm" onClick={back}>
-              관리로 돌아가기
-            </Button>
-          </div>
-        </div>
-        <div className="p-4 md:p-3">
-          <fieldset className="m-0 flex flex-wrap items-center gap-4 border-0 p-0">
-            <legend className="field-label mb-2">새로 추가되는 캐릭터에게 적용할 값</legend>
-            <label className="flex items-center gap-2">
-              <Switch
-                checked={adventure.defaultVisible}
-                onCheckedChange={changeDefaultVisible}
-                disabled={disabled}
-              />{' '}
-              공개 여부
-            </label>
-          </fieldset>
-        </div>
-        {multipleAdventures && (
-          <div className="grid gap-2 border-t border-line p-4 md:p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="label">모험단 순서</h3>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={saveAdventureOrder}
-                disabled={actions.pending || !adventureOrder.changed}
-              >
-                모험단 순서 저장
+          <IconButton
+            size="sm"
+            aria-label="주간 현황으로 돌아가기"
+            icon={<ChevronLeftIcon />}
+            onClick={back}
+          />
+          <h1 className="flex min-w-0 items-center gap-2">
+            <AdventureRosterLabel name={adventureName} color={ADVENTURE_COLORS[adventure.color]} />
+            <span className="font-normal text-fg-subtle">설정</span>
+          </h1>
+          {(!mobile || dirtyCount > 0) && (
+            <div
+              className="section-title-actions roster-visibility-actions"
+              data-dirty={dirtyCount > 0 || undefined}
+            >
+              {dirtyCount > 0 && (
+                <>
+                  <span className="num mr-auto text-sm font-semibold md:text-xs md:text-signal">
+                    {formatNumber(dirtyCount)}건 변경됨
+                  </span>
+                  <Button size="sm" variant="ghost" disabled={actions.pending} onClick={discard}>
+                    취소
+                  </Button>
+                </>
+              )}
+              <Button size="sm" variant="primary" disabled={!canSave} onClick={save}>
+                {mobile ? '저장' : '변경 저장'}
               </Button>
             </div>
-            <ul aria-label="모험단 순서" role="list" className="m-0 grid list-none gap-1 p-0">
-              {adventureOrder.ordered.map((ordered, index) => (
-                <AdventureOrderItem
-                  key={ordered.adventureId}
-                  adventure={ordered}
-                  targets={orderTargets(adventureOrder.keys, index)}
-                  disabled={actions.pending}
-                  onReorder={adventureOrder.move}
-                />
-              ))}
-            </ul>
-          </div>
-        )}
-        <div className="flex justify-end border-t border-line p-4 md:p-3">
-          <ConfirmPopover
-            title="모험단 연동을 해제하시겠습니까?"
-            confirmLabel="연동 해제"
-            onConfirm={unlink}
-          >
-            <Popover.Trigger
-              render={<Button size="sm" variant="danger" disabled={actions.pending} />}
+          )}
+        </div>
+        <div className="grid divide-y divide-line">
+          <label className="flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium md:px-3">
+            새 캐릭터 기본 공개
+            <Switch
+              aria-label="새 캐릭터 기본 공개"
+              checked={adventure.defaultVisible}
+              onCheckedChange={changeDefaultVisible}
+              disabled={disabled}
+            />
+          </label>
+          {multipleAdventures && (
+            <Collapsible.Root className="px-4 py-3 md:px-3">
+              <Collapsible.Trigger
+                aria-label="모험단 탭 순서"
+                className="focus-ring-inset flex w-full cursor-pointer items-center gap-2 text-sm font-medium"
+              >
+                모험단 탭 순서
+                <span className="ml-auto text-xs text-fg-subtle">
+                  {formatNumber(adventures.length)}개
+                </span>
+                <MotionChevron variant="flip" className="size-icon-sm text-fg-subtle" />
+              </Collapsible.Trigger>
+              <Collapsible.Panel>
+                <ul
+                  aria-label="모험단 순서"
+                  role="list"
+                  className="m-0 grid list-none gap-2 p-0 pt-3"
+                >
+                  {adventureOrder.ordered.map((ordered, index) => (
+                    <AdventureOrderItem
+                      key={ordered.adventureId}
+                      adventure={ordered}
+                      targets={orderTargets(adventureOrder.keys, index)}
+                      disabled={actions.pending}
+                      onReorder={adventureOrder.move}
+                    />
+                  ))}
+                </ul>
+              </Collapsible.Panel>
+            </Collapsible.Root>
+          )}
+          <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-3">
+            <span className="text-sm text-fg-muted">{adventureName} 연동</span>
+            <ConfirmPopover
+              title={`${adventureName} 연동을 해제하시겠습니까?`}
+              confirmLabel="연동 해제"
+              onConfirm={unlink}
             >
-              연동 해제
-            </Popover.Trigger>
-          </ConfirmPopover>
+              <Popover.Trigger
+                render={<Button size="sm" variant="danger" disabled={actions.pending} />}
+              >
+                연동 해제
+              </Popover.Trigger>
+            </ConfirmPopover>
+          </div>
         </div>
       </section>
-      <section className="site-panel">
-        <div className="section-title flex-wrap max-sm:py-2">
-          <h3>캐릭터 설정</h3>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:contents">
-            <VisibilityActions draft={draft} />
-            {rows.length > 0 && (
-              <div className="section-title-actions">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={actions.pending || !characterOrder.changed}
-                  onClick={saveCharacterOrder}
-                >
-                  순서 저장
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-        <GroupStatus group={group} />
-        <TeamFlagSettings order={characterOrder} draft={draft} />
+      <section className="site-panel overflow-clip">
+        <TeamFlagSettings group={group} order={characterOrder} draft={draft} />
       </section>
     </>
   )
@@ -326,13 +353,16 @@ function AdventureOrderItem({
   }
 
   return (
-    <li className="flex items-center gap-1 rounded-control border border-line bg-surface">
+    <li className="flex items-center gap-1 rounded-control border border-line bg-surface max-sm:p-2">
+      <span className="flex min-w-0 flex-1 text-sm font-semibold sm:hidden">
+        <AdventureRosterLabel name={adventureName} color={ADVENTURE_COLORS[adventure.color]} />
+      </span>
       <button
         type="button"
         draggable={!disabled}
         disabled={disabled}
         aria-label={`${adventureName} 순서 변경`}
-        className="focus-ring-inset inline-flex min-h-8 min-w-0 flex-1 cursor-grab items-center gap-1 px-2 text-left text-xs font-semibold"
+        className="focus-ring-inset inline-flex min-h-8 min-w-0 flex-1 cursor-grab items-center gap-1 px-2 text-left text-xs font-semibold max-sm:hidden"
         onDragStart={drag}
         onDragOver={dragOver}
         onDrop={drop}
@@ -341,7 +371,7 @@ function AdventureOrderItem({
         <DotsSixVerticalIcon className="size-icon-sm shrink-0 text-fg-muted" />
         <AdventureRosterLabel name={adventureName} color={ADVENTURE_COLORS[adventure.color]} />
       </button>
-      <div className="inline-flex shrink-0 items-center">
+      <div className="inline-flex shrink-0 items-center max-sm:gap-2">
         <OrderButtons
           name={adventureName}
           targets={targets}
@@ -355,9 +385,11 @@ function AdventureOrderItem({
 }
 
 function TeamFlagSettings({
+  group,
   order,
   draft
 }: {
+  group: AdventureGroup
   order: ReturnType<typeof useOrderDraft<SettingsCharacter>>
   draft: VisibilityDraft
 }): React.JSX.Element | null {
@@ -412,42 +444,59 @@ function TeamFlagSettings({
     move(source.id, source.index)
   }
 
-  if (rows.length === 0) {
-    return null
-  }
+  const selectedCount = keys.filter((key) => rowSelection[key]).length
 
   return (
     <>
-      <div className="max-sm:hidden">
-        <BulkVisibility
-          rows={rows}
-          table={{ rowSelection, clearRowSelection: clearSelection }}
-          draft={draft}
-        />
+      <div className="section-title">
+        <h2>캐릭터 관리</h2>
+        <span className="section-title-count">{formatNumber(rows.length)}명</span>
+        {rows.length > 0 && (
+          <label className="section-title-actions cursor-pointer text-xs text-fg-muted">
+            <SelectRosterRows
+              state={{
+                filteredRowCount: rows.length,
+                isAllFilteredRowsSelected: selectedCount === rows.length,
+                isSomeFilteredRowsSelected: selectedCount > 0 && selectedCount < rows.length,
+                toggleAllFilteredRowsSelected: selectAll
+              }}
+              disabled={draft.pending}
+              nativeButton
+            />
+            전체 선택
+          </label>
+        )}
       </div>
-      <DragDropProvider
-        plugins={configureCharacterOrderPlugins}
-        sensors={CHARACTER_ORDER_SENSORS}
-        modifiers={CHARACTER_ORDER_MODIFIERS}
-        onBeforeDragStart={preventCharacterDragWhileSaving}
-        onDragEnd={finishCharacterDrag}
-      >
-        <CancelCharacterDragWhileSaving pending={draft.pending} />
-        <fieldset
-          disabled={draft.pending}
-          className="group/character-settings m-0 min-w-0 border-0 p-0"
+      <GroupStatus group={group} />
+      <BulkVisibility
+        rows={rows}
+        table={{ rowSelection, clearRowSelection: clearSelection }}
+        draft={draft}
+      />
+      {rows.length > 0 && (
+        <DragDropProvider
+          plugins={configureCharacterOrderPlugins}
+          sensors={CHARACTER_ORDER_SENSORS}
+          modifiers={CHARACTER_ORDER_MODIFIERS}
+          onBeforeDragStart={preventCharacterDragWhileSaving}
+          onDragEnd={finishCharacterDrag}
         >
-          <CharacterSettingsTable
-            rows={rows}
-            rowSelection={rowSelection}
-            selectRow={selectRow}
-            selectAll={selectAll}
-            onChangeVisibility={draft.change}
-            currentVisibility={draft.current}
-            onMove={move}
-          />
-        </fieldset>
-      </DragDropProvider>
+          <CancelCharacterDragWhileSaving pending={draft.pending} />
+          <fieldset
+            disabled={draft.pending}
+            className="group/character-settings m-0 min-w-0 border-0 p-0"
+          >
+            <CharacterSettingsTable
+              rows={rows}
+              rowSelection={rowSelection}
+              selectRow={selectRow}
+              onChangeVisibility={draft.change}
+              currentVisibility={draft.current}
+              onMove={move}
+            />
+          </fieldset>
+        </DragDropProvider>
+      )}
     </>
   )
 }
@@ -467,7 +516,6 @@ const CharacterSettingsTable = memo(function CharacterSettingsTable({
   rows,
   rowSelection,
   selectRow,
-  selectAll,
   onChangeVisibility,
   currentVisibility,
   onMove
@@ -475,18 +523,55 @@ const CharacterSettingsTable = memo(function CharacterSettingsTable({
   rows: readonly SettingsCharacter[]
   rowSelection: Record<string, boolean>
   selectRow: (id: string, selected?: boolean) => void
-  selectAll: (selected?: boolean) => void
   onChangeVisibility: VisibilityDraft['change']
   currentVisibility: VisibilityDraft['current']
   onMove: (source: string, target: number) => void
 }): React.JSX.Element {
+  const mobile = useMediaQuery('(width < 768px)', {})
   const observeDropTarget = useRosterDropTargets()
   const targets = useMemo(() => {
     const indices = Array.from({ length: rows.length }, (_, index) => index)
 
     return indices.map((index) => orderTargets(indices, index))
   }, [rows.length])
-  const selectedCount = rows.filter((row) => rowSelection[rosterRowKey(row)]).length
+  const items = rows.map((character, index) => {
+    const id = rosterRowKey(character)
+    const props = {
+      id,
+      character,
+      targets: targets[index] ?? {},
+      selected: rowSelection[id] === true,
+      visibility: currentVisibility(character),
+      onSelect: selectRow,
+      onChange: onChangeVisibility,
+      onMove
+    }
+
+    if (mobile) {
+      return <CharacterSettingsCard key={id} {...props} />
+    }
+
+    return (
+      <CharacterSettingsRow
+        key={id}
+        {...props}
+        index={index}
+        observeDropTarget={observeDropTarget}
+      />
+    )
+  })
+
+  if (mobile) {
+    return (
+      <ul
+        role="list"
+        aria-label="캐릭터 관리"
+        className="m-0 grid list-none divide-y divide-line p-0"
+      >
+        {items}
+      </ul>
+    )
+  }
 
   return (
     <TableScroll
@@ -494,33 +579,17 @@ const CharacterSettingsTable = memo(function CharacterSettingsTable({
         <div className="@container/adventure [&_tr:has([data-visibility=removed])]:opacity-60" />
       }
     >
-      <table className="table table-fixed">
+      <table className="table min-w-[580px] table-fixed">
         <colgroup>
           <col />
           <col className={`w-[96px] ${ROSTER_WIDE_ONLY}`} />
           <col className={`w-[108px] ${ROSTER_WIDE_ONLY}`} />
-          <col className="w-[88px] max-sm:w-[36px] sm:@max-[980px]/adventure:w-[80px]" />
+          <col className="w-[196px]" />
           <col className="w-[160px] @max-[980px]/adventure:w-[136px]" />
         </colgroup>
         <thead>
           <tr>
-            <th scope="col" className="max-sm:px-1">
-              <span className="inline-flex items-center gap-2">
-                <span className="max-sm:hidden">
-                  <SelectRosterRows
-                    state={{
-                      filteredRowCount: rows.length,
-                      isAllFilteredRowsSelected: selectedCount === rows.length,
-                      isSomeFilteredRowsSelected: selectedCount > 0 && selectedCount < rows.length,
-                      toggleAllFilteredRowsSelected: selectAll
-                    }}
-                    disabled={false}
-                    nativeButton
-                  />
-                </span>
-                캐릭터
-              </span>
-            </th>
+            <th scope="col">캐릭터</th>
             <th scope="col" className={`table-num ${ROSTER_WIDE_ONLY}`}>
               명성
             </th>
@@ -535,29 +604,77 @@ const CharacterSettingsTable = memo(function CharacterSettingsTable({
             </th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map((row, index) => {
-            const id = rosterRowKey(row)
-
-            return (
-              <CharacterSettingsRow
-                key={id}
-                id={id}
-                index={index}
-                character={row}
-                targets={targets[index] ?? {}}
-                selected={rowSelection[id] === true}
-                visibility={currentVisibility(row)}
-                onSelect={selectRow}
-                onChange={onChangeVisibility}
-                onMove={onMove}
-                observeDropTarget={observeDropTarget}
-              />
-            )
-          })}
-        </tbody>
+        <tbody>{items}</tbody>
       </table>
     </TableScroll>
+  )
+})
+
+type CharacterControlProps = {
+  id: string
+  character: SettingsCharacter
+  targets: OrderTargets<number>
+  selected: boolean
+  visibility: CharacterVisibility
+  onSelect: (id: string, selected?: boolean) => void
+  onChange: VisibilityDraft['change']
+  onMove: (source: string, target: number) => void
+}
+
+const CharacterSettingsCard = memo(function CharacterSettingsCard({
+  id,
+  character,
+  targets,
+  selected,
+  visibility,
+  onSelect,
+  onChange,
+  onMove
+}: CharacterControlProps): React.JSX.Element {
+  function select(checked?: boolean): void {
+    onSelect(id, checked)
+  }
+
+  function move(target: number): void {
+    onMove(id, target)
+  }
+
+  return (
+    <li
+      data-visibility={visibility}
+      className={`grid gap-2 px-3 py-3 ${visibility === 'removed' ? 'opacity-60' : ''}`}
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <SelectRosterRow
+          character={character}
+          row={{ selected, toggleSelected: select }}
+          nativeButton
+        />
+        <CharacterCell
+          character={character}
+          hideServer
+          stackOnCompact
+          narrowStatsClassName="flex-wrap gap-y-0"
+          narrowStats={<NarrowStats fame={character.fame} score={character.score} />}
+        />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 min-[376px]:pl-6 max-[352px]:[&_.chip]:px-1">
+        <VisibilityChips
+          character={character}
+          visibility={visibility}
+          onChange={onChange}
+          onSelect={select}
+        />
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <OrderButtons
+            name={character.characterName}
+            targets={targets}
+            disabled={false}
+            onMove={move}
+          />
+        </div>
+      </div>
+    </li>
   )
 })
 
@@ -572,16 +689,8 @@ const CharacterSettingsRow = memo(function CharacterSettingsRow({
   onChange,
   onMove,
   observeDropTarget
-}: {
-  id: string
+}: CharacterControlProps & {
   index: number
-  character: SettingsCharacter
-  targets: OrderTargets<number>
-  selected: boolean
-  visibility: CharacterVisibility
-  onSelect: (id: string, selected?: boolean) => void
-  onChange: VisibilityDraft['change']
-  onMove: (source: string, target: number) => void
   observeDropTarget: ReturnType<typeof useRosterDropTargets>
 }): React.JSX.Element {
   // 주변 행의 이동 애니메이션은 교차할 때마다 같은 표의 위치를 다시 읽는다.
@@ -607,7 +716,6 @@ const CharacterSettingsRow = memo(function CharacterSettingsRow({
     [ref, handleRef, observeDropTarget, sortable]
   )
   const selection = { selected, toggleSelected: (checked?: boolean) => onSelect(id, checked) }
-  const draft = { current: () => visibility, change: onChange, pending: false }
 
   return (
     <tr
@@ -618,11 +726,9 @@ const CharacterSettingsRow = memo(function CharacterSettingsRow({
         'transition-none @min-[980px]/adventure:[@media(hover:hover)_and_(pointer:fine)]:group-enabled/character-settings:cursor-grab'
       }
     >
-      <td className="py-0 @max-[980px]/adventure:px-1">
-        <div className="flex min-w-0 items-center gap-2 max-sm:gap-1">
-          <span className="inline-flex shrink-0 max-sm:hidden">
-            <SelectRosterRow character={character} row={selection} draft={draft} nativeButton />
-          </span>
+      <td className="py-0 @max-[980px]/adventure:px-1" data-visibility={visibility}>
+        <div className="flex min-w-0 items-center gap-2">
+          <SelectRosterRow character={character} row={selection} nativeButton />
           <SettingsCharacterCell character={character} />
         </div>
       </td>
@@ -632,7 +738,14 @@ const CharacterSettingsRow = memo(function CharacterSettingsRow({
       <td className={`table-num ${ROSTER_WIDE_ONLY}`}>
         <ScoreValue score={character.score} />
       </td>
-      <RosterVisibility character={character} row={selection} draft={draft} compact />
+      <td className="px-0 text-center">
+        <VisibilityChips
+          character={character}
+          visibility={visibility}
+          onChange={onChange}
+          onSelect={selection.toggleSelected}
+        />
+      </td>
       <CharacterOrderCell row={character} targets={targets} onMove={onMove} />
     </tr>
   )
@@ -647,55 +760,12 @@ const SettingsCharacterCell = memo(function SettingsCharacterCell({
     <CharacterCell
       character={character}
       hideServer
-      compactDetails={<CharacterDetailsTooltip character={character} />}
-      narrowStatsClassName={`${ROSTER_COMPACT_ONLY} max-sm:hidden flex-wrap gap-x-1 gap-y-0`}
+      stackOnCompact
+      narrowStatsClassName={`${ROSTER_COMPACT_ONLY} flex-wrap gap-x-1 gap-y-0`}
       narrowStats={<NarrowStats fame={character.fame} score={character.score} />}
     />
   )
 })
-
-function CharacterDetailsTooltip({
-  character
-}: {
-  character: SettingsCharacter
-}): React.JSX.Element {
-  const job = displayJobName(character, character.role)
-  const { level } = character
-  const showsLevel = level != null && !isMaxLevel(level)
-
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        delay={0}
-        closeDelay={0}
-        render={
-          <IconButton
-            size="sm"
-            aria-label={`${character.characterName} 정보 보기`}
-            icon={<InfoIcon />}
-          />
-        }
-      />
-      <Tooltip.Popup>
-        <div className="grid gap-1 whitespace-normal text-left">
-          <strong className="wrap-anywhere">{character.characterName}</strong>
-          {job != null && <span>{job}</span>}
-          {showsLevel && <span>{`Lv ${formatNumber(level)}`}</span>}
-          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
-            <dt>명성</dt>
-            <dd className="m-0">
-              <CharacterMetric kind="fame" value={character.fame} />
-            </dd>
-            <dt>{character.role === 'buffer' ? '버프 점수' : '장비 점수'}</dt>
-            <dd className="m-0">
-              <ScoreValue score={character.score} />
-            </dd>
-          </dl>
-        </div>
-      </Tooltip.Popup>
-    </Tooltip.Root>
-  )
-}
 
 function CharacterOrderCell({
   row,

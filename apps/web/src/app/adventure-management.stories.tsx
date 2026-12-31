@@ -11,8 +11,9 @@ const meta = {
   component: AdventureLandingPage,
   title: 'Screens/모험단 관리',
   parameters: { layout: 'fullscreen', publicWebTheme: true },
-  beforeEach() {
+  beforeEach({ parameters }) {
     adventures = ADVENTURES
+    longRoster = parameters.longRoster === true
     characterVisibility.clear()
     characterOrders.clear()
     characterOrders.set('31', initialOrder)
@@ -42,6 +43,7 @@ const ADVENTURES = [
 ] as const
 
 let adventures: readonly OwnedAdventure[] = ADVENTURES
+let longRoster = false
 const characterVisibility = new Map<string, OwnedCharacter['visibility']>()
 const pendingRefreshes = new Set<string>()
 const refreshed = new Set<string>()
@@ -58,6 +60,18 @@ function sampleCharacters(adventureId: string) {
   const selected = first
     ? storyAdventureWeekly.characters.slice(0, 5)
     : storyAdventureWeekly.characters.slice(5)
+
+  if (first && longRoster) {
+    for (let index = 8; index < 75; index++) {
+      const character =
+        storyAdventureWeekly.characters[index % storyAdventureWeekly.characters.length]!
+      selected.push({
+        ...character,
+        characterId: `story-character-${index + 1}`,
+        characterName: `캐릭터${index + 1}`
+      })
+    }
+  }
   const characters = selected.map((character, index) => {
     const key = `${adventureId}/${character.serverId}/${character.characterId}`
     const initial = ['public', 'hidden', 'removed'] as const
@@ -93,6 +107,23 @@ function managedCharacters(adventureId: string) {
 }
 
 const handlers = [
+  http.get(
+    'https://img-api.neople.co.kr/df/servers/:serverId/characters/:characterId',
+    ({ params }) => {
+      const index = Number(String(params.characterId).replace('story-character-', '')) - 1
+      const number = (index % storyAdventureWeekly.characters.length) + 1
+
+      return fetch(`./boards/adventure2978/${String(number).padStart(2, '0')}.png`)
+    }
+  ),
+  http.post('/api/account/adventures/order', async ({ request }) => {
+    const { adventureIds } = (await request.json()) as { adventureIds: string[] }
+    adventures = adventures.toSorted(
+      (a, b) => adventureIds.indexOf(a.adventureId) - adventureIds.indexOf(b.adventureId)
+    )
+
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.get('/api/auth/session', () =>
     HttpResponse.json({
       account: { id: '1', username: 'profile1', displayName: '프로필1', avatarUrl: null }
@@ -216,4 +247,37 @@ export const 공개및숙제설정: Story = {
       path={'/adventures' + defaultStringifySearch({ adventureId: '31', panel: 'settings' })}
     />
   )
+}
+
+export const 캐릭터변경: Story = {
+  ...공개및숙제설정,
+  name: '캐릭터 변경 저장',
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: '캐릭터5 아래로' }))
+    await userEvent.click(await canvas.findByRole('checkbox', { name: '전체 선택' }))
+  }
+}
+
+export const 주간현황페이지: Story = {
+  ...개별관리,
+  name: '주간 현황 페이지',
+  parameters: { msw: handlers, longRoster: true },
+  play: async ({ canvas }) => {
+    const pages = await canvas.findByRole('navigation', { name: '페이지' })
+    const size = await canvas.findByRole('combobox', { name: '페이지당 행 수' })
+    await document.fonts.ready
+    pages.scrollIntoView({ block: 'end' })
+    const next = canvas.getByRole('button', { name: '다음' }).getBoundingClientRect()
+    const select = size.getBoundingClientRect()
+    if (
+      window.innerWidth >= 360 &&
+      (next.right > select.left || Math.abs(next.top - select.top) > 1)
+    ) {
+      throw new Error('페이지 이동 버튼과 행 수 선택이 한 줄에 들어가지 않습니다.')
+    }
+
+    if (window.innerWidth < 600 && (next.width !== 32 || next.height !== 32)) {
+      throw new Error('모바일 페이지 이동 버튼 크기를 확인해 주세요.')
+    }
+  }
 }

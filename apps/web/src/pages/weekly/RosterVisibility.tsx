@@ -1,8 +1,8 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import {
   Button,
   Checkbox,
+  ChipGroup,
   type DataTableResult,
   EyeIcon,
   EyeSlashIcon,
@@ -10,6 +10,7 @@ import {
   type TableRowState,
   TrashIcon
 } from '@dfragon/ui'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { characterVisibilitySchema } from '#entities/account'
 import type { CharacterVisibility, VisibilityChange } from './api/owned-management'
 import { rosterRowKey, type VisibilityDraft } from './useVisibilityDraft'
@@ -23,32 +24,23 @@ const statuses = {
 const NATIVE_ROSTER_CHECKBOX = (
   <button
     type="button"
-    className="disabled:cursor-not-allowed disabled:bg-control disabled:text-fg-disabled disabled:[--checkbox-line:var(--color-line)]"
+    className="relative pointer-coarse:before:absolute pointer-coarse:before:-inset-2 disabled:cursor-not-allowed disabled:bg-control disabled:text-fg-disabled disabled:[--checkbox-line:var(--color-line)]"
   />
 )
 
 export function VisibilityActions({ draft }: { draft: VisibilityDraft }) {
-  const changed = draft.count > 0
-  const mobile = useMediaQuery('(width < 768px)', {})
-  const saveSize = mobile ? 'lg' : 'sm'
-
   return (
-    <div
-      className="roster-visibility-actions flex shrink-0 items-center gap-2"
-      data-dirty={changed || undefined}
-    >
-      {changed && (
-        <>
-          <span className="num text-sm font-semibold">{formatNumber(draft.count)}명 변경됨</span>
-          <Button size="sm" variant="ghost" disabled={draft.pending} onClick={draft.cancel}>
-            취소
-          </Button>
-        </>
-      )}
+    <div className="roster-visibility-actions flex shrink-0 items-center gap-2" data-dirty="">
+      <span className="num mr-auto text-sm font-semibold">
+        {formatNumber(draft.count)}명 변경됨
+      </span>
+      <Button size="sm" variant="ghost" disabled={draft.pending} onClick={draft.cancel}>
+        취소
+      </Button>
       <Button
-        size={saveSize}
+        size="sm"
         variant="primary"
-        disabled={!changed || draft.pending || draft.unavailable}
+        disabled={draft.pending || draft.unavailable}
         onClick={draft.save}
       >
         저장
@@ -94,15 +86,15 @@ type RowProps = {
 export function SelectRosterRow({
   character,
   row,
-  draft,
+  disabled = false,
   nativeButton = false
-}: RowProps & { nativeButton?: boolean }) {
+}: Pick<RowProps, 'character' | 'row'> & { disabled?: boolean; nativeButton?: boolean }) {
   return (
-    <span className="inline-flex shrink-0" data-visibility={draft.current(character)}>
+    <span className="inline-flex shrink-0">
       <Checkbox
         aria-label={`${character.characterName} 선택`}
         checked={row.selected}
-        disabled={draft.pending}
+        disabled={disabled}
         onCheckedChange={row.toggleSelected}
         nativeButton={nativeButton}
         render={nativeButton ? NATIVE_ROSTER_CHECKBOX : undefined}
@@ -156,12 +148,7 @@ export function BulkVisibility<T extends VisibilityChange>({
   )
 }
 
-export function RosterVisibility({
-  character,
-  row,
-  draft,
-  compact = false
-}: RowProps & { compact?: boolean }) {
+export function RosterVisibility({ character, row, draft }: RowProps) {
   const visibility = draft.current(character)
   const status = statuses[visibility]
   const dirty = visibility !== character.visibility
@@ -175,10 +162,7 @@ export function RosterVisibility({
   }
 
   return (
-    <td
-      className={`px-0 text-center ${compact ? 'max-sm:*:w-8 max-sm:*:px-0' : ''}`}
-      data-dirty={dirty || undefined}
-    >
+    <td className="px-0 text-center" data-dirty={dirty || undefined}>
       <Button
         size="sm"
         variant={dirty ? 'secondary' : 'ghost'}
@@ -188,10 +172,43 @@ export function RosterVisibility({
       >
         <span className={`inline-flex items-center gap-1 ${status.color}`}>
           <StatusIcon visibility={visibility} />
-          <span className={compact ? 'max-sm:sr-only' : undefined}>{status.label}</span>
+          <span>{status.label}</span>
         </span>
       </Button>
     </td>
+  )
+}
+
+const VISIBILITY_ITEMS = characterVisibilitySchema.options.map((value) => ({
+  value,
+  label: statuses[value].label
+}))
+
+export function VisibilityChips({
+  character,
+  visibility,
+  onChange,
+  onSelect
+}: {
+  character: RowProps['character']
+  visibility: CharacterVisibility
+  onChange: VisibilityDraft['change']
+  onSelect: (selected: boolean) => void
+}) {
+  function change(next: CharacterVisibility): void {
+    onChange([character], next)
+    onSelect(false)
+  }
+
+  return (
+    <SegmentedChips>
+      <ChipGroup
+        aria-label={`${character.characterName} 공개 상태`}
+        items={VISIBILITY_ITEMS}
+        value={visibility}
+        onValueChange={change}
+      />
+    </SegmentedChips>
   )
 }
 

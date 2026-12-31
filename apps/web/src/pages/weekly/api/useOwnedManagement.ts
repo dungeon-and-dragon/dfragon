@@ -356,6 +356,11 @@ export function useOwnedAdventureActions(accountId: string) {
     adventureId: string,
     characters: readonly CharacterTarget[]
   ): Promise<boolean> {
+    // 공개 상태를 저장한 뒤 명단 재조회가 실패하면 이전 명단으로 순서를 보내지 않는다.
+    if (client.getQueryState(rosterKey(adventureId))?.status !== 'success') {
+      return Promise.resolve(false)
+    }
+
     return run(
       () =>
         saveOrder(rosterKey(adventureId), () =>
