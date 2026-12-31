@@ -180,8 +180,9 @@ export function routeSummary(plan: Plan, slots: TargetSlot[]) {
   for (const [index, route] of plan.routes.entries()) {
     const { gear, kind } = slots[index]
     const label = gear === 'weapon' ? '무기' : '방어구'
-    const steps = routeSegments(route)
-    const recovery = routeSegments(recoverySteps(route))
+    const previous = recoverySteps(route)
+    const steps = routeSegments(kind === 'amplify' ? [...previous, ...route] : route)
+    const recovery = kind === 'amplify' ? [] : routeSegments(previous)
     const key = JSON.stringify([kind, steps, recovery])
     const group = groups.get(key)
     if (group) {
