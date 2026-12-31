@@ -1,15 +1,14 @@
 import type { EnchantRole } from '@dfragon/lib/enchant-options'
 import { isEnchantCategory, type SlotItemCategory } from '@dfragon/lib/lab-items'
-import { hashKey, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
 import { type CharacterCardScore, toScoreView } from '#entities/character'
 import {
-  characterSimulationQuery,
+  useSimulationQuery,
   EQUIPMENT_SIMULATION_PATH,
   equipmentSimulationSchema,
-  SIMULATION_DELAY_MS,
   type EquipmentSimulationChange
 } from '#entities/character-detail'
+import { useTopLoading } from '#shared/ui/use-top-loading'
 import type { QuoteSection } from './enchant-quote'
 import { findEnchantOption } from './enchant-stats'
 import type { CharacterComparison } from './equipped-slot'
@@ -129,26 +128,16 @@ export function useEnchantScore(
       body.title !== undefined ||
       body.creature !== undefined ||
       body.aura !== undefined)
-  const query = characterSimulationQuery(
+  const score = comparison?.detail.card?.score ?? null
+  const current = useMemo(() => ({ baseline: score, simulated: score }), [score])
+  const result = useSimulationQuery(
     comparison?.detail.character ?? null,
     hasChanges ? body : null,
     EQUIPMENT_SIMULATION_PATH,
-    equipmentSimulationSchema
+    equipmentSimulationSchema,
+    { debounceInitial, context: role, current: body && !hasChanges ? current : undefined }
   )
-  const requestKey = hasChanges ? hashKey(query.queryKey) : null
-  const [settledKey, setSettledKey] = useState(debounceInitial ? null : requestKey)
-  useEffect(() => {
-    if (requestKey === settledKey) {
-      return
-    }
-
-    const timer = setTimeout(() => setSettledKey(requestKey), SIMULATION_DELAY_MS)
-
-    return () => clearTimeout(timer)
-  }, [requestKey, settledKey])
-
-  const settled = requestKey === settledKey
-  const result = useQuery({ ...query, enabled: hasChanges && settled })
+  useTopLoading(result.status === 'success' && result.calculating)
 
   if (!comparison) {
     return { status: 'hidden' }
@@ -158,17 +147,11 @@ export function useEnchantScore(
     return { status: 'unavailable' }
   }
 
-  if (!hasChanges) {
-    const score = comparison.detail.card?.score
-
-    return compareScores(role, score, score)
-  }
-
-  if (!settled || result.isPending) {
+  if (result.status === 'loading') {
     return { status: 'loading' }
   }
 
-  if (result.isError) {
+  if (result.status === 'error') {
     return { status: 'unavailable' }
   }
 

@@ -22,7 +22,7 @@ import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { type SortDirection, SortableHeading } from '#shared/ui/SortableHeading'
 import { ENHANCEMENT_LABELS, SkillIconMarks } from '#widgets/skill-window'
-import type { SimulationQueryResult } from '#pages/character-simulator/api/simulation-query'
+import type { SimulationQueryResult } from '#entities/character-detail'
 import type {
   BossDamage,
   SkillRates,

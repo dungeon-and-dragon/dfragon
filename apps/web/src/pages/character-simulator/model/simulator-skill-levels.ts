@@ -15,7 +15,7 @@ import {
   skillWindowOf,
   spSpentOf
 } from '#entities/catalog'
-import type { SimulationQueryResult } from '#pages/character-simulator/api/simulation-query'
+import type { SimulationQueryResult } from '#entities/character-detail'
 import type {
   JobSkill,
   SkillRatesSimulation

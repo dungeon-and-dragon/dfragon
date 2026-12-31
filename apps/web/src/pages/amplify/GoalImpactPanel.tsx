@@ -1,6 +1,4 @@
 import { ArrowRightIcon } from '@dfragon/ui'
-import { hashKey, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
 import type { UpgradeKind } from '#entities/amplify'
 import {
   type CharacterDetailView,
@@ -9,12 +7,12 @@ import {
   toScoreView
 } from '#entities/character'
 import {
-  characterSimulationQuery,
   EQUIPMENT_SIMULATION_PATH,
   equipmentSimulationSchema,
-  SIMULATION_DELAY_MS
+  useSimulationQuery
 } from '#entities/character-detail'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { useTopLoading } from '#shared/ui/use-top-loading'
 import { valueDelta } from '#shared/ui/value-delta'
 import { type Equipment, targetKind } from './settings'
 
@@ -27,13 +25,13 @@ function ImpactStat({
   tone,
   before,
   after,
-  status
+  error
 }: {
   label: string
   tone: string
   before: ImpactValue
   after: ImpactValue
-  status: 'loading' | 'error' | 'ready'
+  error: boolean
 }) {
   const delta = valueDelta({ baseline: before.value, simulated: after.value })
   const changedBackground =
@@ -46,17 +44,15 @@ function ImpactStat({
     <div className="grid gap-1 rounded-control border border-line bg-surface px-3 py-2">
       <dt className="stat-label">{label}</dt>
       <dd className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        {status === 'ready' ? (
+        {error ? (
+          <span className="text-sm text-fg-danger">계산 오류</span>
+        ) : (
           <strong
             className={`stat-value ${after.value === null ? 'text-fg-subtle' : tone} ${after.approximate ? APPROXIMATE_CLASS : ''}`}
             title={after.description}
           >
             {updated}
           </strong>
-        ) : (
-          <span className={status === 'error' ? 'text-sm text-fg-danger' : 'text-sm text-fg-muted'}>
-            {status === 'error' ? '계산 오류' : '계산 중'}
-          </span>
         )}
         {delta.value !== null && (
           <span className={`badge num font-semibold ${deltaBackground} ${delta.tone}`}>
@@ -110,42 +106,30 @@ export function GoalImpactPanel({
     return [{ slotId: item.id, reinforce, amplified: target === 'amplify', enchantId: null }]
   })
   const hasChanges = changes.length > 0
-  const query = characterSimulationQuery(
+  const result = useSimulationQuery(
     detail.character,
     hasChanges ? { equipment: changes } : null,
     EQUIPMENT_SIMULATION_PATH,
-    equipmentSimulationSchema
+    equipmentSimulationSchema,
+    { debounceInitial: true, context: kind }
   )
-  const requestKey = hasChanges ? hashKey(query.queryKey) : null
-  const [settledKey, setSettledKey] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (requestKey === settledKey) {
-      return
-    }
-
-    const timer = setTimeout(() => setSettledKey(requestKey), SIMULATION_DELAY_MS)
-
-    return () => clearTimeout(timer)
-  }, [requestKey, settledKey])
-
-  const settled = requestKey === settledKey
-  const result = useQuery({ ...query, enabled: hasChanges && settled })
-  const loading = hasChanges && (!settled || result.isPending)
-  const error = hasChanges && settled && result.isError
-  const simulation = hasChanges && settled && result.isSuccess ? result.data : undefined
-  const readyStatus = error ? 'error' : 'ready'
-  const status = loading ? 'loading' : readyStatus
+  const loading =
+    hasChanges &&
+    (result.status === 'loading' || (result.status === 'success' && result.calculating))
+  useTopLoading(loading)
+  const error = result.status === 'error'
+  const simulation = result.status === 'success' ? result.data : undefined
+  const showCurrent = !simulation && !error
   const role = detail.card?.role ?? null
   const beforeScore = toScoreView({
     role,
     score: simulation ? simulation.baseline : (detail.card?.score ?? null)
   })
-  const afterScore = hasChanges
-    ? toScoreView({ role, score: simulation?.simulated ?? null })
-    : beforeScore
+  const afterScore = showCurrent
+    ? beforeScore
+    : toScoreView({ role, score: simulation?.simulated ?? null })
   const beforeFame = simulation?.fame ? simulation.fame.baseline : detail.character.fame
-  const afterFame = hasChanges ? (simulation?.fame?.simulated ?? null) : beforeFame
+  const afterFame = showCurrent ? beforeFame : (simulation?.fame?.simulated ?? null)
 
   return (
     <section className="site-panel p-4" aria-busy={loading} aria-live="polite">
@@ -155,14 +139,14 @@ export function GoalImpactPanel({
           tone="text-game-fame"
           before={{ value: beforeFame }}
           after={{ value: afterFame }}
-          status={status}
+          error={error}
         />
         <ImpactStat
           label={afterScore.label}
           tone={afterScore.tone !== null ? SCORE_TONES[afterScore.tone] : ''}
           before={beforeScore}
           after={afterScore}
-          status={status}
+          error={error}
         />
       </dl>
     </section>

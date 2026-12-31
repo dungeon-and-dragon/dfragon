@@ -1618,6 +1618,10 @@ export function simulationBody(
   }
 }
 
+export function isWornEquipment(body: SimulationBody): boolean {
+  return body.equipment.length === 0 && Object.keys(body).length === 1
+}
+
 export function hasChanges(changes: SimulatorChanges): boolean {
   const changedEquipment = Object.keys(changes.equipment).length > 0
   const changedSlotItems = Object.keys(changes.slotItems).length > 0
