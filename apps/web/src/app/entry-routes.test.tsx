@@ -47,7 +47,7 @@ async function renderPath(path: string): Promise<Response> {
 }
 
 it.each([
-  ['/amplify', '강화, 증폭 기댓값 계산기'],
+  ['/amplify', '던파 강화, 증폭 기댓값 계산기'],
   ['/professions', '전문직업 계산기'],
   ['/professions/alchemist', '연금술사 계산기'],
   ['/professions/doll-controller', '인형사 계산기'],
@@ -161,6 +161,61 @@ it.each([
     expect(head).toContain(`"url":"https://dfragon.com${path}"`)
   }
 )
+
+it('/amplify는 SEO, GEO 메타 태그, WebApplication 그래프와 스크린 리더용 제목을 서버에서 그린다', async () => {
+  const response = await renderPath('/amplify')
+  const html = await response.text()
+  const [head, body] = html.split('</head>')
+
+  expect(response.status).toBe(200)
+  expect(head).toContain('<title>던파 강화, 증폭 기댓값 계산기 - DFragon 디프래곤</title>')
+  expect(head).toContain(
+    'property="og:title" content="던파 강화, 증폭 기댓값 계산기 - DFragon 디프래곤"'
+  )
+  expect(head).toContain(
+    'name="twitter:title" content="던파 강화, 증폭 기댓값 계산기 - DFragon 디프래곤"'
+  )
+  expect(head).toContain('증폭 이벤트 효율을 비교합니다.')
+  expect(head?.split('name="description"')).toHaveLength(2)
+  expect(head?.split('property="og:description"')).toHaveLength(2)
+  expect(head).toContain('name="twitter:description"')
+  expect(head).toContain('name="keywords"')
+  expect(head).toContain('max-snippet:-1, max-image-preview:large, max-video-preview:-1')
+  expect(head).toContain('"@type":"WebApplication"')
+  expect(head).toContain('"@id":"https://dfragon.com/amplify#app"')
+  expect(head).toContain('"url":"https://dfragon.com/blog/amplify-expected-cost"')
+  expect(head).toContain('"@type":"BreadcrumbList"')
+  expect(body).toContain('<h1 class="sr-only">던파 강화, 증폭 기댓값 계산기</h1>')
+})
+
+it('/blog/amplify-expected-cost는 계산기 연결과 블로그 메타 태그, 구조화 데이터 그래프를 서버에서 그린다', async () => {
+  const post = {
+    ...forestBand,
+    kind: 'blog' as const,
+    slug: 'amplify-expected-cost',
+    title: '강화, 증폭 계산기에서 기대 비용과 운 분포 50%는 왜 다를까요?',
+    summary: '방어구 +4에서 +5까지 일반 증폭하는 비용을 계산합니다.',
+    analysisKey: null,
+    bodyMarkdown: '## 계산\n\n[강화, 증폭 기댓값 계산기](/amplify) 기준을 설명합니다.'
+  }
+  server.use(http.get('*/site-posts/blog/amplify-expected-cost', () => HttpResponse.json(post)))
+
+  const response = await renderPath('/blog/amplify-expected-cost')
+  const [head] = (await response.text()).split('</head>')
+
+  expect(response.status).toBe(200)
+  expect(head).toContain('name="twitter:title"')
+  expect(head).toContain('name="twitter:description"')
+  expect(head).toContain('name="keywords"')
+  expect(head).toContain('property="article:section" content="던전앤파이터"')
+  expect(head).toContain('property="article:tag" content="강화, 증폭 기댓값"')
+  expect(head).toContain('max-snippet:-1, max-image-preview:large, max-video-preview:-1')
+  expect(head).toContain('"@type":"BlogPosting"')
+  expect(head).toContain('"@id":"https://dfragon.com/blog/amplify-expected-cost#article"')
+  expect(head).toContain('"@id":"https://dfragon.com/amplify#app"')
+  expect(head).toContain('"@type":"BreadcrumbList"')
+  expect(head).toContain('"wordCount":7')
+})
 
 it('첫 화면은 한글 읽기가 포함된 제목, 검색창, 대표 주소, WebSite 구조화 데이터를 SSR한다', async () => {
   const response = await renderPath('/')
