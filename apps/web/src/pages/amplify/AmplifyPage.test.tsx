@@ -269,6 +269,23 @@ it('보호권 매물이 없어도 +11 거지증폭은 평균 파괴 횟수 1.5�
   expect(expectedCost()).toBe('8,329만 1,287 골드')
 })
 
+it('비교표에서 최적 루트를 터치하면 해당 루트를 선택하고 추천 기준을 보여 준다', async () => {
+  await render('/amplify?slot=other:0:8')
+  await ready()
+  await click('일반')
+  const optimal = control('최적 루트')
+  await act(async () => {
+    optimal.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))
+    optimal.click()
+  })
+  expect(optimal.getAttribute('aria-pressed')).toBe('true')
+  await vi.waitFor(() => {
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+      '평균 기대 비용이 가장 낮은 루트예요. 운 분포에 따라 다른 방법이 더 저렴할 수 있어요.'
+    )
+  })
+})
+
 it('증폭대란을 적용한 안전 비용과 천장, 최적 루트를 공유 주소에서 복원한다', async () => {
   await render('/amplify?slot=other:6:8')
   await ready()
