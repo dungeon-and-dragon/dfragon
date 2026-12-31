@@ -11,7 +11,7 @@ import {
 import { useSitePosts } from '#app/use-site-posts'
 import { BlogArticlePage } from '#pages/blog'
 import { isDevelopmentSite } from '#shared/config/development-site'
-import { articleHead, DNF_GAME, siteUrl } from '#shared/lib/page-head'
+import { articleHead, DNF_GAME, MAX_PREVIEW_ROBOTS, siteUrl } from '#shared/lib/page-head'
 
 const MARKDOWN_URL = /\[([^\]]+)\]\([^)]+\)/g
 const MARKDOWN_MARKERS = /[`*_#>~|]/g
@@ -105,6 +105,7 @@ export const Route = createFileRoute('/blog/$slug')({
       publishedAt: article.publishedAt,
       path,
       indexed: !isDevelopmentSite,
+      robots: MAX_PREVIEW_ROBOTS,
       section: '던전앤파이터',
       tag: extra?.tag,
       keywords: extra?.keywords,
