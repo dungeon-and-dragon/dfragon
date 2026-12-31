@@ -8,7 +8,7 @@ import type {
 } from '@dfragon/database'
 
 export interface CharacterBasicRepository {
-  recordBasic(basic: CharacterBasicInput): Promise<void>
+  recordBasic(basic: CharacterBasicInput, observedAt: Date): Promise<void>
   recordSkillStyle(style: CharacterSkillStyleInput): Promise<void>
   recordScore(score: CharacterScoreInput): Promise<void>
   recordSetupWarnings(input: CharacterSetupWarningsInput): Promise<void>

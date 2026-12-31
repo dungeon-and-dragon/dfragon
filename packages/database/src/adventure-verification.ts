@@ -1,4 +1,5 @@
 import { activeAdventureCharacter, settledAdventureCharacter } from './adventure-guild.js'
+import { type OwnerProof, lockAdventureName, ownerVersion } from './adventure-identity.js'
 import type { DatabaseClient } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 
@@ -32,13 +33,6 @@ interface ChallengeCandidate extends CharacterIdentity {
   readonly slots: readonly string[]
 }
 
-interface OwnerProof {
-  readonly accountId: bigint
-  readonly anchorServerId: string
-  readonly anchorCharacterId: string
-  readonly verifiedAt: Date
-}
-
 interface AdventureIdentity {
   readonly id: bigint
   readonly name: string
@@ -62,19 +56,6 @@ const ownerSelect = {
 
 const adventureSelect = { id: true, name: true, owner: { select: ownerSelect } } as const
 
-function sameOwner(previous: OwnerProof | null, current: OwnerProof | null): boolean {
-  if (previous === null || current === null) {
-    return previous === current
-  }
-
-  return (
-    previous.accountId === current.accountId &&
-    previous.anchorServerId === current.anchorServerId &&
-    previous.anchorCharacterId === current.anchorCharacterId &&
-    previous.verifiedAt.getTime() === current.verifiedAt.getTime()
-  )
-}
-
 function findActiveVerification(
   client: Connection,
   accountId: bigint,
@@ -82,7 +63,13 @@ function findActiveVerification(
   now: Date
 ) {
   return client.adventureVerification.findFirst({
-    where: { accountId, adventureId, resolvedAt: null, expiresAt: { gt: now } }
+    where: {
+      accountId,
+      adventureId,
+      issuedName: { not: null },
+      resolvedAt: null,
+      expiresAt: { gt: now }
+    }
   })
 }
 
@@ -263,7 +250,7 @@ export function createDatabaseAdventureVerificationStore(
 
         if (
           adventure.name !== expected.name ||
-          !sameOwner(expected.owner, adventure.owner) ||
+          ownerVersion(expected.owner) !== ownerVersion(adventure.owner) ||
           (!alreadyOwns && !(await ownerAnchorBelongs(transaction, adventure)))
         ) {
           return { kind: 'identityChanged' } as const
@@ -279,6 +266,11 @@ export function createDatabaseAdventureVerificationStore(
         }
 
         const createdAt = now()
+        // 발급 당시 모험단과 소유자를 확인할 수 없는 이전 요청은 새 요청을 막지 않게 종료한다.
+        await transaction.adventureVerification.updateMany({
+          where: { adventureId: expected.id, issuedName: null, resolvedAt: null },
+          data: { resolvedAt: createdAt }
+        })
         const active = await findActiveVerification(transaction, accountId, expected.id, createdAt)
         if (active !== null) {
           return { kind: 'issued', challenge: active } as const
@@ -340,6 +332,8 @@ export function createDatabaseAdventureVerificationStore(
               accountId,
               adventureId: expected.id,
               ...candidate,
+              issuedName: adventure.name,
+              issuedOwner: ownerVersion(adventure.owner),
               slotId,
               createdAt,
               expiresAt
@@ -371,7 +365,11 @@ export function createDatabaseAdventureVerificationStore(
           include: { adventure: { select: adventureSelect } }
         })
         const attemptedAt = now()
-        if (challenge.resolvedAt !== null || challenge.expiresAt <= attemptedAt) {
+        if (
+          challenge.issuedName === null ||
+          challenge.resolvedAt !== null ||
+          challenge.expiresAt <= attemptedAt
+        ) {
           return { kind: 'missing' } as const
         }
 
@@ -406,6 +404,7 @@ export function createDatabaseAdventureVerificationStore(
           return { kind: 'accountMissing' } as const
         }
 
+        await lockAdventureName(transaction, observedAdventureName)
         if (!(await lockAdventure(transaction, adventureId))) {
           return { kind: 'missing' } as const
         }
@@ -433,11 +432,15 @@ export function createDatabaseAdventureVerificationStore(
           where: { id: adventureId },
           select: adventureSelect
         })
+        const alreadyOwns = adventure.owner?.accountId === accountId
         if (
           adventure.name !== observedAdventureName ||
+          challenge.issuedName !== adventure.name ||
+          challenge.issuedOwner !== ownerVersion(adventure.owner) ||
+          (!alreadyOwns &&
+            (await transaction.adventure.count({ where: { name: adventure.name } })) !== 1) ||
           !(await characterBelongsToAdventure(transaction, adventureId, challenge)) ||
-          (adventure.owner?.accountId !== accountId &&
-            !(await ownerAnchorBelongs(transaction, adventure)))
+          (!alreadyOwns && !(await ownerAnchorBelongs(transaction, adventure)))
         ) {
           return { kind: 'identityChanged' } as const
         }
@@ -451,6 +454,7 @@ export function createDatabaseAdventureVerificationStore(
           anchorCharacterId: challenge.characterId,
           verifiedAt
         }
+        await transaction.adventureNameCheck.deleteMany({ where: { adventureId } })
         await transaction.adventureOwner.upsert({
           where: { adventureId },
           create: { adventureId, ...ownership },

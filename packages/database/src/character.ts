@@ -1,3 +1,8 @@
+import {
+  lockPendingName,
+  recordMemberAdventureName,
+  withAdventureNameLocks
+} from './adventure-identity.js'
 import { applyNewAdventureCharacterDefaults } from './adventure-settings.js'
 import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import type { Prisma } from './generated/prisma/client.js'
@@ -27,18 +32,21 @@ type CharacterDetails = Omit<
 type CharacterIdentity = Pick<CharacterInput, 'serverId' | 'characterId'>
 type AdventureIdentity = { id: bigint; name: string }
 
-const adventureLockNamespace = 1176
-const characterAdventureLockNamespace = 1177
-
-async function lockAdventure(transaction: DatabaseTransaction, id: bigint) {
-  const [row] = await transaction.$queryRaw<AdventureIdentity[]>`
-    SELECT id, name FROM adventures WHERE id = ${id} FOR UPDATE
+export async function lockAdventure(transaction: DatabaseTransaction, id: bigint) {
+  const [row] = await transaction.$queryRaw<
+    (AdventureIdentity & { nameObservedAt: Date | null })[]
+  >`
+    SELECT id, name, name_observed_at AS "nameObservedAt" FROM adventures WHERE id = ${id} FOR UPDATE
   `
 
   return row
 }
 
-async function newCharacterPlacement(transaction: DatabaseTransaction, name: string) {
+async function newCharacterPlacement(
+  transaction: DatabaseTransaction,
+  name: string,
+  observedAt: Date
+) {
   for (;;) {
     const latest = await transaction.adventure.findFirst({
       where: { name },
@@ -46,7 +54,10 @@ async function newCharacterPlacement(transaction: DatabaseTransaction, name: str
       select: { id: true }
     })
     if (latest === null) {
-      const { id } = await transaction.adventure.create({ data: { name }, select: { id: true } })
+      const { id } = await transaction.adventure.create({
+        data: { name, nameObservedAt: observedAt },
+        select: { id: true }
+      })
 
       return { id, pending: false }
     }
@@ -62,6 +73,12 @@ async function newCharacterPlacement(transaction: DatabaseTransaction, name: str
     })
     const sameNameCount = await transaction.adventure.count({ where: { name } })
     const pending = owner !== null || sameNameCount !== 1
+    if (!pending && (locked.nameObservedAt === null || observedAt > locked.nameObservedAt)) {
+      await transaction.adventure.update({
+        where: { id: locked.id },
+        data: { nameObservedAt: observedAt }
+      })
+    }
 
     return { id: locked.id, pending }
   }
@@ -130,6 +147,7 @@ async function splitPendingMemberships(
   if (pending.length === 0) {
     return
   }
+  await lockPendingName(transaction, renamed.name)
   const others = await transaction.adventure.findMany({
     where: { name: renamed.name, id: { not: renamed.id } },
     select: { id: true },
@@ -160,10 +178,11 @@ async function splitPendingMemberships(
 
 async function recordExistingAdventure(
   transaction: DatabaseTransaction,
-  stored: AdventureIdentity,
+  stored: AdventureIdentity & { nameObservedAt: Date | null },
   identity: CharacterIdentity,
   inputName: string,
-  observedAt: Date
+  observedAt: Date,
+  settledOnly = false
 ) {
   const pending = await transaction.adventurePendingMembership.findUnique({
     where: { serverId_characterId: identity },
@@ -171,10 +190,10 @@ async function recordExistingAdventure(
   })
   const owner = await transaction.adventureOwner.findUnique({
     where: { adventureId: stored.id },
-    select: { anchorServerId: true, anchorCharacterId: true }
+    include: { nameCheck: true }
   })
   if (pending !== null) {
-    if (observedAt <= pending.observedAt) {
+    if (settledOnly || observedAt <= pending.observedAt) {
       return
     }
 
@@ -187,7 +206,7 @@ async function recordExistingAdventure(
 
       return
     }
-    const placement = await newCharacterPlacement(transaction, inputName)
+    const placement = await newCharacterPlacement(transaction, inputName, observedAt)
     if (placement.id !== stored.id) {
       await transaction.character.update({
         where: { serverId_characterId: identity },
@@ -198,16 +217,61 @@ async function recordExistingAdventure(
 
     return
   }
+
+  if (
+    (stored.nameObservedAt !== null && observedAt <= stored.nameObservedAt) ||
+    (owner !== null && observedAt <= owner.verifiedAt)
+  ) {
+    return
+  }
   const isAnchor =
     owner?.anchorServerId === identity.serverId && owner.anchorCharacterId === identity.characterId
   if (owner !== null && !isAnchor) {
+    await recordMemberAdventureName(
+      transaction,
+      stored.id,
+      owner,
+      inputName,
+      observedAt,
+      stored.name !== inputName
+    )
+
     return
   }
 
+  if (owner !== null && owner.nameCheck !== null) {
+    const { startedAt, dueAt, observedAt: latest, suggestedName } = owner.nameCheck
+    if (observedAt < latest) {
+      if (dueAt === null && suggestedName === stored.name && inputName !== stored.name) {
+        await recordMemberAdventureName(transaction, stored.id, owner, suggestedName, latest, true)
+      }
+
+      return
+    }
+
+    if (startedAt === null) {
+      // 진행 중인 확인은 직접 조회보다 최신일 수 있어 완료할 때 원본 관측 시각을 비교한다.
+      await transaction.adventureNameCheck.delete({ where: { adventureId: stored.id } })
+    }
+  }
+  await applyConfirmedAdventureName(transaction, stored, inputName, observedAt, isAnchor)
+}
+
+export async function applyConfirmedAdventureName(
+  transaction: DatabaseTransaction,
+  stored: AdventureIdentity,
+  inputName: string,
+  observedAt: Date,
+  isAnchor: boolean
+) {
+  await transaction.adventure.update({
+    where: { id: stored.id },
+    data: { name: inputName, nameObservedAt: observedAt }
+  })
   if (stored.name !== inputName) {
-    await transaction.adventure.update({
-      where: { id: stored.id },
-      data: { name: inputName }
+    await transaction.adventureVerification.updateMany({
+      where: { adventureId: stored.id, resolvedAt: null },
+      data: { resolvedAt: new Date() }
     })
     if (!isAnchor) {
       await splitPendingMemberships(transaction, stored, observedAt)
@@ -258,13 +322,10 @@ async function lockExistingCharacterAdventure(
 export async function writeCharacter(
   transaction: Prisma.TransactionClient,
   { serverId, characterId, adventureName }: CharacterInput,
-  details: CharacterDetails
+  details: CharacterDetails,
+  observedAt = new Date()
 ): Promise<void> {
-  const observedAt = new Date(details.basicFetchedAt ?? Date.now())
   const identity = { serverId, characterId }
-  const lockKey = `${serverId}:${characterId}`
-  await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${characterAdventureLockNamespace}::int, hashtext(${lockKey}))`
-  await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${adventureLockNamespace}::int, hashtext(${adventureName}))`
   const stored = await lockExistingCharacterAdventure(transaction, identity)
   if (stored !== undefined) {
     await recordExistingAdventure(transaction, stored, identity, adventureName, observedAt)
@@ -281,7 +342,7 @@ export async function writeCharacter(
 
     return
   }
-  const placement = await newCharacterPlacement(transaction, adventureName)
+  const placement = await newCharacterPlacement(transaction, adventureName, observedAt)
   await transaction.character.create({
     data: {
       ...details,
@@ -294,11 +355,36 @@ export async function writeCharacter(
   await applyPlacement(transaction, identity, placement, adventureName, observedAt)
 }
 
+export async function recordAdventureObservation(
+  client: DatabaseClient,
+  { serverId, characterId }: CharacterIdentity,
+  adventureName: string,
+  observedAt: Date
+) {
+  const identity = { serverId, characterId }
+  await withAdventureNameLocks(client, adventureName, async (transaction) => {
+    const stored = await lockExistingCharacterAdventure(transaction, identity)
+    if (stored !== undefined) {
+      await recordExistingAdventure(transaction, stored, identity, adventureName, observedAt, true)
+    }
+  })
+}
+
 export async function recordCharacter(
   client: DatabaseClient,
-  character: CharacterInput
+  character: CharacterInput,
+  observedAt = new Date()
 ): Promise<void> {
-  await client.$transaction((transaction) =>
-    writeCharacter(transaction, character, { characterName: character.characterName })
+  await withAdventureNameLocks(
+    client,
+    character.adventureName,
+    (transaction) =>
+      writeCharacter(
+        transaction,
+        character,
+        { characterName: character.characterName },
+        observedAt
+      ),
+    character
   )
 }

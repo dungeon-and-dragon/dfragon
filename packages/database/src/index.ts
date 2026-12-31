@@ -110,7 +110,14 @@ export { recordCharacterSetupWarnings } from './character-setup-warnings.js'
 export type { CharacterSetupWarningsInput } from './character-setup-warnings.js'
 export { readWorldBossRankings } from './world-boss-rankings.js'
 export type { StoredWorldBossRankings } from './world-boss-rankings.js'
-export { recordCharacter } from './character.js'
+export { recordCharacter, recordAdventureObservation } from './character.js'
+export {
+  takeAdventureNameCheck,
+  finishAdventureNameCheck,
+  readAdventureNameCandidates,
+  enqueueAdventureNameCandidate
+} from './adventure-name-check.js'
+export type { AdventureNameCheck, AdventureNameResult } from './adventure-name-check.js'
 export type { CharacterBasicInput, CharacterInput } from './character.js'
 export {
   readCharacterHistory,

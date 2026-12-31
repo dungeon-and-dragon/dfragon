@@ -1,3 +1,4 @@
+import { endAdventureOwnership } from './adventure-identity.js'
 import type { DatabaseClient } from './client.js'
 import type { Prisma } from './generated/prisma/client.js'
 
@@ -175,17 +176,27 @@ export function createDatabaseAccountStore(client: DatabaseClient) {
 
     deleteAccount(tokenHash: string, accountId: string, now: Date) {
       return client.$transaction(async (transaction) => {
-        const [account] = await transaction.$queryRaw<{ discordUserId: string }[]>`
-          DELETE FROM accounts USING account_sessions
+        const [account] = await transaction.$queryRaw<{ id: bigint; discordUserId: string }[]>`
+          SELECT accounts.id, discord_user_id AS "discordUserId"
+          FROM accounts, account_sessions
           WHERE account_sessions.account_id = accounts.id
             AND accounts.id::text = ${accountId}
             AND account_sessions.token_hash = ${tokenHash}
             AND account_sessions.expires_at > ${now}
-          RETURNING discord_user_id AS "discordUserId"
+          FOR UPDATE OF accounts, account_sessions
         `
         if (account === undefined) {
           return false
         }
+        // 계정 삭제로 소유권이 사라질 때도 연동 해제와 같은 순서로 모험단을 잠근다.
+        const owned = await transaction.$queryRaw<{ id: bigint }[]>`
+          SELECT a.id FROM adventures a JOIN adventure_owners o ON o.adventure_id = a.id
+          WHERE o.account_id = ${account.id} ORDER BY a.id FOR UPDATE OF a, o
+        `
+        for (const { id } of owned) {
+          await endAdventureOwnership(transaction, id)
+        }
+        await transaction.account.delete({ where: { id: account.id } })
         await transaction.discordPendingSignup.deleteMany({
           where: { discordUserId: account.discordUserId }
         })

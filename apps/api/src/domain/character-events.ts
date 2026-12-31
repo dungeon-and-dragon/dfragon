@@ -11,6 +11,7 @@ export class CharacterFetched implements CharacterIdentity {
     // 캐시가 맞았을 때는 지금이 아니라 그 섹션을 Neople에서 받은 시각이다.
     readonly fetchedAt: Date,
     // 이벤트는 점수 계산 전에 나가므로 계산이 끝나면 풀린다. 캐시한 응답을 다시 쓰면 null이다.
-    readonly observation: Promise<CharacterScoreObservation | null>
+    readonly observation: Promise<CharacterScoreObservation | null>,
+    readonly adventureObservedAt: Date
   ) {}
 }

@@ -133,6 +133,16 @@ test('Neople 실패가 아닌 오류는 adapter와 수집 흐름에서 같은 �
   assert.deepEqual(memory.recorded, [])
 })
 
+test('기본 정보의 서버, 캐릭터 ID가 다르거나 모험단명이 비면 다른 소속을 기록하지 않는다', async () => {
+  for (const invalid of [{ serverId: 'bakal' }, { characterId: 'other' }, { adventureName: ' ' }]) {
+    const memory = memoryStore([first])
+    const fetch = async () => ({ ...basicOf(first), ...invalid })
+    assert.equal(await collectCharacter(first, fetch, memory.store), 'failed')
+    assert.deepEqual(memory.recorded, [])
+    assert.deepEqual(memory.failures, [['first', 'neople-api']])
+  }
+})
+
 test('기본 정보를 받으면 저장하고, 없는 캐릭터 같은 api 실패는 실패로 기록한다', async () => {
   const saved = memoryStore([first])
   assert.equal(await collectCharacter(first, async (c) => basicOf(c), saved.store), 'recorded')

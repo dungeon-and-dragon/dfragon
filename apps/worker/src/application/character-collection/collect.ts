@@ -10,9 +10,17 @@ export async function collectCharacter(
   fetchBasic: FetchCharacterBasic,
   repository: Pick<CollectionRepository, 'recordBasic' | 'recordFailure'>
 ): Promise<CollectionResult> {
+  const observedAt = new Date()
   let basic: CharacterBasicInput
   try {
     basic = await fetchBasic(character)
+    if (
+      basic.serverId !== character.serverId ||
+      basic.characterId !== character.characterId ||
+      basic.adventureName.trim() === ''
+    ) {
+      throw new CharacterCollectionFailure('api')
+    }
   } catch (error) {
     if (!(error instanceof CharacterCollectionFailure)) {
       throw error
@@ -28,7 +36,7 @@ export async function collectCharacter(
     return 'failed'
   }
 
-  await repository.recordBasic(basic)
+  await repository.recordBasic(basic, observedAt)
 
   return 'recorded'
 }

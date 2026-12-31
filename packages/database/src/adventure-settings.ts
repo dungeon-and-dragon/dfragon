@@ -5,6 +5,7 @@ import {
   publicAdventureCharacter,
   settledAdventureCharacter
 } from './adventure-guild.js'
+import { endAdventureOwnership } from './adventure-identity.js'
 import type { DatabaseClient, DatabaseTransaction } from './client.js'
 import { Prisma } from './generated/prisma/client.js'
 import {
@@ -500,11 +501,7 @@ export function createDatabaseAdventureSettingsStore(client: DatabaseClient) {
         if (scope === undefined) {
           return 'notFound'
         }
-        await transaction.adventureOwner.delete({ where: { adventureId } })
-        await transaction.adventureVerification.updateMany({
-          where: { adventureId, resolvedAt: null },
-          data: { resolvedAt: new Date() }
-        })
+        await endAdventureOwnership(transaction, adventureId)
 
         return 'saved'
       })

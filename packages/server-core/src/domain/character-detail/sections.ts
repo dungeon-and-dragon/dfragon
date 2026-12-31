@@ -27,6 +27,8 @@ export type CharacterPayload = Record<string, unknown>
 export type CharacterPayloads = Record<CharacterDetailSection, CharacterPayload>
 
 export interface FetchedCharacterPayloads {
+  // 저장된 이력을 복원하면 요청을 시작한 시각은 알 수 없다.
+  adventureObservedAt?: Date
   payloads: CharacterPayloads
   fetchedAt: Date
 }

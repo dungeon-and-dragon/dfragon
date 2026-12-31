@@ -34,5 +34,6 @@ export type PublishCharacterFetched = (
   identity: CharacterIdentity,
   payloads: CharacterPayloads,
   fetchedAt: Date,
-  observation: Promise<CharacterScoreObservation | null>
+  observation: Promise<CharacterScoreObservation | null>,
+  adventureObservedAt: Date
 ) => void

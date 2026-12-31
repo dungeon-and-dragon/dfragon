@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import test, { type TestContext } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import {
   type DatabaseClient,
   createDatabaseAccountStore,
@@ -1323,4 +1324,158 @@ test('재인증은 유효한 일반 후보를 우선하고 모두 제거했으�
       'public'
     )
   }
+})
+
+test('인증 요청을 발급한 뒤 이름이 중복되거나 소유자나 기준 캐릭터가 바뀌면 권한을 넘기지 않는다', {
+  skip: testDatabasePort === undefined
+}, async (t) => {
+  const { client, adventure, account } = configureDatabase(t)
+  const gameData: GameData = new Map()
+  const now = () => new Date(Date.UTC(2026, 11, 23))
+  const applicant = await account(now())
+  const owner = await account(now())
+  const other = await account(now())
+  const repository = createDatabaseAdventureVerificationStore(client, now)
+  for (const change of ['duplicate', 'owner', 'anchor', 'deleted']) {
+    const group = await adventure(change, [77000, 76000], gameData)
+    const [anchor, target] = group.characters
+    const where = { adventureId: group.id }
+    await client.adventureOwner.create({
+      data: {
+        ...where,
+        accountId: owner.id,
+        anchorCharacterId: anchor.characterId,
+        anchorServerId: anchor.serverId,
+        verifiedAt: now()
+      }
+    })
+    const [expected] = await repository.findAdventures(group.name)
+    const id = randomUUID()
+    const issued = await repository.issue(id, applicant.id, expected, [
+      {
+        ...target,
+        jobName: '검신',
+        slots: ['WEAPON'],
+        equipmentSnapshot: { WEAPON: 'fixture-WEAPON' }
+      }
+    ])
+    assert.equal(issued.kind, 'issued')
+    const attempt = await repository.reserveAttempt(id, applicant.id)
+    assert.equal(attempt.kind, 'reserved')
+    if (change === 'duplicate') {
+      const duplicate = await adventure('선점', [75000], gameData)
+      await recordCharacter(client, { ...duplicate.characters[0], adventureName: group.name })
+    } else if (change === 'owner') {
+      await client.adventureOwner.update({ where, data: { accountId: other.id } })
+    } else if (change === 'anchor') {
+      await client.adventureOwner.update({ where, data: { anchorCharacterId: target.characterId } })
+    } else {
+      await client.adventureOwner.delete({ where })
+    }
+    const before = await client.adventureOwner.findUnique({ where })
+    const result = await repository.claim({
+      ...where,
+      id,
+      accountId: applicant.id,
+      attemptCount: 1,
+      observedAdventureName: group.name
+    })
+    assert.equal(result.kind, 'identityChanged', change)
+    assert.deepEqual(await client.adventureOwner.findUnique({ where }), before)
+  }
+})
+
+test('인증 확정이 동명 검사를 마친 동안에는 다른 모험단의 대기 분리가 같은 이름의 새 ID를 만들지 않는다', {
+  skip: testDatabasePort === undefined,
+  timeout: 10000
+}, async (t) => {
+  const { client, adventure, account } = configureDatabase(t)
+  const gameData: GameData = new Map()
+  const group = await adventure('인증 대상', [77000], gameData)
+  const source = await adventure('분리 대상', [78000, 74000], gameData)
+  const [target] = group.characters
+  const [anchor, pending] = source.characters
+  const owner = await account(new Date())
+  const applicant = await account(new Date())
+  await client.adventureOwner.create({
+    data: {
+      accountId: owner.id,
+      adventureId: source.id,
+      anchorServerId: anchor.serverId,
+      anchorCharacterId: anchor.characterId,
+      verifiedAt: new Date(1000)
+    }
+  })
+  await client.adventurePendingMembership.create({
+    data: {
+      adventureId: source.id,
+      serverId: pending.serverId,
+      characterId: pending.characterId,
+      observedName: group.name,
+      observedAt: new Date(2000)
+    }
+  })
+  const repository = createDatabaseAdventureVerificationStore(client)
+  const [expected] = await repository.findAdventures(group.name)
+  const id = randomUUID()
+  const issued = await repository.issue(id, applicant.id, expected, [
+    {
+      ...target,
+      jobName: '검신',
+      slots: ['WEAPON'],
+      equipmentSnapshot: { WEAPON: 'fixture-WEAPON' }
+    }
+  ])
+  assert.equal(issued.kind, 'issued')
+  assert.equal((await repository.reserveAttempt(id, applicant.id)).kind, 'reserved')
+
+  async function blockedBy(pid: number) {
+    const [row] = await client.$queryRaw<{ pid: number }[]>`
+      SELECT pid FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))
+    `
+
+    return row
+  }
+  // 인증이 동명 개수를 읽은 다음 후보 캐릭터를 잠그는 지점에서 기다리게 한다.
+  const { claim, split, waiting } = await client.$transaction(async (transaction) => {
+    const [holder] = await transaction.$queryRaw<{ pid: number }[]>`
+      SELECT pg_backend_pid() AS pid FROM characters WHERE server_id=${target.serverId} AND character_id=${target.characterId} FOR UPDATE
+    `
+    const claim = repository.claim({
+      id,
+      accountId: applicant.id,
+      adventureId: group.id,
+      attemptCount: 1,
+      observedAdventureName: group.name
+    })
+    let claimant = await blockedBy(holder.pid)
+    while (claimant === undefined) {
+      await delay(5, undefined, { signal: t.signal })
+      claimant = await blockedBy(holder.pid)
+    }
+    let completed = false
+    const split = recordCharacter(client, { ...anchor, adventureName: randomUUID() }).finally(
+      () => {
+        completed = true
+      }
+    )
+    while (!completed && (await blockedBy(claimant.pid)) === undefined) {
+      await delay(5, undefined, { signal: t.signal })
+    }
+    const waiting = !completed
+
+    return { claim, split, waiting }
+  })
+  const [result] = await Promise.all([claim, split])
+  assert.equal(waiting, true)
+  assert.equal(result.kind, 'claimed')
+  assert.equal(await client.adventure.count({ where: { name: group.name } }), 1)
+  const moved = await client.character.findUniqueOrThrow({
+    where: {
+      serverId_characterId: { serverId: pending.serverId, characterId: pending.characterId }
+    },
+    include: { pendingMembership: true }
+  })
+  assert.equal(moved.adventureId, group.id)
+  assert.equal(moved.pendingMembership?.adventureId, source.id)
 })

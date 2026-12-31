@@ -19,8 +19,8 @@ export class DatabaseCollectionRepository implements CollectionRepository {
     return takeCollectionBatch(this.client, limit)
   }
 
-  recordBasic(basic: CharacterBasicInput): Promise<void> {
-    return recordCharacterBasic(this.client, basic)
+  recordBasic(basic: CharacterBasicInput, observedAt: Date): Promise<void> {
+    return recordCharacterBasic(this.client, basic, observedAt)
   }
 
   recordFailure(character: CollectedCharacter, failure: CollectionFailure): Promise<void> {
