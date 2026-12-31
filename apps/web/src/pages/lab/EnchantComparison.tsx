@@ -70,7 +70,7 @@ export function EnchantComparison({
   const columns = presets.map(({ tier, sections }) => ({
     tier,
     sections,
-    stats: enchantStats(sections, role, slots)
+    stats: enchantStats(sections, role, slots, comparison?.detail)
   }))
   const rows =
     role === 'dealer'
