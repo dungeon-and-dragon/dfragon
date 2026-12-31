@@ -6,6 +6,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { DecodedSkillCode, SkillWindowCatalog } from '#entities/catalog'
+import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
+import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { storyWeaponMasterCatalog } from '#entities/catalog/api/skill-window.fixture'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { characterImageUrl } from '#entities/character'
@@ -148,6 +150,16 @@ function selectedCharacter(side: number): HTMLButtonElement {
   }
 
   return button
+}
+
+function characterSummary(side: number): HTMLElement {
+  const description = selectedCharacter(side).getAttribute('aria-describedby')
+  const summary = description && document.getElementById(description)
+  if (!summary) {
+    throw new Error(`캐릭터 요약 없음 ${side}`)
+  }
+
+  return summary
 }
 
 async function fill(side: number, text: string): Promise<void> {
@@ -580,7 +592,7 @@ it.each([0, 1])(
     const button = expectRanker(popup, 3, '랭커')
     await act(async () => button.click())
     await waitForJobName('웨펀마스터')
-    expect(selectedCharacter(side).textContent).toContain('랭커')
+    expect(characterSummary(side).textContent).toContain('랭커')
     expect(field(1 - side).value).toBe('')
     expect(
       requests.filter((url) => url.includes('/characters')).map((url) => new URL(url).pathname)
@@ -717,7 +729,7 @@ it.each([sharedName, '캐릭터1'])(
     await waitForJobName('웨펀마스터')
     await submit(0, sharedName)
     await waitForText('비교 PNG 다운로드')
-    expect(selectedCharacter(0).textContent).toContain(name)
+    expect(characterSummary(0).textContent).toContain(name)
     expect(
       requests.filter((url) => url.includes('/characters/')).map((url) => new URL(url).pathname)
     ).toEqual(['/api/characters/cain/one'])
@@ -830,6 +842,51 @@ it('저장 목록은 전직을 먼저 걸러 즐겨찾기 다섯 행을 채우�
   expect(useFavoriteCharacterStore.getState().favoriteCharacters).toEqual(favorites)
 })
 
+it('첫 카드가 화면 위로 벗어난 동안만 빨강과 파랑에 맞는 이름을 표시한다', async () => {
+  let report: (bottom: number) => void
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(
+        notify: (
+          entries: { isIntersecting: boolean; boundingClientRect: { bottom: number } }[]
+        ) => void
+      ) {
+        report = (bottom) =>
+          notify([{ isIntersecting: bottom > 0, boundingClientRect: { bottom } }])
+      }
+
+      observe(): void {}
+
+      disconnect(): void {}
+    }
+  )
+  const red = candidate('exact', '검신', '캐릭터가')
+  const blue = candidate('one', '검신', '캐릭터나')
+  server.use(
+    http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows: [red, blue] })),
+    http.get(EXACT_CHARACTER_DETAIL, () =>
+      HttpResponse.json({ character: red, skillStyle: { hash: RED } })
+    ),
+    http.get(OTHER_CHARACTER_DETAIL, () =>
+      HttpResponse.json({ character: blue, skillStyle: { hash: BLUE } })
+    )
+  )
+  await submit(0, red.characterName)
+  await waitForJobName('웨펀마스터')
+  await submit(1, blue.characterName)
+  await waitForText('비교 PNG 다운로드')
+  const redLabel = '첫 번째 코드(빨강) 캐릭터가'
+  const blueLabel = '두 번째 코드(파랑) 캐릭터나'
+  expect(container.textContent).not.toContain(redLabel)
+  await act(async () => report(-1))
+  expect(container.textContent).toContain(redLabel)
+  expect(container.textContent).toContain(blueLabel)
+  await act(async () => report(1))
+  expect(container.textContent).not.toContain(redLabel)
+  expect(container.textContent).not.toContain(blueLabel)
+})
+
 it('두 칸에서 동명이인을 각각 즐겨찾기와 최근 목록에서 고르면 이름 검색 없이 해당 서버의 코드를 비교한다', async () => {
   respondWithNamesakes()
   await act(async () => {
@@ -857,7 +914,7 @@ it('두 칸에서 동명이인을 각각 즐겨찾기와 최근 목록에서 고
   await act(async () => favorite.click())
   await waitForJobName('웨펀마스터')
   expect(field(0).value).toBe('')
-  expect(selectedCharacter(1).textContent).toContain('바칼')
+  expect(characterSummary(1).textContent).toContain('바칼')
   expect(historyPopup()).toBeNull()
   expect(posted).toEqual([{ code: RED }])
 
@@ -868,8 +925,8 @@ it('두 칸에서 동명이인을 각각 즐겨찾기와 최근 목록에서 고
   expect(recent?.textContent).toContain('카인')
   await act(async () => recent?.click())
   await waitForText('비교 PNG 다운로드')
-  expect(selectedCharacter(0).textContent).toContain('카인')
-  expect(selectedCharacter(1).textContent).toContain('바칼')
+  expect(characterSummary(0).textContent).toContain('카인')
+  expect(characterSummary(1).textContent).toContain('바칼')
   expect(posted).toEqual([{ code: RED }, { code: BLUE }])
   expect(cell(1)?.querySelector('[role="group"]')?.ariaLabel).toBe(
     '첫 번째 코드(빨강) 13레벨, 두 번째 코드(파랑) 10레벨'
@@ -917,6 +974,46 @@ it('즐겨찾기 변경과 최근 목록 삭제는 캐릭터를 불러오지 않
   expectNoCodeExposure()
 })
 
+it('장비와 서약 아이콘이 같아도 각 세트 이름을 확인하고 선택을 유지한다', async () => {
+  const match = candidate('exact', '검신')
+  const equipment = '영원히 이어지는 황금향 세트'
+  const oath = '이상이 담긴 황금 서약'
+  const icon = 'https://skilltab.test/oath-set/16203.png'
+  const sets = oathCatalogFixture.setStats.sets.map((set) =>
+    set.setId === 16203 ? { ...set, icon } : set
+  )
+  server.use(
+    oathCatalogHandlers.catalog({ ...oathCatalogFixture.setStats, sets }),
+    http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows: [match] })),
+    http.get(EXACT_CHARACTER_DETAIL, () =>
+      HttpResponse.json({
+        character: match,
+        skillStyle: { hash: RED },
+        equipment: {
+          setItemInfo: [{ setItemId: '7f788a703a87d783079b41d0fe6448c9', setItemName: equipment }]
+        },
+        oath: { setInfo: { setId: 16203, setName: oath } }
+      })
+    )
+  )
+  await submit(0, sharedName)
+  await waitForJobName('웨펀마스터')
+  for (const [label, name] of [
+    ['장비 세트', equipment],
+    ['서약 세트', oath]
+  ]) {
+    const selector = `button[aria-label="${label}"]`
+    await vi.waitFor(() =>
+      expect(container.querySelector<HTMLImageElement>(`${selector} img`)?.src).toBe(icon)
+    )
+    await press(selector)
+    await vi.waitFor(() => expect(document.body.textContent).toContain(name))
+    expect(characterSummary(0).textContent).toContain(sharedName)
+    await press(selector)
+  }
+  expect(posted).toEqual([{ code: RED }])
+})
+
 it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드를 복사한다', async () => {
   respondWithNamesakes()
   const copy = vi.fn().mockResolvedValue(undefined)
@@ -930,7 +1027,10 @@ it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드�
   expect(requests).toHaveLength(1)
   await act(async () => cards[1].click())
   await waitForJobName('웨펀마스터')
-  const selected = selectedCharacter(1)
+  const selected = characterSummary(1)
+  const link = container.querySelector('a[href="/c/bakal/two"]')
+  expect(link?.getAttribute('target')).toBe('_blank')
+  expect(link?.closest('button')).toBeNull()
   expect(selected.textContent).toContain(sharedName)
   expect(selected.textContent).toContain('검신')
   expect(selected.textContent).toContain('바칼')
@@ -962,7 +1062,7 @@ it('이름을 바꾸지 않고 나가면 카드로 돌아가고 지우면 빈 �
   expect(document.activeElement).toBe(selectedCharacter(0))
   await act(async () => selectedCharacter(0).click())
   await act(async () => field(1).focus())
-  expect(selectedCharacter(0).textContent).toContain('카인')
+  expect(characterSummary(0).textContent).toContain('카인')
   await press('button[aria-label*="빨강) 검색어 지우기"]')
   expect(field(0).value).toBe('')
   expect(document.activeElement).toBe(field(0))

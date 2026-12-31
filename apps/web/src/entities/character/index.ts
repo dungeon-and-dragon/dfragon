@@ -18,7 +18,8 @@ export {
   enchantLabelsForDisplay,
   groupEnchant,
   signedEnchantValue,
-  toEquipmentView
+  toEquipmentView,
+  toMainEquipmentSet
 } from './lib/character-equipment'
 export type {
   EnchantOption,

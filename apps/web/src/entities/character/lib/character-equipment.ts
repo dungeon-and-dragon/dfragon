@@ -252,7 +252,7 @@ function toEquipmentSet(set: SetItem): EquipmentSet {
 }
 
 // Neople이 세트를 둘 이상 줄 때가 있어 세트 포인트가 가장 큰 세트 하나만 보이고, 같은 포인트면 앞 세트를 쓴다.
-function toMainEquipmentSet(setItemInfo: readonly SetItem[]): EquipmentSet | null {
+export function toMainEquipmentSet(setItemInfo: readonly SetItem[]): EquipmentSet | null {
   const [first, ...rest] = setItemInfo.map(toEquipmentSet)
 
   if (first === undefined) {
