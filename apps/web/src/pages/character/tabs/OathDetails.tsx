@@ -125,6 +125,15 @@ function OathOptionCards({
           open={open}
           onOpenChange={setOpen}
           title={active.name}
+          alternatives={options.flatMap((option) => {
+            if (option === active || option.effect === null) {
+              return []
+            }
+
+            return [
+              { title: option.name, content: <GameText lines={option.effect} className="pt-3" /> }
+            ]
+          })}
           controls={
             <div className="flex shrink-0 gap-2 border-b border-line px-4 py-2">
               {options.map((option) => (
