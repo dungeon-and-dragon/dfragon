@@ -69,9 +69,14 @@
   display: inline-flex;
   max-width: 100%;
   overflow-x: auto;
+  scrollbar-width: none;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-control);
   background-color: var(--color-canvas);
+}
+
+.chip-segmented::-webkit-scrollbar {
+  display: none;
 }
 
 .chip-segmented > .chip-group {
@@ -256,7 +261,16 @@
 
     /* 좌우는 묶음 테두리와 칩 사이 간격의 절반인 1px까지만 넓힌다. */
     & .chip:not(.chip-md)::before {
-      inset-inline: -2px;
+      inset-block: -4px;
+      inset-inline: -1px;
+    }
+
+    & .chip:not(.chip-md):first-child::before {
+      inset-inline-start: 0;
+    }
+
+    & .chip:not(.chip-md):last-child::before {
+      inset-inline-end: 0;
     }
   }
 

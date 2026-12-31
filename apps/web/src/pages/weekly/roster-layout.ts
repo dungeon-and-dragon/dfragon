@@ -17,13 +17,11 @@ const SCROLL_SPACE = 48
 const CHARACTER_MIN_WIDTH = 168
 // 390px 화면에서 좌우 여백을 제외하고 콘텐츠 열 3개(각 60px)를 함께 보여 준다.
 const CHARACTER_INLINE_STATS_MIN_WIDTH = 176
-const ROW_SELECTION_WIDTH = 24
 const LABELS: Record<string, string> = {
   character: '캐릭터',
   adventure: '모험단',
   fame: '명성',
-  score: '점수',
-  visibility: '상태'
+  score: '점수'
 }
 const EMPTY: RosterColumns = {
   columnOrder: [],
@@ -44,12 +42,6 @@ function columnSize(id: string, compact: boolean, characterMin: number, characte
     case 'fame':
     case 'adventure':
       return { size: 96, minSize: 88, maxSize: 220 }
-    case 'visibility':
-      if (compact) {
-        return { size: 80, minSize: 80, maxSize: 160 }
-      }
-
-      return { size: 88, minSize: 80, maxSize: 160 }
     default: {
       const size = compact ? 60 : 64
 
@@ -61,8 +53,7 @@ function columnSize(id: string, compact: boolean, characterMin: number, characte
 export function useRosterLayout(
   columns: readonly RosterColumn[],
   showAdventure: boolean,
-  width: number,
-  selecting: boolean
+  width: number
 ) {
   const { columns: saved = EMPTY, pinned } = useRosterPreferences()
   const compact = width > 0 && width < 980
@@ -74,7 +65,6 @@ export function useRosterLayout(
     defaults.push(id)
     labels[id] = label
   }
-  defaults.push('visibility')
   // 주간 응답이 늦거나 모험단별 콘텐츠가 다를 때 다른 표의 열 순서를 지우지 않는다.
   const order = [...new Set([...saved.columnOrder, ...defaults])]
   const inline = compact && COMPACT_STATS.every((id, index) => order[index] === id)
@@ -137,7 +127,7 @@ export function useRosterLayout(
     inline &&
     COMPACT_METRICS.every((id) => base.columnVisibility[id] !== false && !base.left.includes(id))
   const { sizeOf, columnSizing, columnVisibility, left, remaining } = bothStatsInline
-    ? resolveColumnLayout(CHARACTER_INLINE_STATS_MIN_WIDTH + (selecting ? ROW_SELECTION_WIDTH : 0))
+    ? resolveColumnLayout(CHARACTER_INLINE_STATS_MIN_WIDTH)
     : base
   const pinnedIds = new Set(left)
   const ordered = active.toSorted((a, b) => Number(pinnedIds.has(b)) - Number(pinnedIds.has(a)))

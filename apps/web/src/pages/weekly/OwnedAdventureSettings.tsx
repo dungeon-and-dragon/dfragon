@@ -42,7 +42,7 @@ import {
   SelectRosterRow,
   SelectRosterRows
 } from './RosterVisibility'
-import { rosterRowKey, type VisibilityDraft } from './useVisibilityDraft'
+import { rosterRowKey, useVisibilityDraft, type VisibilityDraft } from './useVisibilityDraft'
 import { OrderButtons } from './OrderButtons'
 import { GroupStatus } from './OwnedGroupStatus'
 import type { ManagementSelection } from './OwnedAdventureWorkspace'
@@ -129,16 +129,17 @@ export function OwnedAdventureSettings({
   group,
   adventures,
   actions,
-  draft,
+  listUnavailable,
   onNavigate
 }: {
   group: AdventureGroup
   adventures: readonly OwnedAdventure[]
   actions: OwnedAdventureActions
-  draft: VisibilityDraft
+  listUnavailable: boolean
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
   const mobile = useMediaQuery('(width < 768px)', {})
+  const draft = useVisibilityDraft([group], actions, listUnavailable)
   const { adventure, roster } = group
   const { adventureId, adventureName } = adventure
   const multipleAdventures = adventures.length > 1

@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { z } from 'zod'
 
 const STORAGE_KEY = 'dfragon:table-preferences'
+const LEGACY_ROSTER_VISIBILITY_COLUMN_ID = 'visibility'
 const rosterColumnsSchema = z.object({
   columnOrder: z.array(z.string()).catch([]),
   columnVisibility: z.record(z.string(), z.boolean()).catch({}),
@@ -10,10 +11,30 @@ const rosterColumnsSchema = z.object({
 })
 export type RosterColumns = z.infer<typeof rosterColumnsSchema>
 
+function normalizeRosterColumns(columns: RosterColumns): RosterColumns | undefined {
+  const columnOrder = columns.columnOrder.filter((id) => id !== LEGACY_ROSTER_VISIBILITY_COLUMN_ID)
+  const pinned = columns.pinned.filter((id) => id !== LEGACY_ROSTER_VISIBILITY_COLUMN_ID)
+  const columnVisibility = { ...columns.columnVisibility }
+  const columnSizing = { ...columns.columnSizing }
+  delete columnVisibility[LEGACY_ROSTER_VISIBILITY_COLUMN_ID]
+  delete columnSizing[LEGACY_ROSTER_VISIBILITY_COLUMN_ID]
+
+  if (
+    columnOrder.length === 0 &&
+    pinned.length === 0 &&
+    Object.keys(columnVisibility).length === 0 &&
+    Object.keys(columnSizing).length === 0
+  ) {
+    return undefined
+  }
+
+  return { columnOrder, columnVisibility, columnSizing, pinned }
+}
+
 export const ROSTER_PAGE_SIZES = [8, 16, 24] as const
 
 const rosterSchema = z.object({
-  columns: rosterColumnsSchema.optional().catch(undefined),
+  columns: rosterColumnsSchema.transform(normalizeRosterColumns).optional().catch(undefined),
   pinned: z.boolean().catch(true),
   pageSize: z.literal(ROSTER_PAGE_SIZES).catch(16),
   groupPageSize: z.literal([1, 2, 3]).catch(2)
