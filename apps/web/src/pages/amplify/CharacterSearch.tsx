@@ -1,6 +1,5 @@
-import { Button } from '@dfragon/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
+import type { RefObject } from 'react'
 import type {
   CharacterDetailView,
   CharacterIdentity,
@@ -13,18 +12,13 @@ import { CharacterSearchBox } from '#widgets/global-bar'
 import { equipmentOf, type Equipment } from './settings'
 
 export function CharacterSearch({
-  loaded,
-  current,
-  onLoad,
-  onReset
+  field,
+  onLoad
 }: {
-  loaded: boolean
-  current: CharacterIdentity | undefined
+  field: RefObject<HTMLInputElement | null>
   onLoad: (detail: CharacterDetailView, equipment: Equipment) => void
-  onReset: () => void
 }) {
   const client = useQueryClient()
-  const field = useRef<HTMLInputElement>(null)
 
   async function loadEquipment(match: CharacterIdentity) {
     const detail = await client.fetchQuery(characterDetailQuery(match))
@@ -80,14 +74,9 @@ export function CharacterSearch({
     field.current?.focus({ preventScroll: true })
   }
 
-  function reset() {
-    search.reset()
-    onReset()
-  }
-
   return (
     <>
-      <div className="flex min-w-0 items-center gap-2 max-md:w-full" aria-busy={search.isPending}>
+      <div className="flex min-w-0 items-center max-md:w-full" aria-busy={search.isPending}>
         <CharacterSearchBox
           size="medium"
           searchInput={field}
@@ -95,17 +84,12 @@ export function CharacterSearch({
           onCharacterSelect={load}
           onQueryChange={search.reset}
         />
-        {loaded && (
-          <Button type="button" size="sm" onClick={reset}>
-            직접 입력
-          </Button>
-        )}
       </div>
       {search.isPending && <div className="loading-line loading-line-animated w-full" />}
       {search.data && 'matches' in search.data && (
         <CharacterResultsDialog
           name={search.data.name}
-          current={current}
+          current={undefined}
           characters={search.data.matches}
           select={selectCharacter}
           close={closeResults}

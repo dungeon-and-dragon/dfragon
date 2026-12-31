@@ -7,26 +7,11 @@ import {
   type LabItemTier
 } from '@dfragon/lib/lab-items'
 import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
-import {
-  Button,
-  ChipGroup,
-  CloseIcon,
-  ExternalLinkIcon,
-  IconButton,
-  SearchIcon,
-  Tooltip
-} from '@dfragon/ui'
-import { type Ref, useCallback, useId, useMemo, useRef, useState } from 'react'
-import {
-  type CharacterDetailView,
-  CharacterSummary,
-  type EnchantRole,
-  displayJobName
-} from '#entities/character'
+import { Button, ChipGroup, SearchIcon, Tooltip } from '@dfragon/ui'
+import { type Ref, useCallback, useMemo, useRef, useState } from 'react'
+import { type EnchantRole, SelectedCharacterCard, displayJobName } from '#entities/character'
 import { isDevelopmentSite } from '#shared/config/development-site'
 import { goldText } from '#shared/lib/gold-text'
-import { MISSING_VALUE } from '#shared/lib/missing-value'
-import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
@@ -77,55 +62,6 @@ function CharacterPickerTrigger({
         <SearchIcon className="size-icon-sm" />
       </span>
     </button>
-  )
-}
-
-function MobileCharacterCard({
-  detail,
-  onClear
-}: {
-  detail: CharacterDetailView
-  onClear: () => void
-}): React.JSX.Element {
-  const summaryId = useId()
-  const { character } = detail
-  const name = character.characterName?.trim()
-  const detailHref = `/c/${encodeURIComponent(character.serverId)}/${encodeURIComponent(character.characterId)}`
-
-  return (
-    <div className="flex min-w-0 items-center gap-x-1 rounded-panel border border-line-input bg-canvas pe-1 max-[360px]:gap-x-0 max-[360px]:pe-0">
-      <a
-        href={detailHref}
-        {...NEW_TAB_LINK}
-        aria-label={name ? `${name} 캐릭터 상세 (새 탭)` : '캐릭터 상세 (새 탭)'}
-        aria-describedby={summaryId}
-        data-clarity-mask="true"
-        className="box-border flex min-h-[56px] min-w-0 flex-1 items-center rounded-panel py-1 ps-2 text-fg no-underline transition-colors focus-ring-inset hover:bg-inset max-[360px]:ps-1"
-      >
-        <span id={summaryId} className="flex min-w-0 grow items-center gap-2 max-[375px]:gap-1">
-          <CharacterSummary
-            character={{
-              ...character,
-              characterName: name || MISSING_VALUE,
-              role: detail.card?.role ?? null
-            }}
-            afterName={
-              <ExternalLinkIcon
-                aria-hidden="true"
-                className="size-icon-sm shrink-0 text-fg-muted"
-              />
-            }
-          />
-        </span>
-      </a>
-      <IconButton
-        type="button"
-        size="md"
-        aria-label="해제"
-        icon={<CloseIcon className="size-icon-sm" />}
-        onClick={onClear}
-      />
-    </div>
   )
 }
 
@@ -324,7 +260,7 @@ export function LabEnchantsPage(): React.JSX.Element {
         <section aria-label="선택한 캐릭터" className="lab-enchants-character">
           {mobile ? (
             <>
-              <MobileCharacterCard detail={character} onClear={handleClearCharacter} />
+              <SelectedCharacterCard detail={character} onClear={handleClearCharacter} />
               {statusBadges}
             </>
           ) : (

@@ -9,7 +9,7 @@ const meta = {
   parameters: {
     layout: 'fullscreen',
     publicWebTheme: true,
-    msw: [handlers.prices, handlers.search, handlers.detail, handlers.simulation]
+    msw: [handlers.prices, handlers.search, handlers.detail, handlers.simulation, handlers.portrait]
   },
   args: { path: '/amplify' },
   render: ({ path }) => (
@@ -31,6 +31,7 @@ export const Armor: Story = {
 }
 export const Character: Story = {
   name: '내 캐릭터',
+  tags: ['ui-example-selected-character'],
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(await canvas.findByRole('searchbox', { name: '캐릭터 이름' }), '캐릭터1')
     await userEvent.click(await canvas.findByRole('button', { name: '검색' }))
@@ -40,7 +41,13 @@ export const Character: Story = {
 export const Mixed: Story = {
   name: '무기 강화와 방어구 증폭',
   parameters: {
-    msw: [handlers.prices, handlers.dealerSearch, handlers.dealerDetail, handlers.simulation]
+    msw: [
+      handlers.prices,
+      handlers.dealerSearch,
+      handlers.dealerDetail,
+      handlers.simulation,
+      handlers.portrait
+    ]
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(
@@ -60,7 +67,8 @@ export const Namesakes: Story = {
       handlers.namesakes,
       handlers.detail,
       handlers.namesakeDetail,
-      handlers.simulation
+      handlers.simulation,
+      handlers.portrait
     ]
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
