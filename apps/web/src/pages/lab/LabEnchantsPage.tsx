@@ -200,6 +200,8 @@ export function LabEnchantsPage(): React.JSX.Element {
     [options, presetTier, changes]
   )
   const isCustomized = summary.customized
+  const hasQuote =
+    isCustomized || summary.sections.some(({ rows }) => rows.some((row) => row.selected))
   const characterCounts = summary.counts
   const lastCheckedAt = lastCheckedAtOf(groups ?? [])
   const totalLabel = character !== null ? '추가 예상 비용' : '총 예상 비용'
@@ -395,15 +397,6 @@ export function LabEnchantsPage(): React.JSX.Element {
         {!picker && isCustomized && resetButton}
       </div>
 
-      {items && (
-        <EnchantComparison
-          presets={presets}
-          comparison={scoreComparison}
-          role={role}
-          active={isCustomized ? null : presetTier}
-        />
-      )}
-
       <CharacterPickerDialog
         open={pickerOpen}
         current={character?.character}
@@ -421,12 +414,20 @@ export function LabEnchantsPage(): React.JSX.Element {
           마법부여 카드를 받지 못했습니다.
         </p>
       )}
-      {showsPriceExamples && (
-        <p className="m-0 px-4 text-xs text-fg-muted">2026. 12. 22. 기준 가격 예시</p>
-      )}
-      {items &&
-        (summary.sections.some(({ rows }) => rows.some((row) => row.selected)) || isCustomized ? (
-          <>
+      {items && (
+        <div className="lab-enchants-overview">
+          <EnchantComparison
+            presets={presets}
+            comparison={scoreComparison}
+            role={role}
+            active={isCustomized ? null : presetTier}
+          />
+          {showsPriceExamples && (
+            <p className="lab-enchants-price-example m-0 px-4 text-xs text-fg-muted">
+              2026. 12. 22. 기준 가격 예시
+            </p>
+          )}
+          {hasQuote ? (
             <section aria-label="예상 견적" className="lab-enchants-summary">
               <div className="lab-enchants-summary-metrics">
                 <div className="lab-enchants-total-block">
@@ -492,29 +493,34 @@ export function LabEnchantsPage(): React.JSX.Element {
                 </div>
               )}
             </section>
+          ) : (
+            <p className="section state">{presetTier} 마법부여 카드가 없습니다.</p>
+          )}
+        </div>
+      )}
 
-            <div className="lab-enchants-colhead" aria-hidden="true">
-              <span />
-              <span>부위</span>
-              <span>등급</span>
-              <span>아이템</span>
-              <span>핵심 옵션</span>
-              <span className="text-right">명성</span>
-              <span className="text-right">가격</span>
-            </div>
+      {items && hasQuote && (
+        <>
+          <div className="lab-enchants-colhead" aria-hidden="true">
+            <span />
+            <span>부위</span>
+            <span>등급</span>
+            <span>아이템</span>
+            <span>핵심 옵션</span>
+            <span className="text-right">명성</span>
+            <span className="text-right">가격</span>
+          </div>
 
-            {summary.sections.map((section) => (
-              <EnchantGroup
-                key={section.group.id}
-                section={section}
-                role={role}
-                actions={{ onInclude, onTierChange, onSelectCandidate }}
-              />
-            ))}
-          </>
-        ) : (
-          <p className="section state">{presetTier} 마법부여 카드가 없습니다.</p>
-        ))}
+          {summary.sections.map((section) => (
+            <EnchantGroup
+              key={section.group.id}
+              section={section}
+              role={role}
+              actions={{ onInclude, onTierChange, onSelectCandidate }}
+            />
+          ))}
+        </>
+      )}
 
       {lastCheckedAt !== null && (
         <PageNote>
