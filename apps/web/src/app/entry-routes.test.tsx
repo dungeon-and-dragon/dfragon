@@ -61,6 +61,8 @@ it.each([
 })
 
 it.each([
+  ['/?characterName=합성&serverId=all', '검색'],
+  ['/?adventureName=합성', '검색'],
   ['/c/prey/sample/simulator', '장비 시뮬레이터'],
   ['/adventures/owned/sample', '모험단 활동'],
   ['/adventures/owned/sample/equipment', '모험단 장비'],
@@ -76,6 +78,7 @@ it.each([
 
     expect(response.status).toBe(200)
     expect(head).toContain(`<title>${title} - DFragon</title>`)
+    expect(head).toContain(`property="og:title" content="${title} - DFragon"`)
     expect(head).toContain('name="robots" content="noindex"')
     expect(head).not.toContain('rel="canonical"')
     expect(requested).not.toHaveBeenCalled()
@@ -149,14 +152,18 @@ it.each([
   }
 )
 
-it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR한다', async () => {
+it('첫 화면은 한글 읽기가 포함된 제목, 검색창, 대표 주소, WebSite 구조화 데이터를 SSR한다', async () => {
   const response = await renderPath('/')
   const html = await response.text()
+  const [head] = html.split('</head>')
 
   expect(response.status).toBe(200)
-  expect(html).toContain('<title>검색 - DFragon</title>')
-  expect(html).toContain('<link rel="canonical" href="https://dfragon.com/"/>')
-  expect(html).toContain('"@type":"WebSite"')
+  expect(head).toContain('<title>검색 - DFragon 디프래곤</title>')
+  expect(head).toContain('property="og:title" content="검색 - DFragon 디프래곤"')
+  expect(head).toContain('<link rel="canonical" href="https://dfragon.com/"/>')
+  expect(head).toContain('"@type":"WebSite"')
+  expect(head).toContain('"name":"DFragon"')
+  expect(head).toContain('"alternateName":"디프래곤"')
   expect(html).toMatch(SEARCH_FORM)
   expect(html).not.toMatch(SELECTED_ALL_TAB)
   expect(html).not.toContain('href="/blog/forest-band"')
