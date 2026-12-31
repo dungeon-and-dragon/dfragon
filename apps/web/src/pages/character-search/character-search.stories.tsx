@@ -1,14 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useLocation } from '@tanstack/react-router'
-import { HttpResponse, http } from 'msw'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
-import {
-  StoryPendingCharacterSearch,
-  StorySearchFrame
-} from '#testing/story-support/StorySearchFrame'
-import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
-import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
+import { delay, HttpResponse, http } from 'msw'
 import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { storySearchedCharacters } from './api/character-search.fixture'
@@ -17,10 +9,11 @@ import {
   rankingPortrait,
   worldBossRankingsHandler
 } from '#entities/ranking/api/world-boss-rankings.handlers'
-import { CharacterSearchScreen } from './CharacterSearchScreen'
+import { CharacterSearchPage } from './CharacterSearchPage'
 
 // 메인 story와 같은 title을 써서 story id(screens-메인--캐릭터검색결과)를 그대로 둔다.
 const meta = {
+  component: CharacterSearchPage,
   title: 'Screens/메인',
   parameters: { layout: 'fullscreen' }
 } satisfies Meta
@@ -29,55 +22,40 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-const frameHandlers = [todayGradeHandlers.grade(85), adventureHandlers.guest]
+const searchHandlers = characterSearchHandlers(storySearchedCharacters(20))
 
 export const 캐릭터검색: Story = {
+  name: '통합 검색',
   parameters: {
-    msw: [...frameHandlers, worldBossRankingsHandler, rankingPortrait],
+    msw: [worldBossRankingsHandler, rankingPortrait, ...searchHandlers],
     publicWebTheme: true
   },
-  render: () => (
-    <StorySearchFrame path="/">
-      <CharacterSearchScreen />
-    </StorySearchFrame>
-  )
+  render: () => <StoryRoute path="/" />
 }
-
-const searchHandlers = characterSearchHandlers(storySearchedCharacters(20))
 
 export const 캐릭터검색결과: Story = {
   tags: ['ui-example-character-cards'],
   parameters: {
     publicWebTheme: true,
-    msw: [...frameHandlers, ...searchHandlers]
+    msw: searchHandlers
   },
-  render: () => (
-    <StorySearchFrame path="/">
-      <CharacterSearchScreen query={{ characterName: '캐릭터', serverId: 'all' }} />
-    </StorySearchFrame>
-  )
+  render: () => <StoryRoute path="/?characterName=캐릭터" />
 }
 
 export const 캐릭터검색로딩: Story = {
-  parameters: { publicWebTheme: true, msw: frameHandlers },
-  render: () => <StoryPendingCharacterSearch />
+  parameters: {
+    publicWebTheme: true,
+    msw: [http.get(`${API_BASE_URL}/characters`, () => delay('infinite'))]
+  },
+  render: () => <StoryRoute path="/?characterName=캐릭터" />
 }
 
 const adventure = { adventureId: '31', adventureName: '모험단1', hasVisibleCharacters: true }
-
-function AdventureSearch(): React.JSX.Element {
-  const adventureName = useLocation({ select: ({ search }) => search.adventureName })
-
-  return (
-    <CharacterSearchScreen query={adventureName !== undefined ? { adventureName } : undefined} />
-  )
-}
 
 export const 모험단검색결과: Story = {
   parameters: {
     publicWebTheme: true,
     msw: [
-      ...frameHandlers,
       http.get(`${API_BASE_URL}/public/adventures/by-name/:adventureName`, () =>
         HttpResponse.json(adventure)
       ),
@@ -88,11 +66,7 @@ export const 모험단검색결과: Story = {
       })
     ]
   },
-  render: () => (
-    <StorySearchFrame path="/?adventureName=모험단1">
-      <AdventureSearch />
-    </StorySearchFrame>
-  )
+  render: () => <StoryRoute path="/?adventureName=모험단1" />
 }
 
 export const 모험단검색결과없음: Story = {
@@ -103,11 +77,5 @@ export const 모험단검색결과없음: Story = {
       )
     ]
   },
-  render: () => (
-    <StoryFrame path="/">
-      <StoryScreen>
-        <CharacterSearchScreen query={{ adventureName: '모험단1' }} />
-      </StoryScreen>
-    </StoryFrame>
-  )
+  render: () => <StoryRoute path="/?adventureName=모험단1" />
 }

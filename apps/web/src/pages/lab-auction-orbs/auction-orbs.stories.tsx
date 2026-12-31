@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
-import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import {
   adventureHandlers,
   publicAdventureHandlers
@@ -9,24 +8,16 @@ import { auctionHandlers } from './api/auction-orbs.handlers'
 import { LabAuctionOrbsPage } from './LabAuctionOrbsPage'
 
 const meta = {
+  component: LabAuctionOrbsPage,
   title: 'Screens/실험실 마부 현황',
   parameters: { layout: 'fullscreen', publicWebTheme: true },
   args: { path: '/lab/auction-orbs' },
-  render: ({ path }) => (
-    <StorySearchFrame path={path}>
-      <LabAuctionOrbsPage />
-    </StorySearchFrame>
-  )
+  render: ({ path }) => <StoryRoute path={path} />
 } satisfies Meta<{ path: string }>
 export default meta
 type Story = StoryObj<typeof meta>
 
-const owner = [
-  todayGradeHandlers.grade(85),
-  adventureHandlers.member,
-  adventureHandlers.single,
-  ...auctionHandlers
-]
+const owner = [adventureHandlers.member, adventureHandlers.single, ...auctionHandlers]
 
 export const 비교: Story = {
   tags: ['ui-example-orb-comparison'],
@@ -47,8 +38,7 @@ export const 선택후: Story = {
   }
 }
 
-const grade = todayGradeHandlers.grade(85)
-const guest = [grade, adventureHandlers.guest, ...publicAdventureHandlers, ...auctionHandlers]
+const guest = [adventureHandlers.guest, ...publicAdventureHandlers, ...auctionHandlers]
 
 export const 로그인전: Story = {
   beforeEach: () => {
@@ -63,11 +53,11 @@ export const 공개모험단검색결과: Story = {
 }
 
 export const 미연동: Story = {
-  parameters: { msw: [grade, adventureHandlers.member, adventureHandlers.unlinked] }
+  parameters: { msw: [adventureHandlers.member, adventureHandlers.unlinked] }
 }
 
 export const 모험단선택: Story = {
   parameters: {
-    msw: [grade, adventureHandlers.member, adventureHandlers.multiple, ...auctionHandlers]
+    msw: [adventureHandlers.member, adventureHandlers.multiple, ...auctionHandlers]
   }
 }

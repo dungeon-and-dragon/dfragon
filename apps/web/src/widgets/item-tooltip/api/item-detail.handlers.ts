@@ -12,6 +12,10 @@ export const ITEM_DETAIL_URL = `${API_BASE_URL}/items/:itemId`
 
 export const itemDetailHandlers = {
   detail: http.get(ITEM_DETAIL_URL, ({ params }) => {
+    if (params.itemId === 'today-grade') {
+      return
+    }
+
     const itemId = String(params.itemId)
 
     if (itemId === STORY_CARD_ITEM_ID) {

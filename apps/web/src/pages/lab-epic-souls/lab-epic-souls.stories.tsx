@@ -1,10 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { AccountSessionProvider } from '#entities/account'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
-import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
-import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import {
   adventureHandlers,
   publicAdventureHandlers
@@ -13,18 +9,11 @@ import { epicSoulsHandlers } from './api/epic-souls.handlers'
 import { LabEpicSoulsPage } from './LabEpicSoulsPage'
 
 const meta = {
+  component: LabEpicSoulsPage,
   title: 'Screens/실험실 숨은 에소찾기',
   parameters: { layout: 'fullscreen', publicWebTheme: true },
   args: { path: '/lab/epic-souls' },
-  render: ({ path }) => (
-    <StoryFrame path={path}>
-      <AccountSessionProvider>
-        <StoryScreen>
-          <LabEpicSoulsPage />
-        </StoryScreen>
-      </AccountSessionProvider>
-    </StoryFrame>
-  )
+  render: ({ path }) => <StoryRoute path={path} />
 } satisfies Meta<{ path: string }>
 
 export default meta
@@ -48,12 +37,7 @@ export const 로그인전: Story = {
   beforeEach: () => {
     localStorage.removeItem('dfragon:lab:public-adventure-name')
   },
-  parameters: { msw: [todayGradeHandlers.grade(85), ...guest] },
-  render: ({ path }) => (
-    <StorySearchFrame path={path}>
-      <LabEpicSoulsPage />
-    </StorySearchFrame>
-  )
+  parameters: { msw: guest }
 }
 
 export const 공개모험단검색결과: Story = {

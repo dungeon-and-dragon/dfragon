@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { CSS_TARGET } from '@dfragon/design/css-target'
 import type { StorybookConfig } from '@storybook/react-vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -23,7 +24,14 @@ const config: StorybookConfig = {
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   viteFinal(viteConfig) {
     const plugins = [tailwindcss(), ...(viteConfig.plugins ?? [])]
-    const aliases = [...webAliases, ...internalAliases]
+    const aliases = [
+      {
+        find: '#app/RootDocument',
+        replacement: fileURLToPath(new URL('./RootDocument.tsx', import.meta.url))
+      },
+      ...webAliases,
+      ...internalAliases
+    ]
 
     return {
       ...viteConfig,

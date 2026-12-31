@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { HttpResponse, http } from 'msw'
-import { SiteFrame } from './SiteFrame'
-import { AccountSessionProvider } from '#entities/account'
-import { AdventureVerificationPage } from '#pages/account'
-import { AdventureLandingPage } from '#pages/weekly'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 
 const meta = {
   title: 'Screens/모험단',
@@ -16,25 +11,11 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-function AdventureAccountScreen({ guest = false }: { guest?: boolean }): React.JSX.Element {
-  return (
-    <StoryFrame path={guest ? '/adventures' : '/account/adventure-verification'}>
-      <AccountSessionProvider>
-        <SiteFrame>{guest ? <AdventureLandingPage /> : <AdventureVerificationPage />}</SiteFrame>
-      </AccountSessionProvider>
-    </StoryFrame>
-  )
-}
-
-const guestHandlers = [
-  todayGradeHandlers.grade(85),
-  http.get('/api/auth/session', () => HttpResponse.json({ account: null }))
-]
+const guestHandlers = [http.get('/api/auth/session', () => HttpResponse.json({ account: null }))]
 const verificationHandlers = [
   http.get('https://img-api.neople.co.kr/df/servers/cain/characters/story-character-1', () =>
     fetch('./boards/adventure2978/01.png')
   ),
-  todayGradeHandlers.grade(85),
   http.get('/api/auth/session', () =>
     HttpResponse.json({
       account: { id: '1', username: 'profile1', displayName: '프로필1', avatarUrl: null }
@@ -67,7 +48,7 @@ function sampleChallenge() {
 export const 로그인필요: Story = {
   name: '로그인 필요',
   parameters: { msw: guestHandlers },
-  render: () => <AdventureAccountScreen guest />
+  render: () => <StoryRoute path="/adventures" />
 }
 
 export const 모험단연동: Story = {
@@ -80,7 +61,7 @@ export const 모험단연동: Story = {
       )
     ]
   },
-  render: () => <AdventureAccountScreen />
+  render: () => <StoryRoute path="/account/adventure-verification" />
 }
 
 export const 모험단인증: Story = {

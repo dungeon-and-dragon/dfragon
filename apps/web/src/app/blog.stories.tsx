@@ -5,7 +5,6 @@ import {
   createRoute,
   createRouter,
   HeadContent,
-  Outlet,
   RouterProvider
 } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -18,16 +17,16 @@ import { storyBlogPosts } from '#testing/story-support/blog-fixture'
 import { StoryMultisearchPage } from '#testing/story-support/StoryMultisearchPage'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
-import { SiteFrame } from './SiteFrame'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
+import { publishedForestBand } from '#testing/test-support/site-posts'
+import { RootLayout } from './RootLayout'
 
 function createBlogStoryRouter(initialPath: string, posts: readonly BlogPost[]) {
   const root = createRootRoute({
     component: () => (
       <>
         <HeadContent />
-        <SiteFrame>
-          <Outlet />
-        </SiteFrame>
+        <RootLayout />
       </>
     )
   })
@@ -107,6 +106,12 @@ type Story = StoryObj<typeof meta>
 
 const firstPostPath = blogPostPath(storyBlogPosts[0].slug)
 
+export const 목록: Story = {
+  parameters: { msw: [...publishedForestBand, packagePriceHandlers.success] },
+  args: { path: '/blog' },
+  render: ({ path }) => <StoryRoute path={path} />
+}
+
 export const 글: Story = {
   args: { path: firstPostPath }
 }
@@ -118,6 +123,12 @@ export const 비어있음: Story = {
 const packagePath = blogPostPath(packagePost.slug)
 
 export const 주또주: Story = {
+  ...목록,
+  args: { path: packagePath }
+}
+
+export const 주또주판매중: Story = {
+  name: '주또주 판매 중 예시',
   args: { path: packagePath },
   parameters: { msw: [todayGrade, packagePriceHandlers.success] }
 }

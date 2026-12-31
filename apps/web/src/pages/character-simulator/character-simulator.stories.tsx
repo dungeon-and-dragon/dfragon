@@ -1,11 +1,9 @@
 import { equipmentVariantsOf } from '@dfragon/lib/equipment-variants'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { http, type RequestHandler } from 'msw'
 import { loadingResponse } from '#entities/character-detail/api/character-detail.handlers'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
-import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
 import { characterDetailHandlers } from '#pages/character/api/character.handlers'
 import {
   withEmptySlots,
@@ -14,8 +12,10 @@ import {
 } from './api/simulation.fixture'
 import { enchantOptionsHandlers } from './api/enchant-options.handlers'
 import { simulationUrl, simulatorStoryHandlers } from './api/simulation.handlers'
+import { CharacterSimulatorPage } from './CharacterSimulatorPage'
 
 const meta = {
+  component: CharacterSimulatorPage,
   title: 'Screens/장비 시뮬레이터',
   parameters: { layout: 'fullscreen' }
 } satisfies Meta
@@ -123,17 +123,12 @@ type Detail = ReturnType<typeof storyCharacterDetail>
 
 function screenStory(role: Role, handlers: Handlers, edit = (detail: Detail) => detail): Story {
   const detail = edit(storyCharacterDetail(role))
+  const { serverId, characterId } = detail.character
   const msw = [...handlers(detail), ...characterDetailHandlers(detail)]
 
   return {
     parameters: { msw },
-    render: () => (
-      <StoryFrame>
-        <StoryScreen>
-          <CharacterStoryScreen initialTab="simulator" character={detail.character} />
-        </StoryScreen>
-      </StoryFrame>
-    )
+    render: () => <StoryRoute path={`/c/${serverId}/${characterId}/simulator`} />
   }
 }
 

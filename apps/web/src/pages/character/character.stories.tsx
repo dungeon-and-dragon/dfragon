@@ -1,5 +1,6 @@
 import { MALE_CRUSADER_JOB } from '@dfragon/lib'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { HttpResponse, http } from 'msw'
 import {
   characterImageUrl,
@@ -7,9 +8,6 @@ import {
   type CharacterHistory
 } from '#entities/character'
 import { characterUrl } from '#entities/character-detail/api/character-detail.handlers'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
-import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { simulatorStoryHandlers } from '#pages/character-simulator/api/simulation.handlers'
@@ -22,9 +20,11 @@ import {
   storySingleHistory
 } from './api/character.fixture'
 import { characterDetailHandlers, characterDetailLoadingHandlers } from './api/character.handlers'
+import { CharacterDetailPage } from './CharacterDetailPage'
 import type { CharacterTab } from './character-tabs'
 
 const meta = {
+  component: CharacterDetailPage,
   title: 'Screens/캐릭터 상세',
   parameters: { layout: 'fullscreen' }
 } satisfies Meta
@@ -120,11 +120,7 @@ function tabStory(
   return {
     parameters: { msw },
     render: () => (
-      <StoryFrame>
-        <StoryScreen>
-          <CharacterStoryScreen initialTab={tab} character={detail.character} />
-        </StoryScreen>
-      </StoryFrame>
+      <StoryRoute path={`/c/${character.serverId}/${character.characterId}?tab=${tab}`} />
     )
   }
 }
@@ -431,15 +427,6 @@ export const 이력하나: Story = tabStory(
 )
 
 export const 받는중: Story = {
-  parameters: { msw: characterDetailLoadingHandlers('dealer') },
-  render: () => (
-    <StoryFrame>
-      <StoryScreen>
-        <CharacterStoryScreen
-          initialTab="equipment"
-          character={storyCharacterDetail('dealer').character}
-        />
-      </StoryScreen>
-    </StoryFrame>
-  )
+  ...tabStory('equipment'),
+  parameters: { msw: characterDetailLoadingHandlers('dealer') }
 }

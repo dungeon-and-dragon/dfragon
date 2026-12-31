@@ -22,18 +22,21 @@ pnpm --filter @dfragon/storybook build
 링크를 열 때는 위의 개발 서버를 실행합니다.
 
 ```sh
+pnpm --filter @dfragon/storybook ui:find "스킬 비교"
 pnpm --filter @dfragon/storybook ui:find "모험단 캐릭터 표"
 pnpm --filter @dfragon/storybook ui:find "마법부여 부스탯"
 pnpm --filter @dfragon/storybook ui:find --json
 ```
 
-검색어는 용도, 심벌, import 경로에 포함된 단어로 찾습니다.
-각 결과에서 공개 import, 구현 파일, 실제 호출 예시와 사용 파일을 확인합니다.
+기본 출력은 검색어가 제목과 이름에 들어 있는 공개 웹 `Screens`를 최대 3개까지 먼저 보여 줍니다.
+공용 UI는 용도, 심벌, import 경로에 포함된 단어로 찾습니다.
+`Boards`의 시안은 검색과 변경 검토의 추천 화면에서 제외합니다.
+공용 UI 결과에서 공개 import, 구현 파일, 실제 호출 예시와 사용 파일을 확인합니다.
 웹 제품의 JSX와 함수 호출을 파일당 한 번 세며 테스트, fixture, handler, story를 제외합니다.
 
 - `representative`는 용도별 대표 예시입니다. 선택한 탭에 따라 바뀌는 화면처럼 정적으로 찾기 어려운 경우도 포함합니다.
 - `direct`는 해당 story 파일이 직접 참조한 UI입니다. `indirect`는 호출을 따라간 간접 후보이며 조건에 따라 실제 화면에 나타나지 않을 수 있습니다.
-- 기본 출력은 종류별로 최대 3개 링크를 보여 줍니다. `--json`은 일치하는 모든 결과와 story ID를 반환합니다.
+- 기본 출력은 종류별로 최대 3개 링크를 보여 줍니다. `--json`은 일치하는 공용 UI 전체와 story ID를 반환합니다.
 
 대표 예시에는 `tags: ['ui-example-character-metrics']`처럼 용도별 별칭을 붙입니다.
 [검색 도구](scripts/ui-catalog.mjs)에서 공개 심벌의 용도와 별칭을 연결합니다.
@@ -85,6 +88,15 @@ ID를 바꾸면 신규 항목으로 분류됩니다.
 - 컴포넌트 story는 컴포넌트 옆(`packages/ui/src/*.stories.tsx`)에 둡니다.
 - `src/boards/`: 시안 보드를 둡니다. 폴더 하나가 `Boards`의 묶음 하나이고, 폴더 이름은 주제와 Issue 번호(Issue가 없으면 날짜)입니다.
 - `public/boards/`: 보드가 쓰는 그림을 둡니다.
+
+## 웹 화면
+
+`Screens`에서 현재 checkout의 웹 화면을 확인합니다.
+새 화면은 [아카이브 예시](../web/src/pages/archive/archive.stories.tsx)처럼 [StoryRoute](../web/src/testing/story-support/StoryRoute.tsx)에 실제 웹 경로와 검색 조건을 전달합니다.
+웹 라우터가 페이지와 메뉴, 푸터를 함께 그립니다.
+화면별 응답은 `parameters.msw`에 지정합니다.
+기본값은 비로그인과 오늘의 등급이며, 개별 story의 handler가 우선합니다.
+공개 웹은 라이트 모드로 고정됩니다.
 
 ## 시안 보드
 

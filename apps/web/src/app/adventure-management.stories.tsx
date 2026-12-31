@@ -1,20 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { defaultStringifySearch } from '@tanstack/react-router'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { HttpResponse, http } from 'msw'
-import { useState } from 'react'
-import { AccountSessionProvider, type OwnedAdventure, type OwnedCharacter } from '#entities/account'
+import type { OwnedAdventure, OwnedCharacter } from '#entities/account'
 import type { ClearName } from '#entities/adventure-guild'
-import { type ManagementSelection, OwnedAdventureWorkspace } from '#pages/weekly'
+import { AdventureLandingPage } from '#pages/weekly'
 import { storyAdventureWeekly } from '#pages/weekly/api/adventure.fixture'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
-import { SiteFrame } from './SiteFrame'
 
 const meta = {
+  component: AdventureLandingPage,
   title: 'Screens/모험단 관리',
   parameters: { layout: 'fullscreen', publicWebTheme: true },
   beforeEach() {
     adventures = ADVENTURES
     characterVisibility.clear()
+    characterOrders.clear()
+    characterOrders.set('31', initialOrder)
     pendingRefreshes.clear()
     refreshed.clear()
   }
@@ -69,14 +70,10 @@ function sampleCharacters(adventureId: string) {
   return { adventureName: adventure.adventureName, characters }
 }
 
-const characterOrders = new Map<string, readonly string[]>([
-  [
-    '31',
-    sampleCharacters('31')
-      .characters.toReversed()
-      .map(({ serverId, characterId }) => `${serverId}/${characterId}`)
-  ]
-])
+const initialOrder = sampleCharacters('31')
+  .characters.toReversed()
+  .map(({ serverId, characterId }) => `${serverId}/${characterId}`)
+const characterOrders = new Map<string, readonly string[]>()
 
 function managedCharacters(adventureId: string) {
   const sample = sampleCharacters(adventureId)
@@ -96,7 +93,6 @@ function managedCharacters(adventureId: string) {
 }
 
 const handlers = [
-  todayGradeHandlers.grade(85),
   http.get('/api/auth/session', () =>
     HttpResponse.json({
       account: { id: '1', username: 'profile1', displayName: '프로필1', avatarUrl: null }
@@ -180,29 +176,10 @@ const handlers = [
   })
 ]
 
-function Screen({ initial }: { initial: ManagementSelection }): React.JSX.Element {
-  const [selection, setSelection] = useState(initial)
-
-  return (
-    <StoryFrame path="/adventures">
-      <AccountSessionProvider>
-        <SiteFrame>
-          <OwnedAdventureWorkspace
-            accountId="1"
-            requestedId={selection.adventureId}
-            panel={selection.panel}
-            onNavigate={setSelection}
-          />
-        </SiteFrame>
-      </AccountSessionProvider>
-    </StoryFrame>
-  )
-}
-
 export const 통합목록: Story = {
   name: '통합 목록',
   parameters: { msw: handlers },
-  render: () => <Screen initial={{ adventureId: 'all' }} />,
+  render: () => <StoryRoute path="/adventures?adventureId=all" />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: '통합 목록' }))
   }
@@ -228,11 +205,15 @@ export const 모험단별그룹: Story = {
 export const 개별관리: Story = {
   name: '개별 관리',
   parameters: { msw: handlers },
-  render: () => <Screen initial={{ adventureId: '31' }} />
+  render: () => <StoryRoute path={'/adventures' + defaultStringifySearch({ adventureId: '31' })} />
 }
 
 export const 공개및숙제설정: Story = {
   name: '캐릭터 수정',
   parameters: { msw: handlers },
-  render: () => <Screen initial={{ adventureId: '31', panel: 'settings' }} />
+  render: () => (
+    <StoryRoute
+      path={'/adventures' + defaultStringifySearch({ adventureId: '31', panel: 'settings' })}
+    />
+  )
 }

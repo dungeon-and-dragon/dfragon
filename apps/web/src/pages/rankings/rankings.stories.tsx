@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useState } from 'react'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { type FameRankingFilter, SKILL_LEVEL_SLOTS, WEAPON_SLOT } from '#entities/ranking'
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
@@ -15,14 +15,15 @@ import {
   storyWeaponMasterCatalog
 } from '#entities/catalog/api/skill-window.fixture'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
-import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
-import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
-import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { RANKING_JOBS } from '#entities/character'
-import { RankingsScreen } from './RankingsScreen'
+import { defaultStringifySearch } from '@tanstack/react-router'
+import { rankingSearchOf } from '#widgets/ranking-filter'
+import { RankingsPage } from './RankingsPage'
 
 const meta = {
-  title: 'Screens/검색',
+  component: RankingsPage,
+  id: 'screens-검색',
+  title: 'Screens/조건 검색',
   parameters: { layout: 'fullscreen' }
 } satisfies Meta
 
@@ -30,7 +31,6 @@ export default meta
 
 type Story = StoryObj<typeof meta>
 
-const frameHandlers = [todayGradeHandlers.grade(85), adventureHandlers.guest]
 const fixtureTime = '2026-11-19T05:26:46.665Z'
 const { equipmentSets, oathSets } = storySetStats(fixtureTime)
 const catalog = oathCatalogFixture.setStats
@@ -60,14 +60,12 @@ const visibleChoices = filterVisibilityHandlers.choices([
   )
 ])
 const setHandlers = [
-  ...frameHandlers,
   visibleChoices,
   setStatsHandlers.statsComputedAgo(0),
   itemStatsHandlers.statsComputedAgo(0),
   oathCatalogHandlers.catalog(catalog)
 ]
 const pendingSetHandlers = [
-  ...frameHandlers,
   filterVisibilityHandlers.loading,
   setStatsHandlers.loading,
   itemStatsHandlers.loading,
@@ -76,13 +74,7 @@ const pendingSetHandlers = [
 const rankingPagesParameters = { msw: [fameRankingHandlers.pages, ...setHandlers] }
 
 function Screen({ initialFilter = {} }: { initialFilter?: FameRankingFilter }): React.JSX.Element {
-  const [filter, setFilter] = useState(initialFilter)
-
-  return (
-    <StorySearchFrame path="/find">
-      <RankingsScreen filter={filter} onFilterChange={setFilter} />
-    </StorySearchFrame>
-  )
+  return <StoryRoute path={'/find' + defaultStringifySearch(rankingSearchOf(initialFilter))} />
 }
 
 export const 첫화면: Story = {
@@ -112,7 +104,6 @@ export const 무기종류순: Story = {
   parameters: {
     msw: [
       fameRankingHandlers.pages,
-      ...frameHandlers,
       visibleChoices,
       setStatsHandlers.statsComputedAgo(0),
       itemStatsHandlers.swordmanWeapons,

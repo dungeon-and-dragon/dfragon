@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { http, HttpResponse } from 'msw'
-import { StoryFrame } from '#testing/story-support/StoryFrame'
-import { StoryScreen } from '#testing/story-support/StoryScreen'
 import { DungeonLifePage } from './DungeonLifePage'
 import { dungeonLifeVisitorFixture } from './api/catalog.fixture'
 import { DUNGEON_LIFE_CATALOG_PATH } from './useDungeonLife'
@@ -11,27 +10,29 @@ const catalogHandler = http.get(DUNGEON_LIFE_CATALOG_PATH, () =>
 )
 
 const meta = {
+  component: DungeonLifePage,
   title: 'Screens/던전앤라이프',
   parameters: {
     layout: 'fullscreen',
     publicWebTheme: true,
     msw: [catalogHandler]
   },
-  render: () => (
-    <StoryFrame path="/dungeon-life">
-      <StoryScreen>
-        <DungeonLifePage />
-      </StoryScreen>
-    </StoryFrame>
-  )
+  render: () => <StoryRoute path="/dungeon-life" />
 } satisfies Meta
 
 export default meta
 
 type Story = StoryObj<typeof meta>
 
-export const 재료: Story = {
+export const 옷: Story = {
   play: async ({ canvas }) => {
+    await canvas.findByRole('tab', { name: '옷', selected: true })
+  }
+}
+
+export const 재료: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('tab', { name: '재료' }))
     await canvas.findByRole('tab', { name: '재료', selected: true })
     await canvas.findByRole('button', { name: '빛나는 실' })
   }
