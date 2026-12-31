@@ -932,6 +932,36 @@ function samePerformanceItem(
   }
 }
 
+it('장비창은 매물과 교환 비용이 없으면 가장 최근에 거래된 칭호를 대표로 표시한다', async () => {
+  server.use(
+    http.get(LAB_ITEMS_URL, () =>
+      HttpResponse.json({
+        groups: [
+          {
+            category: 'TITLE',
+            role: 'all',
+            tier: '준종결',
+            items: [
+              samePerformanceItem('2027 한계를 정복한 자', null, null),
+              samePerformanceItem('이전 칭호', null, null, {
+                lastSale: { unitPrice: 1000000, soldDate: '2026-12-01' }
+              }),
+              samePerformanceItem('소년의 기억을 담은 책', null, null, {
+                lastSale: { unitPrice: 8500000, soldDate: '2026-12-02' }
+              })
+            ]
+          }
+        ]
+      } satisfies LabItemsResponse)
+    )
+  )
+  await render()
+  await act(async () => tierChip('준종결').click())
+
+  await vi.waitFor(() => expect(slotOf('소년의 기억을 담은 책')).toBeDefined())
+  expect(slotOf('소년의 기억을 담은 책').textContent).toContain('850만')
+})
+
 it('매물이 없는 카드의 마지막 거래가와 거래일을 표시하고 같은 성능의 가격 비교와 총 가격에 반영한다', async () => {
   const lastSale = { unitPrice: 35000000, soldDate: '2026-12-08' }
 
