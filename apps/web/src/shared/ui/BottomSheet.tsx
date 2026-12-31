@@ -17,7 +17,7 @@ export function BottomSheet({
   children
 }: {
   open: boolean
-  title: string
+  title: React.ReactNode
   onOpenChange: (open: boolean) => void
   finalFocus?: Drawer.Popup.Props['finalFocus']
   popupRef?: React.Ref<HTMLDivElement>

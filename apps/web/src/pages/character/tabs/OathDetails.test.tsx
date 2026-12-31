@@ -471,18 +471,33 @@ it('모바일에서는 시트에서 다른 서약 옵션을 비교해도 착용�
   const [equipped, rage] = section('서약 상세').querySelectorAll('button')
   await act(async () => rage.click())
   const sheet = upgradeDialog()
-  expect(sheet?.querySelector('h2')?.textContent).toBe('용투 : 용의 분노')
-  expect(sheet?.querySelector('p')?.textContent).toBe('분노')
+  expect(sheet?.querySelector('h2 span > span:not([aria-hidden])')?.textContent).toBe(
+    '용투 : 용의 분노'
+  )
+  expect(sheet?.querySelector('div:not([inert]) > p')?.textContent).toBe('분노')
+  expect(sheet?.querySelectorAll('[inert] p')).toHaveLength(2)
+  const body = sheet?.querySelector('div:not([inert]) > p')?.parentElement
+  if (!body) {
+    throw new Error('선택한 서약 설명이 없다')
+  }
+
+  body.scrollTop = 30
+  expect(body.scrollTop).toBe(30)
   const choices = sheet?.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')
   expect(choices).toHaveLength(3)
   await act(async () => choices?.[2].click())
-  expect(sheet?.querySelector('h2')?.textContent).toBe('용투 : 승리의 함성')
-  expect(sheet?.querySelector('p')?.textContent).toBe('[함성]')
+  expect(sheet?.querySelector('h2 span > span:not([aria-hidden])')?.textContent).toBe(
+    '용투 : 승리의 함성'
+  )
+  expect(sheet?.querySelector('div:not([inert]) > p')?.textContent).toBe('[함성]')
+  expect(sheet?.querySelector('div:not([inert]) > p')?.parentElement?.scrollTop).toBe(0)
   expect(choices?.[2].getAttribute('aria-pressed')).toBe('true')
   await closeSheet()
   expect(equipped.getAttribute('aria-current')).toBe('true')
   await act(async () => equipped.click())
-  expect(upgradeDialog()?.textContent).toContain('모든 속도 +20%')
+  expect(upgradeDialog()?.querySelector('div:not([inert]) > p')?.textContent).toContain(
+    '모든 속도 +20%'
+  )
 })
 
 it('모바일에서 결정과 진의 시트를 각각 열고 닫는다', async () => {
