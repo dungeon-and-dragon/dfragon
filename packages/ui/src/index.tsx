@@ -134,6 +134,7 @@ export {
   RefreshIcon,
   SearchIcon,
   SimulatorIcon,
+  SlidersIcon,
   SoulPriceIcon,
   SpinnerIcon,
   StarIcon,

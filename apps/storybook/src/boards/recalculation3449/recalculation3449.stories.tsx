@@ -6,6 +6,7 @@ import { AmplifyPage } from '#pages/amplify'
 import { LabEnchantsPage } from '#pages/lab'
 import { SearchHttpFailure } from '#shared/api/api-error'
 import { useQueryClient } from '#testing/test-support/test-query-client'
+import { raiseSlotTarget, searchAmplifyCharacter } from '#testing/story-support/amplify-settings'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
 import { boardParameters, boardViewport } from '../board-viewport'
 import { amplifyBoardHandlers, enchantBoardHandlers } from './recalculation.handlers'
@@ -98,33 +99,6 @@ async function pickSlotTier(
 
 type PlayContext = Parameters<NonNullable<StoryObj<Meta<BoardArgs>>['play']>>[0]
 
-async function searchAmplifyCharacter(
-  { canvasElement, userEvent }: PlayContext,
-  characterName: string
-): Promise<void> {
-  let input: HTMLInputElement | null = null
-  await waitForCondition(() => {
-    input = canvasElement.querySelector<HTMLInputElement>(
-      'main input[type="search"][aria-label="캐릭터 이름"]'
-    )
-
-    return input !== null
-  }, '계산기 캐릭터 검색 입력을 찾지 못했습니다.')
-
-  await userEvent.type(input!, `${characterName}{Enter}`)
-}
-
-async function raiseSlotTarget(
-  { canvas, userEvent }: PlayContext,
-  slotName: string,
-  clicks: number
-): Promise<void> {
-  const button = await canvas.findByRole('button', { name: `${slotName} 목표 올리기` })
-  for (let count = 0; count < clicks; count++) {
-    await userEvent.click(button)
-  }
-}
-
 async function waitForImpact(
   canvasElement: HTMLElement,
   expectedText: string,
@@ -188,7 +162,7 @@ const firstCalculation: Story = {
   parameters: { msw: amplifyBoardHandlers.firstCalculationPending },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
-    await context.canvas.findByRole('heading', { name: '캐릭터1' })
+    await context.canvas.findByRole('link', { name: '캐릭터1 캐릭터 상세 (새 탭)' })
     await waitForImpact(context.canvasElement, '136,647', true)
     const arrow = context.canvasElement.querySelector(
       'section[aria-live="polite"] [role="img"][aria-label="에서"]'
@@ -207,7 +181,7 @@ const recalculateBefore: Story = {
   parameters: { msw: amplifyBoardHandlers.recalculateBefore },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
-    await context.canvas.findByRole('heading', { name: '캐릭터1' })
+    await context.canvas.findByRole('link', { name: '캐릭터1 캐릭터 상세 (새 탭)' })
     await raiseSlotTarget(context, '무기', 1)
     await waitForImpact(context.canvasElement, '+898')
   }
@@ -218,7 +192,7 @@ const recalculatePending: Story = {
   parameters: { msw: amplifyBoardHandlers.recalculatePending },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
-    await context.canvas.findByRole('heading', { name: '캐릭터1' })
+    await context.canvas.findByRole('link', { name: '캐릭터1 캐릭터 상세 (새 탭)' })
     await raiseSlotTarget(context, '무기', 1)
     await waitForImpact(context.canvasElement, '+898')
     await raiseSlotTarget(context, '무기', 1)
@@ -231,7 +205,7 @@ const recalculateDone: Story = {
   parameters: { msw: amplifyBoardHandlers.recalculateDone },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
-    await context.canvas.findByRole('heading', { name: '캐릭터1' })
+    await context.canvas.findByRole('link', { name: '캐릭터1 캐릭터 상세 (새 탭)' })
     await raiseSlotTarget(context, '무기', 2)
     await waitForImpact(context.canvasElement, '+1,347')
   }
@@ -242,7 +216,7 @@ const bufferRecalculatePending: Story = {
   parameters: { msw: amplifyBoardHandlers.bufferRecalculatePending },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터2')
-    await context.canvas.findByRole('heading', { name: '캐릭터2' })
+    await context.canvas.findByRole('link', { name: '캐릭터2 캐릭터 상세 (새 탭)' })
     await raiseSlotTarget(context, '상의', 1)
     await waitForImpact(context.canvasElement, '+449')
     await raiseSlotTarget(context, '상의', 1)
@@ -261,7 +235,7 @@ const initialLookup: Story = {
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
     await waitForCondition(
-      () => context.canvasElement.querySelector('.loading-line') !== null,
+      () => context.canvasElement.ownerDocument.querySelector('.loading-line') !== null,
       '최초 조회 진행 선이 표시되지 않았습니다.'
     )
   }
@@ -271,8 +245,11 @@ const emptySearch: Story = {
   args: { screen: 'amplify' },
   parameters: { msw: amplifyBoardHandlers.emptySearch },
   play: async (context) => {
-    await searchAmplifyCharacter(context, '캐릭터3')
-    await context.canvas.findByText('검색 결과가 없어요')
+    const dialog = await searchAmplifyCharacter(context, '캐릭터3')
+    await waitForCondition(
+      () => dialog.textContent?.includes('검색 결과가 없어요') === true,
+      '검색 결과가 없을 때의 안내를 찾지 못했습니다.'
+    )
   }
 }
 
@@ -281,7 +258,7 @@ const calculationError: Story = {
   parameters: { msw: amplifyBoardHandlers.calculationError },
   play: async (context) => {
     await searchAmplifyCharacter(context, '캐릭터1')
-    await context.canvas.findByRole('heading', { name: '캐릭터1' })
+    await context.canvas.findByRole('link', { name: '캐릭터1 캐릭터 상세 (새 탭)' })
     await raiseSlotTarget(context, '무기', 1)
     await waitForImpact(context.canvasElement, '계산 오류')
   }

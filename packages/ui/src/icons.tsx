@@ -39,6 +39,7 @@ import { PlusIcon as Plus } from '@phosphor-icons/react/dist/ssr/Plus'
 import { PushPinIcon as PushPin } from '@phosphor-icons/react/dist/ssr/PushPin'
 import { QuestionIcon as Question } from '@phosphor-icons/react/dist/ssr/Question'
 import { ScanIcon as Scan } from '@phosphor-icons/react/dist/ssr/Scan'
+import { SlidersHorizontalIcon as SlidersHorizontal } from '@phosphor-icons/react/dist/ssr/SlidersHorizontal'
 import { SpinnerGapIcon as SpinnerGap } from '@phosphor-icons/react/dist/ssr/SpinnerGap'
 import { StarIcon as Star } from '@phosphor-icons/react/dist/ssr/Star'
 import { SunIcon as Sun } from '@phosphor-icons/react/dist/ssr/Sun'
@@ -109,6 +110,7 @@ export const QuestionIcon = icon(Question)
 export const RefreshIcon = icon(ArrowsClockwise)
 export const SearchIcon = icon(MagnifyingGlass)
 export const SimulatorIcon = icon(Sword)
+export const SlidersIcon = icon(SlidersHorizontal)
 export const SoulPriceIcon = icon(Diamond)
 export const SpinnerIcon = icon(SpinnerGap)
 export const StarIcon = fillableIcon(Star)

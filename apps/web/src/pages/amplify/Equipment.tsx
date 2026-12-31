@@ -1,6 +1,6 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import { Button, Checkbox, ChipGroup, CloseIcon, IconButton, NumberField } from '@dfragon/ui'
-import { type ComponentProps, useState } from 'react'
+import type { ComponentProps } from 'react'
 import { MAX_LEVEL, type Slot, type UpgradeKind } from '#entities/amplify'
 import {
   type CharacterDetailView,
@@ -32,17 +32,19 @@ export function CharacterEquipment({
   kind,
   detail,
   equipment,
+  goal = kind === 'amplify' ? 11 : 12,
+  onGoalChange,
   onChange,
   onClear
 }: {
   kind: UpgradeKind
   detail: CharacterDetailView | undefined
   equipment: Equipment
+  goal: number | undefined
+  onGoalChange: (value: number) => void
   onChange: (next: Equipment) => void
   onClear: () => void
 }) {
-  const [goal, setGoal] = useState(kind === 'amplify' ? 11 : 12)
-
   function applyGoal() {
     onChange(
       equipment.map((item) =>
@@ -84,7 +86,7 @@ export function CharacterEquipment({
               aria-label="일괄 목표"
               format={TARGET_FORMAT}
               value={goal}
-              onValueChange={setGoal}
+              onValueChange={onGoalChange}
             />
           </span>
           <Button size="sm" onClick={applyGoal}>
