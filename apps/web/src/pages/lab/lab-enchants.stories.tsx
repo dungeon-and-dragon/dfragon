@@ -6,7 +6,7 @@ import { characterSearchHandlers } from '#pages/character-search/api/character-s
 import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
-import { comparisonHandlers } from './api/enchant-comparison.handlers'
+import { bufferComparisonHandlers, comparisonHandlers } from './api/enchant-comparison.handlers'
 import { characterHandlers } from './api/enchant-character.handlers'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
 import { LAB_ITEM_ICON_PATH, labItemsFixture } from './api/lab-items.fixture'
@@ -128,12 +128,19 @@ async function selectCharacter(page: Document, name: string) {
   throw new Error('모험단 캐릭터를 찾지 못했습니다.')
 }
 
+async function loadCharacter(
+  { canvas, userEvent, canvasElement }: Parameters<NonNullable<Story['play']>>[0],
+  name: string
+) {
+  await userEvent.click(await canvas.findByRole('button', { name: '전체 서버 캐릭터 불러오기' }))
+  await userEvent.click(await selectCharacter(canvasElement.ownerDocument, name))
+}
+
 export const 추가비용: Story = {
   ...마법부여,
-  play: async ({ canvas, userEvent, canvasElement }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: '전체 서버 캐릭터 불러오기' }))
-    await userEvent.click(await selectCharacter(canvasElement.ownerDocument, '캐릭터4'))
-    await canvas.findByText('추가 예상 비용')
+  play: async (context) => {
+    await loadCharacter(context, '캐릭터4')
+    await context.canvas.findByText('추가 예상 비용')
   }
 }
 
@@ -170,9 +177,26 @@ export const 등급별점수: Story = {
     ]
   },
   render: () => <Screen />,
-  play: async ({ canvas, userEvent, canvasElement }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: '전체 서버 캐릭터 불러오기' }))
-    await userEvent.click(await selectCharacter(canvasElement.ownerDocument, '캐릭터2'))
-    await canvas.findByText('132,500')
+  play: async (context) => {
+    await loadCharacter(context, '캐릭터2')
+    await context.canvas.findByText('132,500')
+  }
+}
+
+export const 버퍼등급별점수: Story = {
+  ...등급별점수,
+  parameters: {
+    msw: [
+      todayGradeHandlers.grade(50),
+      portrait,
+      ...bufferComparisonHandlers(),
+      adventureHandlers.member,
+      adventureHandlers.single,
+      ...characterHandlers
+    ]
+  },
+  play: async (context) => {
+    await loadCharacter(context, '캐릭터4')
+    await context.canvas.findByText('97,000')
   }
 }

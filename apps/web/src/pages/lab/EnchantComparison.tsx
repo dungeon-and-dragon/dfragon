@@ -1,4 +1,4 @@
-import type { LabItemTier } from '@dfragon/lib/lab-items'
+import { isEnchantCategory, type LabItemTier } from '@dfragon/lib/lab-items'
 import { numberFormatter } from '@dfragon/lib/number-format'
 import { type EnchantRole, SCORE_TONES } from '#entities/character'
 import { useEnchantOptions } from '#entities/item'
@@ -67,11 +67,26 @@ export function EnchantComparison({
 }) {
   const options = useEnchantOptions()
   const slots = comparison?.slots ?? (options.status === 'success' ? options.value.slots : [])
-  const columns = presets.map(({ tier, sections }) => ({
-    tier,
-    sections,
-    stats: enchantStats(sections, role, slots, comparison?.detail)
-  }))
+  const buffer = role === 'buffer' ? comparison : null
+  const baseline = buffer
+    ? enchantStats(presets[0]?.sections ?? [], role, slots, buffer.detail, 'worn')
+    : null
+  const columns = presets.map(({ tier, sections }) => {
+    const simulatedSections = buffer
+      ? sections.map((section) => ({
+          ...section,
+          rows: section.rows.map((row) =>
+            isEnchantCategory(row.category) && row.selected ? { ...row, included: true } : row
+          )
+        }))
+      : sections
+
+    return {
+      tier,
+      sections: simulatedSections,
+      stats: enchantStats(simulatedSections, role, slots, comparison?.detail)
+    }
+  })
   const rows =
     role === 'dealer'
       ? ([
@@ -104,13 +119,22 @@ export function EnchantComparison({
           {rows.map(([label, key, unit]) => (
             <tr key={key}>
               <th scope="row">{label}</th>
-              {columns.map(({ tier, stats }) => (
-                <td key={tier}>
-                  {stats.count && stats.complete
-                    ? decimal.format(stats[key]) + unit
-                    : MISSING_VALUE}
-                </td>
-              ))}
+              {columns.map(({ tier, stats }) => {
+                if (!stats.count || !stats.complete) {
+                  return <td key={tier}>{MISSING_VALUE}</td>
+                }
+
+                const delta = baseline
+                  ? valueDelta({ baseline: baseline[key], simulated: stats[key] })
+                  : null
+
+                return (
+                  <td key={tier}>
+                    {decimal.format(stats[key]) + unit}
+                    {delta && <span className={`block ${delta.tone}`}>({delta.text})</span>}
+                  </td>
+                )
+              })}
             </tr>
           ))}
         </tbody>
