@@ -1,6 +1,8 @@
 import { Drawer } from '@base-ui/react/drawer'
-import type { ReactNode, Ref } from 'react'
+import { type ReactNode, type Ref, useRef } from 'react'
 import { BottomSheetClose, BottomSheetHeader } from './bottom-sheet-header'
+import { useBottomSheetClose } from './use-bottom-sheet-close'
+import { useBottomSheetMotion } from './use-bottom-sheet-motion'
 
 export type BottomSheetProps = {
   open: boolean
@@ -29,12 +31,27 @@ export function BottomSheet({
   footer,
   children
 }: BottomSheetProps) {
+  const actions = useRef<Drawer.Root.Actions>(null)
+  const { panel, backdrop, motion } = useBottomSheetMotion('drawer', actions)
+  const { popupOpen, closingFromProp } = useBottomSheetClose(open, actions, motion)
+
+  function changeOpen(nextOpen: boolean, event: Drawer.Root.ChangeEventDetails) {
+    if (!nextOpen && motion.current?.retainOnClose()) {
+      event.preventUnmountOnClose()
+    }
+
+    if (!closingFromProp.current) {
+      onOpenChange(nextOpen)
+    }
+  }
+
   return (
-    <Drawer.Root open={open} onOpenChange={onOpenChange}>
+    <Drawer.Root open={popupOpen} onOpenChange={changeOpen} actionsRef={actions}>
       <Drawer.Portal>
-        <Drawer.Backdrop className="drawer-backdrop" />
+        <Drawer.Backdrop ref={backdrop} className="drawer-backdrop bottom-sheet-backdrop" />
         <Drawer.Viewport className="bottom-sheet-viewport">
           <Drawer.Popup
+            ref={panel}
             className="bottom-sheet-panel"
             data-sheet-panel=""
             data-body-padding={bodyPadding}

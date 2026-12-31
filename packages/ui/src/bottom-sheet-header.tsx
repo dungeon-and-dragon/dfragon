@@ -1,6 +1,7 @@
 import { type PointerEvent, type ReactNode, useRef } from 'react'
 import { IconButton, type IconButtonProps } from './icon-button'
 import { CloseIcon } from './icons'
+import type { BottomSheetMotionRef } from './use-bottom-sheet-motion'
 
 const MAX_DISMISS_DISTANCE_PX = 80
 
@@ -15,8 +16,14 @@ export function BottomSheetClose(props: Omit<IconButtonProps, 'aria-label' | 'ic
   )
 }
 
-function DragHandle({ onDismiss }: { onDismiss?: () => void }) {
-  const start = useRef<{ y: number; panel: HTMLElement } | null>(null)
+function DragHandle({
+  onDismiss,
+  motion
+}: {
+  onDismiss?: () => void
+  motion?: BottomSheetMotionRef
+}) {
+  const start = useRef<{ y: number; offset: number; threshold: number } | null>(null)
 
   function begin(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0) {
@@ -25,33 +32,33 @@ function DragHandle({ onDismiss }: { onDismiss?: () => void }) {
 
     const panel = event.currentTarget.closest<HTMLElement>('[data-sheet-panel]')
 
-    if (panel) {
-      start.current = { y: event.clientY, panel }
-      panel.setAttribute('data-swiping', '')
+    if (panel && motion?.current) {
+      start.current = {
+        y: event.clientY,
+        offset: motion.current.startDrag(),
+        threshold: Math.min(MAX_DISMISS_DISTANCE_PX, panel.offsetHeight / 3)
+      }
       event.currentTarget.setPointerCapture(event.pointerId)
     }
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {
     if (event.isPrimary && start.current) {
-      const { y, panel } = start.current
-      panel.style.setProperty('--bottom-sheet-drag', `${Math.max(0, event.clientY - y)}px`)
+      const { y, offset } = start.current
+      motion?.current?.moveDrag(Math.max(0, offset + event.clientY - y))
     }
   }
 
   function reset(event: PointerEvent<HTMLDivElement>) {
     if (event.isPrimary && start.current) {
-      const { panel } = start.current
       start.current = null
-      panel.removeAttribute('data-swiping')
-      panel.style.removeProperty('--bottom-sheet-drag')
+      motion?.current?.endDrag()
     }
   }
 
   function release(event: PointerEvent<HTMLDivElement>) {
     if (event.isPrimary && start.current) {
-      const { y, panel } = start.current
-      const threshold = Math.min(MAX_DISMISS_DISTANCE_PX, panel.offsetHeight / 3)
+      const { y, threshold } = start.current
       const shouldDismiss = event.clientY - y >= threshold
       reset(event)
 
@@ -79,17 +86,19 @@ export function BottomSheetHeader({
   description,
   actions,
   close,
-  onDragDismiss
+  onDragDismiss,
+  motion
 }: {
   title: ReactNode
   description?: ReactNode
   actions?: ReactNode
   close: ReactNode
   onDragDismiss?: () => void
+  motion?: BottomSheetMotionRef
 }) {
   return (
     <div className="bottom-sheet-header">
-      <DragHandle onDismiss={onDragDismiss} />
+      <DragHandle onDismiss={onDragDismiss} motion={motion} />
       <header className="bottom-sheet-heading">
         <div className="bottom-sheet-heading-text">
           {title}

@@ -903,6 +903,9 @@ importers:
       '@tanstack/react-table':
         specifier: 'catalog:'
         version: 8.21.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      gsap:
+        specifier: 'catalog:'
+        version: 3.15.1
     devDependencies:
       '@base-ui/react':
         specifier: 'catalog:'

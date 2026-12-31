@@ -8,9 +8,10 @@ function isExternal(id: string) {
   const isReactDom = id === 'react-dom' || id.startsWith('react-dom/')
   const isSharedLib = id === '@dfragon/lib' || id.startsWith('@dfragon/lib/')
   const isReactTable = id === '@tanstack/react-table'
+  const isGsap = id === 'gsap' || id.startsWith('gsap/')
   const isPhosphor = id.startsWith('@phosphor-icons/react/')
   const isRuntimeDependency =
-    isPhosphor || isBaseUi || isReact || isReactDom || isReactTable || isSharedLib
+    isPhosphor || isBaseUi || isReact || isReactDom || isReactTable || isSharedLib || isGsap
 
   return isRuntimeDependency
 }
