@@ -4376,6 +4376,15 @@ it('패치 후 스킬 변화 주소를 직접 열면 아카이브에서 주소�
   expectArchiveMenu()
   await vi.waitFor(() => expect(document.title).toBe('패치 후 스킬 변화 - DFragon'))
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
+
+  const skillCompareLinks = [...container.querySelectorAll<HTMLAnchorElement>('main a')].filter(
+    (link) => link.textContent?.includes('스킬 비교')
+  )
+  expect(skillCompareLinks).toHaveLength(1)
+  const [skillCompareLink] = skillCompareLinks
+  expect(skillCompareLink!.getAttribute('href')).toBe('/skill-code')
+  expect(skillCompareLink!.target).toBe('_blank')
+  expect(skillCompareLink!.relList.contains('noopener')).toBe(true)
 })
 
 it('직업 통계의 무기 막대를 누르면 그 itemId로 거른 랭킹 주소로 가고, 새로 열어도 같은 아이템으로 랭킹을 받는다', async () => {
