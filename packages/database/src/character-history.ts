@@ -52,6 +52,7 @@ export type StoredCharacterSection = {
   section: string
   observedAt: Date
   data: CharacterSectionBody
+  skillCodeOnly?: boolean
 }
 
 export type StoredCharacterHistorySnapshot = {
@@ -365,10 +366,20 @@ export function readCharacterSectionHistory(
   sections: readonly string[]
 ): Promise<StoredCharacterSection[]> {
   return client.$queryRaw<StoredCharacterSection[]>`
-    SELECT "section", "observed_at" AS "observedAt", "data"
-    FROM "character_section_history"
-    WHERE "server_id" = ${serverId} AND "character_id" = ${characterId}
-      AND "section" = ANY(${[...sections]}::text[])
+    WITH selected AS (
+      SELECT "section", "observed_at", "data", CASE
+        WHEN "section" <> 'skill_style' THEN NULL
+        WHEN jsonb_typeof("data" -> 'skill') = 'object' THEN "data" #- '{skill,hash}'
+        ELSE "data"
+      END AS comparable_skill
+      FROM "character_section_history"
+      WHERE "server_id" = ${serverId} AND "character_id" = ${characterId}
+        AND "section" = ANY(${[...sections]}::text[])
+    )
+    SELECT "section", "observed_at" AS "observedAt", "data", comparable_skill IS NOT NULL
+      AND comparable_skill IS NOT DISTINCT FROM
+        lag(comparable_skill) OVER (PARTITION BY "section" ORDER BY "observed_at") AS "skillCodeOnly"
+    FROM selected
     ORDER BY "observed_at", "section"`
 }
 

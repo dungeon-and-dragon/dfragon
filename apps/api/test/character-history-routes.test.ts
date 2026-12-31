@@ -417,7 +417,7 @@ test('점수 이력이 없는 시각의 snapshot은 card.score가 null이다', a
   assert.equal(body.card.score, null)
 })
 
-test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버전만 바뀐 점수는 시점을 만들지 않는다', async (t) => {
+test('history는 코드만 바뀐 스킬 이력을 걸러내고 같은 시각의 장비 변경과 실제 스킬 변경을 유지한다', async (t) => {
   const bodies = toSectionBodies(sections)
   const equipment = bodies.equipment.equipment as Record<string, unknown>[]
   const refinedEquipment = equipment.map((item) =>
@@ -425,6 +425,8 @@ test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버�
   )
   const refined = { ...bodies.equipment, equipment: refinedEquipment }
   const engineChangedAt = new Date('2026-11-15T13:00:00Z')
+  const skillChangedAt = new Date('2026-11-20T00:00:00Z')
+  const style = { active: [{ skillId: 'skill-a', level: 10 }], passive: [] }
   const requestedSections: (readonly string[])[] = []
   const { app, origin } = await listen({
     details: { fetchDetails: unused, catalog: new CatalogService(unused) },
@@ -433,7 +435,10 @@ test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버�
         ...storedHistory,
         sectionChanges: [
           ...storedHistory.sectionChanges,
-          { section: 'skill_style', observedAt: secondAt }
+          { section: 'skill_style', observedAt: firstAt },
+          { section: 'skill_style', observedAt: sectionChangedAt },
+          { section: 'skill_style', observedAt: secondAt },
+          { section: 'skill_style', observedAt: skillChangedAt }
         ],
         scores: [
           { observedAt: firstAt, kind: 'equipment', score: 1741, engine, approximate: null },
@@ -450,15 +455,49 @@ test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버�
         requestedSections.push(requested)
 
         return [
-          { section: 'equipment', observedAt: firstAt, data: bodies.equipment },
-          { section: 'mist_assimilation', observedAt: firstAt, data: bodies.mist_assimilation },
+          {
+            section: 'equipment',
+            observedAt: firstAt,
+            data: bodies.equipment,
+            skillCodeOnly: false
+          },
+          {
+            section: 'mist_assimilation',
+            observedAt: firstAt,
+            data: bodies.mist_assimilation,
+            skillCodeOnly: false
+          },
+          {
+            section: 'skill_style',
+            observedAt: firstAt,
+            data: { skill: { hash: 'skill-1', style } },
+            skillCodeOnly: false
+          },
           {
             section: 'mist_assimilation',
             observedAt: sectionChangedAt,
-            data: { mistAssimilation: { level: 101 } }
+            data: { mistAssimilation: { level: 101 } },
+            skillCodeOnly: false
           },
-          { section: 'equipment', observedAt: secondAt, data: refined },
-          { section: 'skill_style', observedAt: secondAt, data: { skill: { hash: 'skill-2' } } }
+          {
+            section: 'skill_style',
+            observedAt: sectionChangedAt,
+            data: { skill: { hash: 'skill-2', style } },
+            skillCodeOnly: true
+          },
+          { section: 'equipment', observedAt: secondAt, data: refined, skillCodeOnly: false },
+          {
+            section: 'skill_style',
+            observedAt: secondAt,
+            data: { skill: { hash: 'skill-3', style } },
+            skillCodeOnly: true
+          },
+          {
+            section: 'skill_style',
+            observedAt: skillChangedAt,
+            data: { skill: { hash: 'skill-4', style: { ...style, active: [] } } },
+            skillCodeOnly: false
+          }
         ]
       }
     })
@@ -469,8 +508,10 @@ test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버�
 
   const firstTime = firstAt.toISOString()
   const secondTime = secondAt.toISOString()
+  const skillChangedTime = skillChangedAt.toISOString()
 
-  assert.deepEqual(body.sectionChanges.skill_style, [secondTime])
+  assert.deepEqual(body.sectionChanges.skill_style, [firstTime, skillChangedTime])
+  assert.deepEqual(body.sectionChanges.equipment, [firstTime, secondTime])
   assert.equal(requestedSections.length, 1)
   assert.deepEqual(
     new Set(requestedSections[0]),
@@ -483,7 +524,7 @@ test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버�
       setPoint: 2615,
       mistLevel: 100,
       items: [],
-      skillCode: null,
+      skillCode: 'skill-1',
       avatarChanges: [],
       oathChanges: []
     },
@@ -492,7 +533,7 @@ test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버�
       first: false,
       setPoint: 2615,
       mistLevel: 101,
-      skillCode: 'skill-2',
+      skillCode: 'skill-3',
       avatarChanges: [],
       oathChanges: [],
       items: [
@@ -507,6 +548,16 @@ test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버�
           fields: [{ field: 'refine', name: null, before: 0, after: 8 }]
         }
       ]
+    },
+    {
+      observedAt: skillChangedTime,
+      first: false,
+      setPoint: 2615,
+      mistLevel: 101,
+      items: [],
+      skillCode: 'skill-4',
+      avatarChanges: [],
+      oathChanges: []
     }
   ])
 })
