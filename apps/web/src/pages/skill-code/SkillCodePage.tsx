@@ -86,8 +86,13 @@ export function SkillCodePage(): React.JSX.Element {
   const legacy = [active, before].some(
     (view) => view && (view.tree.evolutions === null || view.tree.enhancements === null)
   )
-  const showEmpty = !active && !loading && !loaded && a.status !== 'error' && b.status !== 'error'
-  const showOnboarding = showEmpty && !onboardingDismissed
+  const showOnboarding =
+    !onboardingDismissed &&
+    !active &&
+    !loading &&
+    !loaded &&
+    a.status !== 'error' &&
+    b.status !== 'error'
 
   function changeInput(side: CodeSide, next: CodeInput): void {
     setViewer((state) => replaceInput(state, side, next))
@@ -126,14 +131,13 @@ export function SkillCodePage(): React.JSX.Element {
           </Button>
         )}
       </div>
-      {!active && showOnboarding && <SkillCodeOnboarding onDismiss={dismissSkillCodeOnboarding} />}
-      {!active && !showOnboarding && (
+      {showOnboarding && <SkillCodeOnboarding onDismiss={dismissSkillCodeOnboarding} />}
+      {!active && (loading || loaded) && (
         <div className="my-auto">
           {loading && <StateMessage kind="pending">코드 불러오는 중</StateMessage>}
           {!loading && loaded && (
             <StateMessage kind="error">스킬 창을 받지 못했습니다.</StateMessage>
           )}
-          {showEmpty && <StateMessage kind="empty">스킬 트리 코드 없음</StateMessage>}
         </div>
       )}
       {active && (
