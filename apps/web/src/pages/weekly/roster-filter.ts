@@ -1,4 +1,4 @@
-import type { TableColumnFilter } from '@dfragon/ui'
+import type { TableColumnFilter, TableSort } from '@dfragon/ui'
 import type { AdventureRosterRow, RosterColumn } from './AdventureRosterTable'
 
 type RosterRole = NonNullable<AdventureRosterRow['role']>
@@ -23,6 +23,20 @@ export const ROSTER_ROLE_LABELS: Readonly<Record<RosterRole, string>> = {
   dealer: '딜러',
   buffer: '버퍼',
   synergy: '시너지'
+}
+
+export const ROSTER_SORT_OPTIONS = [
+  { value: 'default', label: '기본순' },
+  { value: 'fame', label: '명성순' },
+  { value: 'score', label: '점수순' }
+] as const
+
+export function rosterSorting(value: (typeof ROSTER_SORT_OPTIONS)[number]['value']): TableSort[] {
+  if (value === 'default') {
+    return []
+  }
+
+  return [{ id: value, desc: true }]
 }
 
 export const ROSTER_CLEAR_OPTIONS = [

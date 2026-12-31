@@ -1,5 +1,11 @@
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import {
+  BottomSheet,
   Button,
+  SlidersIcon,
+  Switch,
+  ChevronUpIcon,
+  ChevronDownIcon,
   Checkbox,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -162,6 +168,7 @@ function ColumnWidthButtons({
 
 function ColumnSettingRow({
   item,
+  vertical = false,
   previousId,
   nextId,
   disabled,
@@ -171,6 +178,7 @@ function ColumnSettingRow({
   onMoveColumn
 }: {
   item: SettingItem
+  vertical?: boolean
   previousId: string | undefined
   nextId: string | undefined
   disabled: boolean
@@ -179,6 +187,8 @@ function ColumnSettingRow({
   onToggleVisibility: (id: string, visible: boolean) => void
   onMoveColumn: (fromId: string, toId: string) => void
 }): React.JSX.Element {
+  const PreviousIcon = vertical ? ChevronUpIcon : ChevronLeftIcon
+  const NextIcon = vertical ? ChevronDownIcon : ChevronRightIcon
   const moveButtonsRef = useRef<HTMLDivElement>(null)
   const pendingFocusRef = useRef<HTMLButtonElement | null>(null)
 
@@ -205,14 +215,14 @@ function ColumnSettingRow({
     onToggleVisibility(item.id, checked)
   }
 
-  function handleMoveLeft(event: MouseEvent<HTMLButtonElement>): void {
+  function moveToPreviousColumn(event: MouseEvent<HTMLButtonElement>): void {
     if (previousId !== undefined) {
       pendingFocusRef.current = event.currentTarget
       onMoveColumn(item.id, previousId)
     }
   }
 
-  function handleMoveRight(event: MouseEvent<HTMLButtonElement>): void {
+  function moveToNextColumn(event: MouseEvent<HTMLButtonElement>): void {
     if (nextId !== undefined) {
       pendingFocusRef.current = event.currentTarget
       onMoveColumn(item.id, nextId)
@@ -234,7 +244,10 @@ function ColumnSettingRow({
       {resize !== undefined && (
         <ColumnWidthButtons item={item} disabled={disabled} resize={resize} />
       )}
-      <div ref={moveButtonsRef} className="table-column-settings-move flex shrink-0 items-center">
+      <div
+        ref={moveButtonsRef}
+        className={`table-column-settings-move flex shrink-0 items-center ${vertical ? 'gap-2 py-1' : ''}`}
+      >
         {onTogglePin && (
           <IconButton
             aria-label={`${item.label} 열 ${item.pinned ? '고정 해제' : '고정'}`}
@@ -246,18 +259,18 @@ function ColumnSettingRow({
           />
         )}
         <IconButton
-          aria-label={`${item.label} 열 왼쪽으로 이동`}
+          aria-label={`${item.label} 열 ${vertical ? '위로' : '왼쪽으로'} 이동`}
           size="sm"
-          icon={<ChevronLeftIcon className="size-icon-sm" />}
+          icon={<PreviousIcon className="size-icon-sm" />}
           disabled={disabled || !item.canReorder || previousId === undefined}
-          onClick={handleMoveLeft}
+          onClick={moveToPreviousColumn}
         />
         <IconButton
-          aria-label={`${item.label} 열 오른쪽으로 이동`}
+          aria-label={`${item.label} 열 ${vertical ? '아래로' : '오른쪽으로'} 이동`}
           size="sm"
-          icon={<ChevronRightIcon className="size-icon-sm" />}
+          icon={<NextIcon className="size-icon-sm" />}
           disabled={disabled || !item.canReorder || nextId === undefined}
-          onClick={handleMoveRight}
+          onClick={moveToNextColumn}
         />
       </div>
     </div>
@@ -266,6 +279,7 @@ function ColumnSettingRow({
 
 export function TableColumnSettings({
   items,
+  mobileSheet,
   hasChanges,
   disabled = false,
   resizeTable,
@@ -275,6 +289,10 @@ export function TableColumnSettings({
   onReset
 }: {
   items: readonly SettingItem[]
+  mobileSheet?: {
+    pinControl?: { label: string; checked: boolean; onToggle: () => void }
+    onReset: () => void
+  }
   hasChanges?: boolean
   disabled?: boolean
   resizeTable?: ColumnSettingsTable
@@ -284,7 +302,10 @@ export function TableColumnSettings({
   onReset?: () => void
 }): React.JSX.Element {
   const touchPointer = useTouchPointer()
-  const resize = touchPointer ? resizeTable : undefined
+  const mobile = useMediaQuery('(width < 768px)', {})
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const sheet = mobile && mobileSheet !== undefined
+  const resize = touchPointer && !sheet ? resizeTable : undefined
   const fixedItems = items.filter((item) => !item.canHide && !item.canReorder)
   const configurableItems = items.filter((item) => item.canHide || item.canReorder)
 
@@ -295,6 +316,71 @@ export function TableColumnSettings({
     }
 
     return adjacent?.id
+  }
+
+  function openSheet(): void {
+    setSheetOpen(true)
+  }
+
+  function closeSheet(): void {
+    setSheetOpen(false)
+  }
+
+  const rows = configurableItems.map((item, index) => (
+    <ColumnSettingRow
+      key={item.id}
+      vertical={sheet}
+      item={item}
+      previousId={neighbor(item, index - 1)}
+      nextId={neighbor(item, index + 1)}
+      disabled={disabled}
+      resize={resize}
+      onTogglePin={sheet ? undefined : onTogglePin}
+      onToggleVisibility={onToggleVisibility}
+      onMoveColumn={onMoveColumn}
+    />
+  ))
+
+  if (sheet) {
+    const { pinControl } = mobileSheet
+
+    return (
+      <>
+        <Button size="sm" disabled={disabled} onClick={openSheet}>
+          <SlidersIcon className="size-icon-sm" />열 설정
+        </Button>
+        <BottomSheet
+          open={sheetOpen}
+          title="열 설정"
+          onOpenChange={setSheetOpen}
+          footer={
+            <div className="grid grid-cols-[auto_1fr] gap-2">
+              <Button disabled={disabled} onClick={mobileSheet.onReset}>
+                초기화
+              </Button>
+              <Button variant="primary" onClick={closeSheet}>
+                적용
+              </Button>
+            </div>
+          }
+        >
+          <div className="grid gap-3">
+            {pinControl && (
+              <label className="flex items-center justify-between gap-3 rounded-control border border-line bg-surface px-3 py-2 text-sm font-semibold">
+                {pinControl.label}
+                <Switch
+                  aria-label={pinControl.label}
+                  checked={pinControl.checked}
+                  disabled={disabled}
+                  onCheckedChange={pinControl.onToggle}
+                />
+              </label>
+            )}
+            <div className="grid divide-y divide-line">{rows}</div>
+          </div>
+        </BottomSheet>
+      </>
+    )
   }
 
   return (
@@ -308,7 +394,7 @@ export function TableColumnSettings({
         <Popover.Trigger
           render={
             <Button size="sm" disabled={disabled}>
-              열 설정
+              {mobileSheet && <SlidersIcon className="size-icon-sm" />}열 설정
             </Button>
           }
         />
@@ -331,19 +417,7 @@ export function TableColumnSettings({
                 </div>
               )
             })}
-            {configurableItems.map((item, index) => (
-              <ColumnSettingRow
-                key={item.id}
-                item={item}
-                previousId={neighbor(item, index - 1)}
-                nextId={neighbor(item, index + 1)}
-                disabled={disabled}
-                resize={resize}
-                onTogglePin={onTogglePin}
-                onToggleVisibility={onToggleVisibility}
-                onMoveColumn={onMoveColumn}
-              />
-            ))}
+            {rows}
           </div>
         </Popover.Popup>
       </Popover.Root>

@@ -15,8 +15,9 @@ const COMPACT_METRICS = ['fame', 'score']
 const COMPACT_STATS = ['adventure', ...COMPACT_METRICS]
 const SCROLL_SPACE = 48
 const CHARACTER_MIN_WIDTH = 168
-// 320px 표의 캐릭터 열 옆에 콘텐츠 열 60px과 스크롤 공간 48px을 남긴다.
-const CHARACTER_INLINE_STATS_MIN_WIDTH = 212
+// 390px 화면에서 좌우 여백을 제외하고 콘텐츠 열 3개(각 60px)를 함께 보여 준다.
+const CHARACTER_INLINE_STATS_MIN_WIDTH = 176
+const ROW_SELECTION_WIDTH = 24
 const LABELS: Record<string, string> = {
   character: '캐릭터',
   adventure: '모험단',
@@ -60,7 +61,8 @@ function columnSize(id: string, compact: boolean, characterMin: number, characte
 export function useRosterLayout(
   columns: readonly RosterColumn[],
   showAdventure: boolean,
-  width: number
+  width: number,
+  selecting: boolean
 ) {
   const { columns: saved = EMPTY, pinned } = useRosterPreferences()
   const compact = width > 0 && width < 980
@@ -135,7 +137,7 @@ export function useRosterLayout(
     inline &&
     COMPACT_METRICS.every((id) => base.columnVisibility[id] !== false && !base.left.includes(id))
   const { sizeOf, columnSizing, columnVisibility, left, remaining } = bothStatsInline
-    ? resolveColumnLayout(CHARACTER_INLINE_STATS_MIN_WIDTH)
+    ? resolveColumnLayout(CHARACTER_INLINE_STATS_MIN_WIDTH + (selecting ? ROW_SELECTION_WIDTH : 0))
     : base
   const pinnedIds = new Set(left)
   const ordered = active.toSorted((a, b) => Number(pinnedIds.has(b)) - Number(pinnedIds.has(a)))
