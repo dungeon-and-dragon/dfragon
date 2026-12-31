@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { buildCatalog, searchCatalog } from './ui-catalog.mjs'
+import { buildCatalog, searchCatalog, searchWebScreens } from './ui-catalog.mjs'
 import { storyEntries } from './find-ui.mjs'
 
 test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동한 소스와 새 ID만 보여 준다', ({
@@ -72,6 +72,8 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
   save('src/Row.tsx', usage.replace('<Alias/><Alias/>', '<Alias>Alias</Alias>'))
   expect(buildCatalog(root, entries)[0].example).toBe('<ItemIcon>Alias</ItemIcon>')
   save('src/Row.tsx', usage)
+  const board = { ...entries[0], id: 'boards--old', title: 'Boards/이전 시안' }
+  expect(buildCatalog(root, [board, ...entries])).toEqual(catalog)
   const reversed = buildCatalog(root, entries.toReversed())
   expect(reversed).toEqual(catalog)
   const next = join(dirname(first), 'New.tsx')
@@ -92,6 +94,15 @@ test('재수출된 두 동명 심벌의 사용처와 story를 나누고 이동�
 
 test('제품 검색어가 실제 공개 API, JSX 호출자와 Storybook 예시로 연결된다', () => {
   const entries = storyEntries()
+  const comparisons = searchWebScreens(entries, '스킬 비교')
+  expect(comparisons.map((entry) => entry.id)).toContain('screens-스킬-비교--코드비교')
+  expect(comparisons.every((entry) => entry.title.startsWith('Screens/'))).toBe(true)
+  expect(searchWebScreens(entries, '조건 검색 첫화면').map((entry) => entry.id)).toEqual([
+    'screens-검색--첫화면'
+  ])
+  expect(searchWebScreens(entries, '아카이브').map((entry) => entry.id)).toContain(
+    'screens-아카이브--아카이브'
+  )
   const comparison = entries.find((entry) => entry.tags?.includes('ui-example-orb-comparison'))
   expect(comparison?.id).toBeTruthy()
   const catalog = buildCatalog(resolve(import.meta.dirname, '../../..'), entries)
