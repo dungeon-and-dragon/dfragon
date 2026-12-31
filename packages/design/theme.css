@@ -417,8 +417,8 @@
   --font-sans:
     'IBM Plex Sans KR', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo',
     'Malgun Gothic', sans-serif;
-  /* 숫자 글꼴. 명성, 점수, 순위, 레벨, 강화 수치, 퍼센트에만 쓰고 한글 라벨에는 쓰지 않는다. */
-  --font-mono: 'Monoplex KR', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* 숫자 스타일에서도 단위와 기호는 본문 글꼴로 표시한다. */
+  --font-mono: 'Monoplex KR', var(--font-sans);
 
   /* 본문 */
   --font-weight-normal: 400;

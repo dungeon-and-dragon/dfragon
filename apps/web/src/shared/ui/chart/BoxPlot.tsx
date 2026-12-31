@@ -28,7 +28,7 @@ export type BoxPlotRow = Readonly<{
 export type BoxPlotHead = Readonly<{ name: string; plot: string; value: string }>
 
 const DEFAULT_NAME_WIDTH = 120
-// Monoplex KR의 숫자와 쉼표는 0.528em이라 14px로 7자(예: 120,000)가 약 52px다.
+// 14px로 표시한 120,000이 들어갈 폭을 확보한다.
 const VALUE_WIDTH = 64
 const AXIS_HEIGHT = 14
 const AXIS_BASELINE = 11

@@ -25,7 +25,7 @@ export const LINE_CLASS = 'fill-none stroke-[1.5] [stroke-linecap:square] [strok
 // 네모난 선 끝이 조각마다 1.5px을 더해, 화면에는 3px 조각과 3px 간격으로 보인다.
 export const FADED_LINE_CLASS = '[stroke-dasharray:1.5_4.5]'
 export const END_MARK_SIZE = 7
-// 눈금 글자는 "12.5만"처럼 한글 단위가 섞여 숫자 글꼴을 쓰지 않는다. Monoplex KR의 한글은 전각이라 좁은 막대 아래 라벨이 겹친다.
+// 눈금은 "12.5만"처럼 단위와 섞인 숫자도 본문 글꼴로 표시한다.
 export const AXIS_TEXT_CLASS = 'fill-fg-subtle text-2xs tabular-nums'
 
 const AXIS_CHAR_WIDTH = 7
