@@ -13,7 +13,7 @@ import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { TestRouter } from '#testing/test-support/test-router'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
 import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
-import { comparisonHandlers } from './api/enchant-comparison.handlers'
+import { bufferComparisonHandlers, comparisonHandlers } from './api/enchant-comparison.handlers'
 import { characterHandlers } from './api/enchant-character.handlers'
 import { LAB_ITEM_ICON_PATH, labItemsFixture } from './api/lab-items.fixture'
 import { accessoryDetailHandlers, LAB_ITEMS_URL, labItemsHandlers } from './api/lab-items.handlers'
@@ -753,4 +753,55 @@ it('캐릭터를 고르면 세 등급을 모두 계산하고 부위 변경과 �
   expect(requested.toSorted()).toEqual(['jacket-0', 'jacket-1', 'jacket-2'])
   await click(roleChip('버퍼'))
   expect(control('핵심 옵션').textContent).not.toContain('132,500')
+})
+
+it('보유한 버퍼 마법부여도 등급 비교에서 교체하고 후보 없는 부위는 착용 옵션을 더한다', async () => {
+  const requests: Record<string, string | null>[] = []
+  server.use(
+    ...bufferComparisonHandlers((equipment) =>
+      requests.push(
+        Object.fromEntries(equipment.map(({ slotId, enchantId }) => [slotId, enchantId]))
+      )
+    )
+  )
+  await render()
+  const table = () => container.querySelector<HTMLTableElement>('table[aria-label="핵심 옵션"]')
+  await vi.waitFor(() => expect(table()).not.toBeNull())
+  await openPicker()
+  await searchCharacter('캐릭터4')
+  await vi.waitFor(() => expect(control('선택한 캐릭터')).not.toBeNull())
+  expect(preset('준종결').textContent).toBe('준종결0')
+  expect(preset('배럭').textContent).toBe('배럭0')
+
+  const rows = [...table()!.tBodies[0].rows]
+  expect([...rows[0].cells].map((cell) => cell.textContent)).toEqual([
+    '버프 패시브 스킬',
+    '4Lv(0)',
+    '3Lv(-1)',
+    '2Lv(-2)'
+  ])
+  expect([...rows[1].cells].map((cell) => cell.textContent)).toEqual([
+    '올스탯',
+    '310(0)',
+    '280(-30)',
+    '250(-60)'
+  ])
+  for (const row of rows) {
+    expect(row.cells[3].querySelector('.text-fg-danger')).not.toBeNull()
+  }
+
+  await vi.waitFor(() =>
+    expect(table()!.tFoot?.textContent).toBe('버프 점수100,000(0)99,000(-1,000)97,000(-3,000)')
+  )
+  expect(requests).toHaveLength(3)
+  expect(requests).toEqual(
+    expect.arrayContaining([
+      { JACKET: 'buffer-jacket-final' },
+      { JACKET: 'buffer-jacket-mid' },
+      { JACKET: 'buffer-jacket-budget' }
+    ])
+  )
+  await click(preset('배럭'))
+  expect(summary()).toContain('추가 예상 비용0부위0')
+  expect(control('상의 견적 포함').getAttribute('aria-checked')).toBe('false')
 })
