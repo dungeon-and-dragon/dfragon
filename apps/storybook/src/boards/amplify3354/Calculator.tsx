@@ -428,7 +428,7 @@ export function Calculator({ preview }: { preview: Preview }) {
               <h2 className="m-0 text-base font-semibold">이벤트</h2>
               <ChipGroup
                 aria-label="이벤트"
-                items={choices(['평상시', '증폭대란'] as const)}
+                items={choices(['평상시', '증폭 이벤트'] as const)}
                 value={preset}
                 onValueChange={setPreset}
               />
