@@ -101,7 +101,11 @@ export type CalculatorState = {
 
 export function readState(searchStr: string, search: unknown): CalculatorState {
   const kind = new URLSearchParams(searchStr).get('kind') === 'reinforce' ? 'reinforce' : 'amplify'
-  const settings = parseSettings(searchStr, { kind, preset: 'normal', slots: [DEFAULTS[kind]] })
+  const settings = parseSettings(searchStr, {
+    kind,
+    preset: 'amplifyRush',
+    slots: [DEFAULTS[kind]]
+  })
   const extra = extras.parse(search)
 
   return {
