@@ -1,28 +1,6 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
 import { formatNumber } from '@dfragon/lib/number-format'
-import {
-  AdventureIcon,
-  PlusIcon,
-  Collapsible,
-  MotionChevron,
-  CloseIcon,
-  CopyIcon,
-  DotsThreeIcon,
-  Drawer,
-  EnchantIcon,
-  EnchantStatusIcon,
-  EpicSoulIcon,
-  FilterIcon,
-  HomeIcon,
-  IconButton,
-  ListIcon,
-  MonitorIcon,
-  PinIcon,
-  SearchIcon,
-  SimulatorIcon,
-  SoulPriceIcon,
-  ViewfinderIcon
-} from '@dfragon/ui'
+import { CloseIcon, Collapsible, Drawer, IconButton, ListIcon, MotionChevron } from '@dfragon/ui'
 import { Link, type LinkProps, useLinkProps, useLocation } from '@tanstack/react-router'
 import {
   type MouseEvent,
@@ -45,7 +23,6 @@ type MenuItem = {
   label: string
   to: NonNullable<LinkProps['to']>
   currentOn?: RegExp
-  Icon: typeof SearchIcon
 }
 
 const MOBILE_QUERY = '(width < 768px)'
@@ -55,35 +32,33 @@ const CHARACTER_SIMULATOR_PATH = /^\/c\/[^/]+\/[^/]+\/simulator\/?$/
 const CLEAR_PATH = /^\/clears(?:\/|$)/
 const PROFESSIONS_PATH = /^\/professions(?:\/|$)/
 const SEARCH_ITEMS: readonly MenuItem[] = [
-  { label: '통합 검색', to: '/', currentOn: CHARACTER_DETAIL_PATH, Icon: SearchIcon },
-  { label: '조건 검색', to: '/find', Icon: FilterIcon },
-  { label: '멀티서치', to: '/lab/multisearch', Icon: ViewfinderIcon }
+  { label: '통합 검색', to: '/', currentOn: CHARACTER_DETAIL_PATH },
+  { label: '조건 검색', to: '/find' },
+  { label: '멀티서치', to: '/lab/multisearch' }
 ]
 const ADVENTURE: MenuItem = {
   label: '내 모험단',
   to: '/adventures',
-  currentOn: ADVENTURE_PATH,
-  Icon: AdventureIcon
+  currentOn: ADVENTURE_PATH
 }
 const TOOL_ITEMS: readonly MenuItem[] = [
   {
     label: '장비 시뮬레이터',
     to: '/simulator',
-    currentOn: CHARACTER_SIMULATOR_PATH,
-    Icon: SimulatorIcon
+    currentOn: CHARACTER_SIMULATOR_PATH
   },
-  { label: '스킬 비교', to: '/skill-code', Icon: CopyIcon },
-  { label: '마법부여', to: '/lab/enchants', Icon: EnchantIcon },
-  { label: '강화, 증폭 기댓값 계산기', to: '/amplify', Icon: PlusIcon }
+  { label: '스킬 비교', to: '/skill-code' },
+  { label: '마법부여', to: '/lab/enchants' },
+  { label: '강화, 증폭 기댓값 계산기', to: '/amplify' }
 ]
-const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive', Icon: PinIcon }
+const ARCHIVE: MenuItem = { label: '아카이브', to: '/archive' }
 const MORE_ITEMS: readonly MenuItem[] = [
-  { label: '숨은 에소찾기', to: '/lab/epic-souls', Icon: EpicSoulIcon },
-  { label: '마부 현황', to: '/lab/auction-orbs', Icon: EnchantStatusIcon },
-  { label: '활동 기록', to: '/lab/activity', Icon: MonitorIcon },
-  { label: '소울 결정 가격', to: '/soul-prices', Icon: SoulPriceIcon },
-  { label: '전문직업 계산기', to: '/professions', currentOn: PROFESSIONS_PATH, Icon: PlusIcon },
-  { label: '던전앤라이프', to: '/dungeon-life', Icon: HomeIcon },
+  { label: '숨은 에소찾기', to: '/lab/epic-souls' },
+  { label: '마부 현황', to: '/lab/auction-orbs' },
+  { label: '활동 기록', to: '/lab/activity' },
+  { label: '소울 결정 가격', to: '/soul-prices' },
+  { label: '전문직업 계산기', to: '/professions', currentOn: PROFESSIONS_PATH },
+  { label: '던전앤라이프', to: '/dungeon-life' },
   ARCHIVE
 ]
 const MENU_ITEMS = [...SEARCH_ITEMS, ADVENTURE, ...TOOL_ITEMS, ...MORE_ITEMS]
@@ -128,7 +103,6 @@ function NavigationLink({
   current: boolean
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
-  const { Icon } = item
   const link = useLinkProps({ to: item.to, onClick })
 
   return (
@@ -137,7 +111,6 @@ function NavigationLink({
       aria-current={current ? 'page' : undefined}
       className="site-nav-item focus-ring-inset"
     >
-      <Icon aria-hidden="true" className="site-nav-icon" />
       {item.label}
     </a>
   )
@@ -196,7 +169,6 @@ function Navigation({
           aria-controls={moreId}
           className="site-nav-more-trigger focus-ring-inset"
         >
-          <DotsThreeIcon className="size-icon-sm" />
           더보기
           <span className="site-nav-count num" aria-hidden="true">
             {formatNumber(MORE_ITEMS.length)}

@@ -282,19 +282,17 @@ it('더보기를 연달아 펼치고 접어도 버튼에 포커스가 남고 같
   }
 })
 
-it('데스크톱과 모바일의 각 메뉴 링크에 장식용 아이콘이 하나씩 보인다', async () => {
+it('데스크톱과 모바일의 메뉴 링크와 더보기 왼쪽에 아이콘이 없다', async () => {
   await render('/')
   await openDrawer()
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')]
     expect(links).toHaveLength(15)
-    for (const link of links) {
-      expect(
-        link.querySelectorAll('svg.site-nav-icon[aria-hidden="true"]'),
-        link.textContent ?? ''
-      ).toHaveLength(1)
-    }
+    expect(menu.querySelector('a svg')).toBeNull()
+    const toggle = moreButton(menu)
+    expect(toggle.querySelectorAll('svg')).toHaveLength(1)
+    expect(toggle.lastElementChild).toBe(toggle.querySelector('svg.motion-chevron-flip'))
   }
 })
 
