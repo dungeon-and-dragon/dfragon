@@ -6,10 +6,11 @@ import {
   type EnchantRole
 } from '@dfragon/lib/enchant-options'
 import { isEnchantCategory, type LabItemCategory } from '@dfragon/lib/lab-items'
+import type { CharacterDetailView } from '#entities/character'
 import type { LabEnchantOption } from '#entities/item'
 import type { LabItem } from './api/useLabItems'
 import type { QuoteSection } from './enchant-quote'
-import type { CharacterComparison } from './equipped-slot'
+import { type CharacterComparison, linkedOption, wornEnchantOf } from './equipped-slot'
 
 const ALL_ELEMENTS = '모든 속성 강화'
 const SINGLE_ELEMENT = '단일 속성 강화'
@@ -22,21 +23,45 @@ export function findEnchantOption(
 ): LabEnchantOption | undefined {
   const slot = slots.find(({ slotId, role: slotRole }) => slotId === category && slotRole === role)
 
-  return slot?.tiers
-    .flatMap(({ options }) => options)
-    .find(({ cards }) =>
-      cards.some(({ itemId, itemName }) => itemId === item.itemId && itemName === item.itemName)
-    )
+  const options = slot?.tiers.flatMap(({ options }) => options) ?? []
+
+  return linkedOption(options, item)
 }
 
 function isOnlySingleElement(name: string): boolean {
   return name === SINGLE_ELEMENT || (name !== ALL_ELEMENTS && enchantGroup(name) === ALL_ELEMENTS)
 }
 
+function selectedEnchantOf(
+  slots: CharacterComparison['slots'],
+  role: EnchantRole,
+  category: LabItemCategory,
+  selected: LabItem
+) {
+  const option = findEnchantOption(slots, role, category, selected)
+  const stage = selected.tooltip?.card?.enchants.toSorted((a, b) => b.upgrade - a.upgrade)[0]
+  if (!option && !stage) {
+    return undefined
+  }
+
+  const cardDisplay = option?.display ?? (stage ? displayStatusOf(stage) : [])
+  // 옵션 API는 단일 속성 선택 상자를 모든 속성 강화 카드와 묶는다.
+  const singleElement =
+    stage?.status.some(({ name }) => isOnlySingleElement(name)) &&
+    !stage.status.some(({ name }) => name === ALL_ELEMENTS)
+  const display = singleElement
+    ? cardDisplay.filter(({ name }) => name !== ALL_ELEMENTS)
+    : cardDisplay
+  const skillLevel = option ? option.skillLevel : buffSkillLevel(stage ?? null)
+
+  return { display, skillLevel }
+}
+
 export function enchantStats(
   sections: readonly QuoteSection[],
   role: EnchantRole,
-  slots: CharacterComparison['slots']
+  slots: CharacterComparison['slots'],
+  detail?: CharacterDetailView
 ) {
   let finalDamageMultiplier = 1
   let allElements = 0
@@ -47,25 +72,26 @@ export function enchantStats(
   let complete = true
 
   for (const { rows } of sections) {
-    for (const { selected, category } of rows) {
-      if (!selected || !isEnchantCategory(category)) {
+    for (const { selected, category, included } of rows) {
+      if (!isEnchantCategory(category)) {
         continue
       }
 
-      const option = findEnchantOption(slots, role, category, selected)
-      const stage = selected.tooltip?.card?.enchants.toSorted((a, b) => b.upgrade - a.upgrade)[0]
+      const replacement = detail && !included ? undefined : selected
+      const enchant = replacement
+        ? selectedEnchantOf(slots, role, category, replacement)
+        : detail && wornEnchantOf(detail, category)
+      if (!replacement && !enchant) {
+        continue
+      }
+
       count += 1
-      if (!option && !stage) {
+      if (!enchant) {
         complete = false
         continue
       }
-      const display = option?.display ?? (stage ? displayStatusOf(stage) : [])
-      const skillLevel = option ? option.skillLevel : buffSkillLevel(stage ?? null)
-      // 옵션 API는 단일 속성 선택 상자를 모든 속성 강화 카드와 묶는다.
-      const singleElement =
-        stage?.status.some(({ name }) => isOnlySingleElement(name)) &&
-        !stage.status.some(({ name }) => name === ALL_ELEMENTS)
 
+      const { display, skillLevel } = enchant
       passive += skillLevel ?? 0
       for (const { name, value } of display) {
         const amount = typeof value === 'number' ? value : Number.parseFloat(value)
@@ -78,7 +104,7 @@ export function enchantStats(
             finalDamageMultiplier *= 1 + amount / 100
             break
           case ALL_ELEMENTS:
-            allElements += singleElement ? 0 : amount
+            allElements += amount
             break
           case '공격력 증폭':
             amplification += amount

@@ -358,3 +358,116 @@ it('현재 점수만 근사값이면 변경 후 점수는 정확한 값으로 �
     ])
   )
 })
+
+function shoeStage(upgrade: number, damage: number, attack: number, stat: number) {
+  return {
+    upgrade,
+    status: [
+      { name: '최종 데미지 증가', value: damage + '%' },
+      { name: '공격력', value: String(attack) },
+      { name: '올스탯', value: String(stat) }
+    ],
+    reinforceSkill: []
+  }
+}
+
+const shoeTiers = [
+  {
+    tier: '종결',
+    stages: [shoeStage(0, 1, 15, 50), shoeStage(1, 2, 15, 50), shoeStage(2, 3, 15, 50)]
+  },
+  {
+    tier: '준종결',
+    stages: [shoeStage(0, 2, 6, 30), shoeStage(1, 2, 8, 35), shoeStage(2, 2, 10, 40)]
+  },
+  { tier: '배럭', stages: [shoeStage(0, 1, 10, 40)] }
+] as const
+
+function shoeQuote(worn: ReturnType<typeof shoeStage>) {
+  const detail = characterDetailFixture('dealer')
+  const shoe = {
+    ...detail.equipment.equipment[0]!,
+    slotId: 'SHOES',
+    itemId: 'shoes',
+    enchant: { status: worn.status, reinforceSkill: [] }
+  }
+  const cards = shoeTiers.map(({ tier, stages }) => ({
+    ...item(tier + ' 신발 카드'),
+    unitPrice: 1000,
+    tooltip: {
+      typeDetail: null,
+      availableLevel: null,
+      fame: null,
+      card: { slots: ['신발'], enchants: [...stages].reverse() }
+    }
+  }))
+  const comparison: CharacterComparison = {
+    ...compared,
+    detail: { ...compared.detail, equipment: { ...detail.equipment, equipment: [shoe] } },
+    slots: [
+      {
+        slotId: 'SHOES',
+        role: 'dealer',
+        tiers: shoeTiers.map(({ tier, stages }, index) => ({
+          tier,
+          options: [
+            {
+              id: 'shoes-' + index,
+              display: stages.at(-1)!.status,
+              skillLevel: null,
+              cards: [cards[index]!]
+            }
+          ]
+        }))
+      }
+    ]
+  }
+  const options = quoteOptionsOf(
+    shoeTiers.map(({ tier }, index) => ({
+      category: 'SHOES',
+      role: 'dealer',
+      tier,
+      items: [cards[index]!]
+    })),
+    'dealer',
+    comparison
+  )
+
+  return { options, comparison }
+}
+
+it.each([shoeStage(0, 2, 6, 30), shoeStage(1, 2, 8, 35)])(
+  '준종결 신발 $upgrade 업은 배럭을 제외하고 같은 등급 풀업과 수동 교체를 허용한다',
+  async (worn) => {
+    const { options, comparison } = shoeQuote(worn)
+    const budget = quoteOf(options, '배럭')
+    expect(budget.totalGold).toBe(0)
+    expect(budget.counts.owned).toBe(1)
+    expect(quoteOf(options, '준종결').totalGold).toBe(1000)
+    const bodies = simulation(() => response(990000), comparison)
+    await render([budget.sections], comparison)
+    expect(scores()[0]).toMatchObject({ baseline: 1000000, simulated: 1000000 })
+    expect(bodies).toEqual([])
+    const manual = quoteOf(options, '배럭', { SHOES: { included: true } })
+    expect(manual.totalGold).toBe(1000)
+    await render([manual.sections], comparison)
+    await vi.waitFor(() =>
+      expect(bodies).toEqual([
+        { equipment: [expect.objectContaining({ slotId: 'SHOES', enchantId: 'shoes-2' })] }
+      ])
+    )
+  }
+)
+
+it('종결 신발 0업의 최종 데미지가 1%면 2% 준종결 교체를 막지 않는다', () => {
+  const { options } = shoeQuote(shoeStage(0, 1, 15, 50))
+  expect(quoteOf(options, '준종결').totalGold).toBe(1000)
+  expect(quoteOf(options, '배럭').totalGold).toBe(0)
+})
+
+it('준종결 풀업은 유지하고 부가 옵션이 다른 미확정 신발은 견적에 남긴다', () => {
+  const full = shoeQuote(shoeStage(2, 2, 10, 40))
+  expect(quoteOf(full.options, '준종결').totalGold).toBe(0)
+  const unknown = shoeQuote(shoeStage(0, 2, 5, 30))
+  expect(quoteOf(unknown.options, '배럭').totalGold).toBe(1000)
+})

@@ -4,7 +4,12 @@ import { numberFormatter } from '@dfragon/lib/number-format'
 import { enchantLabelsForDisplay } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import type { LabItem, LabItemGroup } from './api/useLabItems'
-import { equippedSlotOf, type CharacterComparison, type EquippedSlot } from './equipped-slot'
+import {
+  equippedSlotOf,
+  hasStrongerEnchant,
+  type CharacterComparison,
+  type EquippedSlot
+} from './equipped-slot'
 
 const integer = numberFormatter()
 const GOLD_ROUNDING_THRESHOLD = 100_000
@@ -199,12 +204,23 @@ type SlotChanges = Readonly<{ tier?: LabItemTier; itemName?: string; included?: 
 export type QuoteChanges = Partial<Record<LabItemCategory, SlotChanges>>
 export type CharacterSlotStatus = 'owned' | 'upgrade' | 'missing' | null
 
-function statusOf(slot: EquippedSlot | undefined, tier: LabItemTier): CharacterSlotStatus {
+function statusOf(
+  slot: EquippedSlot | undefined,
+  tier: LabItemTier,
+  selected: LabItem | undefined
+): CharacterSlotStatus {
   if (!slot) {
     return 'missing'
   }
 
   if (slot.tier && LAB_ITEM_TIERS.indexOf(slot.tier) <= LAB_ITEM_TIERS.indexOf(tier)) {
+    if (
+      slot.partial &&
+      (tier === slot.tier || !selected || !hasStrongerEnchant(slot.partial, selected))
+    ) {
+      return 'upgrade'
+    }
+
     return 'owned'
   }
 
@@ -250,7 +266,7 @@ export function quoteOf(options: QuoteOptions, preset: LabItemTier, changes: Quo
       const representative = pickRepresentative(candidates)
       const selected =
         candidates.find((item) => item.itemName === change?.itemName) ?? representative
-      const characterStatus = comparing ? statusOf(characterSlot, tier) : null
+      const characterStatus = comparing ? statusOf(characterSlot, tier, selected) : null
       const defaultIncluded = selected !== undefined && characterStatus !== 'owned'
       const included = selected !== undefined && (change?.included ?? defaultIncluded)
       if (tier !== preset || selected !== representative || included !== defaultIncluded) {
