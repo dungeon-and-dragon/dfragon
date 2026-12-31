@@ -252,6 +252,7 @@ it('파랑부터 불러오고 비교, 단일 전환과 개별 지우기에서 �
   expectNoCodeExposure()
   await submit(0, RED)
   await waitForText('비교 PNG 다운로드')
+  expect(container.textContent).not.toContain('초기화')
   expect(posted).toEqual([{ code: BLUE }, { code: RED }])
   expect(container.querySelector('button[aria-label$="PNG 다운로드"] .rounded-portrait')).toBeNull()
   expectNoCodeExposure()
@@ -374,7 +375,7 @@ it.each([{ level: 105 }, { awakening: 2 }, { skills: [] }, { isArena: true }])(
   }
 )
 
-it('입력 교체와 초기화가 진행 중인 요청을 취소해 늦은 결과를 버린다', async () => {
+it('입력 교체와 개별 지우기가 진행 중인 요청을 취소해 늦은 결과를 버린다', async () => {
   const pending = Promise.withResolvers<Response>()
   const calls: AbortSignal[] = []
   server.use(
@@ -391,15 +392,12 @@ it('입력 교체와 초기화가 진행 중인 요청을 취소해 늦은 결�
   await vi.waitFor(() => expect(calls).toHaveLength(2))
   expect(calls[0].aborted).toBe(true)
   await fill(1, RED)
-  const reset = [...container.querySelectorAll('button')].find(
-    (button) => button.textContent === '초기화'
-  )
-  expect(reset).toBeDefined()
-  await act(async () => reset?.click())
+  expect(container.textContent).not.toContain('초기화')
+  await press('button[aria-label*="빨강) 검색어 지우기"]')
   expect(calls[1].aborted).toBe(true)
   await act(async () => pending.resolve(HttpResponse.json(decoded(10))))
   expect(field(0).value).toBe('')
-  expect(field(1).value).toBe('')
+  expect(field(1).value).toBe(RED)
   expect(container.querySelector('[role="status"]')).toBeNull()
   expect(container.textContent).not.toContain('스킬 트리 코드 없음')
   expect(container.querySelector('[aria-label="스킬 창"]')).toBeNull()
