@@ -128,7 +128,11 @@ export const characterHandlers = [
       equipment: {
         equipment: [
           { slotId: 'WEAPON', enchant: { status: [{ name: '지능', value: 100 }] } },
-          { slotId: 'JACKET', enchant: { status: [{ name: '힘', value: 210 }], reinforceSkill } },
+          {
+            slotId: 'JACKET',
+            itemId: 'equipped-jacket',
+            enchant: { status: [{ name: '힘', value: 210 }], reinforceSkill }
+          },
           { slotId: 'SHOULDER', enchant: { status: [{ name: '화속성 강화', value: 15 }] } },
           { slotId: 'TITLE', itemName: '프로스트의 전설 플래티넘[75Lv]' }
         ]

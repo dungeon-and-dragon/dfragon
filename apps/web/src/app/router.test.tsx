@@ -381,7 +381,7 @@ it('브라우저 host만으로 사이트 메뉴의 오늘의 등급과 파티 �
 })
 
 it('페이지 각주는 푸터에 표시하고 각주가 없는 화면으로 이동하면 비운다', async () => {
-  server.use(labItemsHandlers.items)
+  server.use(labItemsHandlers.items, ...enchantOptionsHandlers.options())
   window.history.replaceState(null, '', '/lab/enchants')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -976,7 +976,7 @@ it('던전앤라이프 주소를 열면 옷 탭과 첫 옷 상세를 그리고 �
 })
 
 it('실험실 주소는 기록을 늘리지 않고 마법부여 주소로 바꾸고, 사이트 메뉴에서 마법부여를 지금 항목으로 둔다', async () => {
-  server.use(labItemsHandlers.items)
+  server.use(labItemsHandlers.items, ...enchantOptionsHandlers.options())
   window.history.replaceState(null, '', '/lab')
   const historyLength = window.history.length
   await act(async () => root.render(<WebApp host={host} />))
@@ -3162,7 +3162,7 @@ it('화면 공유는 메인 화면에 다녀와도 연결된 채 남고, 다른 
 })
 
 it('다른 화면에서 붙여 넣은 이미지는 회차를 시작하지 않는다', async () => {
-  server.use(labItemsHandlers.items)
+  server.use(labItemsHandlers.items, ...enchantOptionsHandlers.options())
   window.history.replaceState(null, '', '/lab/enchants')
   await act(async () => root.render(<WebApp host={host} />))
 

@@ -6,6 +6,7 @@ import { characterSearchHandlers } from '#pages/character-search/api/character-s
 import { StorySearchFrame } from '#testing/story-support/StorySearchFrame'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
+import { comparisonHandlers } from './api/enchant-comparison.handlers'
 import { characterHandlers } from './api/enchant-character.handlers'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
 import { LAB_ITEM_ICON_PATH, labItemsFixture } from './api/lab-items.fixture'
@@ -112,26 +113,27 @@ export const 캐릭터불러오기: Story = {
   }
 }
 
+async function selectCharacter(page: Document, name: string) {
+  const deadline = performance.now() + 3000
+  while (performance.now() < deadline) {
+    const cards = page.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')
+    const character = [...cards].find((card) => card.textContent.includes(name))
+    if (character) {
+      return character
+    }
+
+    await new Promise<void>((resolve) => setTimeout(resolve, 50))
+  }
+
+  throw new Error('모험단 캐릭터를 찾지 못했습니다.')
+}
+
 export const 추가비용: Story = {
   ...마법부여,
   play: async ({ canvas, userEvent, canvasElement }) => {
     await userEvent.click(await canvas.findByRole('button', { name: '전체 서버 캐릭터 불러오기' }))
-    const page = canvasElement.ownerDocument
-    const deadline = performance.now() + 3000
-    while (performance.now() < deadline) {
-      const cards = page.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')
-      const buffer = [...cards].find((card) => card.textContent.includes('캐릭터4'))
-      if (buffer) {
-        await userEvent.click(buffer)
-        await canvas.findByText('추가 예상 비용')
-
-        return
-      }
-
-      await new Promise<void>((resolve) => setTimeout(resolve, 50))
-    }
-
-    throw new Error('모험단 캐릭터를 찾지 못했습니다.')
+    await userEvent.click(await selectCharacter(canvasElement.ownerDocument, '캐릭터4'))
+    await canvas.findByText('추가 예상 비용')
   }
 }
 
@@ -154,4 +156,23 @@ export const 비었을때: Story = {
     msw: [todayGradeHandlers.grade(50), labItemsHandlers.empty, adventureHandlers.guest]
   },
   render: () => <Screen />
+}
+
+export const 등급별점수: Story = {
+  parameters: {
+    msw: [
+      todayGradeHandlers.grade(50),
+      portrait,
+      ...comparisonHandlers(),
+      adventureHandlers.member,
+      adventureHandlers.single,
+      ...characterHandlers
+    ]
+  },
+  render: () => <Screen />,
+  play: async ({ canvas, userEvent, canvasElement }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: '전체 서버 캐릭터 불러오기' }))
+    await userEvent.click(await selectCharacter(canvasElement.ownerDocument, '캐릭터2'))
+    await canvas.findByText('132,500')
+  }
 }

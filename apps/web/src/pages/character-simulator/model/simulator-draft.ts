@@ -36,6 +36,7 @@ import {
   itemRarityOfGrade,
   toItemView
 } from '#entities/character'
+import type { EquipmentSimulationChange } from '#entities/character-detail'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import type {
   EnchantOptions,
@@ -300,17 +301,7 @@ export type SkillUpgradeChange = Readonly<{ skillId: string; type: UpgradeType |
 /** skillId는 API의 32자리 스킬 ID이고, level은 계산에 쓰는 레벨이다. */
 export type SkillLevelChange = Readonly<{ skillId: string; level: number }>
 
-/** `variantId`, `tune`, `potency`, `release`가 null이면 착용 아이템의 값을 그대로 둔다. */
-export type SimulationChange = Readonly<{
-  slotId: EnchantGradeSlot
-  reinforce: number
-  amplified: boolean
-  enchantId: string | null
-  variantId: string | null
-  tune: number | null
-  potency: number | null
-  release: number | null
-}>
+export type SimulationChange = EquipmentSimulationChange
 
 export type SimulationBody = Readonly<
   {

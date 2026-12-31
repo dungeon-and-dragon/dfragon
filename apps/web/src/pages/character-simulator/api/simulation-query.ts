@@ -2,11 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { z } from 'zod'
 import type { CharacterIdentity } from '#entities/character'
-import { requestCharacterJson } from '#entities/character-detail'
+import { characterSimulationQuery, SIMULATION_DELAY_MS } from '#entities/character-detail'
 import type { SimulationBody } from '#pages/character-simulator/model/simulator-draft'
-
-// 수치를 연달아 바꾸는 동안에는 요청하지 않고 마지막 값만 계산한다.
-const SIMULATION_DELAY_MS = 300
 
 export type SimulationQueryResult<Data> =
   | Readonly<{ status: 'loading' }>
@@ -38,11 +35,8 @@ export function useSimulationQuery<Schema extends z.ZodType>(
   enabled = true
 ): SimulationQueryResult<z.output<Schema>> {
   const settledBody = useSettledValue(body)
-  const queryKey = ['character', identity.serverId, identity.characterId, path, settledBody]
   const { data, isError, isPlaceholderData } = useQuery({
-    queryKey,
-    queryFn: () =>
-      requestCharacterJson(identity, path, schema, { method: 'post', json: settledBody }),
+    ...characterSimulationQuery(identity, settledBody, path, schema),
     // 막아 둔 요청을 풀 때 본문이 함께 바뀌었으면, 멈추기 전의 본문으로 먼저 요청하지 않고 멈춘 뒤에 한 번만 요청한다.
     enabled: enabled && settledBody === body,
     placeholderData: (previous, previousQuery) => {

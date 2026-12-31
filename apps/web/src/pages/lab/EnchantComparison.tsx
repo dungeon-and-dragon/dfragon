@@ -1,0 +1,132 @@
+import type { LabItemTier } from '@dfragon/lib/lab-items'
+import { numberFormatter } from '@dfragon/lib/number-format'
+import { type EnchantRole, SCORE_TONES } from '#entities/character'
+import { useEnchantOptions } from '#entities/item'
+import { MISSING_VALUE } from '#shared/lib/missing-value'
+import { valueDelta } from '#shared/ui/value-delta'
+import type { QuoteSection } from './enchant-quote'
+import { enchantStats } from './enchant-stats'
+import type { CharacterComparison } from './equipped-slot'
+import { useEnchantScore } from './useEnchantScore'
+
+const APPROXIMATE = 'border-0 border-b border-dotted border-fg-subtle'
+const decimal = numberFormatter({ maximumFractionDigits: 2 })
+const integer = numberFormatter({ maximumFractionDigits: 0 })
+
+type ScoreProps = {
+  debounceInitial?: boolean
+  comparison: CharacterComparison
+  role: EnchantRole
+  sections: readonly QuoteSection[]
+}
+
+export function EnchantScore({ comparison, role, sections, debounceInitial }: ScoreProps) {
+  const score = useEnchantScore(comparison, role, sections, debounceInitial)
+  if (score.status === 'loading') {
+    return <span aria-busy="true" className="skeleton inline-block h-4 w-12" />
+  }
+
+  if (score.status !== 'success') {
+    return <span className="text-fg-subtle">{MISSING_VALUE}</span>
+  }
+
+  const delta = valueDelta(score)
+
+  return (
+    <span className="inline-flex flex-col items-end tabular-nums">
+      <strong
+        className={`${SCORE_TONES[role]} ${score.scoreNote ? APPROXIMATE : ''}`}
+        title={score.scoreNote}
+        aria-description={score.scoreNote}
+      >
+        {integer.format(score.simulated)}
+      </strong>
+      <span
+        className={`${delta.tone} ${score.deltaNote ? APPROXIMATE : ''}`}
+        title={score.deltaNote}
+        aria-description={score.deltaNote}
+      >
+        ({delta.text})
+      </span>
+    </span>
+  )
+}
+
+type Preset = { tier: LabItemTier; sections: readonly QuoteSection[] }
+
+export function EnchantComparison({
+  presets,
+  role,
+  comparison,
+  active
+}: {
+  presets: readonly Preset[]
+  role: EnchantRole
+  comparison: CharacterComparison | null
+  active: LabItemTier | null
+}) {
+  const options = useEnchantOptions()
+  const slots = comparison?.slots ?? (options.status === 'success' ? options.value.slots : [])
+  const columns = presets.map(({ tier, sections }) => ({
+    tier,
+    sections,
+    stats: enchantStats(sections, role, slots)
+  }))
+  const rows =
+    role === 'dealer'
+      ? ([
+          ['최종 데미지', 'finalDamage', '%'],
+          ['모든 속성 강화', 'allElements', ''],
+          ['공격력 증폭', 'amplification', '%']
+        ] as const)
+      : ([
+          ['버프 패시브 스킬', 'passive', 'Lv'],
+          ['올스탯', 'allStats', '']
+        ] as const)
+
+  return (
+    <div className="lab-enchants-comparison">
+      <table aria-label="핵심 옵션">
+        <thead>
+          <tr>
+            <th scope="col">마법부여</th>
+            {columns.map(({ tier, stats }) => (
+              <th key={tier} scope="col" aria-current={active === tier}>
+                {tier}
+                <span className="block font-normal text-fg-muted">
+                  {integer.format(stats.count)}부위
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, key, unit]) => (
+            <tr key={key}>
+              <th scope="row">{label}</th>
+              {columns.map(({ tier, stats }) => (
+                <td key={tier}>
+                  {stats.count && stats.complete
+                    ? decimal.format(stats[key]) + unit
+                    : MISSING_VALUE}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        {comparison && (
+          <tfoot>
+            <tr className="lab-enchants-score">
+              <th scope="row">{role === 'dealer' ? '장비 점수' : '버프 점수'}</th>
+              {columns.map(({ tier, sections }) => (
+                <td key={tier}>
+                  <EnchantScore comparison={comparison} role={role} sections={sections} />
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
+  )
+}
