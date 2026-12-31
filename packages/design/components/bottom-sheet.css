@@ -13,21 +13,15 @@
   box-shadow: var(--shadow-popover);
   color: var(--color-fg);
   outline: none;
-  transform: translateY(var(--drawer-swipe-movement-y, 0px));
-  transition: transform var(--duration-state) var(--ease-standard);
 
   &[data-body-padding='none'] {
     padding-block-end: calc(var(--spacing-2) + env(safe-area-inset-bottom));
   }
+}
 
-  &[data-swiping] {
-    transition: none;
-  }
-
-  &:is([data-starting-style], [data-ending-style]) {
-    opacity: 1;
-    transform: translateY(100%);
-  }
+.drawer-backdrop.bottom-sheet-backdrop {
+  opacity: 1;
+  transition: none;
 }
 
 .bottom-sheet-viewport {
@@ -118,7 +112,7 @@
 
 @variant max-sm {
   .listbox-positioner[data-sheet] > .listbox {
-    --bottom-sheet-drag: 0px;
+    --bottom-sheet-active: 1;
 
     display: flex;
     flex-direction: column;
@@ -130,16 +124,13 @@
     border: 0;
     border-radius: var(--radius-panel) var(--radius-panel) 0 0;
     color: var(--color-fg);
-    transform: translateY(var(--bottom-sheet-drag));
-    transition: transform var(--duration-state) var(--ease-standard);
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 
-    &[data-swiping] {
-      transition: none;
-    }
-
-    &:is([data-starting-style], [data-ending-style]) {
-      opacity: 1;
-      transform: translateY(100%);
-    }
+  .drawer-backdrop.listbox-backdrop {
+    opacity: 1;
+    transition: none;
   }
 }

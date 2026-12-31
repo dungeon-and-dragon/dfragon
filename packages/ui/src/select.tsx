@@ -1,23 +1,58 @@
 import { Select as BaseSelect } from '@base-ui/react/select'
-import { type ComponentType, type CSSProperties, createContext, useContext, useRef } from 'react'
+import {
+  type ComponentType,
+  type CSSProperties,
+  type RefObject,
+  createContext,
+  useContext,
+  useImperativeHandle,
+  useMemo,
+  useRef
+} from 'react'
 import { BottomSheetClose, BottomSheetHeader } from './bottom-sheet-header'
 import { ChevronDownIcon } from './icons'
 import { type ForwardedStyle, type PublicProps, withForwardedStyle } from './public-props'
+import { useBottomSheetClose } from './use-bottom-sheet-close'
+import { type BottomSheetMotionRef, useBottomSheetMotion } from './use-bottom-sheet-motion'
 
-const SelectActionsContext = createContext<React.RefObject<BaseSelect.Root.Actions | null> | null>(
-  null
-)
+const SelectActionsContext = createContext<{
+  actions: RefObject<BaseSelect.Root.Actions | null>
+  motion: BottomSheetMotionRef
+} | null>(null)
 
 function SelectRoot<Value, Multiple extends boolean | undefined = false>({
   actionsRef,
+  open,
+  onOpenChange,
   ...props
 }: BaseSelect.Root.Props<Value, Multiple>) {
-  const internalActions = useRef<BaseSelect.Root.Actions>(null)
-  const actions = actionsRef ?? internalActions
+  const actions = useRef<BaseSelect.Root.Actions>(null)
+  const motion = useRef<BottomSheetMotionRef['current']>(null)
+  const context = useMemo(() => ({ actions, motion }), [])
+  const { popupOpen, closingFromProp } = useBottomSheetClose(open, actions, motion)
+
+  useImperativeHandle(
+    actionsRef,
+    () => ({
+      unmount: () => actions.current?.unmount(),
+      close: () => actions.current?.close()
+    }),
+    []
+  )
+
+  function changeOpen(nextOpen: boolean, event: BaseSelect.Root.OpenChangeEventDetails) {
+    if (!closingFromProp.current) {
+      onOpenChange?.(nextOpen, event)
+    }
+
+    if (!nextOpen && !event.isCanceled && motion.current?.retainOnClose()) {
+      event.preventUnmountOnClose()
+    }
+  }
 
   return (
-    <SelectActionsContext value={actions}>
-      <BaseSelect.Root {...props} actionsRef={actions} />
+    <SelectActionsContext value={context}>
+      <BaseSelect.Root {...props} open={popupOpen} onOpenChange={changeOpen} actionsRef={actions} />
     </SelectActionsContext>
   )
 }
@@ -79,6 +114,7 @@ function SelectPopupImpl({
   sideOffset = 4,
   columns,
   sheet = false,
+  ref,
   children,
   className,
   style,
@@ -87,18 +123,26 @@ function SelectPopupImpl({
   ...props
 }: SelectPopupProps & ForwardedStyle) {
   const isGrid = columns !== undefined
-  const actions = useContext(SelectActionsContext)
+  const context = useContext(SelectActionsContext)
+  const fallbackActions = useRef<BaseSelect.Root.Actions>(null)
+  const actions = context?.actions ?? fallbackActions
+  const { panel, backdrop, motion } = useBottomSheetMotion(
+    sheet ? 'select' : undefined,
+    actions,
+    ref,
+    sheet ? context?.motion : undefined
+  )
   const listClassName = [sheet && 'listbox-sheet-body', isGrid && 'listbox-grid']
     .filter(Boolean)
     .join(' ')
 
   function closeSheet() {
-    actions?.current?.close()
+    actions.current?.close()
   }
 
   return (
     <BaseSelect.Portal container={container}>
-      {sheet && <BaseSelect.Backdrop className="drawer-backdrop listbox-backdrop" />}
+      {sheet && <BaseSelect.Backdrop ref={backdrop} className="drawer-backdrop listbox-backdrop" />}
       <BaseSelect.Positioner
         data-sheet={sheet ? '' : undefined}
         alignItemWithTrigger={false}
@@ -109,6 +153,7 @@ function SelectPopupImpl({
       >
         <BaseSelect.Popup
           {...props}
+          ref={sheet ? panel : ref}
           data-sheet-panel={sheet ? '' : undefined}
           {...withForwardedStyle({ className: 'listbox' }, { className, style })}
         >
@@ -128,6 +173,7 @@ function SelectPopupImpl({
                 title={label && <h2 className="bottom-sheet-title">{label}</h2>}
                 close={<BottomSheetClose onClick={closeSheet} />}
                 onDragDismiss={closeSheet}
+                motion={motion}
               />
             </div>
           )}
