@@ -5,16 +5,19 @@ import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
-import type { DecodedSkillCode, SkillWindowCatalog } from '#entities/catalog'
 import { oathCatalogFixture } from '#entities/catalog/api/oath-catalog.fixture'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
-import { storyWeaponMasterCatalog } from '#entities/catalog/api/skill-window.fixture'
 import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { characterImageUrl } from '#entities/character'
 import { useFavoriteCharacterStore } from '#features/favorite-character'
 import { useRecentCharacterStore } from '#features/recent-characters'
 import { server } from '#testing/test-support/msw-server'
 import * as skillCodeApi from './api/skill-code'
+import {
+  decodedSkillCode as decoded,
+  skillCodeCatalog as catalog,
+  skillIds as ids
+} from './api/skill-code.fixture'
 import { SKILL_CODE_ONBOARDING_STORAGE_KEY } from './model/onboarding-storage'
 import { SkillCodePage } from './SkillCodePage'
 
@@ -28,49 +31,6 @@ const EXACT_CHARACTER_DETAIL = '*/api/characters/cain/exact'
 const OTHER_CHARACTER_DETAIL = '*/api/characters/cain/one'
 const SELECTED_CHARACTER_DETAIL = '*/api/characters/bakal/two'
 const SELECTED_CHARACTER_URL_PATTERN = '/characters/bakal/two$'
-const ids = [1, 2, 3, 4, 5]
-const catalog: SkillWindowCatalog = {
-  ...storyWeaponMasterCatalog,
-  totalSp: 150,
-  job: {
-    ...storyWeaponMasterCatalog.job,
-    advancements: [
-      {
-        growtype: 1,
-        name: '웨펀마스터',
-        awakeningNames: ['검성', '검신', '眞 웨펀마스터'],
-        slots: ids.map((skillId) => ({ skillId, col: skillId, row: 0, nextSkills: [] })),
-        baseLevels: {},
-        levelCaps: { 1: 60, 2: 60, 3: 60, 4: 60, 5: 60 }
-      }
-    ]
-  }
-}
-
-function decoded(level: number, overrides: Partial<DecodedSkillCode> = {}): DecodedSkillCode {
-  const picks = ids.map((skillId) => ({ skillId, type: 1 as const }))
-
-  return {
-    version: 6,
-    jobCode: 1,
-    jobId: catalog.job.jobId,
-    growtype: 1,
-    awakening: 3,
-    level: 115,
-    totalSp: 150,
-    hasMasterContract: true,
-    isArena: false,
-    skills: [
-      { id: 1, level },
-      { id: 2, level: 9 }
-    ],
-    evolutions: picks,
-    enhancements: picks,
-    quickSlots: Array(14).fill(null),
-    chains: null,
-    ...overrides
-  }
-}
 
 let container: HTMLDivElement
 let root: Root
