@@ -60,9 +60,6 @@ import {
   matchesRosterFilter,
   visibleRosterColumns
 } from './roster-filter'
-import { VisibilityActions } from './RosterVisibility'
-import { useVisibilityDraft, type VisibilityDraft } from './useVisibilityDraft'
-import { useUnsavedChangesGuard } from './useUnsavedChangesGuard'
 import { RosterFilterBar } from './RosterFilterBar'
 import './owned-adventure-notice.css'
 
@@ -200,9 +197,6 @@ function ManagementView({
     actions.showNotice(`캐릭터 ${formatNumber(characterCount)}명이 갱신됐어요.`)
   }
 
-  const draft = useVisibilityDraft(groups, actions, listError !== null)
-  useUnsavedChangesGuard(!showSettings && draft.count > 0)
-
   return (
     <div className="site-panels">
       {!showSettings && (
@@ -232,7 +226,6 @@ function ManagementView({
               </Tabs.Root>
             )}
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-3 py-2">
-              {draft.count > 0 && <VisibilityActions draft={draft} />}
               {active !== undefined && (
                 <Button size="sm" onClick={openSettings}>
                   수정
@@ -272,7 +265,7 @@ function ManagementView({
           group={solo}
           adventures={adventures}
           actions={actions}
-          draft={draft}
+          listUnavailable={listError !== null}
           onNavigate={onNavigate}
         />
       )}
@@ -283,7 +276,7 @@ function ManagementView({
           aria-label={solo.roster?.characters.length ? undefined : '주간 현황'}
         >
           <GroupStatus group={solo} />
-          <Roster groupList={[solo]} draft={draft} />
+          <Roster groupList={[solo]} />
         </section>
       )}
       {solo === undefined && (
@@ -293,7 +286,6 @@ function ManagementView({
           groups={groups}
           view={prefs.view}
           onChangeView={onChangeView}
-          draft={draft}
           onNavigate={onNavigate}
         />
       )}
@@ -314,14 +306,12 @@ function AllAdventuresView({
   groups,
   view,
   onChangeView,
-  draft,
   onNavigate
 }: {
   accountId: string
   groups: readonly AdventureGroup[]
   view: OwnedPreferences['view']
   onChangeView: (view: OwnedPreferences['view']) => void
-  draft: VisibilityDraft
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
   const [filter, setFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
@@ -492,7 +482,6 @@ function AllAdventuresView({
               key={`${accountId}:${resetVersion}`}
               groupList={groups}
               visibleColumnsByAdventure={visibleColumnsByAdventure}
-              draft={draft}
               showAdventure
               filter={filter}
               renderLayout={renderCombined}
@@ -515,7 +504,6 @@ function AllAdventuresView({
             defaultOpen={index === 0}
             registerChangedGroup={registerChangedGroup}
             filter={filter}
-            draft={draft}
             onNavigate={onNavigate}
           />
         ))}
@@ -528,13 +516,12 @@ function AllAdventuresView({
                 page={safeGroupPage}
                 pageCount={groupPageCount}
                 onPageChange={handleGroupPageChange}
-                disabled={draft.pending || groupPageCount === 0}
+                disabled={groupPageCount === 0}
               />
             </div>
             <Select.Root
               items={GROUP_PAGE_SIZE_ITEMS}
               value={String(groupPageSize)}
-              disabled={draft.pending}
               onValueChange={handleGroupPageSizeChange}
             >
               <Select.Trigger size="sm" aria-label="페이지당 모험단 수">
@@ -559,13 +546,11 @@ type RosterActions = {
   onSortingChange?: (sorting: TableSort[]) => void
   sorting?: readonly TableSort[]
   registerChangedGroup?: () => () => void
-  draft: VisibilityDraft
 }
 
 function Roster({
   groupList,
   visibleColumnsByAdventure,
-  draft,
   registerChangedGroup,
   showAdventure,
   filter,
@@ -603,7 +588,6 @@ function Roster({
       columns={rosterColumns(groupList)}
       visibleColumnsByAdventure={visibleColumnsByAdventure}
       showAdventure={showAdventure}
-      draft={draft}
       filter={filter}
       renderLayout={renderLayout}
       sorting={sorting}

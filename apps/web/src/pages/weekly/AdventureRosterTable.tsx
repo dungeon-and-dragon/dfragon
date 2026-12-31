@@ -10,7 +10,6 @@ import {
   Select,
   type TableColumnState,
   type TablePaginationState,
-  type TableRowSelection,
   type TableSort,
   TableScroll,
   useDataTable
@@ -32,21 +31,13 @@ import { useTableScroll } from '#shared/ui/useTableScroll'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { CharacterCell, CharacterMetric, NarrowStats, ScoreValue } from '#widgets/character-table'
 import type { CharacterVisibility } from './api/owned-management'
-import {
-  BulkVisibility,
-  RosterVisibility,
-  SelectRosterRow,
-  SelectRosterRows
-} from './RosterVisibility'
-import { rosterRowKey, type VisibilityDraft } from './useVisibilityDraft'
+import { rosterRowKey } from './useVisibilityDraft'
 import {
   EMPTY_ROSTER_FILTER,
   type RosterFilterState,
   clearKey,
-  hasActiveRosterFilters,
   hiddenRosterClearColumnsKey,
   matchesRosterClearStatus,
-  matchesRosterFilter,
   matchesRosterMinFame,
   matchesRosterRole,
   matchesRosterSearch,
@@ -86,7 +77,6 @@ export type RosterLayout = (
 
 export const ROSTER_WIDE_ONLY = '@max-[980px]/adventure:hidden'
 export const ROSTER_COMPACT_ONLY = '@min-[980px]/adventure:hidden'
-export const ROSTER_VISIBILITY_COLUMN = 'w-[88px] @max-[980px]/adventure:w-[80px]'
 
 const DEFAULT_ROSTER_PAGE_SIZE = DEFAULT_ROSTER_PREFERENCES.pageSize
 const ROSTER_PAGE_SIZE_ITEMS = ROSTER_PAGE_SIZES.map((size) => {
@@ -100,7 +90,6 @@ export function AdventureRosterTable({
   rows,
   columns,
   visibleColumnsByAdventure,
-  draft,
   showAdventure = false,
   filter,
   renderLayout,
@@ -116,7 +105,6 @@ export function AdventureRosterTable({
   rows: readonly AdventureRosterRow[]
   columns: readonly RosterColumn[]
   visibleColumnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
-  draft: VisibilityDraft
   showAdventure?: boolean
   filter?: RosterFilterState
   renderLayout?: RosterLayout
@@ -130,8 +118,6 @@ export function AdventureRosterTable({
   onPaginationChange?: (next: TablePaginationState) => void
 }): React.JSX.Element {
   const [localFilter, setLocalFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
-  const [selecting, setSelecting] = useState(false)
-  const [rowSelection, setRowSelection] = useState<TableRowSelection>({})
   const [localPagination, setLocalPagination] = useState<TablePaginationState>({
     pageIndex: 0,
     pageSize: DEFAULT_ROSTER_PAGE_SIZE
@@ -144,7 +130,7 @@ export function AdventureRosterTable({
   const { frameWidth, onMeasure } = useTableScroll()
   const { viewportRef, getHeader } = useTableColumnSettingsViewport()
   const touchPointer = useTouchPointer()
-  const layout = useRosterLayout(columns, showAdventure, frameWidth, selecting)
+  const layout = useRosterLayout(columns, showAdventure, frameWidth)
   const visibleColumns = visibleRosterColumns(columns, layout.columnVisibility)
   const filterKey = JSON.stringify([
     activeFilter,
@@ -174,7 +160,6 @@ export function AdventureRosterTable({
 
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey)
-    setRowSelection({})
 
     if (controlledPagination === undefined && localPagination.pageIndex !== 0) {
       setLocalPagination({ ...localPagination, pageIndex: 0 })
@@ -216,9 +201,6 @@ export function AdventureRosterTable({
   const table = useDataTable<AdventureRosterRow>({
     data: rows,
     getRowId: rosterRowKey,
-    enableRowSelection: selecting,
-    rowSelection,
-    onRowSelectionChange: setRowSelection,
     multiSort: true,
     defaultSorting: [],
     sorting,
@@ -240,22 +222,13 @@ export function AdventureRosterTable({
         enableHiding: false,
         enableReordering: false,
         ...layout.sizeOf('character'),
-        header: (column, state) => (
-          <CharacterPinHeader
-            column={column}
-            onTogglePin={toggleCharacterPin}
-            selection={selecting && <SelectRosterRows state={state} disabled={draft.pending} />}
-          />
-        ),
-        cell: (row, _index, _column, state) => (
+        header: (column) => <CharacterPinHeader column={column} onTogglePin={toggleCharacterPin} />,
+        cell: (row) => (
           <td
             className="py-0 pr-2 pl-3 @max-[980px]/adventure:py-2"
-            data-visibility={draft.current(row)}
+            data-visibility={row.visibility}
           >
             <div className="flex min-w-0 items-center gap-2">
-              {selecting && (
-                <SelectRosterRow character={row} row={state} disabled={draft.pending} />
-              )}
               <CharacterCell
                 character={row}
                 afterJob={<SetupWarnings warnings={row.setupWarnings} />}
@@ -336,23 +309,6 @@ export function AdventureRosterTable({
         }
       }),
       {
-        id: 'visibility',
-        ...layout.sizeOf('visibility'),
-        header: (column) => (
-          <RosterHeading
-            column={column}
-            label="상태"
-            draggable={!touchPointer}
-            onMove={layout.moveColumn}
-            selecting={selecting}
-            onToggleSelection={toggleSelection}
-          />
-        ),
-        cell: (row, _index, _column, state) => (
-          <RosterVisibility character={row} row={state} draft={draft} />
-        )
-      },
-      {
         id: 'role',
         enablePinning: false,
         enableSorting: false,
@@ -389,11 +345,6 @@ export function AdventureRosterTable({
     ({ id }) => layout.columnSizing[id] !== undefined
   )
 
-  function toggleSelection(): void {
-    setSelecting(!selecting)
-    table.clearRowSelection()
-  }
-
   function changeSorting(next: TableSort[]): void {
     resetToFirstPage()
     table.setSorting(next)
@@ -406,8 +357,6 @@ export function AdventureRosterTable({
   function handleReset(): void {
     setLocalFilter(EMPTY_ROSTER_FILTER)
     resetToFirstPage()
-    table.clearRowSelection()
-    setSelecting(false)
     table.reset()
     onResetPreferences?.()
   }
@@ -421,11 +370,6 @@ export function AdventureRosterTable({
       table.setPageSize(Number(value))
     }
   }
-
-  const filteredRows =
-    selecting && hasActiveRosterFilters(activeFilter)
-      ? rows.filter((row) => matchesRosterFilter(row, clearColumnsForRow(row), activeFilter))
-      : rows
 
   const showPagination =
     table.totalRowCount > ROSTER_PAGE_SIZES[0] ||
@@ -454,7 +398,6 @@ export function AdventureRosterTable({
 
   const contents = (
     <>
-      {selecting && <BulkVisibility rows={filteredRows} table={table} draft={draft} />}
       <TableScroll
         onMeasure={onMeasure}
         render={
@@ -488,13 +431,12 @@ export function AdventureRosterTable({
               page={table.pagination.pageIndex + 1}
               pageCount={table.pageCount}
               onPageChange={handlePageChange}
-              disabled={draft.pending || table.pageCount === 0}
+              disabled={table.pageCount === 0}
             />
           </div>
           <Select.Root
             items={ROSTER_PAGE_SIZE_ITEMS}
             value={String(table.pagination.pageSize)}
-            disabled={draft.pending}
             onValueChange={handlePageSizeChange}
           >
             <Select.Trigger size="sm" aria-label="페이지당 행 수">
@@ -545,12 +487,10 @@ export function AdventureRosterTable({
 }
 
 function CharacterPinHeader({
-  selection,
   column,
   onTogglePin
 }: {
   column: TableColumnState
-  selection: React.ReactNode
   onTogglePin: () => void
 }): React.JSX.Element {
   const pinned = column.pinned === 'left'
@@ -570,7 +510,7 @@ function CharacterPinHeader({
       data-resizing={column.isResizing}
     >
       <div className="flex items-center justify-between gap-1">
-        <span className="inline-flex items-center gap-2">{selection}캐릭터</span>
+        <span>캐릭터</span>
         <IconButton
           size="sm"
           type="button"
@@ -594,8 +534,6 @@ function RosterHeading({
   title,
   draggable,
   onMove,
-  selecting,
-  onToggleSelection,
   onSort
 }: {
   column: TableColumnState
@@ -603,8 +541,6 @@ function RosterHeading({
   title?: string
   draggable: boolean
   onMove: (from: string, to: string) => void
-  selecting?: boolean
-  onToggleSelection?: () => void
   onSort?: () => void
 }): React.JSX.Element {
   const sorted = column.sortDirection !== false
@@ -680,20 +616,7 @@ function RosterHeading({
           onDragStart={draggable ? handleDragStart : undefined}
           className={draggable ? 'cursor-grab' : undefined}
         >
-          {onToggleSelection ? (
-            <button
-              type="button"
-              aria-label="상태 일괄 변경"
-              title="상태 일괄 변경"
-              aria-pressed={selecting}
-              onClick={onToggleSelection}
-              className="focus-ring-inset min-h-(--height-control-sm) cursor-pointer hover:text-fg aria-pressed:text-signal"
-            >
-              {label}
-            </button>
-          ) : (
-            label
-          )}
+          {label}
         </span>
       )}
       <ColumnResizeHandle column={column} label={label} />

@@ -325,26 +325,18 @@ export function RosterFilterBar({
             </Popover.Root>
           )}
           {columnSettings}
-          {(hasSorting || hasFilters || canReset) &&
-            (mobile ? (
-              <IconButton
-                size="sm"
-                aria-label="필터와 열 설정 초기화"
-                icon={<RefreshIcon />}
-                onClick={handleReset}
-              />
-            ) : (
-              <>
-                {hasSorting && (
-                  <Button size="sm" variant="ghost" onClick={clearSorting}>
-                    정렬 해제
-                  </Button>
-                )}
-                <Button size="sm" variant="ghost" onClick={handleReset}>
-                  <RefreshIcon className="size-icon-sm" /> 초기화
+          {!mobile && (hasSorting || hasFilters || canReset) && (
+            <>
+              {hasSorting && (
+                <Button size="sm" variant="ghost" onClick={clearSorting}>
+                  정렬 해제
                 </Button>
-              </>
-            ))}
+              )}
+              <Button size="sm" variant="ghost" onClick={handleReset}>
+                <RefreshIcon className="size-icon-sm" /> 초기화
+              </Button>
+            </>
+          )}
         </div>
       </div>
       {mobile && showSearch && (
