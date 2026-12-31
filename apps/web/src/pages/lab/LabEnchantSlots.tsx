@@ -74,7 +74,15 @@ function representativeOf(candidates: readonly Candidate[]): Candidate {
     return exchange
   }
 
-  return candidates[0]
+  let latest = candidates[0]
+  for (const candidate of candidates) {
+    const sale = candidate.item.lastSale
+    if (sale && sale.soldDate > (latest.item.lastSale?.soldDate ?? '')) {
+      latest = candidate
+    }
+  }
+
+  return latest
 }
 
 function SlotDetails({
