@@ -1,4 +1,5 @@
 import { delay, http, HttpResponse } from 'msw'
+import { EQUIPMENT_SIMULATION_PATH } from '#entities/character-detail'
 import { storyCharacterDetail } from '#pages/character/api/character.fixture'
 import { searchedCharacterRow } from '#pages/character-search/api/character-search.fixture'
 import { CHARACTER_SEARCH_URL } from '#pages/character-search/api/character-search.handlers'
@@ -51,7 +52,64 @@ function characterDetail(row: typeof character) {
   })
 }
 
+const dealer = searchedCharacterRow({
+  serverId: 'cain',
+  characterId: 'story-dealer',
+  characterName: '캐릭터1'
+})
+
 export const amplifyHandlers = {
+  dealerSearch: searchCharacters(dealer),
+  dealerDetail: http.get(detailUrl(dealer), () => {
+    const detail = storyCharacterDetail('dealer')
+    const equipment = detail.equipment.equipment.map((item) => {
+      if (item.slotId === 'WEAPON') {
+        return { ...item, reinforce: 13, amplificationName: null }
+      }
+
+      if (item.slotId === 'TITLE') {
+        return item
+      }
+
+      const reinforce = item.slotId === 'EARRING' ? 11 : 10
+
+      return {
+        ...item,
+        reinforce,
+        amplificationName: '차원의 힘'
+      }
+    })
+
+    return HttpResponse.json({
+      ...detail,
+      character: {
+        ...detail.character,
+        serverId: dealer.serverId,
+        serverName: dealer.serverName,
+        characterId: dealer.characterId
+      },
+      equipment: { ...detail.equipment, equipment }
+    })
+  }),
+  simulation: http.post(
+    API_BASE_URL + '/characters/:serverId/:characterId' + EQUIPMENT_SIMULATION_PATH,
+    ({ params }) => {
+      const calculator = params.characterId === dealer.characterId ? 'equipment' : 'buff'
+      const baseline = {
+        calculator,
+        value: 1818,
+        skipped: null,
+        approximate: null,
+        versions: { package: 'story', rulesRev: 'story', bundleId: 'story' }
+      }
+
+      return HttpResponse.json({
+        baseline,
+        simulated: { ...baseline, value: 1872 },
+        fame: { baseline: 78050, simulated: 78948 }
+      })
+    }
+  ),
   prices: http.get(PRICES_URL, () => HttpResponse.json(pricesFixture)),
   missing: http.get(PRICES_URL, () => {
     const items = pricesFixture.items.map((item) => {

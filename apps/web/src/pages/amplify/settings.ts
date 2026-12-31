@@ -124,14 +124,30 @@ export function searchOf({ kind, preset, slots, bonuses, equipment, prices }: Ca
   }
 }
 
+export type TargetSlot = Slot & { kind: UpgradeKind }
+
+export function targetKind(item: Equipment[number], kind: UpgradeKind): UpgradeKind {
+  if (item.id === 'WEAPON' && item.currentKind === 'reinforce') {
+    return 'reinforce'
+  }
+
+  return kind
+}
+
 export function activeSlots({ kind, slots, equipment }: CalculatorState) {
-  const targets: Slot[] = equipment
-    ? equipment.map((item) => ({
-        gear: item.id === 'WEAPON' ? 'weapon' : 'other',
-        current: item.current,
-        target: item[kind]
-      }))
-    : [slots[kind]]
+  const targets: TargetSlot[] = equipment
+    ? equipment.map((item) => {
+        const upgrade = targetKind(item, kind)
+        const gear = item.id === 'WEAPON' ? 'weapon' : 'other'
+
+        return {
+          kind: upgrade,
+          gear,
+          current: item.current,
+          target: item[upgrade]
+        }
+      })
+    : [{ ...slots[kind], kind }]
 
   return targets.filter((slot) => slot.current < slot.target)
 }

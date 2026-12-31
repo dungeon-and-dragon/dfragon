@@ -44,6 +44,16 @@
   transition-timing-function: var(--ease-standard);
 }
 
+.number-field-button:first-child {
+  border-start-start-radius: calc(var(--radius-control) - 1px);
+  border-end-start-radius: calc(var(--radius-control) - 1px);
+}
+
+.number-field-button:last-child {
+  border-start-end-radius: calc(var(--radius-control) - 1px);
+  border-end-end-radius: calc(var(--radius-control) - 1px);
+}
+
 .number-field-button:hover:not(:disabled) {
   background-color: var(--color-surface);
   color: var(--color-fg);

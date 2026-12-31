@@ -21,7 +21,7 @@ beforeEach(() => {
   document.body.append(container)
   root = createRoot(container)
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  server.use(handlers.prices, handlers.search, handlers.detail)
+  server.use(handlers.prices, handlers.search, handlers.detail, handlers.simulation)
 })
 
 afterEach(async () => {
@@ -593,29 +593,65 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   await fill('일괄 목표', '3')
   await click('적용')
   expect(container.textContent).toContain('10부위 합산')
-  expect(field('보조장비 목표').value).toBe('6')
-  expect(cost('일반')).toBe('1,335만 9,600 골드')
+  expect(field('보조장비 목표').value).toBe('+6')
+  expect(field('무기 목표').value).toBe('+12')
   await fill('무기 목표', '4')
-  expect(cost('일반')).toBe('1,442만 6,800 골드')
+  expect(cost('일반')).toBe('1,136만 9,000 골드')
   const distribution = field('운 분포').closest('section')!
-  expect(distribution.textContent).toContain('1,442만 6,800 골드')
-  expect(distribution.textContent).toContain('모순의 결정체 61개')
+  expect(distribution.textContent).toContain('1,136만 9,000 골드')
+  expect(distribution.textContent).toContain('모순의 결정체 51개')
   const shared = href()
   expect(decodeURIComponent(shared)).not.toContain('캐릭터1')
   expect(shared).not.toContain('story-buffer')
   await render(shared)
   await ready()
-  expect(field('무기 목표').value).toBe('4')
-  expect(field('상의 목표').value).toBe('3')
+  expect(field('무기 목표').value).toBe('+4')
+  expect(field('상의 목표').value).toBe('+3')
   expect(container.textContent).toContain('전체 합산 운 분포')
+  expect(container.querySelector('dl')).toBeNull()
   await fill('일괄 목표', '0')
   await click('적용')
+  expect(field('무기 목표').value).toBe('+4')
+  expect(cost('일반')).toBe('71만 9,000 골드')
+  expect(expectedCost()).toBe('51만 7,952 골드')
+  await fill('무기 목표', '0')
   expect(field('운 분포')).toBeNull()
   expect(expectedCost()).toBe('0 골드')
   expect(routeLines()).toEqual([])
   await click('직접 입력')
   expect(field('현재').value).toBe('0')
   expect(href()).not.toContain('equipment')
+})
+
+it('증폭 탭에서도 강화 무기의 개별 목표를 유지하고 다른 부위만 일괄 변경한다', async () => {
+  server.use(handlers.dealerSearch, handlers.dealerDetail)
+  await render()
+  await ready()
+  expect(container.textContent).not.toContain('강화, 증폭 기댓값 계산기')
+  await fill('캐릭터 이름', '캐릭터1')
+  await click('검색')
+  await vi.waitFor(() => expect(field('무기 목표')?.value).toBe('+13'))
+  await click('무기 목표 올리기')
+  await vi.waitFor(() => expect(container.textContent).toContain('+898'))
+  expect(container.textContent).toContain('장비 점수')
+  expect(container.textContent).toContain('+54')
+  expect(container.textContent).not.toContain('목표 효과')
+  expect(field('장비 보호권 단가')).not.toBeNull()
+  expect(field('증폭 보호권 단가')).not.toBeNull()
+  expect(field('라이언 코어 단가')).not.toBeNull()
+  expect(routeLines()).toContain('무기강화+14 일반')
+  await fill('일괄 목표', '15')
+  await click('적용')
+  expect(field('상의 목표').value).toBe('+15')
+  expect(field('무기 목표').value).toBe('+14')
+  await click('강화')
+  await click('적용')
+  expect(field('무기 목표').value).toBe('+14')
+  await click('증폭')
+  await render(href())
+  await ready()
+  expect(field('무기 목표').value).toBe('+14')
+  expect(container.querySelector('dl')).toBeNull()
 })
 
 it('이름 검색 결과 없음과 장비 요청 오류를 구분한다', async () => {
@@ -713,11 +749,12 @@ it('빈 이름 칸의 최근 목록에서 고른 캐릭터의 장비를 계산�
 
 it('현재 수치의 강화, 증폭 색은 계산 탭과 무관하며 익명 공유 주소에서도 유지된다', async () => {
   function checkColors() {
-    expect(field('무기 목표').closest('tr')?.querySelector('.text-game-enhance')?.textContent).toBe(
-      '+0'
-    )
     expect(
-      field('보조장비 목표').closest('tr')?.querySelector('.text-game-amplify')?.textContent
+      field('무기 목표').closest('tr')?.cells[1].querySelector('.text-game-enhance')?.textContent
+    ).toBe('+0')
+    expect(
+      field('보조장비 목표').closest('tr')?.cells[1].querySelector('.text-game-amplify')
+        ?.textContent
     ).toBe('+6')
   }
 

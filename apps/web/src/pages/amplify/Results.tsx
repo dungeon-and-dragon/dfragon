@@ -9,11 +9,11 @@ import type {
   Slot,
   UpgradeKind
 } from '#entities/amplify'
-import { ItemIcon, itemRarityOfGrade } from '#entities/character'
+import { enhancementKindClasses, ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import { comparePlans, type Plan, type RouteSegment, routeSummary } from './comparison'
 import type { Market } from './market'
-import type { Bonus } from './settings'
+import type { Bonus, TargetSlot } from './settings'
 
 function gold(amount: number | null) {
   if (amount === null) {
@@ -23,7 +23,19 @@ function gold(amount: number | null) {
   return `${goldText(Math.round(amount))} 골드`
 }
 
-function summaryOf(slot: Slot | null, active: Slot[]) {
+function targetRange(active: TargetSlot[]) {
+  const goals = active.map((item) => item.target)
+  const min = Math.min(...goals)
+  const max = Math.max(...goals)
+
+  if (min === max) {
+    return `+${formatNumber(max)}`
+  }
+
+  return `+${formatNumber(min)}~+${formatNumber(max)}`
+}
+
+function summaryOf(slot: Slot | null, active: TargetSlot[], showKinds: boolean) {
   if (slot) {
     return `${slot.gear === 'weapon' ? '무기' : '방어구'} +${slot.current} → +${slot.target}`
   }
@@ -31,28 +43,57 @@ function summaryOf(slot: Slot | null, active: Slot[]) {
   if (!active.length) {
     return null
   }
-  const goals = active.map((item) => item.target)
-  const min = Math.min(...goals)
-  const max = Math.max(...goals)
-  if (min === max) {
-    return `목표 +${max}`
-  }
 
-  return `목표 +${min}~+${max}`
+  if (!showKinds) {
+    return `목표 ${targetRange(active)}`
+  }
+  const armor = active.filter((item) => item.kind === 'amplify')
+  const weapon = active.filter((item) => item.kind === 'reinforce')
+
+  return (
+    <span className="inline-flex gap-2">
+      <span>
+        강화 <strong className={enhancementKindClasses.reinforce}>{targetRange(weapon)}</strong>
+      </span>
+      {armor.length > 0 && (
+        <span>
+          증폭 <strong className={enhancementKindClasses.amplify}>{targetRange(armor)}</strong>
+        </span>
+      )}
+    </span>
+  )
 }
 
-function RouteSteps({ steps, label }: { steps: RouteSegment[]; label: string | null }) {
+function RouteSteps({
+  steps,
+  label,
+  kind
+}: {
+  steps: RouteSegment[]
+  label: string | null
+  kind?: UpgradeKind
+}) {
   return (
-    <div className="flex items-start gap-2 text-xs">
-      {label && <span className="shrink-0 pt-1 leading-relaxed text-fg-muted">{label}</span>}
-      <ol className="m-0 list-none p-0 text-balance">
+    <div
+      className={
+        label === '복구' || steps.length > 1
+          ? 'flex items-start gap-2 text-xs max-md:flex-col max-md:gap-0'
+          : 'flex items-start gap-2 text-xs'
+      }
+    >
+      {label && (
+        <span className="shrink-0 pt-1 leading-relaxed text-fg-muted">
+          {label}
+          {kind && (
+            <span className={`ml-1 font-semibold ${enhancementKindClasses[kind]}`}>
+              {kind === 'reinforce' ? '강화' : '증폭'}
+            </span>
+          )}
+        </span>
+      )}
+      <ol className="m-0 list-none p-0 text-balance max-md:flex max-md:max-w-full max-md:flex-wrap max-md:items-center max-md:[&_.badge]:px-1">
         {steps.map(({ range, method }, index) => (
           <li key={range} className="inline-flex items-center pt-1 align-middle">
-            {index > 0 && (
-              <span aria-hidden="true" className="mx-2 text-fg-muted">
-                →
-              </span>
-            )}
             <span
               className={
                 method === 'safe'
@@ -62,6 +103,11 @@ function RouteSteps({ steps, label }: { steps: RouteSegment[]; label: string | n
             >
               {range} {method === 'safe' ? '안전' : '일반'}
             </span>
+            {index < steps.length - 1 && (
+              <span aria-hidden="true" className="text-fg-muted min-[360px]:mx-1 md:mx-2">
+                →
+              </span>
+            )}
           </li>
         ))}
       </ol>
@@ -71,7 +117,7 @@ function RouteSteps({ steps, label }: { steps: RouteSegment[]; label: string | n
 
 function Materials({ market, quantities }: { market: Market; quantities: Budget['materials'] }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs max-md:grid max-md:grid-cols-1">
       {[...market.supplies].map(([key, item]) => {
         const count = quantities[key]
         if (count === undefined) {
@@ -81,9 +127,11 @@ function Materials({ market, quantities }: { market: Market; quantities: Budget[
         return (
           <span key={key} className="inline-flex items-center gap-2">
             <ItemIcon itemId={item.itemId} rarity={itemRarityOfGrade(item.rarity)} size="sm" />
-            <span>
+            <span className="max-md:flex max-md:flex-1 max-md:items-center max-md:justify-between">
               {item.name}{' '}
-              <strong className="num">{formatNumber(Math.round(count * 100) / 100)}개</strong>
+              <strong className="num shrink-0 whitespace-nowrap">
+                {formatNumber(Math.round(count * 100) / 100)}개
+              </strong>
             </span>
           </span>
         )
@@ -171,7 +219,7 @@ function Distribution({
   }
 
   return (
-    <section className="site-panel grid gap-4 p-4">
+    <section className="site-panel grid grid-cols-1 gap-4 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-base font-semibold">
           {plan.routes.length > 1 ? '전체 합산 운 분포' : '운 분포'}
@@ -246,13 +294,14 @@ export function Results({
   loading
 }: {
   kind: UpgradeKind
-  active: Slot[]
+  active: TargetSlot[]
   slot: Slot | null
   market: Market
   bonuses: Bonus[]
   rush: EventRules | undefined
   loading: boolean
 }) {
+  const showKinds = active.some((item) => item.kind !== kind)
   const options = useMemo<Calculation>(
     () => ({
       kind,
@@ -290,9 +339,9 @@ export function Results({
   }
 
   return (
-    <div className="site-panels min-w-0">
+    <>
       <section className="site-panel overflow-clip" aria-busy={loading}>
-        <div className="grid gap-2 p-4">
+        <div className="grid grid-cols-1 gap-3 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="m-0 text-base font-semibold">
               <Tooltip.Root>
@@ -307,7 +356,7 @@ export function Results({
                 </Tooltip.Popup>
               </Tooltip.Root>
             </h2>
-            <span className="text-xs text-fg-muted">{summaryOf(slot, active)}</span>
+            <span className="text-xs text-fg-muted">{summaryOf(slot, active, showKinds)}</span>
           </div>
           {loading ? (
             <span className="skeleton h-control-md w-1/2" />
@@ -316,21 +365,29 @@ export function Results({
           )}
           {featured && plan && (
             <>
-              <div className="grid gap-1">
+              <div className="grid grid-cols-1 gap-1">
                 <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
                   <MethodLabel method={featured.method} />
                   {featured === recommended && (
                     <span className="badge bg-inset text-signal">추천</span>
                   )}
                 </h3>
-                {routeSummary(plan, active).map(({ key, label, steps, recovery }) => (
-                  <div key={key}>
-                    <RouteSteps steps={steps} label={label} />
-                    {recovery.length > 0 && <RouteSteps steps={recovery} label="복구" />}
-                  </div>
-                ))}
+                {routeSummary(plan, active).map(
+                  ({ key, label, steps, recovery, kind: routeKind }) => (
+                    <div key={key} className="max-md:py-1">
+                      <RouteSteps
+                        steps={steps}
+                        label={label}
+                        kind={showKinds ? routeKind : undefined}
+                      />
+                      {recovery.length > 0 && <RouteSteps steps={recovery} label="복구" />}
+                    </div>
+                  )
+                )}
               </div>
-              <Materials market={market} quantities={plan.expected.materials} />
+              <div className="max-md:border-t max-md:border-line max-md:pt-3">
+                <Materials market={market} quantities={plan.expected.materials} />
+              </div>
             </>
           )}
         </div>
@@ -400,6 +457,6 @@ export function Results({
           onPercentChange={setPercent}
         />
       )}
-    </div>
+    </>
   )
 }

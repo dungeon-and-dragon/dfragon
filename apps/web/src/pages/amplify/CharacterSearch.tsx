@@ -87,26 +87,21 @@ export function CharacterSearch({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 max-md:w-full">
-          <h1 className="m-0 text-xl font-semibold">강화, 증폭 기댓값 계산기</h1>
-          {loaded && (
-            <Button type="button" size="sm" onClick={reset}>
-              직접 입력
-            </Button>
-          )}
-        </div>
-        <div className="w-[384px] max-w-full max-md:w-full" aria-busy={search.isPending}>
-          <CharacterSearchBox
-            size="large"
-            searchInput={field}
-            onCharacterSearch={load}
-            onCharacterSelect={load}
-            onQueryChange={search.reset}
-          />
-        </div>
+      <div className="flex min-w-0 items-center gap-2 max-md:w-full" aria-busy={search.isPending}>
+        <CharacterSearchBox
+          size="medium"
+          searchInput={field}
+          onCharacterSearch={load}
+          onCharacterSelect={load}
+          onQueryChange={search.reset}
+        />
+        {loaded && (
+          <Button type="button" size="sm" onClick={reset}>
+            직접 입력
+          </Button>
+        )}
       </div>
-      {search.isPending && <div className="loading-line loading-line-animated" />}
+      {search.isPending && <div className="loading-line loading-line-animated w-full" />}
       {search.data && 'matches' in search.data && (
         <CharacterResultsDialog
           name={search.data.name}
@@ -117,12 +112,12 @@ export function CharacterSearch({
         />
       )}
       {search.isError && (
-        <div role="alert" className="px-4 pb-4 text-fg-danger">
+        <div role="alert" className="w-full pb-2 text-fg-danger">
           캐릭터를 불러오지 못했어요
         </div>
       )}
       {search.data === null && (
-        <div role="status" className="px-4 pb-4 text-fg-muted">
+        <div role="status" className="w-full pb-2 text-fg-muted">
           검색 결과가 없어요
         </div>
       )}

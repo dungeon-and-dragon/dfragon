@@ -9,7 +9,7 @@ const meta = {
   parameters: {
     layout: 'fullscreen',
     publicWebTheme: true,
-    msw: [handlers.prices, handlers.search, handlers.detail]
+    msw: [handlers.prices, handlers.search, handlers.detail, handlers.simulation]
   },
   args: { path: '/amplify' },
   render: ({ path }) => (
@@ -37,10 +37,31 @@ export const Character: Story = {
     await canvas.findByRole('heading', { name: '12부위 합산' })
   }
 }
+export const Mixed: Story = {
+  name: '무기 강화와 방어구 증폭',
+  parameters: {
+    msw: [handlers.prices, handlers.dealerSearch, handlers.dealerDetail, handlers.simulation]
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(
+      await canvas.findByRole('searchbox', { name: '캐릭터 이름' }),
+      '캐릭터1{Enter}'
+    )
+    await userEvent.click(await canvas.findByRole('button', { name: '무기 목표 올리기' }))
+    await canvas.findByText('+898')
+  }
+}
+
 export const Namesakes: Story = {
   name: '동명이인',
   parameters: {
-    msw: [handlers.prices, handlers.namesakes, handlers.detail, handlers.namesakeDetail]
+    msw: [
+      handlers.prices,
+      handlers.namesakes,
+      handlers.detail,
+      handlers.namesakeDetail,
+      handlers.simulation
+    ]
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.type(
