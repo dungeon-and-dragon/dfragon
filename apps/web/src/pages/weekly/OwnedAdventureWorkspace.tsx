@@ -194,6 +194,10 @@ function ManagementView({
     onNavigate({ adventureId: activeId, panel: 'settings' })
   }
 
+  function showRefreshNotice(characterCount: number): void {
+    actions.showNotice(`캐릭터 ${formatNumber(characterCount)}명이 갱신됐어요.`)
+  }
+
   const draft = useVisibilityDraft(groups, actions, listError !== null)
   useUnsavedChangesGuard(!showSettings && draft.count > 0)
 
@@ -220,7 +224,10 @@ function ManagementView({
               </Button>
             )}
             {!showSettings && refreshTargets.length > 0 && (
-              <AdventureRefreshButton targets={refreshTargets} />
+              <AdventureRefreshButton
+                targets={refreshTargets}
+                onRefreshComplete={showRefreshNotice}
+              />
             )}
             <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
               <PlusIcon aria-hidden="true" className="size-icon-sm" /> 모험단 연동

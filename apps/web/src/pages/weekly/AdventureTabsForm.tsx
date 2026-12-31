@@ -27,11 +27,16 @@ export function AdventureTabsForm({
 }
 
 export function AdventureRefreshButton({
-  targets
+  targets,
+  onRefreshComplete
 }: {
   targets: readonly RefreshTarget[]
+  onRefreshComplete?: (characterCount: number) => void
 }): React.JSX.Element {
-  const { refresh, loading, disabled, statusFailed, requestFailed } = useAdventureRefresh(targets)
+  const { refresh, loading, disabled, statusFailed, requestFailed } = useAdventureRefresh(
+    targets,
+    onRefreshComplete
+  )
   const label = statusFailed ? '상태 다시 확인' : '갱신'
   const refreshLabel = requestFailed ? '갱신 다시 시도' : label
 

@@ -169,9 +169,19 @@ export function useManagedGroups(
           }
         },
         onComplete: async () => {
-          const weeklyReload = reload(weeklyKey(adventureId))
-          const rosterReload = reload(rosterKey(adventureId))
+          const weeklyQueryKey = weeklyKey(adventureId)
+          const rosterQueryKey = rosterKey(adventureId)
+          const weeklyReload = reload(weeklyQueryKey)
+          const rosterReload = reload(rosterQueryKey)
           await Promise.all([weeklyReload, rosterReload])
+          const weeklyState = client.getQueryState<AdventureWeekly>(weeklyQueryKey)
+          const rosterState = client.getQueryState(rosterQueryKey)
+
+          if (weeklyState?.isInvalidated !== false || rosterState?.isInvalidated !== false) {
+            return undefined
+          }
+
+          return weeklyState.data?.characters.length
         }
       },
       roster,
@@ -241,6 +251,10 @@ export function useOwnedAdventureActions(accountId: string) {
     return () => window.clearTimeout(timer)
   }, [notice])
 
+  function showNotice(message: string): void {
+    setNotice({ message })
+  }
+
   async function run(action: () => Promise<void>, adventureId?: string): Promise<boolean> {
     if (running.current) {
       return false
@@ -272,8 +286,7 @@ export function useOwnedAdventureActions(accountId: string) {
     return run(async () => {
       await updateDefaultVisibility({ accountId, adventureId }, defaultVisible)
       await client.invalidateQueries({ queryKey: listKey })
-      const message = visibilityMessage(defaultVisible)
-      setNotice({ message })
+      showNotice(visibilityMessage(defaultVisible))
     }, adventureId)
   }
 
@@ -322,7 +335,7 @@ export function useOwnedAdventureActions(accountId: string) {
         await saveAdventureVisibility(adventureId, rows)
       }
 
-      setNotice({ message: '캐릭터 상태를 저장했습니다.' })
+      showNotice('캐릭터 상태를 저장했습니다.')
     })
   }
 
@@ -369,6 +382,7 @@ export function useOwnedAdventureActions(accountId: string) {
     pending,
     failure,
     notice,
+    showNotice,
     changeDefaultVisibility,
     saveVisibility,
     changeCharacterOrder,
