@@ -24,15 +24,15 @@ export function CharacterPickerDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
-  const field = useRef<HTMLInputElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Popup
-        initialFocus={field}
+        initialFocus={titleRef}
         render={<div className="adventure-roster-dialog lab-enchants-picker" />}
       >
-        {open && <CharacterPicker {...props} field={field} />}
+        {open && <CharacterPicker {...props} titleRef={titleRef} />}
       </Dialog.Popup>
     </Dialog.Root>
   )
@@ -41,11 +41,12 @@ export function CharacterPickerDialog({
 function CharacterPicker({
   current,
   onCharacterLoaded,
-  field
-}: PickerProps & { field: React.RefObject<HTMLInputElement | null> }) {
+  titleRef
+}: PickerProps & { titleRef: React.RefObject<HTMLHeadingElement | null> }) {
   const client = useQueryClient()
   const { account, handleError } = useAccountSession()
   const accountId = account?.id
+  const headerRowRef = useRef<HTMLDivElement>(null)
   const [results, setResults] = useState<RosterCharacter[] | null>(null)
   const mine = useQuery({
     queryKey: ['lab-enchants-roster', accountId],
@@ -135,32 +136,37 @@ function CharacterPicker({
   return (
     <div className="adventure-roster-shell" aria-busy={busy}>
       <header className="adventure-roster-header">
-        <Dialog.Title className="sr-only">캐릭터 불러오기</Dialog.Title>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <Dialog.Title ref={titleRef} tabIndex={-1} className="sr-only">
+          캐릭터 불러오기
+        </Dialog.Title>
+        <div ref={headerRowRef} className="lab-enchants-picker-header-row">
           <CharacterSearchBox
-            size="large"
-            searchInput={field}
+            size="dialog"
+            historyAnchor={headerRowRef}
+            hideEmptyHistorySections
             onCharacterSearch={searchOrLoadCharacter}
             onCharacterSelect={searchOrLoadCharacter}
             onQueryChange={showMine}
           />
-          {results !== null && account && (
-            <Button type="button" variant="secondary" size="md" onClick={showMine}>
-              내 캐릭터
-            </Button>
-          )}
+          <Dialog.Close
+            render={
+              <IconButton
+                aria-label="닫기"
+                icon={<CloseIcon className="size-icon-md" />}
+                size="md"
+                type="button"
+              />
+            }
+          />
         </div>
-        <Dialog.Close
-          render={
-            <IconButton
-              aria-label="닫기"
-              icon={<CloseIcon className="size-icon-md" />}
-              size="md"
-              type="button"
-            />
-          }
-        />
       </header>
+      {results !== null && account && (
+        <div className="lab-enchants-picker-results-bar">
+          <Button type="button" variant="secondary" size="sm" onClick={showMine}>
+            내 캐릭터
+          </Button>
+        </div>
+      )}
       {busy && <div className="loading-line loading-line-animated" />}
       {failed && <StateMessage kind="error">캐릭터를 불러오지 못했어요</StateMessage>}
       {characters?.length ? (
