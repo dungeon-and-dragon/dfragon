@@ -4,8 +4,8 @@ import { pageHead } from './page-head'
 it('색인하는 화면은 제목 뒤에 제품 이름을 붙이고 운영 사이트 주소를 canonical과 og:url로 낸다', () => {
   expect(pageHead({ title: '이용약관', path: '/terms' })).toEqual({
     meta: [
-      { title: '이용약관 - DFragon' },
-      { property: 'og:title', content: '이용약관 - DFragon' },
+      { title: '이용약관 - DFragon 디프래곤' },
+      { property: 'og:title', content: '이용약관 - DFragon 디프래곤' },
       { property: 'og:url', content: 'https://dfragon.com/terms' }
     ],
     links: [{ rel: 'canonical', href: 'https://dfragon.com/terms' }],
@@ -13,8 +13,11 @@ it('색인하는 화면은 제목 뒤에 제품 이름을 붙이고 운영 사�
   })
 })
 
-it('제목이 없는 화면은 제품 이름만 제목으로 쓴다', () => {
-  expect(pageHead({ title: null, path: '/' }).meta).toContainEqual({ title: 'DFragon' })
+it('화면 이름이 없으면 제품 이름과 한글 읽기를 제목에 쓴다', () => {
+  const { meta } = pageHead({ title: null, path: '/' })
+
+  expect(meta).toContainEqual({ title: 'DFragon 디프래곤' })
+  expect(meta).toContainEqual({ property: 'og:title', content: 'DFragon 디프래곤' })
 })
 
 it('색인하지 않는 화면은 robots noindex를 내고 canonical을 내지 않는다', () => {
