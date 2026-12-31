@@ -90,11 +90,7 @@ export function breadcrumbList(items: readonly BreadcrumbItem[]): StructuredData
 export function pageTitleMeta(title: string | null): PageMeta[] {
   const fullTitle = title !== null ? `${title} - ${SITE_TITLE}` : SITE_TITLE
 
-  return [
-    { title: fullTitle },
-    { property: 'og:title', content: fullTitle },
-    { name: 'twitter:title', content: fullTitle }
-  ]
+  return [{ title: fullTitle }, { property: 'og:title', content: fullTitle }]
 }
 
 export function pageHead({
@@ -112,6 +108,7 @@ export function pageHead({
   indexed = true,
   structuredData = null
 }: PageHeadOptions): PageHead {
+  const fullTitle = title !== null ? `${title} - ${SITE_TITLE}` : SITE_TITLE
   const url = siteUrl(path)
   const meta: PageMeta[] = [...pageTitleMeta(title), { property: 'og:url', content: url }]
 
@@ -119,6 +116,7 @@ export function pageHead({
     meta.push(
       { name: 'description', content: description },
       { property: 'og:description', content: description },
+      { name: 'twitter:title', content: fullTitle },
       { name: 'twitter:description', content: description }
     )
   }
@@ -175,6 +173,7 @@ export function articleHead({
   publishedAt,
   indexed,
   type,
+  robots,
   section,
   tag,
   keywords,
@@ -189,6 +188,7 @@ export function articleHead({
   publishedAt: string
   indexed: boolean
   type: 'BlogPosting' | 'Article'
+  robots?: string | null
   section?: string | null
   tag?: string | null
   keywords?: readonly string[] | null
@@ -229,7 +229,7 @@ export function articleHead({
     description,
     keywords,
     author: PRODUCT_NAME,
-    robots: MAX_PREVIEW_ROBOTS,
+    robots,
     ogType: 'article',
     publishedAt,
     articleSection: section,
