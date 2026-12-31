@@ -41,7 +41,7 @@ it('여러 부위 입력, 잘못된 단계, 알 수 없는 프리셋은 기본�
   }
 })
 
-it('증폭대란은 외부에서 전달한 규칙만 증폭에 적용한다', () => {
+it('증폭 이벤트는 외부에서 전달한 규칙만 증폭에 적용한다', () => {
   const rush = { ...defaults, preset: 'amplifyRush' } as const
   const rules = { discountPercent: { safe: { 5: 10 } }, chancePoints: { safe: { 5: 30 } } }
   expect(() => eventRules(rush)).toThrow('amplifyRush')
