@@ -4,17 +4,47 @@ import { PRODUCT_NAME } from '@dfragon/lib'
 const SITE_ORIGIN = 'https://dfragon.com'
 const SITE_TITLE = `${PRODUCT_NAME} 디프래곤`
 
+export const MAX_PREVIEW_ROBOTS =
+  'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
+
+export const SITE_ORGANIZATION = {
+  '@type': 'Organization',
+  '@id': `${SITE_ORIGIN}/#organization`,
+  name: PRODUCT_NAME,
+  url: SITE_ORIGIN,
+  logo: {
+    '@type': 'ImageObject',
+    url: `${SITE_ORIGIN}/apple-touch-icon.png`,
+    width: 180,
+    height: 180
+  }
+} as const
+
+export const DNF_GAME = {
+  '@type': 'VideoGame',
+  name: '던전앤파이터',
+  alternateName: ['던파', 'Dungeon & Fighter']
+} as const
+
 // schema.org의 구조화 데이터(JSON-LD)다. '@context'는 pageHead가 붙인다.
-type StructuredData = Readonly<{ '@type': string } & Record<string, unknown>>
+export type StructuredData = Readonly<{ '@type': string } & Record<string, unknown>>
+type StructuredDataInput = StructuredData | readonly StructuredData[]
+export type BreadcrumbItem = Readonly<{ name: string; path: string }>
 
 type PageHeadOptions = Readonly<{
   title: string | null
   path: string
   description?: string | null
+  keywords?: readonly string[] | null
+  author?: string | null
+  robots?: string | null
   ogType?: 'website' | 'article'
   publishedAt?: string | null
+  articleSection?: string | null
+  articleTag?: string | null
+  articleAuthor?: string | null
   indexed?: boolean
-  structuredData?: StructuredData | null
+  structuredData?: StructuredDataInput | null
 }>
 
 type PageMeta =
@@ -29,9 +59,14 @@ type PageHead = {
 }
 
 // script 안에 그대로 들어가므로, 이름에 든 '<'가 태그를 닫지 못하게 유니코드 표기로 바꾼다.
-function structuredDataScript(structuredData: StructuredData): { type: string; children: string } {
-  const json = JSON.stringify({ '@context': 'https://schema.org', ...structuredData })
-  const children = json.replaceAll('<', '\\u003c')
+function structuredDataScript(structuredData: StructuredDataInput): {
+  type: string
+  children: string
+} {
+  const payload = Array.isArray(structuredData)
+    ? { '@context': 'https://schema.org', '@graph': structuredData }
+    : { '@context': 'https://schema.org', ...structuredData }
+  const children = JSON.stringify(payload).replaceAll('<', '\\u003c')
 
   return { type: 'application/ld+json', children }
 }
@@ -40,18 +75,40 @@ export function siteUrl(path: string): string {
   return `${SITE_ORIGIN}${path}`
 }
 
+export function breadcrumbList(items: readonly BreadcrumbItem[]): StructuredData {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(({ name, path }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name,
+      item: siteUrl(path)
+    }))
+  }
+}
+
 export function pageTitleMeta(title: string | null): PageMeta[] {
   const fullTitle = title !== null ? `${title} - ${SITE_TITLE}` : SITE_TITLE
 
-  return [{ title: fullTitle }, { property: 'og:title', content: fullTitle }]
+  return [
+    { title: fullTitle },
+    { property: 'og:title', content: fullTitle },
+    { name: 'twitter:title', content: fullTitle }
+  ]
 }
 
 export function pageHead({
   title,
   path,
   description,
+  keywords,
+  author,
+  robots,
   ogType,
   publishedAt,
+  articleSection,
+  articleTag,
+  articleAuthor,
   indexed = true,
   structuredData = null
 }: PageHeadOptions): PageHead {
@@ -61,22 +118,49 @@ export function pageHead({
   if (description) {
     meta.push(
       { name: 'description', content: description },
-      { property: 'og:description', content: description }
+      { property: 'og:description', content: description },
+      { name: 'twitter:description', content: description }
     )
+  }
+
+  if (keywords && keywords.length > 0) {
+    meta.push({ name: 'keywords', content: keywords.join(', ') })
+  }
+
+  if (author) {
+    meta.push({ name: 'author', content: author })
   }
 
   if (ogType) {
     meta.push({ property: 'og:type', content: ogType })
   }
 
-  if (ogType === 'article' && publishedAt) {
-    meta.push({ property: 'article:published_time', content: publishedAt })
+  if (ogType === 'article') {
+    if (publishedAt) {
+      meta.push({ property: 'article:published_time', content: publishedAt })
+    }
+
+    if (articleAuthor) {
+      meta.push({ property: 'article:author', content: articleAuthor })
+    }
+
+    if (articleSection) {
+      meta.push({ property: 'article:section', content: articleSection })
+    }
+
+    if (articleTag) {
+      meta.push({ property: 'article:tag', content: articleTag })
+    }
   }
 
   if (!indexed) {
     const noindexMeta = [...meta, { name: 'robots', content: 'noindex' }]
 
     return { meta: noindexMeta, links: [], scripts: [] }
+  }
+
+  if (robots) {
+    meta.push({ name: 'robots', content: robots })
   }
 
   const scripts = structuredData !== null ? [structuredDataScript(structuredData)] : []
@@ -90,7 +174,14 @@ export function articleHead({
   description,
   publishedAt,
   indexed,
-  type
+  type,
+  section,
+  tag,
+  keywords,
+  about,
+  mentions,
+  wordCount,
+  breadcrumbs
 }: {
   title: string
   path: string
@@ -98,20 +189,53 @@ export function articleHead({
   publishedAt: string
   indexed: boolean
   type: 'BlogPosting' | 'Article'
+  section?: string | null
+  tag?: string | null
+  keywords?: readonly string[] | null
+  about?: readonly Record<string, unknown>[] | null
+  mentions?: readonly Record<string, unknown>[] | null
+  wordCount?: number | null
+  breadcrumbs?: readonly BreadcrumbItem[] | null
 }): PageHead {
+  const url = siteUrl(path)
+  const isPartOf =
+    type === 'BlogPosting'
+      ? { '@type': 'Blog', name: `${PRODUCT_NAME} 블로그`, url: siteUrl('/blog') }
+      : { '@type': 'WebSite', name: PRODUCT_NAME, url: siteUrl('/') }
+  const articleNode: StructuredData = {
+    '@type': type,
+    '@id': `${url}#article`,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    headline: title,
+    description,
+    datePublished: publishedAt,
+    inLanguage: 'ko-KR',
+    url,
+    author: SITE_ORGANIZATION,
+    publisher: SITE_ORGANIZATION,
+    isPartOf,
+    ...(section ? { articleSection: section } : {}),
+    ...(keywords && keywords.length > 0 ? { keywords } : {}),
+    ...(about && about.length > 0 ? { about } : {}),
+    ...(mentions && mentions.length > 0 ? { mentions } : {}),
+    ...(wordCount != null && wordCount > 0 ? { wordCount } : {})
+  }
+  const structuredData: StructuredDataInput =
+    breadcrumbs && breadcrumbs.length > 0 ? [articleNode, breadcrumbList(breadcrumbs)] : articleNode
+
   return pageHead({
     title,
     path,
     description,
-    publishedAt,
-    indexed,
+    keywords,
+    author: PRODUCT_NAME,
+    robots: MAX_PREVIEW_ROBOTS,
     ogType: 'article',
-    structuredData: {
-      '@type': type,
-      headline: title,
-      description,
-      datePublished: publishedAt,
-      url: siteUrl(path)
-    }
+    publishedAt,
+    articleSection: section,
+    articleTag: tag,
+    articleAuthor: SITE_ORIGIN,
+    indexed,
+    structuredData
   })
 }
