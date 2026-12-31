@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { createAdventureRequest } from './adventure-access'
 import type { Owner } from './owned-management'
@@ -19,15 +19,19 @@ type RefreshState =
 
 export type RefreshTarget = Owner & {
   onError: (error: unknown) => void
-  onComplete: () => Promise<void>
+  onComplete: () => Promise<number | void>
 }
 
 function stateKey({ accountId, adventureId }: Owner) {
   return ['adventure-refresh', accountId, adventureId] as const
 }
 
-export function useAdventureRefresh(targets: readonly RefreshTarget[]) {
+export function useAdventureRefresh(
+  targets: readonly RefreshTarget[],
+  onRefreshComplete?: (characterCount: number) => void
+) {
   const client = useQueryClient()
+  const attempt = useRef<{ remaining: Set<string>; characterCount: number } | null>(null)
   const states = useQueries({
     queries: targets.map((target) => {
       const queryKey = stateKey(target)
@@ -80,9 +84,10 @@ export function useAdventureRefresh(targets: readonly RefreshTarget[]) {
       const status = await request('/refresh', refreshStatus, { signal })
 
       if (!status.pending) {
-        await target.onComplete()
+        const characterCount = await target.onComplete()
         signal.throwIfAborted()
         setProgress(target, { phase: 'done', acceptedAt })
+        recordCompletion(target.adventureId, characterCount)
       }
 
       return status
@@ -119,8 +124,26 @@ export function useAdventureRefresh(targets: readonly RefreshTarget[]) {
   const statusFailed = states.some(({ data }) => data?.phase === 'status-failed')
   const requestFailed = states.some(({ data }) => data?.phase === 'request-failed')
 
+  function recordCompletion(adventureId: string, characterCount: number | void): void {
+    const current = attempt.current
+    if (
+      current === null ||
+      characterCount === undefined ||
+      !current.remaining.delete(adventureId)
+    ) {
+      return
+    }
+
+    current.characterCount += characterCount
+    if (current.remaining.size === 0) {
+      attempt.current = null
+      onRefreshComplete?.(current.characterCount)
+    }
+  }
+
   function refresh(): void {
     const retryOnly = statusFailed || requestFailed
+    const started = new Set<string>()
 
     for (const target of targets) {
       const current = client.getQueryData<RefreshState>(stateKey(target))
@@ -130,6 +153,7 @@ export function useAdventureRefresh(targets: readonly RefreshTarget[]) {
       }
 
       if (current?.phase === 'status-failed') {
+        started.add(target.adventureId)
         watchRefresh(target, current.acceptedAt)
         continue
       }
@@ -142,8 +166,13 @@ export function useAdventureRefresh(targets: readonly RefreshTarget[]) {
         continue
       }
 
+      started.add(target.adventureId)
       setProgress(target, { phase: 'submitting' })
       mutate(target)
+    }
+
+    if (onRefreshComplete !== undefined && started.size > 0) {
+      attempt.current = { remaining: started, characterCount: 0 }
     }
   }
 
