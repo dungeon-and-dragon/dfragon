@@ -4,6 +4,8 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AccountSessionProvider } from '#entities/account'
+import { useFavoriteCharacterStore } from '#features/favorite-character'
+import { useRecentCharacterStore } from '#features/recent-characters'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { PageNoteTarget } from '#shared/ui/page-note-target'
 import { server } from '#testing/test-support/msw-server'
@@ -37,6 +39,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  useRecentCharacterStore.setState({ recentCharacters: [] })
+  useFavoriteCharacterStore.setState({ favoriteCharacters: [] })
   container.remove()
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -642,4 +646,41 @@ it('착용 크리쳐 이름과 판매 알 이름이 달라도 slotItems의 게�
   await vi.waitFor(() => expect(control('선택한 캐릭터')).not.toBeNull())
   expect(control('크리쳐 견적 포함').getAttribute('aria-checked')).toBe('false')
   expect(summary()).toContain('추가 예상 비용0부위0')
+})
+
+it('캐릭터 불러오기 팝업을 열 때 자동 포커스하지 않고, 입력창을 직접 누르면 비어 있는 섹션을 빼고 최근 목록을 연다', async () => {
+  useRecentCharacterStore.setState({
+    recentCharacters: [
+      {
+        serverId: 'cain',
+        characterId: 'recent-1',
+        characterName: '최근캐릭',
+        adventureName: '모험단1',
+        level: 115,
+        jobName: '귀검사(남)',
+        jobGrowName: '眞 웨펀마스터',
+        fame: 60_000,
+        guildId: null,
+        guildName: null,
+        role: 'dealer',
+        viewedAt: Date.UTC(2026, 10, 26, 5, 0, 0)
+      }
+    ]
+  })
+  useFavoriteCharacterStore.setState({ favoriteCharacters: [] })
+  server.use(...characterHandlers)
+  await renderLoaded()
+  await openPicker()
+  const input = document.body.querySelector<HTMLInputElement>('input[aria-label="캐릭터 이름"]')!
+  expect(document.activeElement).not.toBe(input)
+  expect(document.body.querySelector('[aria-label="최근 본 캐릭터와 즐겨찾기"]')).toBeNull()
+  await act(async () => {
+    input.focus()
+  })
+  await vi.waitFor(() =>
+    expect(document.body.querySelector('[aria-label="최근 본 캐릭터와 즐겨찾기"]')).not.toBeNull()
+  )
+  const popup = document.body.querySelector('[aria-label="최근 본 캐릭터와 즐겨찾기"]')!
+  expect(popup.textContent).toContain('최근캐릭')
+  expect(popup.textContent).not.toContain('즐겨찾기한 캐릭터가 없습니다.')
 })
