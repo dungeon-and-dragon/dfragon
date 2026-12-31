@@ -4,6 +4,7 @@ import {
   createDatabaseClient,
   createDatabaseAccountStore,
   createDatabaseAdventureVerificationStore,
+  reactivateCharacter,
   readCharacterCandidateCache,
   readEpicSoulEquipment,
   readItemCatalogDetails,
@@ -92,8 +93,8 @@ const MAINTENANCE_POOL = {
   statementTimeoutMs: 2000
 }
 
-// 후보 캐시 장애가 다른 DB 조회를 막거나 Neople 대체를 오래 늦추지 않게 한다.
-const CANDIDATE_CACHE_POOL = {
+// 후보 캐시와 활성 복구는 서로 연결을 다투지 않고, DB 장애가 응답을 오래 늦추지 않게 한다.
+const SHORT_QUERY_POOL = {
   maxConnections: 2,
   connectionTimeoutMs: 2000,
   statementTimeoutMs: 2000,
@@ -112,6 +113,7 @@ function createDatabaseSubscribers(
   | 'timelineRequests'
   | 'closeDatabase'
   | 'checkReady'
+  | 'reactivateCharacter'
   | 'recordCharacterBasic'
   | 'recordCharacterSkillStyle'
   | 'recordCharacterScore'
@@ -141,7 +143,8 @@ function createDatabaseSubscribers(
     return {}
   }
   const client = createDatabaseClient(database)
-  const candidateCacheClient = createDatabaseClient(database, CANDIDATE_CACHE_POOL)
+  const candidateCacheClient = createDatabaseClient(database, SHORT_QUERY_POOL)
+  const reactivationClient = createDatabaseClient(database, SHORT_QUERY_POOL)
   const statementTimeoutMs = development ? undefined : CLEAR_STATS_STATEMENT_TIMEOUT_MS
   const clearStatsClient = createDatabaseClient(database, {
     ...CLEAR_STATS_POOL,
@@ -188,9 +191,11 @@ function createDatabaseSubscribers(
       await Promise.all([
         client.$disconnect(),
         candidateCacheClient.$disconnect(),
+        reactivationClient.$disconnect(),
         clearStatsClient.$disconnect()
       ])
     },
+    reactivateCharacter: (identity) => reactivateCharacter(reactivationClient, identity),
     recordCharacterBasic: (basic) => characterBasic.recordBasic(basic),
     recordCharacterSkillStyle: (style) => characterBasic.recordSkillStyle(style),
     recordCharacterScore: (score) => characterBasic.recordScore(score),
