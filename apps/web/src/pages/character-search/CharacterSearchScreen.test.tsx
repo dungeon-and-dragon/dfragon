@@ -3,8 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
-  RouterContextProvider
+  RouterContextProvider,
+  RouterProvider
 } from '@tanstack/react-router'
 import { delay, HttpResponse, http } from 'msw'
 import { act } from 'react'
@@ -22,6 +24,9 @@ import {
   worldBossRankingsHandler
 } from '#entities/ranking/api/world-boss-rankings.handlers'
 import { CharacterSearchScreen } from './CharacterSearchScreen'
+import { parseCharacterSearch } from './character-search-params'
+import { SimulatorSearchPage } from './SimulatorSearchPage'
+import { SimulatorSearchScreen } from './SimulatorSearchScreen'
 
 let container: HTMLDivElement
 let root: Root
@@ -235,4 +240,71 @@ it('카드 전체를 상세로 연결하고 직업과 점수가 없는 캐릭터
     '-'
   )
   expect(unknown.querySelector('img')).not.toBeNull()
+})
+
+it('시뮬레이터 첫 화면에 로고와 순위를 표시하고 순위에서 장비 시뮬레이터로 연결한다', async () => {
+  server.use(worldBossRankingsHandler)
+  await renderScreen(<SimulatorSearchScreen query={{ characterName: '', serverId: 'all' }} />)
+
+  await vi.waitFor(() => expect(worldBossRows()).toHaveLength(10))
+  expect(container.querySelector('.site-empty-search img[alt="DFragon"]')).not.toBeNull()
+  expect(worldBossRows()[0]?.querySelector('a')?.getAttribute('href')).toBe(
+    '/c/cain/00000000000000000000000000000010/simulator'
+  )
+})
+
+it.each([
+  { name: '한 명만 검색되면', others: [] },
+  {
+    name: '이름이 정확히 일치하는 캐릭터가 한 명이면',
+    others: [searchedCharacterRow({ characterId: 'other', characterName: '합성수' })]
+  }
+])('$name 결과 주소를 해당 캐릭터의 시뮬레이터로 교체한다', async ({ others }) => {
+  const rows = [...others, searchedCharacterRow({ characterId: 'dealer' })]
+  respond(() => HttpResponse.json({ rows }))
+  const history = createMemoryHistory({
+    initialEntries: ['/simulator', '/simulator?characterName=합성']
+  })
+  const rootRoute = createRootRoute()
+  const search = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/simulator',
+    validateSearch: parseCharacterSearch,
+    component: SimulatorSearchPage
+  })
+  const simulator = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/c/$serverId/$characterId/simulator',
+    component: () => null
+  })
+  const router = createRouter({ routeTree: rootRoute.addChildren([search, simulator]), history })
+  root = createRoot(container)
+  await act(async () => {
+    root.render(
+      <TestQueryClient>
+        <RouterProvider router={router} />
+      </TestQueryClient>
+    )
+  })
+
+  await vi.waitFor(() => expect(history.location.pathname).toBe('/c/prey/dealer/simulator'))
+  expect(history.length).toBe(2)
+})
+
+it('동명이인은 서버별로 장비 시뮬레이터를 선택할 수 있다', async () => {
+  const rows = [
+    searchedCharacterRow({ characterId: 'first' }),
+    searchedCharacterRow({ serverId: 'cain', characterId: 'second' })
+  ]
+  respond(() => HttpResponse.json({ rows }))
+  await renderScreen(<SimulatorSearchScreen query={{ characterName: '합성', serverId: 'all' }} />)
+
+  await vi.waitFor(() => {
+    const cards = container.querySelectorAll('section[aria-label="합성"] li > a')
+    expect([...cards].map((card) => card.getAttribute('href'))).toEqual([
+      '/c/prey/first/simulator',
+      '/c/cain/second/simulator'
+    ])
+  })
+  expect(container.querySelector('header')?.textContent).toBe('검색서버전체 서버')
 })
