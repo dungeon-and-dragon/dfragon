@@ -174,6 +174,17 @@ test('state.css는 상태 자리와 로딩 막대 selector를 모두 정의한�
   }
 })
 
+test('상단 막대만 4px 높이와 로고 색을 쓰고 본문 막대는 2px로 유지한다', () => {
+  const line = componentRule('state.css', '.loading-line')
+  const viewport = componentRule('state.css', '.loading-line-viewport')
+  const segment = componentRule('state.css', '.loading-line-viewport > span')
+
+  assert.ok(line.includes('height: 2px;'))
+  assert.ok(viewport.includes('height: 4px;'))
+  assert.ok(segment.includes('background-color: var(--color-top-loading);'))
+  assert.ok(theme.includes('--color-top-loading: #e63c34;'))
+})
+
 test('로딩 막대의 진행 조각은 움직이지 않을 때 막대 가운데에 있다', () => {
   const state = components.find(({ file }) => file === 'state.css').source
 

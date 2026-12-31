@@ -8,11 +8,13 @@ import type { EnchantRole } from '#entities/character'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { characterUrl } from '#entities/character-detail/api/character-detail.handlers'
 import { simulationScore } from '#pages/character-simulator/api/simulation.fixture'
+import { TopLoadingProvider } from '#shared/ui/TopLoadingBar'
 import { server } from '#testing/test-support/msw-server'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import type { LabItem, LabItemGroup } from './api/useLabItems'
 import { quoteOf, quoteOptionsOf, type QuoteChanges, type QuoteSection } from './enchant-quote'
 import type { CharacterComparison } from './equipped-slot'
+import { EnchantScore } from './EnchantComparison'
 import { useEnchantScore } from './useEnchantScore'
 
 const BASELINE = simulationScore('equipment', { value: 1_000_000 })
@@ -293,6 +295,75 @@ it('견적 편집이 멈춘 뒤 마지막 변경만 요청하고 이전 응답�
   expect(bodies[1]).toMatchObject({ equipment: [{ enchantId: 'earring-3' }] })
   await act(async () => previous.resolve(response(900_000)))
   await vi.waitFor(() => expect(scores()).toEqual([updated, { ...updated, simulated: 900_000 }]))
+})
+
+it('여러 견적이 바뀌면 직전 점수와 증감을 보이고 마지막 응답까지 막대 하나를 유지한다', async () => {
+  const second = Promise.withResolvers<Response>()
+  const third = Promise.withResolvers<Response>()
+  const bodies = simulation((body) => {
+    const request = JSON.stringify(body)
+    if (request.includes('earring-2')) {
+      return second.promise
+    }
+
+    if (request.includes('earring-3')) {
+      return third.promise
+    }
+
+    return response(1_100_000)
+  })
+  async function display(...cards: LabItem[]) {
+    await act(async () =>
+      root.render(
+        <TestQueryClient>
+          <TopLoadingProvider>
+            {cards.map(({ itemName }, index) => (
+              <EnchantScore
+                key={index}
+                comparison={compared}
+                role="dealer"
+                sections={sections({ ...accessoryExclusions, EARRING: { itemName } })}
+              />
+            ))}
+          </TopLoadingProvider>
+        </TestQueryClient>
+      )
+    )
+  }
+
+  const bars = () => container.querySelectorAll('[role="progressbar"]')
+  const values = () =>
+    [...container.querySelectorAll('strong')].map((node) => node.parentElement?.textContent)
+  const initial = '1,100,000(+100,000)'
+  await display(earring, earring)
+  await vi.waitFor(() => expect(values()).toEqual([initial, initial]))
+  expect(bodies).toHaveLength(1)
+  await display(alternateEarring, thirdEarring)
+  expect(values()).toEqual([initial, initial])
+  expect(bars()).toHaveLength(1)
+  await vi.waitFor(() => expect(bodies).toHaveLength(3))
+  expect(container.querySelector('.skeleton')).toBeNull()
+  expect(values()).toEqual([initial, initial])
+
+  second.resolve(response(1_200_000))
+  await vi.waitFor(() => expect(values()).toEqual(['1,200,000(+200,000)', initial]))
+  expect(bars()).toHaveLength(1)
+  third.resolve(new HttpResponse(null, { status: 500 }))
+  await vi.waitFor(() => expect(bars()).toHaveLength(0))
+  expect(container.textContent).toBe('1,200,000(+200,000)-')
+  await display(earring, alternateEarring)
+  expect(values()).toEqual([initial, '1,200,000(+200,000)'])
+  expect(bars()).toHaveLength(0)
+  expect(bodies).toHaveLength(3)
+})
+
+it('바꿀 부위가 없다가 다시 포함하면 현재 점수에서 계산을 시작한다', async () => {
+  const bodies = simulation(() => response(1_100_000))
+  await render([sections({ ...accessoryExclusions, EARRING: excluded })])
+  await render([sections(accessoryExclusions)])
+  expect(scores()).toEqual([{ status: 'success', baseline: 1_000_000, simulated: 1_000_000 }])
+  expect(bodies).toHaveLength(0)
+  await vi.waitFor(() => expect(scores()[0].simulated).toBe(1_100_000))
 })
 
 it('커스텀 견적의 첫 계산도 편집이 멈출 때까지 기다린다', async () => {

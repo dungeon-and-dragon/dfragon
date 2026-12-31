@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import type { CharacterIdentity } from '#entities/character'
-import type { SimulationBody } from '#pages/character-simulator/model/simulator-draft'
-import { type SimulationQueryResult, useSimulationQuery } from './simulation-query'
+import {
+  isWornEquipment,
+  type SimulationBody
+} from '#pages/character-simulator/model/simulator-draft'
+import { type SimulationQueryResult, useSimulationQuery } from '#entities/character-detail'
 
 export const SKILL_RATES_PATH = '/skill-rates'
 
@@ -102,13 +105,14 @@ export function useSkillRatesSimulation(
   body: SimulationBody,
   enabled: boolean
 ): SimulationQueryResult<SkillRatesSimulation | null> {
-  const result = useSimulationQuery(
-    identity,
-    body,
-    SKILL_RATES_PATH,
-    skillRatesResponseSchema,
-    enabled
-  )
+  const result = useSimulationQuery(identity, body, SKILL_RATES_PATH, skillRatesResponseSchema, {
+    enabled,
+    reset: isWornEquipment(body)
+      ? ({ skillRates }) => ({
+          skillRates: skillRates && { ...skillRates, simulated: skillRates.baseline }
+        })
+      : undefined
+  })
 
   if (result.status !== 'success') {
     return result

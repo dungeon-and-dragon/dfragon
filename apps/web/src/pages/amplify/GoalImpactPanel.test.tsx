@@ -4,16 +4,23 @@ import { HttpResponse, http } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { UpgradeKind } from '#entities/amplify'
 import type { CharacterDetailView } from '#entities/character'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import { EQUIPMENT_SIMULATION_PATH } from '#entities/character-detail'
 import { characterUrl } from '#entities/character-detail/api/character-detail.handlers'
 import { simulationScore } from '#pages/character-simulator/api/simulation.fixture'
+import { TopLoadingProvider } from '#shared/ui/TopLoadingBar'
 import { server } from '#testing/test-support/msw-server'
 import { GoalImpactPanel } from './GoalImpactPanel'
 import type { Equipment } from './settings'
 
-const detail = characterDetailFixture('dealer')
+const dealer = characterDetailFixture('dealer')
+const detail: CharacterDetailView = {
+  ...dealer,
+  character: { ...dealer.character, fame: 78_000 },
+  card: { role: 'dealer', score: simulationScore('equipment', { value: 1800 }) }
+}
 const mixedGoals: Equipment = [
   { id: 'WEAPON', current: 13, currentKind: 'reinforce', amplify: 15, reinforce: 14 },
   { id: 'JACKET', current: 10, currentKind: 'amplify', amplify: 11, reinforce: 13 },
@@ -28,7 +35,9 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 60_000 } }
+  })
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 })
 
@@ -39,11 +48,13 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-async function render(equipment: Equipment, character = detail) {
+async function render(equipment: Equipment, character = detail, kind: UpgradeKind = 'amplify') {
   await act(async () =>
     root.render(
       <QueryClientProvider client={queryClient}>
-        <GoalImpactPanel detail={character} equipment={equipment} kind="amplify" />
+        <TopLoadingProvider>
+          <GoalImpactPanel detail={character} equipment={equipment} kind={kind} />
+        </TopLoadingProvider>
       </QueryClientProvider>
     )
   )
@@ -103,7 +114,10 @@ it('강화와 증폭 목표가 오른 부위만 300ms 뒤 요청하고 같은 �
   const bodies = simulation(() => response(1872))
   await render(mixedGoals)
   await advance(299)
-  expect(stat('장비 점수').textContent).toContain('계산 중')
+  expect(transition('장비 점수')).toEqual(['1,800', '1,800'])
+  expect(transition('명성')).toEqual(['78,000', '78,000'])
+  expect(container.querySelector('section')?.getAttribute('aria-busy')).toBe('true')
+  expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
   expect(bodies).toEqual([])
   await advance(1)
 
@@ -143,7 +157,7 @@ it('목표를 연달아 바꾸면 마지막 목표만 계산하고 늦게 온 �
   await advance(200)
   await render(withGoal(13))
   await advance(299)
-  expect(stat('장비 점수').textContent).toContain('계산 중')
+  expect(transition('장비 점수')).toEqual(['1,800', '1,800'])
   expect(bodies).toHaveLength(1)
   await advance(1)
 
@@ -212,11 +226,65 @@ it('점수 근사값을 표시하고 명성 누락이나 뒤이은 요청 실패
   expect(stat('명성').querySelector('.badge')).toBeNull()
 
   await render(mixedGoals.map((item) => ({ ...item, reinforce: 15 })))
-  expect(stat('장비 점수').textContent).toContain('계산 중')
-  expect(stat('장비 점수').textContent).not.toContain('1,500')
+  expect(transition('장비 점수')).toEqual(['1,600', '1,500'])
+  expect(stat('장비 점수').querySelector('strong')?.title).toContain('근사값')
+  expect(stat('장비 점수').querySelector('[title="근사값"]')?.textContent).toBe('-100')
+  expect(transition('명성')).toEqual(['78,050', '-'])
   await advance(300)
 
   await vi.waitFor(() => expect(stat('장비 점수').textContent).toContain('계산 오류'))
   expect(stat('명성').textContent).toContain('계산 오류')
   expect(stat('장비 점수').textContent).not.toContain('1,500')
+
+  expect(container.querySelector('[role="progressbar"]')).toBeNull()
+  await render(mixedGoals.map((item) => ({ ...item, reinforce: 16 })))
+  expect(transition('장비 점수')).toEqual(['1,800', '1,800'])
+  expect(stat('장비 점수').textContent).not.toContain('1,500')
+})
+
+it('변경을 취소하거나 계산 탭, 캐릭터를 바꾸면 직전 목표 대신 해당 캐릭터의 현재값을 보인다', async () => {
+  const bodies = simulation(() => response(1872))
+  await render(mixedGoals)
+  await advance(300)
+  await vi.waitFor(() => expect(stat('장비 점수').textContent).toContain('1,872'))
+
+  await render(
+    mixedGoals.map((item) => ({ ...item, amplify: item.current, reinforce: item.current }))
+  )
+  expect(transition('장비 점수')).toEqual(['1,800', '1,800'])
+  expect(container.querySelector('[role="progressbar"]')).toBeNull()
+  await render(mixedGoals.map((item) => ({ ...item, reinforce: 16 })))
+  expect(transition('장비 점수')).toEqual(['1,800', '1,800'])
+
+  await render(mixedGoals)
+  expect(stat('장비 점수').textContent).toContain('1,872')
+  expect(container.querySelector('[role="progressbar"]')).toBeNull()
+  await render(mixedGoals, detail, 'reinforce')
+  expect(transition('장비 점수')).toEqual(['1,800', '1,800'])
+  await render(mixedGoals)
+  expect(stat('장비 점수').textContent).toContain('1,872')
+  await render(mixedGoals, {
+    ...detail,
+    character: { ...detail.character, characterId: 'another', fame: 100 },
+    card: { role: 'dealer', score: null }
+  })
+  expect(transition('명성')).toEqual(['100', '100'])
+  expect(transition('장비 점수')).toEqual(['-', '-'])
+  expect(stat('장비 점수').querySelector('.badge')).toBeNull()
+  expect(bodies).toHaveLength(1)
+})
+
+it('명성 필드가 없으면 목표 명성과 차이를 비우고 실제 점수 0은 보인다', async () => {
+  simulation(() =>
+    HttpResponse.json({
+      baseline: simulationScore('equipment', { value: 1818 }),
+      simulated: simulationScore('equipment', { value: 0 })
+    })
+  )
+  await render(mixedGoals)
+  await advance(300)
+  await vi.waitFor(() => expect(transition('장비 점수')).toEqual(['1,818', '0']))
+  expect(stat('장비 점수').querySelector('.badge')?.textContent).toBe('-1,818')
+  expect(transition('명성')).toEqual(['78,000', '-'])
+  expect(stat('명성').querySelector('.badge')).toBeNull()
 })

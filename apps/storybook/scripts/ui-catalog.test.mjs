@@ -95,6 +95,17 @@ test('제품 검색어가 실제 공개 API, JSX 호출자와 Storybook 예시�
   const comparison = entries.find((entry) => entry.tags?.includes('ui-example-orb-comparison'))
   expect(comparison?.id).toBeTruthy()
   const catalog = buildCatalog(resolve(import.meta.dirname, '../../..'), entries)
+  const loading = searchCatalog(catalog, '상단 로딩 바')
+  expect(loading.map(({ name }) => name).toSorted()).toEqual([
+    'TopLoadingProvider',
+    'useTopLoading'
+  ])
+  for (const entry of loading) {
+    expect(entry.representative).toContain('patterns-상태--목록끝')
+  }
+  expect(loading.find(({ name }) => name === 'useTopLoading').uses).toContain(
+    'apps/web/src/pages/amplify/GoalImpactPanel.tsx'
+  )
   const [cell] = searchCatalog(catalog, '모험단 캐릭터 표')
   expect(cell.name).toBe('CharacterCell')
   expect(cell.uses).toContain('apps/web/src/pages/weekly/WeeklyClearTable.tsx')

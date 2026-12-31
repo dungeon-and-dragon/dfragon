@@ -1,9 +1,9 @@
 export { requestCharacterJson } from './api/character-api'
 export {
-  characterSimulationQuery,
+  useSimulationQuery,
   EQUIPMENT_SIMULATION_PATH,
   equipmentSimulationSchema,
-  SIMULATION_DELAY_MS,
+  type SimulationQueryResult,
   type EquipmentSimulation,
   type EquipmentSimulationChange
 } from './api/simulation-query'

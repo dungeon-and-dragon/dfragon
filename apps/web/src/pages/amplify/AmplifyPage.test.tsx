@@ -689,8 +689,22 @@ it('증폭 탭에서도 강화 무기의 개별 목표를 유지하고 다른 �
   expect(field('증폭 보호권 단가')).not.toBeNull()
   expect(field('라이언 코어 단가')).not.toBeNull()
   expect(routeLines()).toContain('무기강화+14 일반')
+  const impact = container.querySelector('section[aria-live="polite"]')!
+  const previous = impact.textContent
   await fill('일괄 목표', '15')
   await click('적용')
+  expect(impact.getAttribute('aria-busy')).toBe('true')
+  expect(impact.textContent).toBe(previous)
+  const comparisons = impact.querySelectorAll('[role="img"][aria-label="에서"]')
+  expect(
+    [...comparisons].map((arrow) => [
+      arrow.previousElementSibling?.textContent,
+      arrow.nextElementSibling?.textContent
+    ])
+  ).toEqual([
+    ['78,050', '78,948'],
+    ['1,818', '1,872']
+  ])
   expect(field('상의 목표').value).toBe('+15')
   expect(field('무기 목표').value).toBe('+14')
   await click('강화')

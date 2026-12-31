@@ -222,6 +222,8 @@
   /* 길드 이름 */
   --color-fg-guild: light-dark(var(--gray-600), var(--gray-300));
 
+  --color-top-loading: #e63c34;
+
   /* 패널 테두리, 행 사이 선 */
   --color-line: light-dark(var(--gray-100), var(--gray-800));
   /* 버튼 테두리, 강한 구분선 */
