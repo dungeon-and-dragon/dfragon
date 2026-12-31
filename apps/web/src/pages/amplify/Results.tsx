@@ -1,5 +1,6 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import { Chip, IconButton, Tooltip } from '@dfragon/ui'
+import { Link } from '@tanstack/react-router'
 import { type ChangeEvent, useId, useMemo, useState } from 'react'
 import type {
   Budget,
@@ -445,6 +446,17 @@ export function Results({
               </tbody>
             )}
           </table>
+        )}
+        {comparison && kind === 'amplify' && (
+          <div className="border-t border-line px-4 py-2 text-xs">
+            <Link
+              to="/blog/$slug"
+              params={{ slug: 'amplify-expected-cost' }}
+              className="focus-ring rounded-control text-signal underline decoration-transparent transition-colors hover:decoration-current"
+            >
+              기대 비용은 어떻게 계산하나요?
+            </Link>
+          </div>
         )}
       </section>
       {showDistribution && featured && plan && (
