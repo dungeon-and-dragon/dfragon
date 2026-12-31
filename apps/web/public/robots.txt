@@ -19,6 +19,23 @@ Disallow: /api/
 Disallow: /c/*/*/
 Disallow: /c/*?
 
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: Google-Agent
+User-agent: Google-GeminiNotebook
+User-agent: Google-NotebookLM
+User-agent: MistralAI-User
+User-agent: Kimi-User
+User-agent: Amzn-User
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /api/
+Disallow: /c/
+
 User-agent: GPTBot
 User-agent: ClaudeBot
 User-agent: anthropic-ai
@@ -53,19 +70,8 @@ User-agent: WARDBot
 User-agent: magpie-crawler
 User-agent: KimiBot
 User-agent: CitibotSiteCrawler
-Disallow: /
-
-User-agent: Perplexity-User
 User-agent: FireCrawl
 User-agent: FirecrawlAgent
-User-agent: Claude-User
-User-agent: ChatGPT-User
-User-agent: Google-Agent
-User-agent: Google-GeminiNotebook
-User-agent: Google-NotebookLM
-User-agent: MistralAI-User
-User-agent: Kimi-User
-User-agent: Amzn-User
 User-agent: meta-externalfetcher
 User-agent: Retool
 User-agent: Instapaper

@@ -3,7 +3,7 @@ import { blogPostPath, listSitePosts } from '#entities/blog'
 import { isDevelopmentSite } from '#shared/config/development-site'
 import { siteUrl } from '#shared/lib/page-head'
 
-type Page = { path: string; title: string; description?: string }
+type Page = { path: string; title: string; description?: string; lastmod?: string }
 
 const screens: Page[] = [
   {
@@ -29,7 +29,9 @@ const screens: Page[] = [
   },
   {
     path: '/amplify',
-    title: '강화, 증폭 기댓값 계산기'
+    title: '던파 강화, 증폭 기댓값 계산기',
+    description:
+      '던전앤파이터(던파) 115레벨 강화, 증폭 기댓값 계산기. 실시간 경매장 시세로 일반, 안전, 최적 루트, 거지증폭 평균 비용과 운 분포(1~99%), 증폭 이벤트 효율을 비교합니다.'
   },
   {
     path: '/professions',
@@ -66,7 +68,7 @@ const screens: Page[] = [
   }
 ]
 
-const terms = [
+const terms: Page[] = [
   { path: '/terms', title: '이용약관' },
   { path: '/privacy', title: '개인정보처리방침' }
 ]
@@ -78,13 +80,14 @@ function postPages(posts: readonly SitePostSummary[]): Page[] {
     pages.push({ path: '/blog', title: '블로그' })
   }
 
-  for (const { kind, slug, title, hasBody } of posts) {
+  for (const { kind, slug, title, summary, publishedAt, hasBody } of posts) {
     if (kind === 'notice' && !hasBody) {
       continue
     }
 
     const path = kind === 'blog' ? blogPostPath(slug) : '/notices/' + encodeURIComponent(slug)
-    pages.push({ path, title })
+    const description = summary.replace(SPACE, ' ').trim()
+    pages.push({ path, title, description: description || undefined, lastmod: publishedAt })
   }
 
   return pages
@@ -92,7 +95,12 @@ function postPages(posts: readonly SitePostSummary[]): Page[] {
 
 export function sitemap(posts: readonly SitePostSummary[]) {
   const pages = [...screens, ...postPages(posts), ...terms]
-  const urls = pages.map(({ path }) => '  <url><loc>' + siteUrl(path) + '</loc></url>')
+  const urls = pages.map(({ path, lastmod }) => {
+    const loc = '<loc>' + siteUrl(path) + '</loc>'
+    const modified = lastmod ? '<lastmod>' + lastmod + '</lastmod>' : ''
+
+    return '  <url>' + loc + modified + '</url>'
+  })
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -117,7 +125,7 @@ export function llms(posts: readonly SitePostSummary[]) {
 
 > 던전앤파이터 캐릭터 정보, 장비 통계. 파티와 공대는 스크린샷으로 한 번에 조회.
 
-검색 입력 화면, 공지사항, 캐릭터, 길드 화면은 서버가 본문을 HTML로 내므로 script를 실행하지 않아도 읽을 수 있습니다. 게임 데이터는 Neople Open API에서 받습니다.
+검색 입력 화면, 공지사항, 블로그, 도구, 캐릭터, 길드 화면은 서버가 본문을 HTML로 내므로 script를 실행하지 않아도 읽을 수 있습니다. 게임 데이터는 Neople Open API에서 받습니다.
 
 ## 화면
 
