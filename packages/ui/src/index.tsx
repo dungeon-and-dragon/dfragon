@@ -101,6 +101,7 @@ export {
   BlogIcon,
   CaretDoubleLeftIcon,
   CaretDoubleRightIcon,
+  ChatTextIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,

@@ -1,6 +1,7 @@
 import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import { PRODUCT_NAME } from '@dfragon/lib'
 import {
+  ChatTextIcon,
   ChevronRightIcon,
   CloseIcon,
   EnvelopeIcon,
@@ -18,26 +19,6 @@ import { isMultisearchPath, NEW_TAB_LINK } from '#shared/lib/navigation'
 const NEOPLE_API_URL = 'https://developers.neople.co.kr'
 const KAKAOTALK_URL = 'https://pf.kakao.com/_HXtkX/chat'
 
-function ContactIcon(): React.JSX.Element {
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-icon-md"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />
-      <path d="M7 11h10" />
-      <path d="M7 15h6" />
-      <path d="M7 7h8" />
-    </svg>
-  )
-}
-
 const renderContactTrigger: ComponentProps<typeof Popover.Trigger>['render'] = (
   props,
   { open }
@@ -46,7 +27,7 @@ const renderContactTrigger: ComponentProps<typeof Popover.Trigger>['render'] = (
     {...props}
     aria-label={open ? '문의하기 닫기' : '문의하기'}
     size="lg"
-    icon={open ? <CloseIcon strokeWidth={2} /> : <ContactIcon />}
+    icon={open ? <CloseIcon /> : <ChatTextIcon className="size-icon-md" />}
   />
 )
 
@@ -77,7 +58,7 @@ function ContactMenu(): React.JSX.Element {
             <strong className="text-sm">카카오톡 채널 문의</strong>
             <span className="text-xs text-fg-muted">의견 하나하나 소중하게 받습니다.</span>
           </span>
-          <ChevronRightIcon className="size-icon-md text-fg-muted" strokeWidth={1.6} />
+          <ChevronRightIcon className="size-icon-md text-fg-muted" />
         </a>
       </Popover.Popup>
     </Popover.Root>

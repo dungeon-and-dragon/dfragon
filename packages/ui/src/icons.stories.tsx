@@ -7,6 +7,7 @@ import {
   BlogIcon,
   CaretDoubleLeftIcon,
   CaretDoubleRightIcon,
+  ChatTextIcon,
   DiscordLogoIcon,
   DotsSixVerticalIcon,
   DotsThreeIcon,
@@ -102,6 +103,7 @@ export const Controls: StoryObj<typeof meta> = {
       <ArrowUpRightIcon className="size-icon-sm" />
       <CaretDoubleLeftIcon className="size-icon-sm" />
       <CaretDoubleRightIcon className="size-icon-sm" />
+      <ChatTextIcon className="size-icon-sm" />
       <DiscordLogoIcon className="size-icon-sm" />
       <DotsSixVerticalIcon className="size-icon-sm" />
       <DotsThreeIcon className="size-icon-sm" />

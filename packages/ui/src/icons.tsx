@@ -12,6 +12,7 @@ import { CaretLeftIcon as CaretLeft } from '@phosphor-icons/react/dist/ssr/Caret
 import { CaretRightIcon as CaretRight } from '@phosphor-icons/react/dist/ssr/CaretRight'
 import { CaretUpIcon as CaretUp } from '@phosphor-icons/react/dist/ssr/CaretUp'
 import { ChartLineUpIcon as ChartLineUp } from '@phosphor-icons/react/dist/ssr/ChartLineUp'
+import { ChatTextIcon as ChatText } from '@phosphor-icons/react/dist/ssr/ChatText'
 import { CheckIcon as Check } from '@phosphor-icons/react/dist/ssr/Check'
 import { ClipboardTextIcon as ClipboardText } from '@phosphor-icons/react/dist/ssr/ClipboardText'
 import { CopyIcon as Copy } from '@phosphor-icons/react/dist/ssr/Copy'
@@ -75,6 +76,7 @@ export const ArrowUpRightIcon = icon(ArrowUpRight)
 export const BlogIcon = icon(FileText)
 export const CaretDoubleLeftIcon = icon(CaretDoubleLeft)
 export const CaretDoubleRightIcon = icon(CaretDoubleRight)
+export const ChatTextIcon = icon(ChatText)
 export const CheckIcon = icon(Check)
 export const ChevronDownIcon = icon(CaretDown)
 export const ChevronLeftIcon = icon(CaretLeft)
