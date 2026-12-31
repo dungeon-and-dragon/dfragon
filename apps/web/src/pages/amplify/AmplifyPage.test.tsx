@@ -555,7 +555,13 @@ it('현재 +4와 +5인 11부위의 증폭 경로에 복구 단계를 합쳐 한 
   await ready()
   await fill('조화의 결정체 단가', '6500')
   expect(container.textContent).toContain('11부위 합산')
-  expect(routeLines()).toEqual(['+1~4 안전→+5~9 일반→+10 안전→+11~12 일반'])
+  expect(container.querySelectorAll('ol')).toHaveLength(1)
+  expect([...container.querySelectorAll('ol li')].map((step) => step.textContent)).toEqual([
+    '+1~4 안전',
+    '+5~9 일반',
+    '+10 안전',
+    '+11~12 일반'
+  ])
 })
 
 it('증폭 복구 중 다시 실패하는 단계는 첫 확정 성공 단계까지만 한 번씩 표시한다', async () => {
