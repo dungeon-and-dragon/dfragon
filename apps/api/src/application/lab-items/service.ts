@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto'
 import { formatResetDate } from '@dfragon/server-core/domain/seoul-time.js'
 import { LRUCache } from 'lru-cache'
-import type { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
+import {
+  auctionBoxName,
+  type AuctionPriceService
+} from '@dfragon/server-core/application/auction-prices/index.js'
 import type { CatalogDetail } from '@dfragon/server-core/domain/character-catalog/index.js'
 import type {
   LabCurrencyIcon,
@@ -308,6 +311,11 @@ function saleTargetsOf(row: LabItemPriceRow): SaleTarget[] {
   const { auctionItemIds, unitPrice, checkedAt, cost, category, itemName } = row
   if (auctionItemIds === undefined || unitPrice !== null || checkedAt === null || cost !== null) {
     return []
+  }
+
+  const box = auctionBoxName(itemName, [category])
+  if (box !== undefined) {
+    return [{ key: `name:${box}`, itemName: box }]
   }
 
   const targets: SaleTarget[] = auctionItemIds.map((key) => ({ key }))

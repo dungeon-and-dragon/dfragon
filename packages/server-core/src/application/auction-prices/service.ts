@@ -25,6 +25,24 @@ const RETRY_MS = 60 * 1000
 const PRICE_CONCURRENCY = 8
 const MAX_WAIT_MS = 1500
 
+type BoxListings = Map<string, Promise<AuctionListing | null>>
+
+export function auctionBoxName(
+  itemName: string,
+  categories: readonly string[]
+): string | undefined {
+  if (categories.includes('TITLE') && itemName === '2027 한계를 정복한 자') {
+    return '2027 각성의 서 칭호 상자'
+  }
+
+  if (
+    categories.includes(AURA_CATEGORY) &&
+    (itemName === '극한을 꿰뚫은 자' || itemName === '극한을 돌파한 자')
+  ) {
+    return '2027 각성의 서 오라 상자'
+  }
+}
+
 type ItemPrice = {
   itemId: string | null
   itemRarity: string | null
@@ -52,8 +70,17 @@ export class AuctionPriceService {
 
   private async lowestListing(
     itemName: string,
-    categories: readonly string[]
+    categories: readonly string[],
+    boxes: BoxListings
   ): Promise<AuctionListing | null> {
+    const box = auctionBoxName(itemName, categories)
+    if (box !== undefined) {
+      const listing = boxes.get(box) ?? this.fetchLowestListing(box)
+      boxes.set(box, listing)
+
+      return listing
+    }
+
     const listing = await this.fetchLowestListing(itemName)
     const itemTypeDetails = categories.flatMap((category) => {
       const typeDetail = LEVEL_LISTING_TYPE_DETAILS.get(category)
@@ -79,13 +106,12 @@ export class AuctionPriceService {
   }
 
   // 재화로 교환하는 아이템은 경매장을 부르지 않고, 경매장 매물이 없는 아이템과 함께 아이템 검색으로 아이콘만 찾는다.
-  private async priceOf({
-    itemName,
-    exchanged,
-    categories
-  }: LabItemPriceTarget): Promise<ItemPrice> {
+  private async priceOf(
+    { itemName, exchanged, categories }: LabItemPriceTarget,
+    boxes: BoxListings
+  ): Promise<ItemPrice> {
     if (!exchanged) {
-      const listing = await this.lowestListing(itemName, categories)
+      const listing = await this.lowestListing(itemName, categories, boxes)
 
       if (listing !== null) {
         return listing
@@ -161,6 +187,7 @@ export class AuctionPriceService {
       }
     }
 
+    const boxes: BoxListings = new Map()
     const pending: Promise<void>[] = []
     for (const target of due) {
       const name = target.itemName
@@ -168,7 +195,7 @@ export class AuctionPriceService {
       if (!loading) {
         const checkedAt = groupStarts.get(target.baseName ?? name) ?? now
         const promise = this.queue
-          .add(() => this.update(target, checkedAt))
+          .add(() => this.update(target, checkedAt, boxes))
           .finally(() => {
             this.loading.delete(name)
           })
@@ -188,13 +215,17 @@ export class AuctionPriceService {
     ])
   }
 
-  private async update(target: LabItemPriceTarget, checkedAt: number): Promise<void> {
+  private async update(
+    target: LabItemPriceTarget,
+    checkedAt: number,
+    boxes: BoxListings
+  ): Promise<void> {
     if (this.closed) {
       return
     }
     let price: ItemPrice
     try {
-      price = await this.priceOf(target)
+      price = await this.priceOf(target, boxes)
     } catch {
       // 매물이 없는 정상 응답과 달리 조회 실패는 가격, 확인 시각과 이력을 바꾸지 않는다.
       this.retryAt.set(target.itemName, this.now().getTime() + RETRY_MS)
