@@ -11,6 +11,7 @@ import {
 } from './model/onboarding-storage'
 import { skillViewOf } from './model/skill-view'
 import type { CodeSide, ViewMode } from './ui/code-sides'
+import { CharacterLegend } from './ui/CharacterLegend'
 import { CodeForm } from './ui/CodeForm'
 import { SkillCodeOnboarding } from './ui/SkillCodeOnboarding'
 import { ViewSwitch } from './ui/ViewSwitch'
@@ -80,6 +81,8 @@ export function SkillCodePage(): React.JSX.Element {
   const comparison = diff?.status === 'compared' && diff.levels !== null ? diff : null
   const mode = viewer.mode === 'compare' && !comparison ? latest : viewer.mode
   const active = mode === 'a' ? first : second
+  const red = a.status === 'loaded' ? a.character : undefined
+  const blue = b.status === 'loaded' ? b.character : undefined
   const before = mode === 'compare' ? first : null
   const loading =
     a.status === 'loading' || b.status === 'loading' || (loaded && catalog.status === 'loading')
@@ -112,12 +115,15 @@ export function SkillCodePage(): React.JSX.Element {
       <h1 className="sr-only">스킬 비교</h1>
       <div className="flex flex-col items-end gap-2 border-b border-line px-3 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-4">
         <div key={revision} className="grid w-full min-w-0 grid-cols-1 gap-4">
-          <CodeForm
-            side="a"
-            input={a}
-            characterFilter={b.status === 'loaded' ? filter : undefined}
-            onChange={changeInput}
-          />
+          <div className="relative min-w-0">
+            <CodeForm
+              side="a"
+              input={a}
+              characterFilter={b.status === 'loaded' ? filter : undefined}
+              onChange={changeInput}
+            />
+            {active && (red || blue) && <CharacterLegend a={red} b={blue} />}
+          </div>
           <CodeForm
             side="b"
             input={b}

@@ -1,4 +1,12 @@
-import { Button, CheckIcon, CloseIcon, CopyIcon, IconButton, WarningIcon } from '@dfragon/ui'
+import {
+  Button,
+  CheckIcon,
+  CloseIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  IconButton,
+  WarningIcon
+} from '@dfragon/ui'
 import {
   type ChangeEvent,
   type FocusEvent,
@@ -15,9 +23,11 @@ import { CharacterResultsDialog } from '#widgets/character-table'
 import { RecentCharacterList } from '#widgets/global-bar'
 import { useSearchHistoryPopup } from '#shared/ui/useSearchHistoryPopup'
 import { useClipboardCopy } from '#shared/lib/useClipboardCopy'
+import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import type { CharacterFilter } from '#pages/skill-code/model/character-filter'
 import { CODE_COLORS, CODE_NAMES, type CodeSide } from './code-sides'
 import { CodeMarker } from './CodeMarker'
+import { CharacterSetDetails } from './CharacterSetDetails'
 import { WorldBossCharacters } from './WorldBossCharacters'
 import {
   type CodeInput,
@@ -309,26 +319,48 @@ export function CodeForm({
           onSubmit={handleSubmit}
         >
           {selectedCharacter ? (
-            <button
-              ref={card}
-              type="button"
+            <div
               data-clarity-mask="true"
-              aria-label={`${CODE_NAMES[side]} ${selectedCharacter.characterName} 편집`}
-              aria-describedby={summaryId}
-              className="flex min-h-[56px] min-w-0 grow cursor-pointer items-center gap-2 rounded-panel py-1 ps-2 text-start transition-colors focus-ring-inset hover:bg-inset max-[350px]:gap-1"
-              onClick={startCharacterEdit}
+              className="relative flex min-h-[56px] min-w-0 grow items-center py-1 ps-2"
             >
-              <span
-                aria-hidden="true"
-                className={`h-8 w-[3px] shrink-0 rounded-full bg-current ${CODE_COLORS[side]}`}
+              <button
+                ref={card}
+                type="button"
+                data-clarity-mask="true"
+                aria-label={`${CODE_NAMES[side]} ${selectedCharacter.characterName} 편집`}
+                aria-describedby={summaryId}
+                className="absolute inset-0 cursor-pointer rounded-panel transition-colors focus-ring-inset hover:bg-inset"
+                onClick={startCharacterEdit}
               />
               <span
                 id={summaryId}
-                className="flex min-w-0 grow items-center gap-2 max-[350px]:gap-1"
+                className="pointer-events-none relative flex min-w-0 grow items-center gap-2 max-[350px]:gap-1"
               >
-                <CharacterSummary character={selectedCharacter} />
+                <span
+                  aria-hidden="true"
+                  className={`h-8 w-[3px] shrink-0 rounded-full bg-current ${CODE_COLORS[side]}`}
+                />
+                <CharacterSummary
+                  character={selectedCharacter}
+                  afterName={
+                    <a
+                      href={`/c/${encodeURIComponent(selectedCharacter.serverId)}/${encodeURIComponent(selectedCharacter.characterId)}`}
+                      {...NEW_TAB_LINK}
+                      aria-label={`${selectedCharacter.characterName} 캐릭터 상세 (새 탭)`}
+                      title="캐릭터 상세 (새 탭)"
+                      className="pointer-events-auto inline-flex size-6 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors focus-ring-inset hover:bg-inset hover:text-fg"
+                    >
+                      <ExternalLinkIcon aria-hidden="true" className="size-icon-sm" />
+                    </a>
+                  }
+                  afterFame={
+                    (selectedCharacter.sets.equipment || selectedCharacter.sets.oath) && (
+                      <CharacterSetDetails {...selectedCharacter.sets} />
+                    )
+                  }
+                />
               </span>
-            </button>
+            </div>
           ) : (
             <>
               <div className="field grow" data-invalid={invalid || undefined}>

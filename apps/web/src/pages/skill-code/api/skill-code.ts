@@ -1,10 +1,12 @@
+import { matchingOathSetId } from '@dfragon/lib/oath-set-options'
 import { type DecodedSkillCode, decodedSkillCodeSchema } from '#entities/catalog'
 import {
   characterDetailViewSchema,
   isSameCharacter,
   isSearchableCharacterName,
   type CharacterDisplay,
-  type SearchedCharacter
+  type SearchedCharacter,
+  toMainEquipmentSet
 } from '#entities/character'
 import { requestCharacterJson } from '#entities/character-detail'
 import { characterNameMatches, characterSearchQuery } from '#features/character-search'
@@ -19,12 +21,21 @@ const LOAD_ERROR = '스킬 창을 받지 못했습니다.'
 
 export type SkillCharacter = Pick<SearchedCharacter, 'serverId' | 'characterId' | 'characterName'>
 
+type CharacterSet = { id: number | null; name: string | null }
+
+export type CharacterSets = {
+  equipment: CharacterSet | null
+  oath: CharacterSet | null
+}
+
+type SelectedSkillCharacter = CharacterDisplay & { sets: CharacterSets }
+
 type LoadedCode = {
   status: 'loaded'
   text: string
   code: string
   decoded: DecodedSkillCode
-  character: CharacterDisplay | undefined
+  character: SelectedSkillCharacter | undefined
 }
 
 export type SearchResults = { status: 'results'; text: string; matches: SearchedCharacter[] }
@@ -35,7 +46,7 @@ export type CodeInput = { status: 'draft' | 'loading'; text: string } | LoadResu
 async function decode(
   code: string,
   signal: AbortSignal,
-  character?: CharacterDisplay
+  character?: SelectedSkillCharacter
 ): Promise<LoadResult> {
   const text = character?.characterName ?? code
   if (code.length < MIN_CODE_LENGTH || code.length > MAX_CODE_LENGTH) {
@@ -62,7 +73,13 @@ async function decode(
 
 async function loadCharacter(character: SkillCharacter, signal: AbortSignal): Promise<LoadResult> {
   const schema = characterDetailViewSchema
-    .pick({ character: true, card: true, skillStyle: true })
+    .pick({
+      character: true,
+      card: true,
+      skillStyle: true,
+      equipment: true,
+      oath: true
+    })
     .refine((detail) => isSameCharacter(detail.character, character))
   const detail = await requestCharacterJson(character, '', schema, { signal })
   const code = detail.skillStyle?.hash?.trim()
@@ -70,10 +87,20 @@ async function loadCharacter(character: SkillCharacter, signal: AbortSignal): Pr
     return { status: 'error', text: character.characterName, message: '스킬 트리 코드 없음' }
   }
 
+  const equipmentSet = toMainEquipmentSet(detail.equipment.setItemInfo)
+  const oathSet = detail.oath?.setInfo
+
   return decode(code, signal, {
     ...detail.character,
     characterName: detail.character.characterName?.trim() || character.characterName,
-    role: detail.card?.role ?? null
+    role: detail.card?.role ?? null,
+    sets: {
+      equipment: equipmentSet && {
+        id: matchingOathSetId(equipmentSet.id),
+        name: equipmentSet.name
+      },
+      oath: oathSet ? { id: oathSet.setId, name: oathSet.setName } : null
+    }
   })
 }
 
