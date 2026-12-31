@@ -97,7 +97,7 @@ it('robots.txt는 AI 검색 에이전트에 공개 경로만 허용하고 AI 학
   expect(aiTrainBlock).toContain('Disallow: /')
 })
 
-it('llms.txt와 sitemap.xml은 계산기 설명, 블로그 글 요약과 발행일을 포함한다', () => {
+it('llms.txt는 계산기 설명과 블로그 글 요약을 포함하고 sitemap.xml은 부정확한 lastmod를 넣지 않는다', () => {
   const post = {
     kind: 'blog' as const,
     slug: 'amplify-expected-cost',
@@ -120,9 +120,8 @@ it('llms.txt와 sitemap.xml은 계산기 설명, 블로그 글 요약과 발행�
   expect(llms).toContain(
     `- [${post.title}](https://dfragon.com/blog/amplify-expected-cost): ${post.summary}`
   )
-  expect(xml).toContain(
-    `<url><loc>https://dfragon.com/blog/amplify-expected-cost</loc><lastmod>${post.publishedAt}</lastmod></url>`
-  )
+  expect(xml).toContain('<url><loc>https://dfragon.com/blog/amplify-expected-cost</loc></url>')
+  expect(xml).not.toContain('<lastmod>')
 })
 
 it('llms.txt가 링크로 알리는 주소는 sitemap의 주소와 같다', () => {
