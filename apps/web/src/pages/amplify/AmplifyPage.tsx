@@ -1,5 +1,6 @@
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import { Chip, Tabs } from '@dfragon/ui'
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { eventRules, type Slot } from '#entities/amplify'
 import { type CharacterDetailView, SelectedCharacterCard } from '#entities/character'
 import { usePrices } from './api/prices'
@@ -7,21 +8,27 @@ import { AuctionPrices } from './AuctionPrices'
 import { CalculatorCharacterPicker } from './CalculatorCharacterPicker'
 import { CharacterEquipment, DirectEquipment, ReinforceOptions } from './Equipment'
 import { GoalImpactPanel } from './GoalImpactPanel'
-import { marketOf, type Overrides } from './market'
+import { auctionItems, marketOf, type Overrides } from './market'
+import { MOBILE_SETTINGS_QUERY, MobileSettings } from './MobileSettings'
 import { Results } from './Results'
 import { activeSlots, type Bonus, type Equipment, RUSH } from './settings'
 import { useCalculatorState } from './useCalculatorState'
 
 export function AmplifyPage() {
+  const mobile = useMediaQuery(MOBILE_SETTINGS_QUERY, {})
   const { state, detail, revision, update } = useCalculatorState()
   const { kind, preset, slots, equipment, bonuses, prices } = state
   const query = usePrices()
   const market = useMemo(() => marketOf(query.data?.items ?? [], prices), [query.data, prices])
   const active = useMemo(() => activeSlots(state), [state])
+  const items = auctionItems(kind, active, market)
+  const [batchGoal, setBatchGoal] = useState<{ revision: number; value: number }>()
   const slot = slots[kind]
   const rush = eventRules({ kind, preset, slots: [slot] }, RUSH)
   const pickerTrigger = useRef<HTMLButtonElement>(null)
   const detailLink = useRef<HTMLAnchorElement>(null)
+  const modeTab = useRef<HTMLButtonElement>(null)
+  const settingsEquipmentTab = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
 
   useLayoutEffect(() => {
@@ -34,18 +41,33 @@ export function AmplifyPage() {
 
   function changeMode(value: unknown) {
     if (value === 'amplify' || value === 'reinforce') {
+      setBatchGoal(undefined)
       update({ kind: value })
     }
   }
 
   function loadCharacter(character: CharacterDetailView, equipment: Equipment) {
     restoreFocus.current = true
+    setBatchGoal(undefined)
     update({ equipment }, character)
   }
 
   function resetCharacter() {
     restoreFocus.current = true
     update({ equipment: undefined })
+  }
+
+  function clearEquipment() {
+    if (mobile) {
+      settingsEquipmentTab.current?.focus({ preventScroll: true })
+      update({ equipment: undefined })
+    } else {
+      resetCharacter()
+    }
+  }
+
+  function changeBatchGoal(value: number) {
+    setBatchGoal({ revision, value })
   }
 
   function changeEquipment(equipment: Equipment) {
@@ -72,13 +94,57 @@ export function AmplifyPage() {
     update({ preset: 'amplifyRush' })
   }
 
+  const equipmentControls = equipment ? (
+    <CharacterEquipment
+      kind={kind}
+      detail={detail}
+      equipment={equipment}
+      goal={batchGoal?.revision === revision ? batchGoal.value : undefined}
+      onGoalChange={changeBatchGoal}
+      onChange={changeEquipment}
+      onClear={clearEquipment}
+    />
+  ) : (
+    <DirectEquipment state={slot} onChange={changeSlot} />
+  )
+  const upgradeOptions =
+    kind === 'reinforce' ? (
+      <ReinforceOptions selected={bonuses} onChange={changeBonuses} />
+    ) : (
+      <section className="site-panel flex flex-wrap items-center justify-between gap-2 p-4">
+        <h2 className="m-0 text-base font-semibold">이벤트</h2>
+        <div className="chip-group" role="group" aria-label="이벤트">
+          <Chip pressed={preset === 'normal'} onPressedChange={selectNormal}>
+            평상시
+          </Chip>
+          <Chip pressed={preset === 'amplifyRush'} onPressedChange={selectRush}>
+            증폭 이벤트
+          </Chip>
+        </div>
+      </section>
+    )
+  const auctionPrices = (
+    <AuctionPrices
+      kind={kind}
+      items={items}
+      market={market}
+      overrides={prices}
+      onChange={changePrices}
+      query={query}
+    />
+  )
+
   return (
     <Tabs.Root key={revision} value={kind} onValueChange={changeMode} className="site-panels">
       <div className="site-panel flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 max-md:pt-2 md:px-3">
         <div className="shrink-0 max-md:order-last max-md:-mx-4 max-md:w-[calc(100%+32px)] max-md:border-t max-md:border-line max-md:px-4">
           <Tabs.List aria-label="계산기">
-            <Tabs.Tab value="amplify">증폭</Tabs.Tab>
-            <Tabs.Tab value="reinforce">강화</Tabs.Tab>
+            <Tabs.Tab value="amplify" ref={kind === 'amplify' ? modeTab : undefined}>
+              증폭
+            </Tabs.Tab>
+            <Tabs.Tab value="reinforce" ref={kind === 'reinforce' ? modeTab : undefined}>
+              강화
+            </Tabs.Tab>
           </Tabs.List>
         </div>
         {detail ? (
@@ -95,42 +161,13 @@ export function AmplifyPage() {
       </div>
       <Tabs.Panel key={kind} value={kind} className="focus-ring-inset">
         <div className="grid items-start gap-4 min-[1080px]:grid-cols-[minmax(22rem,2fr)_minmax(0,3fr)]">
-          <div className="site-panels min-w-0">
-            {equipment ? (
-              <CharacterEquipment
-                kind={kind}
-                detail={detail}
-                equipment={equipment}
-                onChange={changeEquipment}
-                onClear={resetCharacter}
-              />
-            ) : (
-              <DirectEquipment state={slot} onChange={changeSlot} />
-            )}
-            {kind === 'reinforce' ? (
-              <ReinforceOptions selected={bonuses} onChange={changeBonuses} />
-            ) : (
-              <section className="site-panel flex flex-wrap items-center justify-between gap-2 p-4">
-                <h2 className="m-0 text-base font-semibold">이벤트</h2>
-                <div className="chip-group" role="group" aria-label="이벤트">
-                  <Chip pressed={preset === 'normal'} onPressedChange={selectNormal}>
-                    평상시
-                  </Chip>
-                  <Chip pressed={preset === 'amplifyRush'} onPressedChange={selectRush}>
-                    증폭 이벤트
-                  </Chip>
-                </div>
-              </section>
-            )}
-            <AuctionPrices
-              kind={kind}
-              active={active}
-              market={market}
-              overrides={prices}
-              onChange={changePrices}
-              query={query}
-            />
-          </div>
+          {!mobile && (
+            <div className="site-panels amplify-desktop-settings min-w-0">
+              {equipmentControls}
+              {upgradeOptions}
+              {auctionPrices}
+            </div>
+          )}
           <div className="site-panels min-w-0">
             {equipment && detail && (
               <GoalImpactPanel detail={detail} equipment={equipment} kind={kind} />
@@ -146,6 +183,17 @@ export function AmplifyPage() {
             />
           </div>
         </div>
+        {mobile && (
+          <MobileSettings
+            state={state}
+            priceCount={items.filter((item) => prices[item.key] !== undefined).length}
+            modeTab={modeTab}
+            equipmentTab={settingsEquipmentTab}
+            equipmentControls={equipmentControls}
+            upgradeOptions={upgradeOptions}
+            auctionPrices={auctionPrices}
+          />
+        )}
       </Tabs.Panel>
     </Tabs.Root>
   )

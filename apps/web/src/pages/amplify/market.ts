@@ -1,5 +1,11 @@
-import { type Calculation, CUBES_PER_CRYSTAL, type Material } from '#entities/amplify'
+import {
+  type Calculation,
+  CUBES_PER_CRYSTAL,
+  type Material,
+  type UpgradeKind
+} from '#entities/amplify'
 import type { Listing } from './api/prices'
+import type { TargetSlot } from './settings'
 
 export const MATERIALS = {
   contradiction: '모순의 결정체',
@@ -43,3 +49,27 @@ export function marketOf(listings: readonly Listing[], overrides: Overrides) {
 }
 
 export type Market = ReturnType<typeof marketOf>
+
+export function auctionItems(kind: UpgradeKind, active: readonly TargetSlot[], market: Market) {
+  const weapon = active.some((slot) => slot.kind === 'reinforce' && slot.gear === 'weapon')
+  const keys: Supply[] = []
+  if (kind === 'amplify') {
+    keys.push('contradiction', 'clearCube', 'harmony')
+  } else {
+    keys.push('clearCube')
+  }
+
+  if (weapon) {
+    keys.push('ryanCore')
+  }
+
+  if (kind === 'amplify') {
+    keys.push('amplifyProtection', 'purifier')
+  }
+
+  if (kind === 'reinforce' || weapon) {
+    keys.push('reinforceProtection')
+  }
+
+  return keys.map((key) => market.supplies.get(key)!)
+}

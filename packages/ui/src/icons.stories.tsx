@@ -25,6 +25,7 @@ import {
   QuestionIcon,
   SearchIcon,
   SimulatorIcon,
+  SlidersIcon,
   SoulPriceIcon,
   SpinnerIcon,
   StarIcon,
@@ -113,6 +114,7 @@ export const Controls: StoryObj<typeof meta> = {
       <InfoIcon className="size-icon-sm" />
       <ListIcon className="size-icon-sm" />
       <QuestionIcon className="size-icon-sm" />
+      <SlidersIcon className="size-icon-sm" />
       <SpinnerIcon className="size-icon-sm" />
       <StarIcon className="size-icon-sm" />
       <StarIcon className="size-icon-sm" filled />
