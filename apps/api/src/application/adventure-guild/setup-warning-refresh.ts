@@ -6,6 +6,7 @@ import type {
   CharacterPayload
 } from '@dfragon/server-core/domain/character-detail/index.js'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
+import { observedAdventureName } from './name-check.js'
 import { CharacterSetupWarningChecks } from './check-setup-warnings.js'
 import type { AdventureSetupWarningRefreshDependencies } from './ports.js'
 
@@ -55,10 +56,18 @@ export class AdventureSetupWarningRefresh {
     ])
     const source = await this.ports.loadWarningSource(identity, signal)
     const equipment = await source.load('equipment')
-    const [warnings, equipmentSave] = await Promise.allSettled([
+    const name = observedAdventureName(identity, equipment)
+    const [warnings, equipmentSave, nameSave] = await Promise.allSettled([
       this.recordSetupWarnings(identity, source, equipment, signal),
-      this.saveEquipment(identity, equipment, source.fetchedAt)
+      this.saveEquipment(identity, equipment, source.fetchedAt),
+      name !== undefined
+        ? this.ports.recordAdventureName?.(identity, name, source.adventureObservedAt)
+        : undefined
     ])
+
+    if (nameSave.status === 'rejected' && !this.shutdown.signal.aborted) {
+      this.ports.reportFailure('ADVENTURE_NAME_CHECK_FAILED')
+    }
 
     if (equipmentSave.status === 'rejected' && !this.shutdown.signal.aborted) {
       this.ports.reportFailure('CHARACTER_EPIC_SOUL_EQUIPMENT_RECORD_FAILED')

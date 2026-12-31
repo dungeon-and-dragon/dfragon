@@ -5,6 +5,9 @@ import {
   createDatabaseAccountStore,
   createDatabaseAdventureVerificationStore,
   reactivateCharacter,
+  takeAdventureNameCheck,
+  finishAdventureNameCheck,
+  recordAdventureObservation,
   readCharacterCandidateCache,
   readEpicSoulEquipment,
   readItemCatalogDetails,
@@ -49,6 +52,7 @@ import {
   DatabaseWorldBossRankingsRepository
 } from '#infrastructure/database/index.js'
 import {
+  createNeopleAdventureBasic,
   createNeopleEpicSoulEquipment,
   createNeopleAvatarPrices,
   createNeopleCharacterImage,
@@ -114,6 +118,7 @@ function createDatabaseSubscribers(
   | 'closeDatabase'
   | 'checkReady'
   | 'reactivateCharacter'
+  | 'adventureNameChecks'
   | 'recordCharacterBasic'
   | 'recordCharacterSkillStyle'
   | 'recordCharacterScore'
@@ -196,7 +201,14 @@ function createDatabaseSubscribers(
       ])
     },
     reactivateCharacter: (identity) => reactivateCharacter(reactivationClient, identity),
-    recordCharacterBasic: (basic) => characterBasic.recordBasic(basic),
+    adventureNameChecks: {
+      take: () => takeAdventureNameCheck(client),
+      finish: (check, result) => finishAdventureNameCheck(client, check, result),
+      fetchBasic: createNeopleAdventureBasic(clientFor('characterDetails')),
+      record: (identity, name, observedAt) =>
+        recordAdventureObservation(client, identity, name, observedAt)
+    },
+    recordCharacterBasic: (basic, observedAt) => characterBasic.recordBasic(basic, observedAt),
     recordCharacterSkillStyle: (style) => characterBasic.recordSkillStyle(style),
     recordCharacterScore: (score) => characterBasic.recordScore(score),
     recordCharacterSetupWarnings: (input) => characterBasic.recordSetupWarnings(input),

@@ -24,9 +24,11 @@ import {
   AdventureGuildService,
   AdventureSettingsService,
   AdventureSetupWarningRefresh,
+  startAdventureNameChecks,
   emptyAdventureGuildRepository,
   noSeasonBackfill
 } from '#application/adventure-guild/index.js'
+import type { AdventureNameChecks } from '#application/adventure-guild/ports.js'
 import type { CharacterBasicRepository } from '#application/character-basic/repository.js'
 import {
   type CharacterHistoryRepository,
@@ -144,6 +146,7 @@ export interface ApiServicesOptions {
   readonly readMaintenance?: MaintenanceStore['read']
   readonly checkReady?: () => Promise<void>
   readonly reactivateCharacter?: (identity: CharacterIdentity) => Promise<boolean>
+  readonly adventureNameChecks?: AdventureNameChecks
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
   readonly recordCharacterSkillStyle?: CharacterBasicRepository['recordSkillStyle']
   readonly recordCharacterScore?: CharacterBasicRepository['recordScore']
@@ -362,8 +365,21 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     readStoredPayloads: (identity) => characterHistory.readLatestPayloads(identity),
     readFreshStoredPayloads: (identity) => characterHistory.readFreshStoredPayloads(identity),
     calculateScore: engine.calculate,
-    publishCharacterFetched: ({ serverId, characterId }, payloads, fetchedAt, observation) => {
-      const event = new CharacterFetched(serverId, characterId, payloads, fetchedAt, observation)
+    publishCharacterFetched: (
+      { serverId, characterId },
+      payloads,
+      fetchedAt,
+      observation,
+      adventureObservedAt
+    ) => {
+      const event = new CharacterFetched(
+        serverId,
+        characterId,
+        payloads,
+        fetchedAt,
+        observation,
+        adventureObservedAt
+      )
       for (const notify of subscribers) {
         try {
           notify(event)
@@ -373,6 +389,13 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
       }
     }
   })
+  const nameChecks =
+    options.adventureNameChecks &&
+    startAdventureNameChecks(
+      options.adventureNameChecks,
+      (identity, signal) => details.recentBasic(identity, signal),
+      () => reportCode('ADVENTURE_NAME_CHECK_FAILED')
+    )
   const labPrices = options.createLabPrices?.(() => reportCode('LAB_AUCTION_PRICE_SAVE_FAILED'))
   const labItems = new LabItemService(
     options.labItems ?? emptyLabItemRepository,
@@ -460,6 +483,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
           calculateScore: engine.calculate,
           recordSetupWarnings: options.recordCharacterSetupWarnings,
           saveEquipment: options.epicSoulRecovery?.save,
+          recordAdventureName: options.adventureNameChecks?.record,
           reportFailure: reportCode
         })
       : undefined
@@ -527,6 +551,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
         () => equipmentSimulation.close(),
         () => epicSoulRecovery.close(),
         () => setupWarningRefresh?.close(),
+        () => nameChecks?.close(),
         () => details.close(),
         () => todayGrade.close(),
         () => clearStats.close(),

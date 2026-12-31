@@ -18,8 +18,8 @@ import type { CharacterBasicRepository } from '#application/character-basic/repo
 export class DatabaseCharacterBasicRepository implements CharacterBasicRepository {
   constructor(private readonly client: DatabaseClient) {}
 
-  recordBasic(basic: CharacterBasicInput): Promise<void> {
-    return recordCharacterBasic(this.client, basic)
+  recordBasic(basic: CharacterBasicInput, observedAt: Date): Promise<void> {
+    return recordCharacterBasic(this.client, basic, observedAt)
   }
 
   recordSkillStyle(style: CharacterSkillStyleInput): Promise<void> {

@@ -97,6 +97,7 @@ export function createWarningSectionCache(fetchSection: FetchCharacterSection) {
 
     return {
       fetchedAt,
+      adventureObservedAt: fetchedAt,
       load,
       async loadAll(): Promise<FetchedCharacterPayloads> {
         const payloads = { basic: await load('basic') } as CharacterPayloads

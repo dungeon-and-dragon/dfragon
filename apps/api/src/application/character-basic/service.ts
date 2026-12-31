@@ -30,18 +30,29 @@ export class CharacterBasicService {
     private readonly ports: CharacterBasicDependencies
   ) {}
 
-  record({ serverId, characterId, payloads, fetchedAt, observation }: CharacterFetched): void {
+  record({
+    serverId,
+    characterId,
+    payloads,
+    fetchedAt,
+    observation,
+    adventureObservedAt
+  }: CharacterFetched): void {
     const parsedBasic = this.ports.parseBasic(payloads.basic)
 
     // 모험단 이름이 없는 캐릭터처럼 characters에 넣을 수 없는 응답은 저장하지 않는다.
-    if (parsedBasic === undefined) {
+    if (
+      parsedBasic === undefined ||
+      parsedBasic.serverId !== serverId ||
+      parsedBasic.characterId !== characterId
+    ) {
       return
     }
 
     const parsedSkillStyle = this.ports.parseSkillStyle(payloads.skill_style)
     const parsedSets = this.ports.parseSets(payloads)
     // 스킬 스타일, 점수, 이력 행은 characters를 참조하고 세트는 characters 행을 고치므로 기본 정보를 저장한 뒤에 저장한다.
-    this.repository.recordBasic(parsedBasic).then(
+    this.repository.recordBasic(parsedBasic, adventureObservedAt).then(
       () => {
         this.recordScoreAndHistory(parsedBasic, payloads, fetchedAt, observation).catch(() =>
           this.ports.reportFailure('CHARACTER_HISTORY_RECORD_FAILED')
@@ -66,7 +77,7 @@ export class CharacterBasicService {
   }
 
   async recordRefreshedHistory(
-    { payloads, items, role, fetchedAt }: CharacterScoreSource,
+    { payloads, items, role, fetchedAt, adventureObservedAt }: CharacterScoreSource,
     signal: AbortSignal
   ): Promise<void> {
     const basic = this.ports.parseBasic(payloads.basic)
@@ -77,7 +88,7 @@ export class CharacterBasicService {
     const input = toScoreEngineInput(payloads, items)
     const result = await this.ports.calculateScore(input, cardScoreCalculator(role), signal)
     signal.throwIfAborted()
-    await this.repository.recordBasic(basic)
+    await this.repository.recordBasic(basic, adventureObservedAt)
     await this.writeHistory(basic, payloads, fetchedAt, toCalculatedScore(result, new Date()))
   }
 

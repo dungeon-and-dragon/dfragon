@@ -1,3 +1,4 @@
+import { withAdventureNameLocks } from './adventure-identity.js'
 import { type CharacterBasicInput, writeCharacter } from './character.js'
 import type { DatabaseClient } from './client.js'
 
@@ -41,14 +42,25 @@ export async function takeCollectionBatch(
 
 export async function recordCharacterBasic(
   client: DatabaseClient,
-  basic: CharacterBasicInput
+  basic: CharacterBasicInput,
+  observedAt = new Date()
 ): Promise<void> {
   const { serverId, characterId, adventureName, ...details } = basic
 
-  await client.$transaction(async (transaction) => {
-    await writeCharacter(transaction, basic, { ...details, basicFetchedAt: new Date() })
-    await transaction.characterCollection.deleteMany({ where: { serverId, characterId } })
-  })
+  await withAdventureNameLocks(
+    client,
+    adventureName,
+    async (transaction) => {
+      await writeCharacter(
+        transaction,
+        basic,
+        { ...details, basicFetchedAt: new Date() },
+        observedAt
+      )
+      await transaction.characterCollection.deleteMany({ where: { serverId, characterId } })
+    },
+    basic
+  )
 }
 
 export async function recordCollectionFailure(

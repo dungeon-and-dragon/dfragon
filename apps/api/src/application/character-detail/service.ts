@@ -52,6 +52,7 @@ export interface CharacterDetailResponse {
 }
 
 export interface CharacterScoreSource {
+  adventureObservedAt: Date
   fetchedAt: Date
   /** 캐시 항목이 가진 원문 객체 그대로라 같은 항목이면 같은 객체다. 항목에 묶은 값의 key로 쓰고 바꾸지 않는다. */
   payloads: CharacterPayloads
@@ -61,6 +62,7 @@ export interface CharacterScoreSource {
 }
 
 export interface WarningSource {
+  adventureObservedAt: Date
   fetchedAt: Date
   load: (section: CharacterDetailSection) => Promise<CharacterPayload>
   full: () => Promise<CharacterScoreSource>
@@ -104,10 +106,11 @@ export class CharacterDetailService {
   constructor(private readonly ports: CharacterDetailDependencies) {
     this.characters = createCharacterCache(async (identity, fetchSignal, recordStage) => {
       fetchSignal.throwIfAborted()
+      const adventureObservedAt = new Date()
       const payloads = await this.ports.fetchDetails(identity, fetchSignal, recordStage)
       const fetchedAt = new Date()
 
-      return { payloads, fetchedAt }
+      return { payloads, fetchedAt, adventureObservedAt }
     }, this.ports.readFreshStoredPayloads)
     this.warningSections = ports.fetchSection && createWarningSectionCache(ports.fetchSection)
   }
@@ -149,6 +152,15 @@ export class CharacterDetailService {
     const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
 
     return this.track(this.loadWarningSource(identity, signal))
+  }
+
+  async recentBasic(identity: CharacterIdentity, signal: AbortSignal) {
+    const recent = await this.characters.recentLive(identity, signal, unrecordedTimings)
+    if (recent !== undefined) {
+      const { payloads, fetchedAt, adventureObservedAt = fetchedAt } = recent.character
+
+      return { basic: payloads.basic, observedAt: adventureObservedAt }
+    }
   }
 
   async avatarSource(identity: CharacterIdentity, requestSignal: AbortSignal): Promise<unknown> {
@@ -282,7 +294,8 @@ export class CharacterDetailService {
         identity,
         character.payloads,
         character.fetchedAt,
-        observation
+        observation,
+        character.adventureObservedAt ?? character.fetchedAt
       )
 
       return (await built).response
@@ -385,6 +398,7 @@ export class CharacterDetailService {
           this.characters.refresh(identity, signal, unrecordedTimings))
         sections = {
           fetchedAt: character.fetchedAt,
+          adventureObservedAt: character.adventureObservedAt ?? character.fetchedAt,
           load: async (section) => {
             signal.throwIfAborted()
 
@@ -398,6 +412,7 @@ export class CharacterDetailService {
 
       return {
         fetchedAt: sections.fetchedAt,
+        adventureObservedAt: sections.adventureObservedAt,
         load: sections.load,
         full: () => {
           full ??= this.track(
@@ -416,7 +431,7 @@ export class CharacterDetailService {
 
   private async projectScoreSource(
     identity: CharacterIdentity,
-    { payloads, fetchedAt }: FetchedCharacterPayloads,
+    { payloads, fetchedAt, adventureObservedAt = fetchedAt }: FetchedCharacterPayloads,
     signal: AbortSignal
   ): Promise<CharacterScoreSource> {
     signal.throwIfAborted()
@@ -426,7 +441,7 @@ export class CharacterDetailService {
     const { role } = projectCharacterCard(projected)
     const missingItems = hasUnavailableItemDetail(details)
 
-    return { payloads, role, items, fetchedAt, missingItems }
+    return { payloads, role, items, fetchedAt, adventureObservedAt, missingItems }
   }
 
   private track<T>(operation: Promise<T>): Promise<T> {
