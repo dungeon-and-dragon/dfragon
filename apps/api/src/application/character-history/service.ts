@@ -49,8 +49,17 @@ export class CharacterHistoryService {
     const nameChanges = projectNameChanges(events)
     const firstObservedAt = stored.basics[0]?.observedAt ?? null
     const changes = projectCharacterChanges(firstObservedAt, sections)
+    const skillCodeOnlyTimes = new Set(
+      sections
+        .filter(({ skillCodeOnly }) => skillCodeOnly)
+        .map(({ observedAt }) => observedAt.getTime())
+    )
+    const sectionChanges = stored.sectionChanges.filter(
+      ({ section, observedAt }) =>
+        section !== 'skill_style' || !skillCodeOnlyTimes.has(observedAt.getTime())
+    )
 
-    return projectCharacterHistory(stored, nameChanges, changes)
+    return projectCharacterHistory({ ...stored, sectionChanges }, nameChanges, changes)
   }
 
   /** 그 시각의 상세를 지금 상세 조회와 같은 투영, 공용 아이템 상세 연결로 만들고, 점수는 다시 계산하지 않는다. */

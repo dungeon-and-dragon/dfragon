@@ -300,13 +300,13 @@ function creatureChanges(before: unknown, after: unknown): CharacterChangeItem[]
 type SectionBody = StoredCharacterSection['data']
 
 function groupSections(first: number, rows: readonly StoredCharacterSection[]) {
-  const groups = new Map<number, Map<string, SectionBody>>([[first, new Map()]])
+  const groups = new Map<number, Map<string, StoredCharacterSection>>([[first, new Map()]])
 
-  for (const { observedAt, section, data } of rows) {
-    const at = observedAt.getTime()
-    const sections = groups.get(at) ?? new Map<string, SectionBody>()
+  for (const row of rows) {
+    const at = row.observedAt.getTime()
+    const sections = groups.get(at) ?? new Map<string, StoredCharacterSection>()
 
-    sections.set(section, data)
+    sections.set(row.section, row)
     groups.set(at, sections)
   }
 
@@ -333,11 +333,11 @@ export function projectCharacterChanges(
 
   for (const [at, sections] of groupSections(firstAt, rows)) {
     const items: CharacterChangeItem[] = []
-    const equipment = sections.get('equipment')
-    const creature = sections.get('creature')
-    const mist = sections.get('mist_assimilation')
-    const avatar = sections.get('avatar')
-    const oath = sections.get('oath')
+    const equipment = sections.get('equipment')?.data
+    const creature = sections.get('creature')?.data
+    const mist = sections.get('mist_assimilation')?.data
+    const avatar = sections.get('avatar')?.data
+    const oath = sections.get('oath')?.data
     const skill = sections.get('skill_style')
     const avatarChanges: CharacterChangePoint['avatarChanges'] = []
     const oathChanges: CharacterChangePoint['oathChanges'] = []
@@ -382,7 +382,7 @@ export function projectCharacterChanges(
     }
 
     if (skill !== undefined) {
-      skillCode = skillSchema.safeParse(skill.skill).data?.hash ?? null
+      skillCode = skillSchema.safeParse(skill.data.skill).data?.hash ?? null
     }
 
     const first = at === firstAt
@@ -392,7 +392,7 @@ export function projectCharacterChanges(
       items.length > 0 ||
       avatarChanges.length > 0 ||
       oathChanges.length > 0 ||
-      (at > firstAt && skill !== undefined)
+      (at > firstAt && skill !== undefined && !skill.skillCodeOnly)
     ) {
       const observedAt = new Date(at).toISOString()
       changes.push({
