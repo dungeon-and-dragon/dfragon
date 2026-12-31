@@ -63,6 +63,7 @@ import { VisibilityActions } from './RosterVisibility'
 import { useVisibilityDraft, type VisibilityDraft } from './useVisibilityDraft'
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard'
 import { RosterFilterBar } from './RosterFilterBar'
+import './owned-adventure-notice.css'
 
 export type ManagementPanel = 'settings'
 export type ManagementSelection = { adventureId: string; panel?: ManagementPanel }
@@ -256,7 +257,7 @@ function ManagementView({
         className="pointer-events-none fixed inset-x-0 top-2 z-popover flex justify-center px-4 md:top-4"
       >
         {actions.notice !== null && (
-          <span className="rounded-panel bg-fg px-6 py-3 text-center text-[18px]/[24px] font-semibold text-canvas shadow-popover">
+          <span className="owned-adventure-notice rounded-panel px-6 py-3 text-center text-[18px]/[24px] font-semibold text-canvas">
             {actions.notice.message}
           </span>
         )}

@@ -1,0 +1,44 @@
+.owned-adventure-notice {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(
+      155deg,
+      rgb(255 255 255 / 0.16),
+      transparent 32%,
+      rgb(255 255 255 / 0.025) 68%,
+      rgb(255 255 255 / 0.105)
+    ),
+    linear-gradient(180deg, rgb(26 34 48 / 0.74), rgb(12 20 32 / 0.81));
+  -webkit-backdrop-filter: blur(8px) saturate(175%);
+  backdrop-filter: blur(8px) saturate(175%);
+  box-shadow:
+    0 7px 17px -3px rgb(14 25 42 / 0.22),
+    0 2px 5px rgb(14 25 42 / 0.1),
+    inset 0 1px 0 rgb(255 255 255 / 0.43),
+    inset 0 0 0 1px rgb(255 255 255 / 0.18),
+    inset 0 -1px 2px rgb(255 255 255 / 0.12);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+
+@supports (mask-composite: exclude) {
+  .owned-adventure-notice::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    corner-shape: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      120deg,
+      rgb(255 255 255 / 0.8),
+      transparent 35%,
+      transparent 70%,
+      rgb(255 255 255 / 0.66)
+    );
+    mask:
+      linear-gradient(white, white) content-box,
+      linear-gradient(white, white);
+    mask-composite: exclude;
+  }
+}
