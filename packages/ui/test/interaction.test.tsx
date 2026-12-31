@@ -1,5 +1,8 @@
 import { act, createRef, useRef, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { HeartIcon as PhosphorHeart } from '@phosphor-icons/react/dist/ssr/Heart'
+import { PushPinIcon as PhosphorPin } from '@phosphor-icons/react/dist/ssr/PushPin'
+import { StarIcon as PhosphorStar } from '@phosphor-icons/react/dist/ssr/Star'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BottomSheet,
@@ -11,7 +14,11 @@ import {
   ConfirmPopover,
   Dialog,
   Drawer,
+  HeartIcon,
   IconButton,
+  InfoIcon,
+  PinIcon,
+  StarIcon,
   MotionChevron,
   NumberField,
   NumericInput,
@@ -179,7 +186,6 @@ describe('Button의 클릭과 disabled, loading 상태', () => {
     }
   })
 
-  // jsdom은 계산된 스타일을 모르므로 글자를 투명하게 가리고 호를 그리는 CSS는 확인하지 못한다.
   it('loading 중에도 글자가 접근 가능한 이름으로 남고 data-loading으로 진행 표시를 켠다', async () => {
     await render(
       <Button variant="primary" loading>
@@ -189,6 +195,7 @@ describe('Button의 클릭과 disabled, loading 상태', () => {
     const button = getByRole('button', '검색')
 
     expect(button.hasAttribute('data-loading')).toBe(true)
+    expect(button.querySelector('svg.btn-spinner')?.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('화면이 넘긴 type과 ref를 native button에 전달한다', async () => {
@@ -745,8 +752,35 @@ describe('TextField의 controlled 입력과 접근성 연결', () => {
   })
 })
 
+it.each([
+  { name: '하트', Icon: HeartIcon, original: PhosphorHeart },
+  { name: '핀', Icon: PinIcon, original: PhosphorPin },
+  { name: '별', Icon: StarIcon, original: PhosphorStar }
+])(
+  '$name 아이콘은 선택할 때만 Phosphor 채움형으로 바뀐다',
+  async ({ Icon, original: Original }) => {
+    const ref = createRef<SVGSVGElement>()
+
+    for (const filled of [false, true]) {
+      await render(
+        <>
+          <Icon ref={ref} className="size-icon-sm" filled={filled} />
+          <Original weight={filled ? 'fill' : 'regular'} />
+        </>
+      )
+
+      const expected = container.lastElementChild
+      expect(ref.current).toBe(container.firstElementChild)
+      expect(ref.current?.getAttribute('aria-hidden')).toBe('true')
+      expect(ref.current?.getAttribute('focusable')).toBe('false')
+      expect(ref.current?.classList.contains('size-icon-sm')).toBe(true)
+      expect(ref.current?.innerHTML).toBe(expected?.innerHTML)
+    }
+  }
+)
+
 function SettingsIcon() {
-  return <svg data-testid="settings-icon" viewBox="0 0 24 24" />
+  return <InfoIcon data-testid="settings-icon" />
 }
 
 describe('IconButton의 이름, 클릭, disabled', () => {
@@ -1363,7 +1397,7 @@ describe('StatusChip의 tone과 진행 표시', () => {
     ).toEqual(['status-dot'])
     expect(busy.hasAttribute('data-busy')).toBe(true)
     expect(
-      [...busy.querySelectorAll('[aria-hidden="true"]')].map((mark) => mark.className)
+      [...busy.querySelectorAll('[aria-hidden="true"]')].map((mark) => mark.getAttribute('class'))
     ).toEqual(['status-spinner'])
     expect(busy.textContent).toBe('인식 중')
   })

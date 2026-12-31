@@ -73,7 +73,7 @@ function componentRule(file, selector) {
   return source.slice(start, source.indexOf('}', start))
 }
 
-test('사각형은 스쿼클로 그리고 원형과 스피너는 원을 유지한다', async () => {
+test('사각형은 스쿼클로 그리고 상태 점은 원을 유지한다', async () => {
   const base = await readFile(new URL('../base.css', import.meta.url), 'utf8')
   const globalSquircle = /\n\*,\s*::before,\s*::after\s*\{\s*corner-shape: squircle;/
   const roundedFull = /\.rounded-full\s*\{\s*corner-shape: round;/
@@ -83,15 +83,15 @@ test('사각형은 스쿼클로 그리고 원형과 스피너는 원을 유지�
   assert.match(base, globalSquircle)
   assert.match(base, roundedFull)
 
-  for (const [file, selector] of [
-    ['button.css', '.btn[data-loading]::after'],
-    ['status.css', '.status-dot'],
-    ['status.css', '.status-spinner']
-  ]) {
-    const rule = componentRule(file, selector)
-    assert.match(rule, circleRadius, selector)
-    assert.match(rule, roundShape, selector)
-  }
+  const dot = componentRule('status.css', '.status-dot')
+  assert.match(dot, circleRadius)
+  assert.match(dot, roundShape)
+})
+
+test('버튼과 상태 칩의 아이콘은 같은 속도로 회전한다', () => {
+  const spin = /animation: var\(--animate-spin\);/
+  assert.match(componentRule('button.css', '.btn-spinner'), spin)
+  assert.match(componentRule('status.css', '.status-spinner'), spin)
 })
 
 test('컴포넌트는 역할에 맞는 모서리 토큰을 쓴다', () => {
@@ -209,7 +209,7 @@ test('동작 줄이기에서 버튼 spinner를 끄고 로딩 줄은 동작을 �
   const state = components.find(({ file }) => file === 'state.css').source
 
   const stoppedSpinner =
-    /@media \(prefers-reduced-motion: reduce\) \{\s*\.btn\[data-loading\]::after \{\s*animation: none;/
+    /@media \(prefers-reduced-motion: reduce\) \{\s*\.btn-spinner \{\s*animation: none;/
   const allowedLoadingLine =
     /@media \(prefers-reduced-motion: no-preference\) \{[^}]*animation: loading-line-pass /
 

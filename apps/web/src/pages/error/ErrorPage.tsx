@@ -1,3 +1,4 @@
+import { ChevronRightIcon } from '@dfragon/ui'
 import { type ErrorComponentProps, Link, useRouter } from '@tanstack/react-router'
 
 export function ErrorPage({ error }: ErrorComponentProps): React.JSX.Element {
@@ -29,8 +30,11 @@ function ErrorDetails({ error }: { error: unknown }): React.JSX.Element {
   const stack = error instanceof Error ? error.stack : undefined
 
   return (
-    <details className="w-full max-w-[720px] text-left">
-      <summary className="cursor-pointer text-xs text-fg-muted">{message}</summary>
+    <details className="group w-full max-w-[720px] text-left">
+      <summary className="cursor-pointer list-none text-xs text-fg-muted [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon className="mr-1 inline-block size-icon-sm align-middle group-open:rotate-90" />
+        {message}
+      </summary>
       {stack != null && (
         <pre className="m-0 mt-2 overflow-auto text-xs whitespace-pre-wrap text-fg-muted">
           {stack}

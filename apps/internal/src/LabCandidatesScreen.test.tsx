@@ -440,13 +440,17 @@ describe('실험실 후보 페이지', () => {
       '1,123',
       '공격력 증폭 1,234.50%, 힘 1,200',
       '50레벨 액티브 스킬 Lv +2, 1~95레벨 모든 스킬 Lv +1',
-      '2,150,000,000▲ 7.5%',
+      '2,150,000,0007.5%',
       '-'
     ])
-    expect(rowOf('합성 칭호 A').querySelector('.text-fg-danger')?.textContent).toBe('▲ 7.5%')
-    expect(cellsOf('합성 칭호 B').slice(4, 6)).toEqual(['990,000▼ 1.0%', '3,417'])
-    expect(rowOf('합성 칭호 B').querySelector('.text-fg-success')?.textContent).toBe('▼ 1.0%')
-    expect(cellsOf('합성 칭호 C')[4]).toBe('1,334,500▲ 1,234.5%')
+    const increase = rowOf('합성 칭호 A').querySelector('.text-fg-danger')
+    expect(increase?.textContent).toBe('7.5%')
+    expect(increase?.querySelector('[role="img"]')?.ariaLabel).toBe('상승')
+    expect(cellsOf('합성 칭호 B').slice(4, 6)).toEqual(['990,0001.0%', '3,417'])
+    const decrease = rowOf('합성 칭호 B').querySelector('.text-fg-success')
+    expect(decrease?.textContent).toBe('1.0%')
+    expect(decrease?.querySelector('[role="img"]')?.ariaLabel).toBe('하락')
+    expect(cellsOf('합성 칭호 C')[4]).toBe('1,334,5001,234.5%')
 
     await openTab('마법부여')
     await waitFor(() => expect(rowNames()).toEqual(['합성 상의 카드']))

@@ -12,6 +12,7 @@ catalog:
   '@dnd-kit/dom': 0.5.4
   '@dnd-kit/react': 0.5.4
   '@hono/node-server': 2.1.11
+  '@phosphor-icons/react': 2.1.10
   '@prisma/adapter-pg': 7.10.1
   '@prisma/client': 7.10.1
   '@storybook/react-vite': 10.6.8

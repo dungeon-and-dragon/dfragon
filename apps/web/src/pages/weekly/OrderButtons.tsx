@@ -1,4 +1,10 @@
-import { ChevronDownIcon, ChevronUpIcon, IconButton } from '@dfragon/ui'
+import {
+  ArrowLineDownIcon,
+  ArrowLineUpIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  IconButton
+} from '@dfragon/ui'
 import type { OrderTargets } from './useOrderDraft'
 
 export function OrderButtons<T>({
@@ -49,7 +55,7 @@ export function OrderButtons<T>({
           title={`${name} 최상단으로`}
           disabled={disabled || first === undefined}
           onClick={moveFirst}
-          icon={<EdgeArrow />}
+          icon={<ArrowLineUpIcon />}
         />
       )}
       <IconButton
@@ -75,26 +81,9 @@ export function OrderButtons<T>({
           title={`${name} 최하단으로`}
           disabled={disabled || last === undefined}
           onClick={moveLast}
-          icon={<EdgeArrow down />}
+          icon={<ArrowLineDownIcon />}
         />
       )}
     </>
-  )
-}
-
-function EdgeArrow({ down = false }: { down?: boolean }): React.JSX.Element {
-  return (
-    <svg
-      aria-hidden="true"
-      className={down ? 'rotate-180' : undefined}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M6 4h12M7 13l5-5 5 5M12 8v12" />
-    </svg>
   )
 }

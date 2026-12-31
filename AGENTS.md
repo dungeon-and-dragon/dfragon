@@ -40,6 +40,13 @@
 
 요약 뒤에 문제와 변경을 짝지어 적고 실제 검증과 머지 위험을 구분한다. 문서와 사용자 문구는 [`pnpm check:writing`](scripts/README.md#check-writing)으로 검사한다.
 
+## UI 아이콘
+
+- 웹, 운영 화면, Storybook과 디자인 시스템의 UI 아이콘은 Phosphor만 사용한다. React에서는 `@dfragon/ui`에서 가져온다.
+- 필요한 아이콘이 없으면 [공용 아이콘](packages/ui/src/icons.tsx)에 `@phosphor-icons/react`의 아이콘을 연결하고 [공개 API](packages/ui/src/index.tsx)와 Storybook의 `Components/Icons`, `Foundations`에 추가한다. 기본은 `regular`, 선택 상태는 `fill`을 쓴다.
+- 아이콘 SVG와 path를 직접 작성하거나 생성하지 않는다. CSS나 문자로 아이콘을 그리지 않는다. 정적 HTML에는 Phosphor 원본이나 공용 아이콘의 렌더링 결과를 쓴다.
+- 차트, 게임 아이템과 스킬 이미지, 제품 로고와 파비콘은 기존 자산과 표현을 유지한다.
+
 ## 웹 UI 카탈로그
 
 [웹 UI 검색](apps/storybook/README.md#웹-ui-검색)과 [변경 검토](apps/storybook/README.md#웹-ui-변경-검토)는 루트에서 실행한다.

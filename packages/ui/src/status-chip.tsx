@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { SpinnerIcon } from './icons'
 
 export type StatusChipTone = 'neutral' | 'success' | 'danger' | 'warning' | 'signal'
 
@@ -18,7 +19,11 @@ export function StatusChip({ tone, role, size = 'sm', busy = false, children }: 
       data-busy={busy ? '' : undefined}
       className={`status-chip status-chip-${size}`}
     >
-      <span aria-hidden="true" className={busy ? 'status-spinner' : 'status-dot'} />
+      {busy ? (
+        <SpinnerIcon className="status-spinner" />
+      ) : (
+        <span aria-hidden="true" className="status-dot" />
+      )}
       {children}
     </span>
   )

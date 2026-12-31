@@ -1,8 +1,8 @@
 import {
   Button,
+  CaretDoubleLeftIcon,
+  CaretDoubleRightIcon,
   CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   CloseIcon,
   Dialog,
   IconButton,
@@ -28,17 +28,6 @@ export type RosterState =
   | { status: 'ready'; characters: readonly RosterCharacter[] }
 
 const PAGE_SIZE = 12
-
-function DoubleChevron({ direction }: { direction: 'left' | 'right' }): React.JSX.Element {
-  const Chevron = direction === 'left' ? ChevronLeftIcon : ChevronRightIcon
-
-  return (
-    <span className="adventure-roster-double-chevron">
-      <Chevron className="size-icon-sm" />
-      <Chevron className="size-icon-sm" />
-    </span>
-  )
-}
 
 function RosterCard({
   character,
@@ -303,7 +292,7 @@ export function RosterPages({
           <IconButton
             aria-label="첫 페이지"
             disabled={page === 1}
-            icon={<DoubleChevron direction="left" />}
+            icon={<CaretDoubleLeftIcon />}
             size="sm"
             type="button"
             onClick={firstPage}
@@ -317,7 +306,7 @@ export function RosterPages({
           <IconButton
             aria-label="마지막 페이지"
             disabled={page === pageCount}
-            icon={<DoubleChevron direction="right" />}
+            icon={<CaretDoubleRightIcon />}
             size="sm"
             type="button"
             onClick={lastPage}

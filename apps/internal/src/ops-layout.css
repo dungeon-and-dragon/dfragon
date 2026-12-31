@@ -105,22 +105,6 @@
   display: none;
 }
 
-.ops-menu-icon {
-  position: relative;
-  display: block;
-  box-sizing: border-box;
-  width: var(--size-icon-sm);
-  height: var(--spacing-3);
-  border-block: 1px solid currentColor;
-}
-
-.ops-menu-icon::after {
-  position: absolute;
-  inset: 50% 0 auto;
-  border-top: 1px solid currentColor;
-  content: '';
-}
-
 .ops-drawer {
   width: calc(100% - var(--spacing-16));
   max-width: 320px;

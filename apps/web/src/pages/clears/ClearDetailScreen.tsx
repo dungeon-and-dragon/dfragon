@@ -1,5 +1,6 @@
 import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { ChipGroup } from '@dfragon/ui'
+import type { ReactNode } from 'react'
 import { BarLineChart } from '#shared/ui/chart/BarLineChart'
 import { BoxPlotChart } from '#shared/ui/chart/BoxPlot'
 import { ChartLegend } from '#shared/ui/chart/ChartLegend'
@@ -49,7 +50,7 @@ import {
   weekOf
 } from './clear-overview'
 import { seoulDateOf } from './clear-weeks'
-import { ClearContentCards } from './components/ClearContentCards'
+import { ClearChangeValue, ClearContentCards } from './components/ClearContentCards'
 import { ClearScreenSkeleton, ClearStatsSkeleton } from './components/ClearSkeleton'
 import { ClearJobTable } from './components/ClearJobTable'
 import { ClearTimePanel, ClearTitle, Panel } from './components/ClearPanel'
@@ -272,7 +273,7 @@ function ContentHead({
           {change !== null && (
             <Figure
               label="지난주 대비"
-              value={change.text}
+              value={<ClearChangeValue change={change} />}
               tone={change.trend === 'flat' ? undefined : change.trend}
             />
           )}
@@ -304,7 +305,7 @@ function Figure({
   tone
 }: Readonly<{
   label: string
-  value: string
+  value: ReactNode
   share?: string | undefined
   tone?: 'up' | 'down'
 }>): React.JSX.Element {

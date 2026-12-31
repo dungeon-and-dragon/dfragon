@@ -6,6 +6,7 @@ import {
 } from '@dfragon/lib/patch-skills'
 import {
   AdventureIcon,
+  ArrowUpRightIcon,
   Button,
   ChipGroup,
   type ChipGroupItem,
@@ -687,8 +688,8 @@ function SkillCompareBanner(): React.JSX.Element {
         />
         <span className="break-keep">내 캐릭터와 랭커의 스킬 트리가 궁금하다면?</span>
       </span>
-      <span className="shrink-0 whitespace-nowrap font-semibold text-signal">
-        스킬 비교 <span aria-hidden="true">↗</span>
+      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-semibold text-signal">
+        스킬 비교 <ArrowUpRightIcon className="size-icon-sm" />
         <span className="sr-only"> (새 탭)</span>
       </span>
     </a>

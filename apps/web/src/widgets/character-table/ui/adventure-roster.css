@@ -115,14 +115,6 @@
   white-space: nowrap;
 }
 
-.adventure-roster-double-chevron {
-  display: flex;
-}
-
-.adventure-roster-double-chevron > :last-child {
-  margin-inline-start: calc(var(--size-icon-sm) / -2);
-}
-
 .adventure-roster-state {
   display: flex;
   min-block-size: 240px;

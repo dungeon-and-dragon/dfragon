@@ -20,6 +20,7 @@ export const States: Story = {
     <div className="flex flex-wrap items-center gap-4">
       <Checkbox aria-label="꺼짐" />
       <Checkbox aria-label="켜짐" defaultChecked />
+      <Checkbox aria-label="일부 선택" indeterminate />
       <Checkbox aria-label="꺼진 비활성" disabled />
       <Checkbox aria-label="켜진 비활성" defaultChecked disabled />
     </div>

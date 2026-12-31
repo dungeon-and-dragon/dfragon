@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { PinIcon } from '@dfragon/ui'
+import { expectIcon } from '#testing/test-support/expect-icon'
 import { act, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -63,10 +65,12 @@ function choice(name: string): HTMLButtonElement {
 
 it('버튼 아이콘은 꺼짐이면 윤곽만, 켜짐이면 채운 핀이다', async () => {
   await render()
-  expect(toggle().querySelector('svg')?.getAttribute('fill')).toBe('none')
+  expect(toggle().getAttribute('aria-pressed')).toBe('false')
+  expectIcon(toggle(), <PinIcon />)
 
   await render({ active: true })
-  expect(toggle().querySelector('svg')?.getAttribute('fill')).toBe('currentColor')
+  expect(toggle().getAttribute('aria-pressed')).toBe('true')
+  expectIcon(toggle(), <PinIcon filled />)
 })
 
 it('비활성이면 눌러도 스냅샷을 찍지 않는다', async () => {

@@ -1,5 +1,5 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { Chip, IconButton, Tooltip } from '@dfragon/ui'
+import { ArrowRightIcon, Chip, IconButton, InfoIcon, Tooltip } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { type ChangeEvent, useId, useMemo, useState } from 'react'
 import type {
@@ -105,9 +105,7 @@ function RouteSteps({
               {range} {method === 'safe' ? '안전' : '일반'}
             </span>
             {index < steps.length - 1 && (
-              <span aria-hidden="true" className="text-fg-muted min-[360px]:mx-1 md:mx-2">
-                →
-              </span>
+              <ArrowRightIcon className="size-icon-sm shrink-0 text-fg-muted min-[360px]:mx-1 md:mx-2" />
             )}
           </li>
         ))}
@@ -271,7 +269,9 @@ function PurificationTooltip() {
       <Tooltip.Trigger
         delay={0}
         aria-describedby={open ? tooltipId : undefined}
-        render={<IconButton type="button" size="sm" aria-label="거지증폭 계산 방법" icon="ⓘ" />}
+        render={
+          <IconButton type="button" size="sm" aria-label="거지증폭 계산 방법" icon={<InfoIcon />} />
+        }
       />
       <Tooltip.Popup id={tooltipId} role="tooltip">
         <div className="w-[320px] whitespace-normal break-keep leading-relaxed">

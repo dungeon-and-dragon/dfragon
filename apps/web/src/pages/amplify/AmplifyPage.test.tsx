@@ -461,11 +461,23 @@ it('선택한 방법과 구간을 함께 표시하고 추천 행을 선택했을
   await render()
   await ready()
   await fill('조화의 결정체 단가', '6500')
-  const route = '+1~4 안전→+5~9 일반→+10 안전→+11 일반'
+  const route = '+1~4 안전+5~9 일반+10 안전+11 일반'
   expect(container.querySelector('h3')?.textContent).toBe('최적 루트추천')
   expect(routeLines()).toEqual([route])
   expect(container.querySelector('ol button')).toBeNull()
-  expect(container.querySelectorAll('ol li')).toHaveLength(4)
+  const steps = [...container.querySelectorAll('ol li')]
+  expect(steps.map((step) => step.textContent)).toEqual([
+    '+1~4 안전',
+    '+5~9 일반',
+    '+10 안전',
+    '+11 일반'
+  ])
+  expect(steps.map((step) => step.querySelector('svg[aria-hidden="true"]') !== null)).toEqual([
+    true,
+    true,
+    true,
+    false
+  ])
   const table = control('거지증폭').closest('table')!
   expect(table.tBodies).toHaveLength(2)
   expect(table.tBodies[0].rows[2].cells[0].textContent).toContain('거지증폭')

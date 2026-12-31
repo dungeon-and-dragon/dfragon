@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { StarIcon } from '@dfragon/ui'
+import { expectIcon } from '#testing/test-support/expect-icon'
 import { HttpResponse, http } from 'msw'
 import { RouterProvider } from '@tanstack/react-router'
 import { act, useState } from 'react'
@@ -4160,11 +4162,11 @@ it('상세의 별로 켠 즐겨찾기는 다시 열어도 켜져 있고, 즐겨�
   )
 
   expect(summaryFavorite()?.getAttribute('aria-pressed')).toBe('false')
-  expect(summaryFavorite()?.querySelector('svg')?.getAttribute('fill')).toBe('none')
+  expectIcon(summaryFavorite(), <StarIcon />)
   await act(async () => summaryFavorite()!.click())
 
   expect(summaryFavorite()?.getAttribute('aria-pressed')).toBe('true')
-  expect(summaryFavorite()?.querySelector('svg')?.getAttribute('fill')).toBe('currentColor')
+  expectIcon(summaryFavorite(), <StarIcon filled />)
 
   expect(summaryFavorite()?.getAttribute('aria-label')).toBe('즐겨찾기 해제')
   await act(async () => root.unmount())

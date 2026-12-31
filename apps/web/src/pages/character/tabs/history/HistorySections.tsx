@@ -414,8 +414,12 @@ export function NameChanges({
         cell: ({ kind, before, after }) => (
           <td>
             <span className="text-fg-subtle">{before}</span>
-            <span aria-label="에서" className="mx-2 text-fg-subtle">
-              →
+            <span
+              role="img"
+              aria-label="에서"
+              className="mx-2 inline-flex align-middle text-fg-subtle"
+            >
+              <ArrowRightIcon className="size-icon-sm" />
             </span>
             <span className={`font-semibold ${kind === 'adventure' ? 'text-fg-muted' : ''}`}>
               {after}
