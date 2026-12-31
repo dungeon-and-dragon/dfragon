@@ -519,6 +519,31 @@ body:has(dialog.site-drawer[open]) {
   display: none;
 }
 
+.site-contact-trigger {
+  position: fixed;
+  z-index: var(--z-index-sticky);
+  right: max(var(--spacing-4), env(safe-area-inset-right));
+  bottom: calc(var(--spacing-4) + env(safe-area-inset-bottom));
+  box-shadow: var(--shadow-tooltip), var(--shadow-popover);
+}
+
+.site-contact-popup {
+  width: min(350px, var(--available-width));
+  max-height: var(--available-height);
+  overflow-y: auto;
+  border: 0;
+  box-shadow: var(--shadow-tooltip), var(--shadow-popover);
+}
+
+.site-contact-kakao {
+  --kakao-yellow: #fee500;
+  background: color-mix(in srgb, var(--kakao-yellow) 14%, var(--color-canvas));
+
+  &:hover {
+    background: color-mix(in srgb, var(--kakao-yellow) 24%, var(--color-canvas));
+  }
+}
+
 @media (width >= 768px) {
   .site-frame {
     --site-workspace-gutter: var(--spacing-4);

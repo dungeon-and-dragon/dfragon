@@ -640,12 +640,49 @@ it('본문 뒤 푸터에 공지사항, 블로그, 약관, 문의 채널, DFragon
     ['블로그', '/blog', null],
     ['이용약관', '/terms', null],
     ['개인정보처리방침', '/privacy', null],
-    ['카카오톡 문의', 'https://open.kakao.com/o/s4DACAZi', null],
+    ['카카오톡 문의', 'https://pf.kakao.com/_HXtkX/chat', null],
     ['me@dfragon.com', 'mailto:me@dfragon.com', null],
     ['', '/', null],
     ['', 'https://developers.neople.co.kr', null]
   ])
   expect(footerLink('카카오톡 문의').target).toBe('_blank')
+})
+
+it('PC에서는 문의하기로 카카오톡 채널을 열고 모바일에서는 푸터 링크만 남긴다', async () => {
+  const matchMedia = window.matchMedia.bind(window)
+  const desktop = Object.assign(matchMedia('(width >= 768px)'), { matches: true })
+
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+    if (query === desktop.media) {
+      return desktop
+    }
+
+    return matchMedia(query)
+  })
+
+  await act(async () => root.render(<WebApp host={host} />))
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="문의하기"]')!
+
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  await act(async () => trigger.click())
+
+  const popup = document.getElementById(trigger.getAttribute('aria-controls')!)!
+  const links = popup.querySelectorAll('a')
+
+  expect(links).toHaveLength(1)
+  expect(links[0].textContent).toContain('카카오톡 채널 문의')
+  expect(links[0].href).toBe('https://pf.kakao.com/_HXtkX/chat')
+  expect(links[0].target).toBe('_blank')
+
+  await act(async () => {
+    desktop.matches = false
+    desktop.dispatchEvent(new Event('change'))
+  })
+
+  expect(trigger.isConnected).toBe(false)
+  expect(popup.isConnected).toBe(false)
+  expect(footerLink('카카오톡 문의').href).toBe('https://pf.kakao.com/_HXtkX/chat')
+  expect(footerLink('me@dfragon.com').href).toBe('mailto:me@dfragon.com')
 })
 
 it('첫 화면에서 푸터의 약관 링크를 누르면 그 화면으로 가고 지금 화면의 링크만 현재 위치로 알린다', async () => {
