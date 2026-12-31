@@ -10,7 +10,6 @@ export function BottomSheetClose(props: Omit<IconButtonProps, 'aria-label' | 'ic
       {...props}
       type="button"
       aria-label="닫기"
-      data-sheet-close=""
       icon={<CloseIcon strokeLinecap="round" />}
     />
   )

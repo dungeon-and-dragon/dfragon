@@ -95,14 +95,6 @@
     border-radius: 50%;
     corner-shape: round;
   }
-
-  & [data-sheet-close] {
-    background-color: var(--color-surface);
-  }
-
-  & [data-sheet-close]:hover {
-    background-color: var(--color-inset);
-  }
 }
 
 .bottom-sheet-body {
