@@ -129,7 +129,25 @@ afterEach(async () => {
 })
 
 function field(side: number): HTMLInputElement {
-  return container.querySelectorAll('input')[side]
+  const input = container.querySelector<HTMLInputElement>(
+    `input[aria-label*="${side === 0 ? '빨강' : '파랑'}"]`
+  )
+  if (!input) {
+    throw new Error(`입력칸 없음 ${side}`)
+  }
+
+  return input
+}
+
+function selectedCharacter(side: number): HTMLButtonElement {
+  const button = container.querySelector<HTMLButtonElement>(
+    `button[aria-label*="${side === 0 ? '빨강' : '파랑'}"][aria-label$="편집"]`
+  )
+  if (!button) {
+    throw new Error(`선택한 캐릭터 없음 ${side}`)
+  }
+
+  return button
 }
 
 async function fill(side: number, text: string): Promise<void> {
@@ -166,7 +184,11 @@ function cell(id: number) {
 }
 
 function expectNoCodeExposure(): void {
-  expect(container.querySelectorAll('input[data-clarity-mask="true"]')).toHaveLength(2)
+  expect(
+    container.querySelectorAll(
+      'input[data-clarity-mask="true"], button[data-clarity-mask="true"][aria-label$="편집"]'
+    )
+  ).toHaveLength(2)
   const keys = client
     .getQueryCache()
     .getAll()
@@ -436,7 +458,7 @@ function respondWithNamesakes(): void {
     ),
     http.get(SELECTED_CHARACTER_DETAIL, () =>
       HttpResponse.json({
-        character: matches[1],
+        character: { ...matches[1], fame: 136927 },
         skillStyle: { hash: RED }
       })
     )
@@ -558,7 +580,7 @@ it.each([0, 1])(
     const button = expectRanker(popup, 3, '랭커')
     await act(async () => button.click())
     await waitForJobName('웨펀마스터')
-    expect(field(side).value).toBe('랭커')
+    expect(selectedCharacter(side).textContent).toContain('랭커')
     expect(field(1 - side).value).toBe('')
     expect(
       requests.filter((url) => url.includes('/characters')).map((url) => new URL(url).pathname)
@@ -695,7 +717,7 @@ it.each([sharedName, '캐릭터1'])(
     await waitForJobName('웨펀마스터')
     await submit(0, sharedName)
     await waitForText('비교 PNG 다운로드')
-    expect(field(0).value).toBe(name)
+    expect(selectedCharacter(0).textContent).toContain(name)
     expect(
       requests.filter((url) => url.includes('/characters/')).map((url) => new URL(url).pathname)
     ).toEqual(['/api/characters/cain/one'])
@@ -835,17 +857,19 @@ it('두 칸에서 동명이인을 각각 즐겨찾기와 최근 목록에서 고
   await act(async () => favorite.click())
   await waitForJobName('웨펀마스터')
   expect(field(0).value).toBe('')
-  expect(field(1).value).toBe(sharedName)
+  expect(selectedCharacter(1).textContent).toContain('바칼')
   expect(historyPopup()).toBeNull()
   expect(posted).toEqual([{ code: RED }])
 
   const first = await openHistory(0)
+  await act(async () => field(0).blur())
+  expect(historyPopup()).toBe(first)
   const recent = first.querySelector<HTMLButtonElement>('[data-search-history-item]')
   expect(recent?.textContent).toContain('카인')
   await act(async () => recent?.click())
   await waitForText('비교 PNG 다운로드')
-  expect(field(0).value).toBe(sharedName)
-  expect(field(1).value).toBe(sharedName)
+  expect(selectedCharacter(0).textContent).toContain('카인')
+  expect(selectedCharacter(1).textContent).toContain('바칼')
   expect(posted).toEqual([{ code: RED }, { code: BLUE }])
   expect(cell(1)?.querySelector('[role="group"]')?.ariaLabel).toBe(
     '첫 번째 코드(빨강) 13레벨, 두 번째 코드(파랑) 10레벨'
@@ -906,14 +930,44 @@ it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드�
   expect(requests).toHaveLength(1)
   await act(async () => cards[1].click())
   await waitForJobName('웨펀마스터')
-  expect(field(1).value).toBe(sharedName)
-  expect(container.textContent).toContain('바칼')
+  const selected = selectedCharacter(1)
+  expect(selected.textContent).toContain(sharedName)
+  expect(selected.textContent).toContain('검신')
+  expect(selected.textContent).toContain('바칼')
+  expect(selected.textContent).toContain('136,927')
+  expect(selected.querySelector('img')?.src).toBe(
+    characterImageUrl({ serverId: 'bakal', characterId: 'two' })
+  )
+  expect(container.querySelector('button[aria-label$="파랑) 검색"]')).toBeNull()
   expect(posted).toEqual([{ code: RED }])
   expect(requests.filter((url) => url.includes('/characters/'))).toEqual([
     expect.stringMatching(SELECTED_CHARACTER_URL_PATTERN)
   ])
   await press('button[aria-label*="파랑) 복사"]')
   expect(copy).toHaveBeenCalledExactlyOnceWith(RED)
+})
+
+it('이름을 바꾸지 않고 나가면 카드로 돌아가고 지우면 빈 입력칸에 초점을 둔다', async () => {
+  respondWithNamesakes()
+  await act(async () => useRecentCharacterStore.getState().addRecentCharacter(savedCharacter))
+  const popup = await openHistory(0)
+  await act(async () =>
+    popup.querySelector<HTMLButtonElement>('[data-search-history-item]')?.click()
+  )
+  await waitForJobName('웨펀마스터')
+  await act(async () => selectedCharacter(0).click())
+  await act(async () =>
+    field(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  )
+  expect(document.activeElement).toBe(selectedCharacter(0))
+  await act(async () => selectedCharacter(0).click())
+  await act(async () => field(1).focus())
+  expect(selectedCharacter(0).textContent).toContain('카인')
+  await press('button[aria-label*="빨강) 검색어 지우기"]')
+  expect(field(0).value).toBe('')
+  expect(document.activeElement).toBe(field(0))
+  await vi.waitFor(() => expect(historyPopup()).not.toBeNull())
+  expect(posted).toEqual([{ code: BLUE }])
 })
 
 it('동명이인 재검색을 취소하면 서버와 비교, 복사 대상을 유지하고 다른 카드를 고르면 교체한다', async () => {
@@ -934,6 +988,11 @@ it('동명이인 재검색을 취소하면 서버와 비교, 복사 대상을 �
   const first = await searchAgain()
   await act(async () => first[1].click())
   await waitForText('비교 PNG 다운로드')
+  await act(async () => selectedCharacter(1).click())
+  expect(document.activeElement).toBe(field(1))
+  expect(field(1).value).toBe(sharedName)
+  expect(field(1).selectionStart).toBe(0)
+  expect(field(1).selectionEnd).toBe(sharedName.length)
   const second = await searchAgain()
   expect(second[1].getAttribute('aria-current')).toBe('true')
   expect(container.textContent).toContain('비교 PNG 다운로드')
@@ -947,6 +1006,7 @@ it('동명이인 재검색을 취소하면 서버와 비교, 복사 대상을 �
   expect(posted).toEqual([{ code: BLUE }, { code: RED }])
   await press('button[aria-label*="파랑) 복사"]')
   expect(copy).toHaveBeenLastCalledWith(RED)
+  await act(async () => selectedCharacter(1).click())
   const third = await searchAgain()
   await act(async () => third[0].click())
   await waitForText('카인')
@@ -954,6 +1014,7 @@ it('동명이인 재검색을 취소하면 서버와 비교, 복사 대상을 �
   expect(cell(1)?.textContent).toBe('13')
   await press('button[aria-label*="파랑) 복사"]')
   expect(copy).toHaveBeenLastCalledWith(BLUE)
+  await act(async () => selectedCharacter(1).click())
   await fill(1, '다른이름')
   expect(container.textContent).not.toContain('카인')
   expect(container.querySelector('button[aria-label*="파랑) 복사"]')).toBeNull()
