@@ -352,6 +352,7 @@ it('입력 교체와 초기화가 진행 중인 요청을 취소해 늦은 결�
   )
   await submit(0, RED)
   await vi.waitFor(() => expect(calls).toHaveLength(1))
+  expect(container.querySelector('[role="status"]')?.textContent).toBe('코드 불러오는 중')
   await submit(0, BLUE)
   await vi.waitFor(() => expect(calls).toHaveLength(2))
   expect(calls[0].aborted).toBe(true)
@@ -365,7 +366,8 @@ it('입력 교체와 초기화가 진행 중인 요청을 취소해 늦은 결�
   await act(async () => pending.resolve(HttpResponse.json(decoded(10))))
   expect(field(0).value).toBe('')
   expect(field(1).value).toBe('')
-  expect(container.textContent).toContain('스킬 트리 코드 없음')
+  expect(container.querySelector('[role="status"]')).toBeNull()
+  expect(container.textContent).not.toContain('스킬 트리 코드 없음')
   expect(container.querySelector('[aria-label="스킬 창"]')).toBeNull()
 })
 

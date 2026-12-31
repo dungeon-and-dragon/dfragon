@@ -118,14 +118,16 @@ it('다시 보지 않음을 누르면 영상을 숨기고 다시 열어도 빈 �
 
   expect(localStorage.getItem(SKILL_CODE_ONBOARDING_STORAGE_KEY)).toBe('1')
   expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).toBeNull()
-  expect(container.textContent).toContain('스킬 트리 코드 없음')
+  expect(container.querySelector('.site-panel-fill')).not.toBeNull()
+  expect(container.textContent).not.toContain('스킬 트리 코드 없음')
 
   await act(async () => root.unmount())
   root = createRoot(container)
   await renderPage()
 
   expect(container.querySelector('[aria-label="스킬 비교 사용법"]')).toBeNull()
-  expect(container.textContent).toContain('스킬 트리 코드 없음')
+  expect(container.querySelector('.site-panel-fill')).not.toBeNull()
+  expect(container.textContent).not.toContain('스킬 트리 코드 없음')
 })
 
 it('실제 코드를 불러오면 영상 대신 불러온 스킬 창을 표시한다', async () => {
