@@ -216,16 +216,28 @@ function GaugeRow({
     corruptMode != null ? fill(corruptMode.value, item.cap) : corruptStartPercent
 
   return (
-    <li
-      className={`flex flex-col gap-1 border-b border-line py-3 last:border-b-0 ${soloSpeed ? 'md:pb-8' : ''}`}
-    >
-      <div
-        className={`flex flex-wrap items-center gap-2 ${partySpeed ? '' : 'sm:grid sm:grid-cols-[120px_minmax(0,1fr)_120px] sm:gap-x-3 sm:gap-y-1'}`}
-      >
-        <span className="truncate text-sm text-fg-muted grow">{item.label}</span>
+    <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <span className="text-sm text-fg-muted">{item.label}</span>
+        <div className="flex min-h-8 items-center gap-2 whitespace-nowrap sm:gap-3">
+          {partySpeed && (
+            <div className="num flex items-center gap-2 text-xs sm:gap-3">
+              <SpeedPercent
+                label="버퍼 있음"
+                value={partySpeed.normal}
+                className="text-fg-success"
+              />
+              <SpeedPercent label="아포" value={partySpeed.awakening} className="text-fg-warning" />
+            </div>
+          )}
+          <span className={`num shrink-0 text-right text-sm font-semibold ${textTone}`}>
+            {formatPercent(item.value)}
+            <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${formatNumber(item.cap)}%`}</span>
+          </span>
+        </div>
         <span
           aria-hidden="true"
-          className={`relative flex h-[10px] overflow-hidden bg-inset ${partySpeed ? 'order-last basis-full' : 'max-sm:order-last max-sm:basis-full'}`}
+          className="relative col-span-2 flex h-[10px] overflow-hidden bg-inset"
         >
           <span className={`block h-full ${barTone}`} style={{ width: `${basePercent}%` }} />
           {partySpeed && (
@@ -257,22 +269,6 @@ function GaugeRow({
             </>
           )}
         </span>
-        <div className="ml-auto flex items-center gap-2 whitespace-nowrap sm:gap-3">
-          {partySpeed && (
-            <div className="num flex items-center gap-2 text-xs sm:gap-3">
-              <SpeedPercent
-                label="버퍼 있음"
-                value={partySpeed.normal}
-                className="text-fg-success"
-              />
-              <SpeedPercent label="아포" value={partySpeed.awakening} className="text-fg-warning" />
-            </div>
-          )}
-          <span className={`num shrink-0 text-right text-sm font-semibold ${textTone}`}>
-            {formatPercent(item.value)}
-            <span className="ml-1 text-xs font-normal text-fg-subtle">{`/ ${formatNumber(item.cap)}%`}</span>
-          </span>
-        </div>
       </div>
       {detail && <span className="num text-right text-xs text-fg-subtle">{detail}</span>}
       {hasCooldownModes && (
@@ -322,9 +318,12 @@ function CombatSection({
           />
         )}
         {!cooldown && stats.cooldown && (
-          <li className="flex justify-between py-3 text-sm text-fg-muted">
-            <span>{stats.cooldown.label}</span>
-            <span>—</span>
+          <li className="flex flex-col gap-2 border-b border-line py-3 text-sm text-fg-muted last:border-b-0">
+            <div className="flex min-h-8 items-center justify-between gap-2">
+              <span>{stats.cooldown.label}</span>
+              <span>—</span>
+            </div>
+            <span aria-hidden="true" className="h-[10px]" />
           </li>
         )}
         {speeds.map((speed) => (
