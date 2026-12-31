@@ -1,16 +1,7 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import {
-  CheckIcon,
-  ChevronRightIcon,
-  CloseIcon,
-  Collapsible,
-  IconButton,
-  Tabs,
-  Tooltip
-} from '@dfragon/ui'
+import { BottomSheet, CheckIcon, ChevronRightIcon, Collapsible, Tabs, Tooltip } from '@dfragon/ui'
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ItemName } from '#entities/character'
-import { BottomSheet } from '#shared/ui/BottomSheet'
 import { RecipeColumns } from '#shared/ui/RecipeColumns'
 import { RecipeSearch } from '#shared/ui/RecipeSearch'
 import {
@@ -499,10 +490,6 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
     moveCostume(1)
   }
 
-  function dismissSheet() {
-    setSheetOpen(false)
-  }
-
   const position = selected ? visibleEntries.indexOf(selected) : 0
   const detailEntry = narrow && tab === CROPS_TAB ? picked : selected
   const details = detailEntry && (
@@ -635,10 +622,8 @@ export function DungeonLifeView({ catalog }: { catalog: DungeonLifeCatalog }) {
           title={TAB_LABELS[detailEntry?.tab ?? tab] ?? '아이템 상세'}
           onOpenChange={setSheetOpen}
           finalFocus={restoreSheetFocus}
-          popupRef={sheetScroll}
-          titleActions={
-            <IconButton size="sm" aria-label="닫기" icon={<CloseIcon />} onClick={dismissSheet} />
-          }
+          bodyRef={sheetScroll}
+          bodyPadding="none"
         >
           {details}
         </BottomSheet>

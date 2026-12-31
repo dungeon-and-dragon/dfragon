@@ -107,8 +107,12 @@ function paginationNav(): HTMLElement | null {
   return section.querySelector('nav[aria-label="페이지"]')
 }
 
-async function clickText(selector: string, text: string): Promise<void> {
-  const target = [...container.querySelectorAll<HTMLElement>(selector)].find(
+async function clickText(
+  selector: string,
+  text: string,
+  scope: ParentNode = container
+): Promise<void> {
+  const target = [...scope.querySelectorAll<HTMLElement>(selector)].find(
     (element) => element.textContent?.trim() === text
   )
   expect(target).toBeDefined()
@@ -176,4 +180,56 @@ it('악몽 랭킹 데이터가 2페이지에서 1페이지 이하로 줄어도 �
   await vi.waitFor(() => expect(rowNames()).toHaveLength(20))
   expect(rowNames()[0]).toBe('악몽001')
   expect(paginationNav()).toBeNull()
+})
+
+it('모바일 시련 필터는 네 단계의 초기화를 확인할 때만 랭킹에 반영한다', async () => {
+  await renderScreen(() => buildRanking(100))
+
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="HP 소실 전체"]')!
+  await act(async () => trigger.click())
+
+  function sheet() {
+    const popup = document.querySelector('[role="dialog"]')
+    expect(popup).not.toBeNull()
+
+    return popup!
+  }
+
+  for (const trial of ['HP 소실', '시간 감소', '무력화 증가', '체력 증가']) {
+    await clickText(`[aria-label="${trial}"] button`, '3', sheet())
+  }
+
+  await clickText('button', '확인', sheet())
+  await vi.waitFor(() => expect(trigger.getAttribute('aria-label')).toBe('HP 소실 3'))
+  await clickText('nav[aria-label="페이지"] button', '2')
+  expect(rowNames()).toHaveLength(10)
+
+  await act(async () => trigger.click())
+  await act(async () =>
+    sheet().querySelector<HTMLButtonElement>('button[aria-label="초기화"]')!.click()
+  )
+  expect(
+    [...sheet().querySelectorAll('[role="group"] button[aria-pressed="true"]')].map(
+      (button) => button.textContent
+    )
+  ).toEqual(['전체', '전체', '전체', '전체'])
+  expect(rowNames()).toHaveLength(10)
+  await act(async () =>
+    sheet().querySelector<HTMLButtonElement>('button[aria-label="닫기"]')!.click()
+  )
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+
+  await act(async () => trigger.click())
+  expect(
+    [...sheet().querySelectorAll('[role="group"] button[aria-pressed="true"]')].map(
+      (button) => button.textContent
+    )
+  ).toEqual(['3', '3', '3', '3'])
+  await act(async () =>
+    sheet().querySelector<HTMLButtonElement>('button[aria-label="초기화"]')!.click()
+  )
+  await clickText('button', '확인', sheet())
+  await vi.waitFor(() => expect(trigger.getAttribute('aria-label')).toBe('HP 소실 전체'))
+  await clickText('nav[aria-label="페이지"] button', '2')
+  expect(rowNames()).toHaveLength(50)
 })

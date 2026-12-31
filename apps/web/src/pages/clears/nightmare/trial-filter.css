@@ -1,0 +1,25 @@
+.trial-sheet-row {
+  display: grid;
+  grid-template-columns: calc(var(--spacing-12) + var(--spacing-6)) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-3);
+
+  & .chip-group {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--spacing-1);
+    padding: var(--spacing-1);
+    border-radius: var(--radius-panel);
+    background-color: var(--color-surface);
+  }
+
+  & .chip {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  & .chip:not([data-pressed]) {
+    border-color: transparent;
+    background-color: transparent;
+  }
+}

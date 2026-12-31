@@ -1,11 +1,18 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { Button, ChipGroup, type ChipGroupItem } from '@dfragon/ui'
+import {
+  BottomSheet,
+  Button,
+  ChipGroup,
+  type ChipGroupItem,
+  IconButton,
+  RefreshIcon
+} from '@dfragon/ui'
 import { useState } from 'react'
-import { BottomSheet } from '#shared/ui/BottomSheet'
 import { EDGE_LABEL } from '#shared/ui/edge-label'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { MAX_TRIAL_LEVEL, TRIALS } from './nightmare-ranking'
 import type { TrialPattern } from './ranking-rows'
+import './trial-filter.css'
 
 const ANY = 'any'
 const ANY_LABEL = '전체'
@@ -49,34 +56,44 @@ function levelLabelOf(level: number | null): string {
 function TrialChips({
   pattern,
   onChange,
-  overlaidNames
+  sheet = false
 }: {
   pattern: TrialPattern
   onChange: (pattern: TrialPattern) => void
-  overlaidNames: boolean
+  sheet?: boolean
 }): React.JSX.Element[] {
-  // 시트는 터치로 고르므로 큰 칩을 써서 옆 칩의 터치 영역과 겹치지 않게 한다.
-  const chipSize = overlaidNames ? 'sm' : 'md'
-
   return TRIALS.map((trial, index) => {
     function selectLevel(choice: string): void {
       onChange(pattern.map((level, at) => (at === index ? levelOf(choice) : level)))
     }
 
+    const chips = (
+      <ChipGroup
+        aria-label={trial}
+        items={LEVEL_CHOICES}
+        value={choiceOf(pattern[index] ?? null)}
+        size={sheet ? 'md' : 'sm'}
+        onValueChange={selectLevel}
+      />
+    )
+
+    if (sheet) {
+      return (
+        <div key={trial} className="trial-sheet-row">
+          <span aria-hidden="true" className="text-sm font-semibold">
+            {trial}
+          </span>
+          {chips}
+        </div>
+      )
+    }
+
     return (
-      <div key={trial} className={overlaidNames ? 'relative' : 'flex flex-col items-start gap-2'}>
-        <span aria-hidden="true" className={overlaidNames ? TRIAL_NAME : 'text-xs text-fg-subtle'}>
+      <div key={trial} className="relative">
+        <span aria-hidden="true" className={TRIAL_NAME}>
           {trial}
         </span>
-        <SegmentedChips>
-          <ChipGroup
-            aria-label={trial}
-            items={LEVEL_CHOICES}
-            value={choiceOf(pattern[index] ?? null)}
-            size={chipSize}
-            onValueChange={selectLevel}
-          />
-        </SegmentedChips>
+        <SegmentedChips>{chips}</SegmentedChips>
       </div>
     )
   })
@@ -90,12 +107,15 @@ export function TrialFilter({
   onChange: (pattern: TrialPattern) => void
 }): React.JSX.Element {
   const [sheetOpen, setSheetOpen] = useState(false)
-  // 시트에서 고친 단계는 확인을 눌러야 화면에 반영하고, 확인 없이 닫으면 버린다.
   const [draft, setDraft] = useState<TrialPattern>(pattern)
 
   function openSheet(): void {
     setDraft(pattern)
     setSheetOpen(true)
+  }
+
+  function resetDraft(): void {
+    setDraft(TRIALS.map(() => null))
   }
 
   function confirmDraft(): void {
@@ -106,7 +126,7 @@ export function TrialFilter({
   return (
     <>
       <div className="flex flex-wrap gap-x-6 gap-y-4 pt-2 max-md:hidden">
-        <TrialChips pattern={pattern} onChange={onChange} overlaidNames />
+        <TrialChips pattern={pattern} onChange={onChange} />
       </div>
       <div className="flex gap-2 pt-2 md:hidden">
         {TRIALS.map((trial, index) => {
@@ -129,14 +149,26 @@ export function TrialFilter({
           )
         })}
       </div>
-      <BottomSheet open={sheetOpen} title={SHEET_TITLE} onOpenChange={setSheetOpen}>
-        <div className="flex flex-col gap-4 p-4">
-          <TrialChips pattern={draft} onChange={setDraft} overlaidNames={false} />
-          <div className="flex flex-col">
-            <Button variant="primary" onClick={confirmDraft}>
-              확인
-            </Button>
-          </div>
+      <BottomSheet
+        open={sheetOpen}
+        title={SHEET_TITLE}
+        onOpenChange={setSheetOpen}
+        titleActions={
+          <IconButton
+            type="button"
+            aria-label="초기화"
+            icon={<RefreshIcon strokeLinecap="round" strokeLinejoin="round" />}
+            onClick={resetDraft}
+          />
+        }
+        footer={
+          <Button type="button" variant="primary" size="lg" onClick={confirmDraft}>
+            확인
+          </Button>
+        }
+      >
+        <div className="grid gap-3">
+          <TrialChips pattern={draft} onChange={setDraft} sheet />
         </div>
       </BottomSheet>
     </>

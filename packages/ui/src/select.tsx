@@ -1,7 +1,26 @@
 import { Select as BaseSelect } from '@base-ui/react/select'
-import type { ComponentType, CSSProperties } from 'react'
+import { type ComponentType, type CSSProperties, createContext, useContext, useRef } from 'react'
+import { BottomSheetClose, BottomSheetHeader } from './bottom-sheet-header'
 import { ChevronDownIcon } from './icons'
 import { type ForwardedStyle, type PublicProps, withForwardedStyle } from './public-props'
+
+const SelectActionsContext = createContext<React.RefObject<BaseSelect.Root.Actions | null> | null>(
+  null
+)
+
+function SelectRoot<Value, Multiple extends boolean | undefined = false>({
+  actionsRef,
+  ...props
+}: BaseSelect.Root.Props<Value, Multiple>) {
+  const internalActions = useRef<BaseSelect.Root.Actions>(null)
+  const actions = actionsRef ?? internalActions
+
+  return (
+    <SelectActionsContext value={actions}>
+      <BaseSelect.Root {...props} actionsRef={actions} />
+    </SelectActionsContext>
+  )
+}
 
 export type SelectTriggerProps = PublicProps<typeof BaseSelect.Trigger> & {
   size?: '2xs' | 'xs' | 'sm' | 'md' | 'lg'
@@ -68,10 +87,18 @@ function SelectPopupImpl({
   ...props
 }: SelectPopupProps & ForwardedStyle) {
   const isGrid = columns !== undefined
+  const actions = useContext(SelectActionsContext)
+  const listClassName = [sheet && 'listbox-sheet-body', isGrid && 'listbox-grid']
+    .filter(Boolean)
+    .join(' ')
+
+  function closeSheet() {
+    actions?.current?.close()
+  }
 
   return (
     <BaseSelect.Portal container={container}>
-      {sheet && <BaseSelect.Backdrop className="listbox-backdrop" />}
+      {sheet && <BaseSelect.Backdrop className="drawer-backdrop listbox-backdrop" />}
       <BaseSelect.Positioner
         data-sheet={sheet ? '' : undefined}
         alignItemWithTrigger={false}
@@ -82,17 +109,28 @@ function SelectPopupImpl({
       >
         <BaseSelect.Popup
           {...props}
+          data-sheet-panel={sheet ? '' : undefined}
           {...withForwardedStyle({ className: 'listbox' }, { className, style })}
         >
           {/* Popup은 presentation이고 listbox 역할은 List가 가지므로 이름은 List에 붙인다. */}
           <BaseSelect.List
             aria-label={label}
             aria-labelledby={labelledBy}
-            className={isGrid ? 'listbox-grid' : undefined}
+            className={listClassName || undefined}
             style={isGrid ? listGridStyle(columns) : undefined}
           >
             {children}
           </BaseSelect.List>
+          {/* Base UI는 첫 tabbable 요소에 포커스를 두므로 목록을 닫기 버튼보다 먼저 렌더링한다. */}
+          {sheet && (
+            <div className="listbox-sheet-header">
+              <BottomSheetHeader
+                title={label && <h2 className="bottom-sheet-title">{label}</h2>}
+                close={<BottomSheetClose onClick={closeSheet} />}
+                onDragDismiss={closeSheet}
+              />
+            </div>
+          )}
         </BaseSelect.Popup>
       </BaseSelect.Positioner>
     </BaseSelect.Portal>
@@ -161,7 +199,7 @@ const SelectSeparator: ComponentType<SelectSeparatorProps> = SelectSeparatorImpl
  * 항목 글자는 `Select.ItemText`로 감싸야 trigger의 `Select.Value`에 같은 글자가 보인다.
  */
 export const Select = {
-  Root: BaseSelect.Root,
+  Root: SelectRoot,
   Trigger: SelectTrigger,
   Value: SelectValue,
   Popup: SelectPopup,

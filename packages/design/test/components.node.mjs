@@ -12,7 +12,8 @@ const RUNTIME_VARIABLES = new Set([
   '--available-height',
   '--active-tab-left',
   '--active-tab-width',
-  '--listbox-columns'
+  '--listbox-columns',
+  '--drawer-swipe-movement-y'
 ])
 const REDUCED_MOTION_RULE_START = '@media (prefers-reduced-motion: reduce) {'
 const COARSE_POINTER_RULE_START = '@media (pointer: coarse) {'

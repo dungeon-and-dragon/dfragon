@@ -1,5 +1,4 @@
-import { CloseIcon, IconButton } from '@dfragon/ui'
-import { BottomSheet } from '#shared/ui/BottomSheet'
+import { BottomSheet } from '@dfragon/ui'
 
 export function OathSheet({
   open,
@@ -16,10 +15,6 @@ export function OathSheet({
   controls?: React.ReactNode
   children: React.ReactNode
 }): React.JSX.Element {
-  function closeSheet(): void {
-    onOpenChange(false)
-  }
-
   const bodyClass =
     'min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 text-sm leading-relaxed tabular-nums'
   const body = (
@@ -30,7 +25,8 @@ export function OathSheet({
 
   return (
     <BottomSheet
-      fixedHeader
+      bodyPadding="none"
+      fixedContent={controls}
       open={open}
       onOpenChange={onOpenChange}
       title={
@@ -51,11 +47,7 @@ export function OathSheet({
           title
         )
       }
-      titleActions={
-        <IconButton size="sm" aria-label="닫기" icon={<CloseIcon />} onClick={closeSheet} />
-      }
     >
-      {controls}
       {/* 각 설명이 따로 스크롤돼야 짧은 설명 아래에 긴 설명만큼 빈 스크롤 영역이 생기지 않는다. */}
       {alternatives ? (
         <div className="grid min-h-0 grid-rows-[minmax(0,1fr)] [&>*]:col-start-1 [&>*]:row-start-1">
