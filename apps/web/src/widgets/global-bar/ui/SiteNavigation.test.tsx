@@ -170,22 +170,18 @@ it('탐색 트리는 공개된 경로를 분류하고 필터가 붙은 주소에
   expect(container.querySelector('.site-mobile-header')!.textContent).not.toContain('조건 검색')
 })
 
-it.each([
-  ['/notices', '공지사항'],
-  ['/blog', '블로그']
-] as const)('모바일 메뉴에서 %s로 이동하면 두 메뉴에서 하단 링크가 선택된다', async (to, label) => {
-  await render('/')
-  await openDrawer()
-  const link = drawer().querySelector<HTMLAnchorElement>(`nav a[href="${to}"]`)!
-  await act(async () => link.click())
-  await expectClosed()
-  await openDrawer()
-  for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
-    const selected = menu.querySelector('a[aria-current="page"]')
-    expect(selected?.textContent).toBe(label)
-    expect(selected?.closest('.site-nav-group')).toBeNull()
+it.each(['/notices', '/blog'])(
+  '%s에서는 PC와 모바일 사이트 메뉴에 소식 링크와 선택 항목이 없다',
+  async (path) => {
+    await render(path)
+    await openDrawer()
+
+    for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
+      expect(menu.querySelector('a[href="/notices"], a[href="/blog"]')).toBeNull()
+      expect(menu.querySelector('a[aria-current="page"]')).toBeNull()
+    }
   }
-})
+)
 
 it('모바일 메뉴에서 강화, 증폭 기댓값 계산기를 열면 드로어가 닫힌다', async () => {
   const router = await render('/')
@@ -279,11 +275,11 @@ it('데스크톱과 모바일의 고정 메뉴마다 장식용 아이콘이 하�
 
   for (const menu of [desktopMenu(), drawer().querySelector('nav')!]) {
     const links = [...menu.querySelectorAll<HTMLAnchorElement>('a')]
-    expect(links).toHaveLength(17)
+    expect(links).toHaveLength(15)
     expect(links.map((link) => link.pathname)).toContain('/amplify')
     expect(links.slice(-2).map((link) => [link.textContent, link.pathname])).toEqual([
-      ['공지사항', '/notices'],
-      ['블로그', '/blog']
+      ['던전앤라이프', '/dungeon-life'],
+      ['아카이브', '/archive']
     ])
     for (const link of links) {
       expect(

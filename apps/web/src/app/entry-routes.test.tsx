@@ -163,8 +163,8 @@ it('첫 화면은 검색창과 대표 주소, WebSite 구조화 데이터를 SSR
   expect(html).toContain('href="/skill-code"')
   for (const href of ['href="/notices"', 'href="/blog"']) {
     expect(html.match(FOOTER)?.[0]).toContain(href)
-    expect(html.match(MENU_SIDEBAR)?.[0]).toContain(href)
-    expect(html.match(MENU_DIALOG)?.[0]).toContain(href)
+    expect(html.match(MENU_SIDEBAR)?.[0]).not.toContain(href)
+    expect(html.match(MENU_DIALOG)?.[0]).not.toContain(href)
   }
 })
 
