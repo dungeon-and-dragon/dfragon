@@ -42,7 +42,7 @@ type SlotGroupConfig = Readonly<{
   categories: readonly LabItemCategory[]
 }>
 
-const SLOT_GROUPS: readonly SlotGroupConfig[] = [
+export const SLOT_GROUPS: readonly SlotGroupConfig[] = [
   {
     id: 'armor',
     title: '방어구',

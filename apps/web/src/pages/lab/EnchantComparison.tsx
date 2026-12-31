@@ -1,4 +1,4 @@
-import { isEnchantCategory, type LabItemTier } from '@dfragon/lib/lab-items'
+import { isEnchantCategory, LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
 import { numberFormatter } from '@dfragon/lib/number-format'
 import { type EnchantRole, SCORE_TONES } from '#entities/character'
 import { useEnchantOptions } from '#entities/item'
@@ -12,6 +12,56 @@ import { useEnchantScore } from './useEnchantScore'
 const APPROXIMATE = 'border-0 border-b border-dotted border-fg-subtle'
 const decimal = numberFormatter({ maximumFractionDigits: 2 })
 const integer = numberFormatter({ maximumFractionDigits: 0 })
+
+const COMPARISON_ROWS = {
+  dealer: [
+    ['최종 데미지', 'finalDamage', '%'],
+    ['모든 속성 강화', 'allElements', ''],
+    ['공격력 증폭', 'amplification', '%']
+  ],
+  buffer: [
+    ['버프 패시브 스킬', 'passive', 'Lv'],
+    ['올스탯', 'allStats', '']
+  ]
+} as const
+
+export function EnchantComparisonSkeleton({ role }: { role: EnchantRole }) {
+  return (
+    <div className="lab-enchants-comparison lab-enchants-comparison-skeleton">
+      <table>
+        <thead>
+          <tr>
+            <th>
+              <span className="skeleton-text skeleton-text-xs w-12" />
+            </th>
+            {LAB_ITEM_TIERS.map((tier) => (
+              <th key={tier}>
+                <span className="skeleton-text w-8" />
+                <span className="lab-enchants-comparison-count">
+                  <span className="skeleton-text skeleton-text-xs w-6" />
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {COMPARISON_ROWS[role].map(([, key]) => (
+            <tr key={key}>
+              <th>
+                <span className="skeleton-text w-4/5 max-w-[96px]" />
+              </th>
+              {LAB_ITEM_TIERS.map((tier) => (
+                <td key={tier}>
+                  <span className="skeleton-text w-8" />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 type ScoreProps = {
   debounceInitial?: boolean
@@ -87,17 +137,7 @@ export function EnchantComparison({
       stats: enchantStats(simulatedSections, role, slots, comparison?.detail)
     }
   })
-  const rows =
-    role === 'dealer'
-      ? ([
-          ['최종 데미지', 'finalDamage', '%'],
-          ['모든 속성 강화', 'allElements', ''],
-          ['공격력 증폭', 'amplification', '%']
-        ] as const)
-      : ([
-          ['버프 패시브 스킬', 'passive', 'Lv'],
-          ['올스탯', 'allStats', '']
-        ] as const)
+  const rows = COMPARISON_ROWS[role]
 
   return (
     <div className="lab-enchants-comparison">
