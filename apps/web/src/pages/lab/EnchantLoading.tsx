@@ -5,15 +5,15 @@ import { SLOT_GROUPS } from './enchant-quote'
 
 export function EnchantPickerSkeleton() {
   return (
-    <div aria-hidden="true" className="lab-enchants-picker-trigger lab-enchants-picker-skeleton">
-      <span className="lab-enchants-picker-scope">
+    <div aria-hidden="true" className="character-picker-trigger lab-enchants-picker-skeleton">
+      <span className="character-picker-scope">
         <span className="skeleton-text w-12" />
       </span>
-      <span className="lab-enchants-picker-divider" />
-      <span className="lab-enchants-picker-placeholder">
+      <span className="character-picker-divider" />
+      <span className="character-picker-placeholder">
         <span className="skeleton-text w-[96px]" />
       </span>
-      <span className="lab-enchants-picker-icon">
+      <span className="character-picker-icon">
         <span className="skeleton size-4" />
       </span>
     </div>

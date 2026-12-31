@@ -1,28 +1,75 @@
-import { Button, CloseIcon, Dialog, IconButton } from '@dfragon/ui'
+import {
+  Button,
+  CloseIcon,
+  Dialog,
+  type DialogPopupProps,
+  IconButton,
+  SearchIcon
+} from '@dfragon/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { type ComponentType, type Ref, type RefObject, useRef, useState } from 'react'
 import { readOwnedAdventures, readOwnedAdventureRoster, useAccountSession } from '#entities/account'
 import type { CharacterIdentity, CharacterSearchQuery } from '#entities/character'
-import { characterDetailQuery } from '#entities/character-detail'
-import { enchantOptionsQuery } from '#entities/item'
 import { characterNameMatches, characterSearchQuery } from '#features/character-search'
 import { StateMessage } from '#shared/ui/StateMessage'
-import { RosterPages, rosterCharacterOf, type RosterCharacter } from '#widgets/character-table'
-import { CharacterSearchBox } from '#widgets/global-bar'
-import type { CharacterComparison } from './equipped-slot'
+import { RosterPages, type RosterCharacter } from './AdventureRosterDialog'
+import { rosterCharacterOf } from './roster-character'
+import './character-picker.css'
 
-type PickerProps = {
-  current: CharacterIdentity | undefined
-  onCharacterLoaded: (comparison: CharacterComparison) => void
+type PickerProps<Selection> = {
+  current?: CharacterIdentity | undefined
+  SearchBox: ComponentType<{
+    size: 'dialog'
+    historyAnchor: RefObject<HTMLDivElement | null>
+    hideEmptyHistorySections: boolean
+    onCharacterSearch: (query: CharacterSearchQuery) => void
+    onCharacterSelect: (character: CharacterIdentity) => void
+    onQueryChange: () => void
+  }>
+  loadCharacter: (identity: CharacterIdentity) => Promise<Selection | null>
+  onCharacterLoaded: (selection: Selection) => void
 }
 
-export function CharacterPickerDialog({
+type PickerResult<Selection> =
+  | { status: 'results'; characters: RosterCharacter[] }
+  | { status: 'loaded'; selection: Selection }
+
+export function CharacterPickerTrigger({
+  placeholder = '캐릭터 불러오기',
+  onClick,
+  ref
+}: {
+  placeholder?: string
+  onClick: () => void
+  ref?: Ref<HTMLButtonElement>
+}): React.JSX.Element {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-haspopup="dialog"
+      onClick={onClick}
+      className="character-picker-trigger focus-ring"
+    >
+      <span className="character-picker-scope">전체 서버</span>
+      <span className="character-picker-divider" aria-hidden="true" />
+      <span className="character-picker-placeholder">{placeholder}</span>
+      <span className="character-picker-icon" aria-hidden="true">
+        <SearchIcon className="size-icon-sm" />
+      </span>
+    </button>
+  )
+}
+
+export function CharacterPickerDialog<Selection>({
   open,
   onOpenChange,
+  finalFocus,
   ...props
-}: PickerProps & {
+}: PickerProps<Selection> & {
   open: boolean
   onOpenChange: (open: boolean) => void
+  finalFocus?: DialogPopupProps['finalFocus']
 }): React.JSX.Element {
   const titleRef = useRef<HTMLHeadingElement>(null)
 
@@ -30,7 +77,8 @@ export function CharacterPickerDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Popup
         initialFocus={titleRef}
-        render={<div className="adventure-roster-dialog lab-enchants-picker" />}
+        finalFocus={finalFocus}
+        render={<div className="adventure-roster-dialog character-picker-dialog" />}
       >
         {open && <CharacterPicker {...props} titleRef={titleRef} />}
       </Dialog.Popup>
@@ -38,18 +86,20 @@ export function CharacterPickerDialog({
   )
 }
 
-function CharacterPicker({
+function CharacterPicker<Selection>({
   current,
+  SearchBox,
+  loadCharacter,
   onCharacterLoaded,
   titleRef
-}: PickerProps & { titleRef: React.RefObject<HTMLHeadingElement | null> }) {
+}: PickerProps<Selection> & { titleRef: RefObject<HTMLHeadingElement | null> }) {
   const client = useQueryClient()
   const { account, handleError } = useAccountSession()
   const accountId = account?.id
   const headerRowRef = useRef<HTMLDivElement>(null)
   const [results, setResults] = useState<RosterCharacter[] | null>(null)
   const mine = useQuery({
-    queryKey: ['lab-enchants-roster', accountId],
+    queryKey: ['character-picker-roster', accountId],
     enabled: accountId !== undefined,
     gcTime: 0,
     queryFn: async ({ signal }) => {
@@ -77,34 +127,33 @@ function CharacterPicker({
     }
   })
 
-  async function loadCharacterComparison(
-    identity: CharacterIdentity
-  ): Promise<CharacterComparison> {
-    const [detail, options] = await Promise.all([
-      client.fetchQuery(characterDetailQuery(identity)),
-      client.fetchQuery(enchantOptionsQuery)
-    ])
-
-    return { detail, slots: options.slots, slotItems: options.slotItems }
-  }
-
   const search = useMutation({
-    mutationFn: async (input: CharacterSearchQuery | CharacterIdentity) => {
+    mutationFn: async (
+      input: CharacterSearchQuery | CharacterIdentity
+    ): Promise<PickerResult<Selection>> => {
+      let identity: CharacterIdentity
       if ('characterId' in input) {
-        return loadCharacterComparison(input)
+        identity = input
+      } else {
+        const rows = await client.fetchQuery(characterSearchQuery(input))
+        const matches = characterNameMatches(rows, input.characterName)
+        if (matches.status === 'empty') {
+          return { status: 'results', characters: [] }
+        }
+
+        if (matches.status === 'multiple') {
+          return { status: 'results', characters: matches.characters.map(rosterCharacterOf) }
+        }
+
+        identity = matches.character
       }
 
-      const rows = await client.fetchQuery(characterSearchQuery(input))
-      const matches = characterNameMatches(rows, input.characterName)
-      if (matches.status === 'empty') {
-        return []
+      const selection = await loadCharacter(identity)
+      if (selection === null) {
+        return { status: 'results', characters: [] }
       }
 
-      if (matches.status === 'multiple') {
-        return matches.characters.map(rosterCharacterOf)
-      }
-
-      return loadCharacterComparison(matches.character)
+      return { status: 'loaded', selection }
     }
   })
 
@@ -115,10 +164,10 @@ function CharacterPicker({
 
     search.mutate(input, {
       onSuccess(result) {
-        if (Array.isArray(result)) {
-          setResults(result)
+        if (result.status === 'results') {
+          setResults(result.characters)
         } else {
-          onCharacterLoaded(result)
+          onCharacterLoaded(result.selection)
         }
       }
     })
@@ -139,8 +188,8 @@ function CharacterPicker({
         <Dialog.Title ref={titleRef} tabIndex={-1} className="sr-only">
           캐릭터 불러오기
         </Dialog.Title>
-        <div ref={headerRowRef} className="lab-enchants-picker-header-row">
-          <CharacterSearchBox
+        <div ref={headerRowRef} className="character-picker-header-row">
+          <SearchBox
             size="dialog"
             historyAnchor={headerRowRef}
             hideEmptyHistorySections
@@ -161,7 +210,7 @@ function CharacterPicker({
         </div>
       </header>
       {results !== null && account && (
-        <div className="lab-enchants-picker-results-bar">
+        <div className="character-picker-results-bar">
           <Button type="button" variant="secondary" size="sm" onClick={showMine}>
             내 캐릭터
           </Button>

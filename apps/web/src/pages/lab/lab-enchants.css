@@ -4,66 +4,6 @@
   flex-direction: column;
 }
 
-.lab-enchants-picker-trigger {
-  display: inline-flex;
-  align-items: center;
-  height: var(--height-control-sm);
-  width: 264px;
-  max-width: 100%;
-  padding: 0;
-  border: 1px solid var(--color-line-input);
-  border-radius: var(--radius-control);
-  background: var(--color-canvas);
-  color: var(--color-fg-placeholder);
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color var(--duration-hover) var(--ease-standard),
-    background-color var(--duration-hover) var(--ease-standard);
-}
-
-.lab-enchants-picker-trigger:hover {
-  border-color: var(--color-line-strong);
-  background: var(--color-surface);
-}
-
-.lab-enchants-picker-scope {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  padding-inline: var(--spacing-3) var(--spacing-2);
-  color: var(--color-fg);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-
-.lab-enchants-picker-divider {
-  width: 1px;
-  height: 16px;
-  flex-shrink: 0;
-  background: var(--color-line);
-}
-
-.lab-enchants-picker-placeholder {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  padding-inline: var(--spacing-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lab-enchants-picker-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 100%;
-  flex-shrink: 0;
-  color: var(--color-fg-muted);
-}
-
 .lab-enchants-character {
   display: flex;
   flex-wrap: wrap;
@@ -735,35 +675,7 @@
   gap: var(--spacing-3);
 }
 
-.lab-enchants-picker-header-row {
-  display: flex;
-  min-inline-size: 0;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2);
-}
-
-.lab-enchants-picker-results-bar {
-  display: flex;
-  align-items: center;
-  padding: var(--spacing-2) var(--spacing-6) 0;
-}
-
 @media (width < 768px) {
-  .lab-enchants-picker .adventure-roster-header {
-    padding-inline-end: var(--spacing-2);
-  }
-
-  .lab-enchants-picker-results-bar {
-    padding: var(--spacing-2) var(--spacing-3) 0;
-  }
-
-  .lab-enchants-picker-trigger {
-    width: 100%;
-    flex: 1;
-  }
-
   .lab-enchants-character {
     flex-direction: column;
     align-items: stretch;
@@ -935,10 +847,6 @@
     grid-area: price;
     justify-content: flex-end;
   }
-}
-
-.lab-enchants-picker .adventure-roster-grid {
-  grid-template-rows: none;
 }
 
 .lab-enchants-comparison {
@@ -1118,7 +1026,7 @@
 }
 
 @media (width < 768px) {
-  .lab-enchants-picker-skeleton {
+  .character-picker-trigger.lab-enchants-picker-skeleton {
     order: -1;
     flex: none;
   }

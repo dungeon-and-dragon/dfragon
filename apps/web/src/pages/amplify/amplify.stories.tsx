@@ -22,8 +22,35 @@ const meta = {
 } satisfies Meta<{ path: string }>
 export default meta
 type Story = StoryObj<typeof meta>
+type PlayContext = Parameters<NonNullable<Story['play']>>[0]
 
-export const Amplify: Story = { name: '증폭' }
+async function searchCharacter({ canvas, canvasElement, userEvent }: PlayContext, name: string) {
+  await userEvent.click(await canvas.findByRole('button', { name: '전체 서버 캐릭터 불러오기' }))
+  const dialog = canvasElement.ownerDocument.querySelector('[role="dialog"]')
+  const input = dialog?.querySelector<HTMLInputElement>('input[aria-label="캐릭터 이름"]')
+  if (!dialog || !input) {
+    throw new Error('캐릭터 선택 창을 열지 못했습니다.')
+  }
+
+  await userEvent.type(input, `${name}{Enter}`)
+
+  return dialog
+}
+
+async function waitForResult(ready: () => boolean, message: string) {
+  const deadline = performance.now() + 3000
+  while (performance.now() < deadline) {
+    if (ready()) {
+      return
+    }
+
+    await new Promise<void>((resolve) => setTimeout(resolve, 50))
+  }
+
+  throw new Error(message)
+}
+
+export const Amplify: Story = { name: '증폭', tags: ['ui-example-character-picker-trigger'] }
 export const Reinforce: Story = { name: '강화', args: { path: '/amplify?kind=reinforce' } }
 export const Armor: Story = {
   name: '강화 방어구',
@@ -32,10 +59,9 @@ export const Armor: Story = {
 export const Character: Story = {
   name: '내 캐릭터',
   tags: ['ui-example-selected-character'],
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.type(await canvas.findByRole('searchbox', { name: '캐릭터 이름' }), '캐릭터1')
-    await userEvent.click(await canvas.findByRole('button', { name: '검색' }))
-    await canvas.findByRole('heading', { name: '12부위 합산' })
+  play: async (context) => {
+    await searchCharacter(context, '캐릭터1')
+    await context.canvas.findByRole('heading', { name: '12부위 합산' })
   }
 }
 export const Mixed: Story = {
@@ -49,18 +75,18 @@ export const Mixed: Story = {
       handlers.portrait
     ]
   },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.type(
-      await canvas.findByRole('searchbox', { name: '캐릭터 이름' }),
-      '캐릭터1{Enter}'
+  play: async (context) => {
+    await searchCharacter(context, '캐릭터1')
+    await context.userEvent.click(
+      await context.canvas.findByRole('button', { name: '무기 목표 올리기' })
     )
-    await userEvent.click(await canvas.findByRole('button', { name: '무기 목표 올리기' }))
-    await canvas.findByText('+898')
+    await context.canvas.findByText('+898')
   }
 }
 
 export const Namesakes: Story = {
   name: '동명이인',
+  tags: ['ui-example-character-picker-results'],
   parameters: {
     msw: [
       handlers.prices,
@@ -71,22 +97,12 @@ export const Namesakes: Story = {
       handlers.portrait
     ]
   },
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await userEvent.type(
-      await canvas.findByRole('searchbox', { name: '캐릭터 이름' }),
-      '캐릭터1{Enter}'
+  play: async (context) => {
+    const dialog = await searchCharacter(context, '캐릭터1')
+    await waitForResult(
+      () => dialog.querySelectorAll('li button').length === 2,
+      '동명이인 검색 결과를 찾지 못했습니다.'
     )
-    const page = canvasElement.ownerDocument
-    const deadline = performance.now() + 3000
-    while (performance.now() < deadline) {
-      if (page.querySelector('[role="dialog"] li button')) {
-        return
-      }
-
-      await new Promise<void>((resolve) => setTimeout(resolve, 50))
-    }
-
-    throw new Error('캐릭터 선택 창을 열지 못했습니다.')
   }
 }
 export const Loading: Story = { name: '시세 로딩', parameters: { msw: [handlers.loading] } }
@@ -96,17 +112,21 @@ export const Failure: Story = { name: '시세 조회 실패', parameters: { msw:
 export const CharacterFailure: Story = {
   name: '조회 실패',
   parameters: { msw: [handlers.prices, handlers.search, handlers.detailFailure] },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.type(await canvas.findByRole('searchbox', { name: '캐릭터 이름' }), '캐릭터1')
-    await userEvent.click(await canvas.findByRole('button', { name: '검색' }))
-    await canvas.findByText('캐릭터를 불러오지 못했어요')
+  play: async (context) => {
+    const dialog = await searchCharacter(context, '캐릭터1')
+    await waitForResult(
+      () => dialog.querySelector('[role="alert"]')?.textContent === '캐릭터를 불러오지 못했어요',
+      '캐릭터 조회 오류를 찾지 못했습니다.'
+    )
   }
 }
 export const Empty: Story = {
   name: '검색 결과 없음',
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.type(await canvas.findByRole('searchbox', { name: '캐릭터 이름' }), '캐릭터2')
-    await userEvent.click(await canvas.findByRole('button', { name: '검색' }))
-    await canvas.findByText('검색 결과가 없어요')
+  play: async (context) => {
+    const dialog = await searchCharacter(context, '캐릭터2')
+    await waitForResult(
+      () => dialog.textContent?.includes('검색 결과가 없어요') === true,
+      '검색 결과가 없을 때의 안내를 찾지 못했습니다.'
+    )
   }
 }
