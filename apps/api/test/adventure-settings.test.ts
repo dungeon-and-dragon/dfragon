@@ -4,6 +4,13 @@ import test, { type TestContext } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   type AdventureCharacterVisibility,
+  type CharacterBasicInput,
+  enqueueAdventureNameCandidate,
+  readAdventureNameCandidates,
+  takeAdventureNameCheck,
+  finishAdventureNameCheck,
+  recordAdventureObservation,
+  recordCharacterHistory,
   type DatabaseClient,
   createDatabaseAccountStore,
   createDatabaseAdventureSettingsStore,
@@ -27,8 +34,14 @@ import {
   createAdventureSettingsRepository
 } from '../src/infrastructure/database/index.js'
 import type { FetchVerificationEquipment } from '../src/application/adventure-verification/ports.js'
-import { createApiHttpApp } from '../src/runtime/api-app.js'
+import { createNeopleClientForTest } from '@dfragon/neople'
+import { createNeopleCharacterSection } from '@dfragon/server-core/infrastructure/neople/index.js'
+import { createNeopleAdventureBasic } from '../src/infrastructure/neople/index.js'
+import { processAdventureNameCheck } from '../src/application/adventure-guild/name-check.js'
+import type { AdventureNameChecks } from '../src/application/adventure-guild/ports.js'
+import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
 
+const NativeResponse = globalThis.Response
 const databasePort = process.env.DFRAGON_TEST_ADVENTURE_SETTINGS_PORT
 const origin = 'https://dfragon.example'
 const accountPath = '/account/adventures'
@@ -145,12 +158,17 @@ async function claim(
 async function startApi(
   t: TestContext,
   client: DatabaseClient,
-  fetchEquipment?: FetchVerificationEquipment
+  fetchEquipment?: FetchVerificationEquipment,
+  refresh?: Pick<
+    ApiHttpAppOptions,
+    'details' | 'adventureNameChecks' | 'recordCharacterSetupWarnings'
+  >
 ) {
   const unused = async (): Promise<never> => assert.fail('테스트에서 외부 공급자를 호출하지 않는다')
   const { app } = await createApiHttpApp({
     search: { searchCharacters: unused },
     details: { fetchDetails: unused, catalog: new CatalogService(unused) },
+    ...refresh,
     todayGrade: { fetchShopGrade: unused },
     account: {
       repository: createDatabaseAccountStore(client),
@@ -1516,3 +1534,565 @@ test('다른 계정이 장비를 확인하는 중에 제거하면 오류 응답�
     1
   )
 })
+
+function syntheticBasic(
+  adventureName: string,
+  characterId = randomUUID().toString()
+): CharacterBasicInput {
+  return {
+    serverId: 'cain',
+    characterId,
+    characterName: '합성 캐릭터',
+    adventureName,
+    level: 115,
+    jobId: 'job',
+    jobGrowId: 'grow',
+    jobName: '귀검사(남)',
+    jobGrowName: '眞 웨펀마스터',
+    fame: 80000,
+    guildId: null,
+    guildName: null
+  }
+}
+
+async function renameFixture(t: TestContext) {
+  const client = database(t)
+  const owner = await user(client)
+  const name = randomUUID()
+  const anchor = syntheticBasic(name)
+  const member = syntheticBasic(name)
+  const ago = (seconds: number) => new Date(Date.now() - seconds * 1000)
+  await recordCharacterBasic(client, anchor, ago(600))
+  await recordCharacterBasic(client, member, ago(500))
+  const { id } = await client.adventure.findFirstOrThrow({ where: { name } })
+
+  t.after(async () => {
+    await client.adventureNameCheck.deleteMany({ where: { adventureId: id } })
+    await client.$disconnect()
+  })
+  const proof = await client.adventureOwner.create({
+    data: {
+      accountId: owner.id,
+      adventureId: id,
+      anchorServerId: anchor.serverId,
+      anchorCharacterId: anchor.characterId,
+      verifiedAt: ago(400)
+    }
+  })
+  const store = createDatabaseAdventureSettingsStore(client)
+  const read = () => client.adventure.findUniqueOrThrow({ where: { id }, include: { owner: true } })
+  const record = (
+    identity: { serverId: string; characterId: string },
+    name: string,
+    observedAt: Date
+  ) => recordAdventureObservation(client, identity, name, observedAt)
+  const checks = (
+    fetchBasic: AdventureNameChecks['fetchBasic'],
+    now = new Date()
+  ): AdventureNameChecks => ({
+    record,
+    take: () => takeAdventureNameCheck(client, now),
+    finish: (check, result) => finishAdventureNameCheck(client, check, result, now),
+    fetchBasic
+  })
+
+  return { client, store, owner, proof, id, anchor, member, name, ago, read, checks, record }
+}
+
+const integration = { skip: databasePort === undefined, timeout: 12_000 }
+
+test(
+  '일괄 갱신 중 한 명의 장비에서 개명을 감지하면 제거한 기준 캐릭터의 기본 정보만 확인하고 소유권과 설정을 유지한다',
+  integration,
+  async (t) => {
+    const { client, store, owner, proof, id, anchor, member, name, read, record } =
+      await renameFixture(t)
+    const next = randomUUID()
+    const hidden = await enroll(client, name, '숨긴 후보')
+    await recordCharacter(client, anchor)
+    const identity = ({ serverId, characterId }: { serverId: string; characterId: string }) => ({
+      serverId,
+      characterId
+    })
+    assert.equal(
+      await store.updateCharacters(owner.id, id, {
+        targets: [identity(anchor)],
+        visibility: 'removed'
+      }),
+      'removalChanged'
+    )
+    assert.equal(
+      await store.updateCharacters(owner.id, id, {
+        targets: [identity(hidden)],
+        visibility: 'hidden'
+      }),
+      'saved'
+    )
+    assert.equal(await store.reorderCharacters(owner.id, id, [member, hidden, anchor]), 'saved')
+    assert.equal(
+      await store.updateSettings(owner.id, id, { defaultVisible: false, alias: '설정 유지' }),
+      'saved'
+    )
+    const settings = () => client.adventureSettings.findFirstOrThrow({ where: { adventureId: id } })
+    const before = await settings()
+    const requests: string[] = []
+    const neople = createNeopleClientForTest('synthetic', {
+      fetch: async (request) => {
+        const path = new URL(request.url).pathname
+        requests.push(path)
+        if (path.endsWith(anchor.characterId)) {
+          return NativeResponse.json({ ...anchor, adventureName: next })
+        }
+        const profile = path.includes(hidden.characterId) ? hidden : member
+        const adventureName = profile === member ? next : name
+
+        return NativeResponse.json({
+          ...profile,
+          adventureName,
+          equipment: [],
+          setItemInfo: [],
+          status: [],
+          buff: [],
+          skill: { buff: null }
+        })
+      }
+    })
+    let finish!: () => void
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const unused = async (): Promise<never> => assert.fail('전체 상세 요청')
+    const request = await startApi(t, client, undefined, {
+      details: {
+        fetchDetails: unused,
+        fetchSection: createNeopleCharacterSection(neople),
+        catalog: new CatalogService(unused)
+      },
+      recordCharacterSetupWarnings: async () => undefined,
+      adventureNameChecks: {
+        record,
+        take: () => takeAdventureNameCheck(client),
+        fetchBasic: createNeopleAdventureBasic(neople),
+        finish: async (check, result) => {
+          await finishAdventureNameCheck(client, check, result)
+          finish()
+        }
+      }
+    })
+    assert.equal((await request(`${accountPath}/${id}/refresh`, owner, {})).status, 200)
+    await finished
+    assert.deepEqual(
+      requests.filter((path) => path.includes(anchor.characterId)),
+      [`/df/servers/cain/characters/${anchor.characterId}`]
+    )
+    assert.deepEqual((await read()).owner, proof)
+    assert.deepEqual(await settings(), before)
+    assert.equal((await store.publicLinkForName(next))?.adventureId, id)
+    assert.equal(await store.publicLinkForName(name), null)
+    assert.equal((await store.publicLinkForCharacter(member))?.adventureName, next)
+    assert.equal((await store.listOwned(owner.id))[0].adventureName, next)
+    assert.deepEqual(
+      (await store.publicCharacters(id))?.characters.map((row) => row.characterId),
+      [member.characterId]
+    )
+    const owned = await (await request(`${accountPath}/${id}/characters`, owner)).json()
+    assert.deepEqual(
+      owned.characters.map((row: { visibility: string }) => row.visibility),
+      ['public', 'hidden', 'removed']
+    )
+  }
+)
+
+test(
+  '미인증 모험단에서 연속 개명 뒤 늦게 저장한 캐시와 동시 갱신이 이름을 되돌리지 않는다',
+  integration,
+  async (t) => {
+    const client = database(t)
+    const first = syntheticBasic(randomUUID())
+    const later = syntheticBasic(randomUUID(), first.characterId)
+    const last = syntheticBasic(randomUUID(), first.characterId)
+    await recordCharacterBasic(client, first, new Date(1000))
+    await recordCharacterBasic(client, later, new Date(2000))
+    assert.equal((await readAdventureNames(client, [first]))[0].adventureName, later.adventureName)
+    await Promise.all([
+      recordCharacterBasic(client, first, new Date(1000)),
+      recordCharacterBasic(client, last, new Date(3000))
+    ])
+    await recordCharacterBasic(client, later, new Date(2000))
+    const stored = await client.adventure.findFirstOrThrow({ where: { name: last.adventureName } })
+    assert.deepEqual(stored.nameObservedAt, new Date(3000))
+    assert.equal((await readAdventureNames(client, [first]))[0].adventureName, last.adventureName)
+  }
+)
+
+test(
+  '동시 확인은 최신 기준 캐릭터 응답을 한 번만 쓰고 동명 모험단과 대기 캐릭터의 ID를 넘기지 않는다',
+  integration,
+  async (t) => {
+    const { client, store, anchor, member, name, ago, read, checks, record, id } =
+      await renameFixture(t)
+    const next = randomUUID()
+    const other = await enroll(client, next, '동명 모험단')
+    const pending = await enroll(client, name, '대기 후보')
+    const observedAt = new Date()
+    await recordCharacter(client, { ...pending, adventureName: next }, observedAt)
+    assert.equal(await takeAdventureNameCheck(client), undefined)
+    await Promise.all([record(member, next, ago(3)), record(member, next, ago(2))])
+    let reused = 0
+    const run = () =>
+      processAdventureNameCheck(
+        checks(async () => assert.fail('기본 정보 중복 요청')),
+        async (identity) => {
+          assert.deepEqual(identity, { serverId: anchor.serverId, characterId: anchor.characterId })
+          reused++
+
+          return { basic: { ...anchor, adventureName: next }, observedAt }
+        },
+        t.signal,
+        () => assert.fail('확인 실패')
+      )
+    assert.deepEqual((await Promise.all([run(), run()])).sort(), [false, true])
+    assert.equal(reused, 1)
+    assert.equal((await read()).name, next)
+    assert.equal(await store.publicLinkForName(next), null)
+    assert.equal((await store.publicLinkForCharacter(other))?.adventureId, other.adventureId)
+    assert.equal((await store.publicLinkForCharacter(member))?.adventureId, id)
+    assert.equal(await store.publicLinkForCharacter(pending), null)
+    assert.notEqual(id, other.adventureId)
+  }
+)
+
+test(
+  '확인을 기다리는 동안 새 개명이나 소유권 변경이 끝나면 이전 응답을 버린다',
+  integration,
+  async (t) => {
+    const { client, id, anchor, member, ago, read, record } = await renameFixture(t)
+    const next = randomUUID()
+    const latest = randomUUID()
+    await record(member, next, ago(100))
+    const first = await takeAdventureNameCheck(client)
+    assert.ok(first)
+    const live = new Date(first.startedAt.getTime() + 1)
+    await record(anchor, latest, live)
+    await finishAdventureNameCheck(client, first, {
+      kind: 'observed',
+      adventureName: next,
+      observedAt: ago(90)
+    })
+    await recordCharacterBasic(client, { ...anchor, adventureName: next }, ago(95))
+    assert.equal((await read()).name, latest)
+    await record(member, next, new Date(live.getTime() + 1))
+    const second = await takeAdventureNameCheck(client)
+    assert.ok(second)
+    const other = await user(client)
+    const proof = await client.adventureOwner.update({
+      where: { adventureId: id },
+      data: { accountId: other.id, verifiedAt: new Date(live.getTime() + 2) }
+    })
+    await finishAdventureNameCheck(client, second, {
+      kind: 'observed',
+      adventureName: next,
+      observedAt: new Date(live.getTime() + 3)
+    })
+    await record(anchor, next, new Date(live.getTime() + 1))
+    assert.equal((await read()).name, latest)
+    assert.deepEqual((await read()).owner, proof)
+  }
+)
+
+test(
+  '점검은 재시도하고 404와 이름이 그대로인 경우에는 반복 확인을 미룬다',
+  integration,
+  async (t) => {
+    const { anchor, member, proof, name, read, record, checks, ago } = await renameFixture(t)
+    const next = randomUUID()
+    await record(member, next, ago(30))
+    const responses = [
+      NativeResponse.json({ error: { code: 'DNF980' } }, { status: 404 }),
+      NativeResponse.json({ error: { code: 'DNF001' } }, { status: 404 }),
+      NativeResponse.json(anchor),
+      NativeResponse.json({ ...anchor, adventureName: next })
+    ]
+    let calls = 0
+    const fetchBasic = createNeopleAdventureBasic(
+      createNeopleClientForTest('synthetic', { fetch: async () => responses[calls++] })
+    )
+    let failures = 0
+    const run = (minutes: number) =>
+      processAdventureNameCheck(
+        checks(fetchBasic, new Date(Date.now() + minutes * 60_000)),
+        async () => undefined,
+        t.signal,
+        () => {
+          failures++
+        }
+      )
+    assert.equal(await run(0), true)
+    assert.equal(failures, 1)
+    assert.equal(await run(0), false)
+    assert.equal(await run(2), true)
+    assert.equal(failures, 1)
+    await record(member, next, ago(20))
+    assert.equal(await run(5), false)
+    assert.equal(await run(63), true)
+    const unchanged = await read()
+    assert.equal(unchanged.name, name)
+    assert.deepEqual(unchanged.owner, proof)
+    assert.ok(unchanged.nameObservedAt)
+    await record(member, next, new Date(unchanged.nameObservedAt.getTime() + 1))
+    assert.equal(await run(63), false)
+    assert.equal(await run(65), true)
+    assert.equal(calls, 4)
+    assert.equal((await read()).name, next)
+  }
+)
+
+test(
+  '과거 이력은 확인 후보만 제공하고 중복 실행해도 실제 확인 결과만 반영한다',
+  integration,
+  async (t) => {
+    const { client, anchor, member, name, id, ago, read, checks } = await renameFixture(t)
+    const { serverId, characterId, ...basic } = member
+    const observedAt = ago(60)
+    const suggestedName = randomUUID()
+    await recordCharacterHistory(client, {
+      serverId,
+      characterId,
+      observedAt,
+      basic: { ...basic, adventureName: suggestedName },
+      sections: {},
+      score: null
+    })
+    const history = () =>
+      client.characterBasicHistory.findMany({ where: { serverId, characterId } })
+    const before = await history()
+    const candidates = async () =>
+      (await readAdventureNameCandidates(client)).filter((row) => row.adventureId === id)
+    assert.deepEqual(await candidates(), [{ adventureId: id, suggestedName, observedAt }])
+    assert.equal((await read()).name, name)
+    const enqueue = () => enqueueAdventureNameCandidate(client, id)
+    assert.deepEqual((await Promise.all([enqueue(), enqueue()])).sort(), [false, true])
+    assert.equal((await read()).name, name)
+    const actual = randomUUID()
+    const fetch = createNeopleAdventureBasic(
+      createNeopleClientForTest('synthetic', {
+        fetch: async () => NativeResponse.json({ ...anchor, adventureName: actual })
+      })
+    )
+    assert.equal(
+      await processAdventureNameCheck(
+        checks(fetch),
+        async () => undefined,
+        t.signal,
+        () => assert.fail('외부 확인 실패')
+      ),
+      true
+    )
+    assert.equal((await read()).name, actual)
+    assert.deepEqual(await history(), before)
+    assert.deepEqual(await candidates(), [])
+    assert.equal(await enqueue(), false)
+  }
+)
+
+test(
+  '계정 탈퇴 뒤에는 확인 중이던 응답과 이전 소유자의 캐시로 이름을 바꾸지 않는다',
+  integration,
+  async (t) => {
+    const { client, owner, anchor, member, name, ago, read, record } = await renameFixture(t)
+    const next = randomUUID()
+    await record(member, next, ago(20))
+    const check = await takeAdventureNameCheck(client)
+    assert.ok(check)
+    const session = await client.accountSession.findFirstOrThrow({ where: { accountId: owner.id } })
+    assert.equal(
+      await createDatabaseAccountStore(client).deleteAccount(
+        session.tokenHash,
+        owner.id.toString(),
+        new Date()
+      ),
+      true
+    )
+    await finishAdventureNameCheck(client, check, {
+      kind: 'observed',
+      adventureName: next,
+      observedAt: new Date()
+    })
+    await record(anchor, next, ago(10))
+    assert.equal((await read()).name, name)
+    assert.equal((await read()).owner, null)
+    await record(member, next, new Date(Date.now() + 1))
+    assert.equal((await read()).name, next)
+  }
+)
+
+test(
+  '기준 캐릭터 응답이 불일치보다 오래됐거나 다른 서버의 캐릭터라면 적용하지 않고 새로 확인한다',
+  integration,
+  async (t) => {
+    const { anchor, member, ago, record, read, name, checks } = await renameFixture(t)
+    const next = randomUUID()
+    await record(member, next, ago(80))
+    let calls = 0
+    const fetch = createNeopleAdventureBasic(
+      createNeopleClientForTest('synthetic', {
+        fetch: async () => {
+          calls++
+          const serverId = calls === 1 ? 'siroco' : anchor.serverId
+
+          return NativeResponse.json({ ...anchor, serverId, adventureName: next })
+        }
+      })
+    )
+    const run = (now: Date) =>
+      processAdventureNameCheck(
+        checks(fetch, now),
+        async () => ({
+          basic: { ...anchor, adventureName: '이전 응답' },
+          observedAt: ago(100)
+        }),
+        t.signal,
+        () => assert.fail('기본 정보 요청 실패')
+      )
+    assert.equal(await run(new Date()), true)
+    assert.equal((await read()).name, name)
+    assert.equal(await run(new Date(Date.now() + 61_000)), true)
+    assert.equal((await read()).name, next)
+    assert.equal(calls, 2)
+  }
+)
+
+for (const source of ['자동 확인', '직접 갱신']) {
+  test(
+    `${source} 중 확정 멤버가 원래 이름을 다시 관측하면 그보다 오래된 개명 결과를 버리고 재확인한다`,
+    integration,
+    async (t) => {
+      const { client, anchor, member, name, read, record, ago } = await renameFixture(t)
+      const changed = randomUUID()
+      const other = syntheticBasic(name)
+      await recordCharacterBasic(client, other, ago(90))
+      await record(anchor, name, ago(80))
+      await recordCharacterBasic(client, { ...member, adventureName: changed }, ago(70))
+      const check = source === '자동 확인' ? await takeAdventureNameCheck(client) : undefined
+      if (source === '자동 확인') {
+        assert.ok(check)
+      }
+      const observedAt = ago(60)
+      const restoredAt = ago(50)
+      await record(other, name, restoredAt)
+      if (check !== undefined) {
+        await finishAdventureNameCheck(client, check, {
+          kind: 'observed',
+          adventureName: changed,
+          observedAt
+        })
+      } else {
+        await recordCharacterBasic(client, { ...anchor, adventureName: changed }, observedAt)
+      }
+      assert.equal((await read()).name, name)
+      const retry = await takeAdventureNameCheck(client)
+      assert.ok(retry)
+      assert.deepEqual(retry.observedAt, restoredAt)
+      await finishAdventureNameCheck(client, retry, {
+        kind: 'observed',
+        adventureName: name,
+        observedAt: ago(40)
+      })
+      assert.equal((await read()).name, name)
+      assert.equal(await takeAdventureNameCheck(client), undefined)
+    }
+  )
+}
+
+test(
+  '불일치 요청이 없어도 최신 확정 멤버와 이름이 다른 과거 기준 캐릭터 응답은 다시 확인한다',
+  integration,
+  async (t) => {
+    const { client, anchor, member, name, ago, record, read } = await renameFixture(t)
+    const restoredAt = ago(50)
+    await record(member, name, restoredAt)
+    assert.equal(await takeAdventureNameCheck(client), undefined)
+    await record(anchor, randomUUID(), ago(60))
+    assert.equal((await read()).name, name)
+    const retry = await takeAdventureNameCheck(client)
+    assert.deepEqual(retry?.observedAt, restoredAt)
+  }
+)
+
+test(
+  '삭제 코드 없는 404와 잘못된 본문의 404는 삭제로 확정하지 않고 자동 재시도한다',
+  integration,
+  async (t) => {
+    const { anchor, member, checks, read, record, name, ago } = await renameFixture(t)
+    const next = randomUUID()
+    await record(member, next, ago(40))
+    const responses = [
+      NativeResponse.json({ error: { code: 'API006' } }, { status: 404 }),
+      new NativeResponse('invalid', { status: 404 }),
+      NativeResponse.json({ ...anchor, adventureName: next })
+    ]
+    let calls = 0
+    const fetchBasic = createNeopleAdventureBasic(
+      createNeopleClientForTest('synthetic', { fetch: async () => responses[calls++] })
+    )
+    const run = (minutes: number) =>
+      processAdventureNameCheck(
+        checks(fetchBasic, new Date(Date.now() + minutes * 60_000)),
+        async () => undefined,
+        t.signal,
+        () => undefined
+      )
+    assert.equal(await run(0), true)
+    assert.equal((await read()).name, name)
+    assert.equal(await run(2), true)
+    assert.equal((await read()).name, name)
+    assert.equal(await run(4), true)
+    assert.equal((await read()).name, next)
+    assert.equal(calls, 3)
+  }
+)
+
+for (const source of ['오래된 캐시', '새 응답']) {
+  test(
+    `기준 캐릭터의 직접 조회와 자동 확인이 겹치면 원본 관측 시각으로 최신 이름을 선택한다 (${source})`,
+    integration,
+    async (t) => {
+      const { client, anchor, member, name, record, read, checks, ago } = await renameFixture(t)
+      const changed = randomUUID()
+      await record(member, changed, ago(90))
+      const cached = { basic: { ...anchor, adventureName: changed }, observedAt: ago(60) }
+      const directAt = ago(30)
+      const startedAt = new Date()
+      const recentBasic = async () => {
+        await recordCharacterBasic(client, anchor, directAt)
+        if (source === '오래된 캐시') {
+          return cached
+        }
+      }
+      let calls = 0
+      const fetchBasic = async () => {
+        calls++
+
+        return { ...anchor, adventureName: changed }
+      }
+      const processed = await processAdventureNameCheck(
+        checks(fetchBasic, startedAt),
+        recentBasic,
+        t.signal,
+        () => assert.fail('자동 확인 실패')
+      )
+      assert.equal(processed, true)
+      const stored = await read()
+      if (source === '오래된 캐시') {
+        assert.equal(calls, 0)
+        assert.equal(stored.name, name)
+        assert.deepEqual(stored.nameObservedAt, directAt)
+      } else {
+        assert.equal(calls, 1)
+        assert.equal(stored.name, changed)
+        assert.ok(stored.nameObservedAt !== null && stored.nameObservedAt >= startedAt)
+      }
+      assert.equal(await takeAdventureNameCheck(client, new Date(Date.now() + 180_000)), undefined)
+    }
+  )
+}

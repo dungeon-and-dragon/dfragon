@@ -57,12 +57,12 @@ const advisoryLockPattern = 'pg_advisory_xact_lock'
 
 function characterDatabase() {
   let stored: { fame: number | null; maxFame: number | null } | null = null
-  const adventure = { id: 1n, name: basicFields.adventureName }
+  const adventure = { id: 1n, name: basicFields.adventureName, nameObservedAt: null }
   const transaction = {
     $queryRaw: async (sql: TemplateStringsArray, adventureId: bigint) => {
       const statement = sql.join('?')
       assert.equal(adventureId, adventure.id)
-      if (statement.includes('SELECT id, name FROM adventures WHERE id = ? FOR UPDATE')) {
+      if (statement.includes('FROM adventures WHERE id = ? FOR UPDATE')) {
         return [adventure]
       }
       assert.ok(statement.includes('JOIN adventure_settings settings'), statement)
@@ -279,25 +279,43 @@ async function getDetails(origin: string) {
 
 test('상세 조회는 캐시 적중에도 응답의 기본 정보를 저장한다', async (t) => {
   const recorded: CharacterBasicInput[] = []
+  const observed: Date[] = []
+  const histories: Date[] = []
+  let received = 0
   let neopleFetches = 0
   const payloads = payloadsWith(basicFields)
   const { app, origin } = await listen({
     details: {
       fetchDetails: async () => {
         neopleFetches++
+        const started = Date.now()
+        await waitUntil(() => Date.now() > started)
+        received = Date.now()
 
         return payloads
       },
       catalog: new CatalogService(async () => new Map())
     },
-    recordCharacterBasic: async (basic) => {
+    recordCharacterHistory: async (history) => {
+      histories.push(history.observedAt)
+    },
+    recordCharacterBasic: async (basic, observedAt) => {
+      observed.push(observedAt)
       recorded.push(basic)
     }
   })
   t.after(() => app.close())
 
   const first = await getDetails(origin)
+  const fetchedAt = new Date(first.body.freshness.lastSuccessfulFetchAt)
+  assert.ok(observed[0].getTime() < received)
+  assert.ok(fetchedAt.getTime() >= received)
+  assert.equal(first.body.sections.basic.lastSuccessfulFetchAt, fetchedAt.toISOString())
+  assert.equal(Date.parse(first.body.freshness.expiresAt), fetchedAt.getTime() + 3_600_000)
+  await waitUntil(() => Date.now() > fetchedAt.getTime())
   await getDetails(origin)
+  assert.deepEqual(observed[1], observed[0])
+  assert.deepEqual(histories, [fetchedAt, fetchedAt])
 
   assert.equal(first.status, 200)
   assert.equal(neopleFetches, 1)
@@ -1505,12 +1523,14 @@ test('모험단 경고의 크리쳐 교체 계산이 시간 초과되면 이미 
   const refresh = new AdventureSetupWarningRefresh({
     loadWarningSource: async () => ({
       fetchedAt,
+      adventureObservedAt: fetchedAt,
       load: async (section) => payloads[section],
       full: async () => ({
         payloads,
         role: 'buffer',
         items: new Map(),
         fetchedAt,
+        adventureObservedAt: fetchedAt,
         missingItems: false
       })
     }),
