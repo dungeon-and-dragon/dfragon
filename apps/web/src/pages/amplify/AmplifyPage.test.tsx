@@ -155,7 +155,7 @@ it('경매장 응답을 받기 전에는 단가와 결과에 예시 금액을 �
 it('직접 입력은 한 부위만 계산하며 교환 단가의 역전, 동률, 0과 빈칸을 구분한다', async () => {
   await render('/amplify?slot=other:0:1')
   await ready()
-  expect(control('평상시').getAttribute('aria-pressed')).toBe('true')
+  expect(control('증폭 이벤트').getAttribute('aria-pressed')).toBe('true')
   expect(field('부위 수')).toBeNull()
   expect(cost('일반')).toBe('34만 720 골드')
   expect(field('조화의 결정체 단가').value).toBe('24,000')
@@ -214,7 +214,7 @@ it('거지증폭 비용이 미확인이어도 계산 방법을 열 수 있고 �
 
 it('운 분포를 바꾸면 방법마다 같은 백분위의 비용을 표시하고 경로와 평균은 유지한다', async () => {
   const estimate = vi.spyOn(amplify, 'estimatePercentiles')
-  await render()
+  await render('/amplify?preset=normal')
   await ready()
   await fill('조화의 결정체 단가', '6500')
   const methods = ['일반', '최적 루트', '거지증폭']
@@ -262,7 +262,7 @@ it('운 분포를 바꾸면 방법마다 같은 백분위의 비용을 표시하
 
 it('안전 증폭만 계산 가능하면 +10까지의 평균을 별도로 표시하고 목표를 낮추면 선택할 수 있다', async () => {
   server.use(handlers.missing)
-  await render()
+  await render('/amplify?preset=normal')
   await ready()
   await fill('이계 기운의 정화서 단가', '')
   expect(field('운 분포')).toBeNull()
@@ -334,7 +334,7 @@ it('비교표에서 최적 루트를 터치하면 해당 루트를 선택하고 
 })
 
 it('증폭 이벤트를 적용한 안전 비용과 천장, 최적 루트를 공유 주소에서 복원한다', async () => {
-  await render('/amplify?slot=other:6:8')
+  await render('/amplify?preset=normal&slot=other:6:8')
   await ready()
   await fill('조화의 결정체 단가', '0')
   const normal = cost('일반')
@@ -349,6 +349,7 @@ it('증폭 이벤트를 적용한 안전 비용과 천장, 최적 루트를 공�
   const shared = href()
   await click('평상시')
   expect(expectedCost()).toBe('400만 913 골드')
+  expect(new URL(href(), 'https://example.com').searchParams.get('preset')).toBe('normal')
   await render(shared)
   await ready()
   expect(control('증폭 이벤트').getAttribute('aria-pressed')).toBe('true')
@@ -356,7 +357,7 @@ it('증폭 이벤트를 적용한 안전 비용과 천장, 최적 루트를 공�
 })
 
 it('강화 탭에서 증폭 이벤트를 적용하지 않고 공유 주소로 돌아와도 증폭 탭의 선택은 유지한다', async () => {
-  await render('/amplify?kind=reinforce&slot=weapon:4:5')
+  await render('/amplify?kind=reinforce&preset=normal&slot=weapon:4:5')
   await ready()
   const normal = cost('일반')
   const safe = cost('안전')
@@ -418,7 +419,7 @@ it('데스크톱에서는 장비와 이벤트, 경매장 단가를 본문에서 
   await ready()
   expect(container.querySelector('button[aria-label="증폭 설정"]')).toBeNull()
   expect(field('목표').value).toBe('11')
-  expect(control('평상시').getAttribute('aria-pressed')).toBe('true')
+  expect(control('증폭 이벤트').getAttribute('aria-pressed')).toBe('true')
   expect(field('모순의 결정체 단가').closest('[inert]')).toBeNull()
   expect(field('모순의 결정체 단가').value).toBe('82,000')
   await fill('모순의 결정체 단가', '70000')
@@ -433,7 +434,7 @@ it('모바일에서 장비와 이벤트, 경매장 단가를 수정하면 시트
   const trigger = control('증폭 설정')
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
   expect(trigger.textContent).toContain('방어구 +6 → +8')
-  expect(trigger.textContent).toContain('평상시')
+  expect(trigger.textContent).toContain('증폭 이벤트')
   expect(field('목표')).toBeNull()
   expect(field('모순의 결정체 단가')).toBeNull()
   await click('증폭 설정')
@@ -442,7 +443,7 @@ it('모바일에서 장비와 이벤트, 경매장 단가를 수정하면 시트
   expect(trigger.getAttribute('aria-expanded')).toBe('true')
   expect(control('장비, 이벤트', sheet).getAttribute('aria-selected')).toBe('true')
   await fill('목표', '9', sheet)
-  await click('증폭 이벤트', sheet)
+  await click('평상시', sheet)
   await click('경매장 단가', sheet)
   await ready(sheet)
   expect(field('모순의 결정체 단가', sheet).value).toBe('82,000')
@@ -455,7 +456,7 @@ it('모바일에서 장비와 이벤트, 경매장 단가를 수정하면 시트
   expect(document.activeElement).toBe(trigger)
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
   expect(trigger.textContent).toContain('방어구 +6 → +9')
-  expect(trigger.textContent).toContain('증폭 이벤트')
+  expect(trigger.textContent).toContain('평상시')
   expect(trigger.textContent).toContain('단가 1')
   await click('강화')
   expect(control('강화 설정').textContent).not.toContain('단가 1')
@@ -472,7 +473,7 @@ it('모바일에서 장비와 이벤트, 경매장 단가를 수정하면 시트
   expect(control('증폭 설정').textContent).not.toContain('단가 1')
   await click('장비, 이벤트', reopened)
   expect(field('목표', reopened).value).toBe('9')
-  expect(control('증폭 이벤트', reopened).getAttribute('aria-pressed')).toBe('true')
+  expect(control('평상시', reopened).getAttribute('aria-pressed')).toBe('true')
 })
 
 it('모바일 강화 설정의 보정은 요약과 일반 강화 비용에 반영된다', async () => {
@@ -581,7 +582,7 @@ it('단가를 입력하다 다른 계산기 주소로 이동하면 이전 입력
 })
 
 it('선택한 방법과 구간을 함께 표시하고 추천 행을 선택했을 때만 제목에 추천을 붙인다', async () => {
-  await render()
+  await render('/amplify?preset=normal')
   await ready()
   await fill('조화의 결정체 단가', '6500')
   const route = '+1~4 안전+5~9 일반+10 안전+11 일반'
@@ -671,6 +672,7 @@ it('현재 +4와 +5인 11부위의 증폭 경로에 복구 단계를 합쳐 한 
     reinforce: 12
   }))
   const search = new URLSearchParams({
+    preset: 'normal',
     equipment: JSON.stringify(equipment),
     bonuses: JSON.stringify(['secret', 'title'])
   })
