@@ -7,6 +7,7 @@ import {
   type OathView,
   formatStatValue
 } from '#entities/character'
+import { OathSheet } from './OathSheet'
 
 type OathUpgrade = NonNullable<OathView['upgrade']>
 
@@ -77,7 +78,13 @@ function OathEffectTotals({ status }: { status: OathUpgrade['status'] }): React.
   )
 }
 
-export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.Element {
+export function OathEffects({
+  upgrade,
+  mobile
+}: {
+  upgrade: OathUpgrade
+  mobile: boolean
+}): React.JSX.Element {
   const { title, steps, status } = upgrade
   const [open, setOpen] = useState(false)
   const selectedSteps = steps.filter(({ choice }) => choice !== null).length
@@ -102,60 +109,84 @@ export function OathEffects({ upgrade }: { upgrade: OathUpgrade }): React.JSX.El
     setOpen(false)
   }
 
+  function openSheet(): void {
+    setOpen(true)
+  }
+
+  const button = (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={mobile ? openSheet : undefined}
+      aria-label={`${label} ${progress}`}
+      aria-description={stepDescription}
+      className="block w-full cursor-pointer rounded-control border-0 bg-canvas p-0 text-left text-fg outline-offset-2 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal data-[popup-open]:bg-surface"
+    >
+      <span className="flex h-8 items-center justify-between gap-2 px-4 text-sm font-semibold">
+        {label}
+        <span className="flex shrink-0 items-center gap-1">
+          <strong className="text-[15px] text-signal tabular-nums">{selected}</strong>{' '}
+          <span className="text-xs font-medium text-fg-muted">/ {total}단계</span>
+          <MotionChevron variant="flip" open={open} className="size-icon-sm text-fg-subtle" />
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className="grid grid-cols-[repeat(4,minmax(0,1fr))_6px_repeat(5,minmax(0,1fr))] gap-1 px-4 pt-2 pb-3"
+      >
+        {steps.map(({ name, choice }, index) => (
+          <span
+            key={name}
+            data-oath-step={index + 1}
+            data-choice={choice ?? undefined}
+            className={`h-[7px] rounded-[2px] ${index === 4 ? 'col-start-6' : ''} ${choice !== null ? `bg-current ${CHOICE_COLORS[choice]}` : 'bg-control'}`}
+          />
+        ))}
+      </span>
+    </button>
+  )
+
   return (
     <section
       aria-label={label}
       className="min-w-0 sm:@min-[680px]:w-[40%] sm:@min-[680px]:shrink-0"
     >
-      <Popover.Root open={open} onOpenChange={setOpen}>
-        <Popover.Trigger
-          aria-label={`${label} ${progress}`}
-          aria-description={stepDescription}
-          openOnHover
-          delay={0}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          className="block w-full cursor-pointer rounded-control border-0 bg-canvas p-0 text-left text-fg outline-offset-2 transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-signal data-[popup-open]:bg-surface"
-        >
-          <span className="flex h-8 items-center justify-between gap-2 px-4 text-sm font-semibold">
-            {label}
-            <span className="flex shrink-0 items-center gap-1">
-              <strong className="text-[15px] text-signal tabular-nums">{selected}</strong>{' '}
-              <span className="text-xs font-medium text-fg-muted">/ {total}단계</span>
-              <MotionChevron variant="flip" open={open} className="size-icon-sm text-fg-subtle" />
-            </span>
-          </span>
-          <span
-            aria-hidden="true"
-            className="grid grid-cols-[repeat(4,minmax(0,1fr))_6px_repeat(5,minmax(0,1fr))] gap-1 px-4 pt-2 pb-3"
-          >
-            {steps.map(({ name, choice }, index) => (
-              <span
-                key={name}
-                data-oath-step={index + 1}
-                data-choice={choice ?? undefined}
-                className={`h-[7px] rounded-[2px] ${index === 4 ? 'col-start-6' : ''} ${choice !== null ? `bg-current ${CHOICE_COLORS[choice]}` : 'bg-control'}`}
-              />
-            ))}
-          </span>
-        </Popover.Trigger>
-        <Popover.Popup
-          initialFocus={false}
-          finalFocus={false}
-          sideOffset={9}
-          render={
-            <div className="relative w-[min(360px,var(--available-width))] rounded-control before:absolute before:left-1/2 before:size-[10px] before:-translate-x-1/2 before:rotate-45 before:border-line-strong before:bg-canvas data-[side=bottom]:before:-top-[6px] data-[side=bottom]:before:border-t data-[side=bottom]:before:border-l data-[side=top]:before:-bottom-[6px] data-[side=top]:before:border-r data-[side=top]:before:border-b" />
-          }
-        >
-          <div className="max-h-[calc(var(--available-height)-2px)] overflow-y-auto px-4 pb-3 text-[13px] leading-relaxed tabular-nums max-sm:[&_*]:font-normal">
-            <div className="flex h-[43px] items-center justify-between gap-2 border-b border-line">
-              <Popover.Title render={<h2 className="text-[13px]" />}>현재 적용 효과</Popover.Title>
-              {selectedSteps > 0 && <span className="text-xs text-fg-muted">{progress}</span>}
-            </div>
+      {mobile ? (
+        <>
+          {button}
+          <OathSheet open={open} onOpenChange={setOpen} title={`현재 적용 효과 ${progress}`}>
             <OathEffectTotals status={status} />
-          </div>
-        </Popover.Popup>
-      </Popover.Root>
+          </OathSheet>
+        </>
+      ) : (
+        <Popover.Root open={open} onOpenChange={setOpen}>
+          <Popover.Trigger
+            render={button}
+            openOnHover
+            delay={0}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+          />
+          <Popover.Popup
+            initialFocus={false}
+            finalFocus={false}
+            sideOffset={9}
+            render={
+              <div className="relative w-[min(360px,var(--available-width))] rounded-control before:absolute before:left-1/2 before:size-[10px] before:-translate-x-1/2 before:rotate-45 before:border-line-strong before:bg-canvas data-[side=bottom]:before:-top-[6px] data-[side=bottom]:before:border-t data-[side=bottom]:before:border-l data-[side=top]:before:-bottom-[6px] data-[side=top]:before:border-r data-[side=top]:before:border-b" />
+            }
+          >
+            <div className="box-border max-h-[calc(var(--available-height)-2px)] overflow-y-auto px-4 pb-3 text-[13px] leading-relaxed tabular-nums max-sm:[&_*]:font-normal">
+              <div className="flex h-[43px] items-center justify-between gap-2 border-b border-line">
+                <Popover.Title render={<h2 className="text-[13px]" />}>
+                  현재 적용 효과
+                </Popover.Title>
+                {selectedSteps > 0 && <span className="text-xs text-fg-muted">{progress}</span>}
+              </div>
+              <OathEffectTotals status={status} />
+            </div>
+          </Popover.Popup>
+        </Popover.Root>
+      )}
     </section>
   )
 }
