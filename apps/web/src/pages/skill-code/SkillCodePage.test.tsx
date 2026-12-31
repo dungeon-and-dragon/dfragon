@@ -1006,6 +1006,7 @@ it('장비와 서약 아이콘이 같아도 각 세트 이름을 확인하고 �
     await vi.waitFor(() =>
       expect(container.querySelector<HTMLImageElement>(`${selector} img`)?.src).toBe(icon)
     )
+    expect(container.querySelector(selector)?.textContent).toBe('')
     await press(selector)
     await vi.waitFor(() => expect(document.body.textContent).toContain(name))
     expect(characterSummary(0).textContent).toContain(sharedName)
@@ -1045,6 +1046,39 @@ it('동명이인 카드에서 선택한 캐릭터만 상세 조회하고 코드�
   ])
   await press('button[aria-label*="파랑) 복사"]')
   expect(copy).toHaveBeenCalledExactlyOnceWith(RED)
+})
+
+it('모바일 카드는 상세 링크로 열고 지우기를 눌러야 새 캐릭터를 고를 수 있다', async () => {
+  const matchMedia = window.matchMedia.bind(window)
+  const media = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation((query) =>
+      Object.assign(matchMedia(query), { matches: query === '(width < 768px)' })
+    )
+  onTestFinished(() => media.mockRestore())
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <SkillCodePage key="mobile" />
+      </QueryClientProvider>
+    )
+  )
+  respondWithNamesakes()
+  await act(async () => useRecentCharacterStore.getState().addRecentCharacter(savedCharacter))
+  const popup = await openHistory(0)
+  await act(async () =>
+    popup.querySelector<HTMLButtonElement>('[data-search-history-item]')?.click()
+  )
+  await waitForJobName('웨펀마스터')
+  const link = container.querySelector('a[href="/c/cain/one"]')
+  expect(link?.getAttribute('target')).toBe('_blank')
+  expect(link?.getAttribute('aria-label')).toContain(sharedName)
+  expect(container.querySelector('button[aria-label$="편집"]')).toBeNull()
+  expect(container.querySelector('input[aria-label*="빨강"]')).toBeNull()
+  await press('button[aria-label*="빨강) 검색어 지우기"]')
+  expect(field(0).value).toBe('')
+  expect(document.activeElement).toBe(field(0))
+  await vi.waitFor(() => expect(historyPopup()).not.toBeNull())
 })
 
 it('이름을 바꾸지 않고 나가면 카드로 돌아가고 지우면 빈 입력칸에 초점을 둔다', async () => {

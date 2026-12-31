@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@base-ui/react/unstable-use-media-query'
 import {
   Button,
   CheckIcon,
@@ -104,7 +105,9 @@ export function CodeForm({
 }): React.JSX.Element {
   const field = useRef<HTMLInputElement>(null)
   const summaryId = useId()
+  const mobile = useMediaQuery('(width < 768px)', {})
   const card = useRef<HTMLButtonElement>(null)
+  const detailLink = useRef<HTMLAnchorElement>(null)
   const anchor = useRef<HTMLDivElement>(null)
   const popup = useRef<HTMLDivElement>(null)
   const recent = useSearchHistoryPopup(field, popup)
@@ -133,7 +136,8 @@ export function CodeForm({
     const target = focusAfterRender.current
     focusAfterRender.current = null
     if (target === 'card') {
-      card.current?.focus({ preventScroll: true })
+      const targetCard = card.current ?? detailLink.current
+      targetCard?.focus({ preventScroll: true })
     }
 
     if (target === 'edit') {
@@ -153,6 +157,9 @@ export function CodeForm({
   const invalid = feedback.status === 'error'
   const current = input.status === 'loaded' ? input.character : undefined
   const selectedCharacter = editingCharacter ? undefined : current
+  const detailHref = selectedCharacter
+    ? `/c/${encodeURIComponent(selectedCharacter.serverId)}/${encodeURIComponent(selectedCharacter.characterId)}`
+    : undefined
   const isCode = text && !isSearchableCharacterName(text)
   const submitLabel = isCode ? '불러오기' : '검색'
   const canSubmit = text !== '' && (isCode || characterFilter !== null)
@@ -304,7 +311,7 @@ export function CodeForm({
         onPointerDown={handlePointerDown}
         className={
           selectedCharacter
-            ? 'flex min-w-0 flex-wrap items-center gap-x-1 rounded-panel border border-line-input bg-canvas pe-1'
+            ? 'flex min-w-0 flex-wrap items-center gap-x-1 rounded-panel border border-line-input bg-canvas pe-1 max-[360px]:gap-x-0 max-[360px]:pe-0 max-[360px]:[&_.icon-btn]:w-8'
             : 'flex min-w-0 items-center gap-1 sm:gap-2'
         }
       >
@@ -321,20 +328,31 @@ export function CodeForm({
           {selectedCharacter ? (
             <div
               data-clarity-mask="true"
-              className="relative flex min-h-[56px] min-w-0 grow items-center py-1 ps-2"
+              className="relative box-border flex min-h-[56px] min-w-0 grow items-center py-1 ps-2 max-[360px]:ps-1"
             >
-              <button
-                ref={card}
-                type="button"
-                data-clarity-mask="true"
-                aria-label={`${CODE_NAMES[side]} ${selectedCharacter.characterName} 편집`}
-                aria-describedby={summaryId}
-                className="absolute inset-0 cursor-pointer rounded-panel transition-colors focus-ring-inset hover:bg-inset"
-                onClick={startCharacterEdit}
-              />
+              {mobile ? (
+                <a
+                  ref={detailLink}
+                  href={detailHref}
+                  {...NEW_TAB_LINK}
+                  aria-label={`${CODE_NAMES[side]} ${selectedCharacter.characterName} 캐릭터 상세 (새 탭)`}
+                  aria-describedby={summaryId}
+                  className="absolute inset-0 rounded-panel transition-colors focus-ring-inset hover:bg-inset"
+                />
+              ) : (
+                <button
+                  ref={card}
+                  type="button"
+                  data-clarity-mask="true"
+                  aria-label={`${CODE_NAMES[side]} ${selectedCharacter.characterName} 편집`}
+                  aria-describedby={summaryId}
+                  className="absolute inset-0 cursor-pointer rounded-panel transition-colors focus-ring-inset hover:bg-inset"
+                  onClick={startCharacterEdit}
+                />
+              )}
               <span
                 id={summaryId}
-                className="pointer-events-none relative flex min-w-0 grow items-center gap-2 max-[350px]:gap-1"
+                className="pointer-events-none relative flex min-w-0 grow items-center gap-2 max-[375px]:gap-1"
               >
                 <span
                   aria-hidden="true"
@@ -343,15 +361,22 @@ export function CodeForm({
                 <CharacterSummary
                   character={selectedCharacter}
                   afterName={
-                    <a
-                      href={`/c/${encodeURIComponent(selectedCharacter.serverId)}/${encodeURIComponent(selectedCharacter.characterId)}`}
-                      {...NEW_TAB_LINK}
-                      aria-label={`${selectedCharacter.characterName} 캐릭터 상세 (새 탭)`}
-                      title="캐릭터 상세 (새 탭)"
-                      className="pointer-events-auto inline-flex size-6 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors focus-ring-inset hover:bg-inset hover:text-fg"
-                    >
-                      <ExternalLinkIcon aria-hidden="true" className="size-icon-sm" />
-                    </a>
+                    mobile ? (
+                      <ExternalLinkIcon
+                        aria-hidden="true"
+                        className="size-icon-sm shrink-0 text-fg-muted"
+                      />
+                    ) : (
+                      <a
+                        href={detailHref}
+                        {...NEW_TAB_LINK}
+                        aria-label={`${selectedCharacter.characterName} 캐릭터 상세 (새 탭)`}
+                        title="캐릭터 상세 (새 탭)"
+                        className="pointer-events-auto inline-flex size-6 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors focus-ring-inset hover:bg-inset hover:text-fg"
+                      >
+                        <ExternalLinkIcon aria-hidden="true" className="size-icon-sm" />
+                      </a>
+                    )
                   }
                   afterFame={
                     (selectedCharacter.sets.equipment || selectedCharacter.sets.oath) && (
