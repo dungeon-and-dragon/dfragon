@@ -11,7 +11,61 @@ import {
 import { useSitePosts } from '#app/use-site-posts'
 import { BlogArticlePage } from '#pages/blog'
 import { isDevelopmentSite } from '#shared/config/development-site'
-import { articleHead } from '#shared/lib/page-head'
+import { articleHead, DNF_GAME, siteUrl } from '#shared/lib/page-head'
+
+const MARKDOWN_URL = /\[([^\]]+)\]\([^)]+\)/g
+const MARKDOWN_MARKERS = /[`*_#>~|]/g
+const WHITESPACE = /\s+/
+
+type BlogSeoExtra = Readonly<{
+  tag: string
+  keywords: readonly string[]
+  about: readonly Record<string, unknown>[]
+  mentions: readonly Record<string, unknown>[]
+}>
+
+const BLOG_SEO_EXTRAS: Readonly<Record<string, BlogSeoExtra>> = {
+  'amplify-expected-cost': {
+    tag: '강화, 증폭 기댓값',
+    keywords: [
+      '던전앤파이터',
+      '던파',
+      '증폭 기댓값',
+      '강화 기댓값',
+      '증폭 계산기',
+      '운 분포',
+      '최적 루트',
+      '거지증폭',
+      '안전 증폭',
+      '증폭 이벤트',
+      '기하분포',
+      '음이항분포'
+    ],
+    about: [
+      DNF_GAME,
+      { '@type': 'Thing', name: '강화, 증폭 기대 비용' },
+      { '@type': 'Thing', name: '운 분포 백분위' }
+    ],
+    mentions: [
+      {
+        '@type': 'WebApplication',
+        '@id': `${siteUrl('/amplify')}#app`,
+        name: '던파 강화, 증폭 기댓값 계산기',
+        url: siteUrl('/amplify')
+      }
+    ]
+  }
+}
+
+function markdownWordCount(markdown: string): number {
+  const plain = markdown.replace(MARKDOWN_URL, '$1').replace(MARKDOWN_MARKERS, ' ').trim()
+
+  if (!plain) {
+    return 0
+  }
+
+  return plain.split(WHITESPACE).length
+}
 
 export const Route = createFileRoute('/blog/$slug')({
   ssr: true,
@@ -40,6 +94,9 @@ export const Route = createFileRoute('/blog/$slug')({
     }
 
     const path = blogPostPath(slug)
+    const extra = BLOG_SEO_EXTRAS[slug]
+    const wordCount =
+      'bodyMarkdown' in article ? markdownWordCount(article.bodyMarkdown) : undefined
 
     return articleHead({
       type: 'BlogPosting',
@@ -47,7 +104,18 @@ export const Route = createFileRoute('/blog/$slug')({
       description: 'summary' in article ? article.summary : article.lead,
       publishedAt: article.publishedAt,
       path,
-      indexed: !isDevelopmentSite
+      indexed: !isDevelopmentSite,
+      section: '던전앤파이터',
+      tag: extra?.tag,
+      keywords: extra?.keywords,
+      about: extra?.about ?? [DNF_GAME],
+      mentions: extra?.mentions,
+      wordCount,
+      breadcrumbs: [
+        { name: '홈', path: '/' },
+        { name: '블로그', path: '/blog' },
+        { name: article.title, path }
+      ]
     })
   },
   component: BlogArticleRoute

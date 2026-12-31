@@ -74,6 +74,7 @@ export function AmplifyPage() {
 
   return (
     <Tabs.Root key={revision} value={kind} onValueChange={changeMode} className="site-panels">
+      <h1 className="sr-only">던파 강화, 증폭 기댓값 계산기</h1>
       <div className="site-panel flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 max-md:pt-2 md:px-3">
         <div className="shrink-0 max-md:order-last max-md:-mx-4 max-md:w-[calc(100%+32px)] max-md:border-t max-md:border-line max-md:px-4">
           <Tabs.List aria-label="계산기">
