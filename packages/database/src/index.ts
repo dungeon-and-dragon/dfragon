@@ -161,7 +161,7 @@ export type {
   CharacterSets,
   CharacterSetsInput
 } from './character-sets.js'
-export { recordCharacterActive } from './character-activity.js'
+export { reactivateCharacter, recordCharacterActive } from './character-activity.js'
 export {
   enqueueCollectedCharacters,
   readCollectionSummary,

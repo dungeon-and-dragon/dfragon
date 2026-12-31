@@ -71,6 +71,7 @@ export interface CharacterDetailDependencies {
   fetchSection?: FetchCharacterSection
   catalog: CharacterCatalog
   calculateScore: CalculateScore
+  onDetailViewed?: (identity: CharacterIdentity) => Promise<void>
   publishCharacterFetched?: PublishCharacterFetched
   readStoredDetail?: ReadStoredCharacterDetail
   readStoredPayloads?: ReadStoredPayloads
@@ -246,7 +247,20 @@ export class CharacterDetailService {
     loadCharacter: LoadCharacter
   ): Promise<CharacterDetailResponse> {
     const signal = AbortSignal.any([requestSignal, this.shutdown.signal])
+    const response = await this.loadResponse(identity, signal, timings, loadCharacter)
+    if (!signal.aborted) {
+      await this.ports.onDetailViewed?.(identity)
+    }
 
+    return response
+  }
+
+  private async loadResponse(
+    identity: CharacterIdentity,
+    signal: AbortSignal,
+    timings: NeopleStageTimings,
+    loadCharacter: LoadCharacter
+  ): Promise<CharacterDetailResponse> {
     try {
       if (signal.aborted) {
         throw new CharacterDetailFailure('internal')

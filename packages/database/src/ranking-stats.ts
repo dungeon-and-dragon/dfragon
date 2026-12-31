@@ -324,6 +324,7 @@ async function fameRankingSource(
   const sortBy = sortSource(filter)
   const conditions = [
     activeAdventureCharacter,
+    Prisma.sql`c.inactive_since IS NULL`,
     ...sortBy.conditions,
     ...(jobId !== undefined ? [Prisma.sql`c.job_id = ${jobId}`] : []),
     ...(jobGrowId !== undefined ? [Prisma.sql`c.job_grow_id = ${jobGrowId}`] : []),

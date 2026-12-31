@@ -16,6 +16,7 @@ import {
   type CharacterFailureKind
 } from '@dfragon/server-core/domain/character-failure.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
+import { emptyRankingStatsRepository } from '../src/application/ranking-stats/index.js'
 import { memoryTimelineRequests } from './timeline-request-fixtures.js'
 
 const unused = async (): Promise<never> => assert.fail('부르면 안 된다')
@@ -124,7 +125,12 @@ function repository(
 async function listen(
   options: Pick<
     ApiHttpAppOptions,
-    'characterHistory' | 'details' | 'recordCharacterBasic' | 'timelineRequests'
+    | 'characterHistory'
+    | 'details'
+    | 'recordCharacterBasic'
+    | 'timelineRequests'
+    | 'reactivateCharacter'
+    | 'rankingStats'
   > = {
     details: { fetchDetails: unused, catalog: new CatalogService(unused) }
   }
@@ -507,6 +513,89 @@ test('history는 장비와 스킬 변경을 한 시점으로 묶고 엔진 버�
 
 const detailPath = `/characters/${character.serverId}/${character.characterId}`
 
+test('상세 조회로 비활성 표시가 풀릴 때만 조건 검색의 인원을 다시 센다', async (t) => {
+  let inactive = true
+  let counts = 0
+  const { app, origin } = await listen({
+    details: {
+      fetchDetails: async () => sections,
+      catalog: new CatalogService(async () => new Map())
+    },
+    reactivateCharacter: async ({ serverId, characterId }) => {
+      if (!inactive || serverId !== character.serverId || characterId !== character.characterId) {
+        return false
+      }
+      inactive = false
+
+      return true
+    },
+    rankingStats: {
+      ...emptyRankingStatsRepository,
+      countFameRanking: async () => {
+        counts++
+
+        if (inactive) {
+          return 0
+        }
+
+        return 1
+      },
+      readFameRanking: async () => [
+        {
+          ...character,
+          ...basic,
+          fetchedAt: firstAt,
+          dealerSkillLearned: null,
+          score: null,
+          equipmentSet: null,
+          oathSet: null
+        }
+      ]
+    }
+  })
+  t.after(() => app.close())
+
+  const ranking = '/rankings/fame?fameFrom=60000'
+  assert.deepEqual((await getJson(origin, ranking)).body, { characters: [], pageCount: 0 })
+  assert.equal((await getJson(origin, detailPath)).status, 200)
+  const { body } = await getJson(origin, ranking)
+  assert.equal(body.pageCount, 1)
+  assert.equal(body.characters[0].characterId, character.characterId)
+  assert.equal((await getJson(origin, detailPath)).status, 200)
+  assert.deepEqual((await getJson(origin, ranking)).body, body)
+  assert.equal(counts, 2)
+})
+
+test('활성 복구에 실패해도 상세를 반환하고 캐시로 다시 조회할 때 복구를 재시도한다', async (t) => {
+  let attempts = 0
+  let fetches = 0
+  const { app, origin } = await listen({
+    details: {
+      fetchDetails: async () => {
+        fetches++
+
+        return sections
+      },
+      catalog: new CatalogService(async () => new Map())
+    },
+    reactivateCharacter: async () => {
+      attempts++
+      if (attempts === 1) {
+        throw new Error('database down')
+      }
+
+      return true
+    }
+  })
+  t.after(() => app.close())
+
+  const initial = await getJson(origin, detailPath)
+  assert.equal(initial.status, 200)
+  assert.deepEqual(await getJson(origin, detailPath), initial)
+  assert.equal(attempts, 2)
+  assert.equal(fetches, 1)
+})
+
 test('카드 조회는 오래된 이력도 기본 정보와 점수로 읽고 공용 아이템을 요청하지 않는다', async (t) => {
   const score = { observedAt: firstAt, kind: 'equipment', score: 1741, engine, approximate: null }
   let itemRequests = 0
@@ -552,7 +641,13 @@ test('일반 상세 조회는 새로운 API에서도 신선한 전체 이력을 
   let fetches = 0
   let writes = 0
   const timeline = memoryTimelineRequests()
+  const viewed: (typeof character)[] = []
   const { app, origin } = await listen({
+    reactivateCharacter: async (identity) => {
+      viewed.push(identity)
+
+      return viewed.length === 1
+    },
     details: {
       catalog: new CatalogService(async () => new Map()),
       fetchDetails: async () => {
@@ -585,12 +680,14 @@ test('일반 상세 조회는 새로운 API에서도 신선한 전체 이력을 
   assert.equal(fetches, 0)
   assert.equal(writes, 0)
   assert.deepEqual(timeline.inserted, [])
+  assert.deepEqual(viewed, [character])
 
   const refreshed = await fetch(new URL(`${detailPath}/refresh`, origin), { method: 'POST' })
   assert.equal(refreshed.status, 200)
   assert.equal((await refreshed.json()).character.fame, 62_000)
   assert.equal(fetches, 1)
   assert.equal(writes, 1)
+  assert.deepEqual(viewed, [character, character])
   assert.deepEqual(timeline.inserted, [{ ...character, kind: 'sync', seasonId: 0 }])
 })
 
@@ -630,7 +727,13 @@ function failingFetch(kind: CharacterFailureKind) {
 test('Neople이 점검으로 응답하지 않으면 상세 조회와 다시 받기가 저장한 마지막 상세를 snapshot과 같은 본문으로 주고 받은 시각은 마지막으로 확인한 시각이다', async (t) => {
   const lastSeenAt = new Date('2026-11-20T01:00:00Z')
   const readAt: Date[] = []
+  const viewed: (typeof character)[] = []
   const { app, origin } = await listen({
+    reactivateCharacter: async (identity) => {
+      viewed.push(identity)
+
+      return viewed.length === 1
+    },
     details: {
       fetchDetails: failingFetch('unavailable'),
       catalog: new CatalogService(async () => new Map())
@@ -659,6 +762,7 @@ test('Neople이 점검으로 응답하지 않으면 상세 조회와 다시 받�
   assert.equal(snapshotFreshness.lastSuccessfulFetchAt, sectionChangedAt.toISOString())
   assert.equal(refreshed.status, 200)
   assert.deepEqual(await refreshed.json(), detail.body)
+  assert.deepEqual(viewed, [character, character])
 
   const [detailReadAt, refreshReadAt] = readAt
   assert.ok(detailReadAt !== undefined && detailReadAt.getTime() >= requestedAt)
@@ -690,7 +794,13 @@ test('Neople 점검 중 저장한 상세가 없거나 DB를 읽지 못하면 상
 
 test('오래된 이력이 있어도 점검이 아닌 Neople 오류는 그 오류를 준다', async (t) => {
   let snapshotReads = 0
+  let reactivations = 0
   const { app, origin } = await listen({
+    reactivateCharacter: async () => {
+      reactivations++
+
+      return true
+    },
     details: { fetchDetails: failingFetch('api'), catalog: new CatalogService(unused) },
     characterHistory: repository({
       readSnapshot: async () => {
@@ -707,4 +817,5 @@ test('오래된 이력이 있어도 점검이 아닌 Neople 오류는 그 오류
   assert.equal(status, 502)
   assert.equal(body.error.code, 'NEOPLE_API_ERROR')
   assert.equal(snapshotReads, 1)
+  assert.equal(reactivations, 0)
 })

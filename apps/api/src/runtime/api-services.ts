@@ -4,6 +4,7 @@ import type { TimelineCharacter } from '@dfragon/database'
 import type { AuctionPriceService } from '@dfragon/server-core/application/auction-prices/index.js'
 import type { MaintenanceStore } from '@dfragon/server-core/application/neople-maintenance.js'
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
+import type { CharacterIdentity } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
 import { neopleCharacterImageUrl } from '@dfragon/neople'
 import { AccountService } from '#application/account/index.js'
@@ -130,6 +131,7 @@ export interface ApiServicesOptions {
   readonly details: Omit<
     CharacterDetailDependencies,
     | 'calculateScore'
+    | 'onDetailViewed'
     | 'publishCharacterFetched'
     | 'readStoredDetail'
     | 'readStoredPayloads'
@@ -141,6 +143,7 @@ export interface ApiServicesOptions {
   readonly closeDatabase?: () => Promise<void>
   readonly readMaintenance?: MaintenanceStore['read']
   readonly checkReady?: () => Promise<void>
+  readonly reactivateCharacter?: (identity: CharacterIdentity) => Promise<boolean>
   readonly recordCharacterBasic?: CharacterBasicRepository['recordBasic']
   readonly recordCharacterSkillStyle?: CharacterBasicRepository['recordSkillStyle']
   readonly recordCharacterScore?: CharacterBasicRepository['recordScore']
@@ -343,8 +346,18 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     options.characterHistory ?? emptyCharacterHistoryRepository,
     options.details.catalog
   )
+  const rankingStats = new RankingStatsService(options.rankingStats ?? emptyRankingStatsRepository)
   const details = new CharacterDetailService({
     ...options.details,
+    onDetailViewed: async (identity) => {
+      try {
+        if (await options.reactivateCharacter?.(identity)) {
+          rankingStats.invalidateCounts()
+        }
+      } catch {
+        reportCode('CHARACTER_REACTIVATION_FAILED')
+      }
+    },
     readStoredDetail: (identity, signal) => characterHistory.readLatestSnapshot(identity, signal),
     readStoredPayloads: (identity) => characterHistory.readLatestPayloads(identity),
     readFreshStoredPayloads: (identity) => characterHistory.readFreshStoredPayloads(identity),
@@ -450,7 +463,6 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
           reportFailure: reportCode
         })
       : undefined
-  const rankingStats = new RankingStatsService(options.rankingStats ?? emptyRankingStatsRepository)
   const worldBossRankings = new WorldBossRankingsService(
     options.worldBossRankings ?? emptyWorldBossRankingsRepository
   )
