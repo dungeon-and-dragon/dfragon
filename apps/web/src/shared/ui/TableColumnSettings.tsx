@@ -44,7 +44,7 @@ export function ColumnDragGrip({
 
   return (
     <span aria-hidden="true" className="table-col-grip" draggable onDragStart={handleDragStart}>
-      <DotsSixVerticalIcon width={10} height={14} />
+      <DotsSixVerticalIcon className="size-icon-sm" />
     </span>
   )
 }
