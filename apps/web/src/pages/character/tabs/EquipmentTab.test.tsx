@@ -80,6 +80,7 @@ it('크리쳐 오른쪽 두 칸에 아티팩트를 가로로 나열하고 모바
   const dotColors = ['bg-fg-danger', 'bg-score-dealer', 'bg-fg-success']
 
   Object.assign(artifacts[1], { itemName: '기민한 [이벤트]적룡의 날개' })
+  Object.assign(artifacts[2], { itemName: '[PC방] [체험]  빛을 머금은 이슬' })
   await render(detail)
 
   const row = container.querySelector<HTMLTableRowElement>('tbody tr:last-child')!
@@ -108,6 +109,7 @@ it('크리쳐 오른쪽 두 칸에 아티팩트를 가로로 나열하고 모바
   expect(items[0].querySelector('b')?.classList.contains(rarityTextClasses.unique)).toBe(true)
   expect(items[1].querySelector('b')?.classList.contains(rarityTextClasses.rare)).toBe(true)
   expect(artifacts[0].itemName).toBe('[이벤트]타오르는 황혼의 공명')
+  expect(artifacts[2].itemName).toBe('[PC방] [체험]  빛을 머금은 이슬')
 })
 
 it('이름 있는 아티팩트만 크리쳐 옆에 두고 모두 없으면 오른쪽을 비운다', async () => {
@@ -130,6 +132,7 @@ it('이름 있는 아티팩트만 크리쳐 옆에 두고 모두 없으면 오�
 it('크리쳐 없이 장착한 아티팩트를 슬롯 색 점과 등급 색 이름으로 보인다', async () => {
   const detail = characterDetailFixture('dealer')
   const artifacts = detail.creature!.artifact
+  Object.assign(artifacts[1], { itemName: '[PC방]기민한 적룡의 날개' })
   await render({
     ...detail,
     equipment: { equipment: [], setItemInfo: [] },
