@@ -60,20 +60,20 @@ async function render(path = '/amplify') {
   )
 }
 
-function field(name: string) {
-  return container.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!
+function field(name: string, scope: ParentNode = container) {
+  return scope.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!
 }
 
-async function fill(name: string, value: string) {
-  const input = field(name)
+async function fill(name: string, value: string, scope: ParentNode = container) {
+  const input = field(name, scope)
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
 
-function control(name: string) {
-  const element = [...container.querySelectorAll<HTMLElement>('button,label')].find(
+function control(name: string, scope: ParentNode = container) {
+  const element = [...scope.querySelectorAll<HTMLElement>('button,label')].find(
     (node) => node.getAttribute('aria-label') === name || node.textContent === name
   )
   if (!element) {
@@ -83,8 +83,29 @@ function control(name: string) {
   return element
 }
 
-async function click(name: string) {
-  await act(async () => control(name).click())
+async function click(name: string, scope: ParentNode = container) {
+  await act(async () => control(name, scope).click())
+}
+
+const pickerTriggerLabel = '전체 서버캐릭터 불러오기'
+
+function picker() {
+  return document.querySelector<HTMLElement>('[role="dialog"]')!
+}
+
+async function openPicker() {
+  await click(pickerTriggerLabel)
+  await vi.waitFor(() => expect(picker()).not.toBeNull())
+}
+
+function cards() {
+  return [...picker().querySelectorAll<HTMLButtonElement>('li button')]
+}
+
+async function searchCharacter(name: string) {
+  const dialog = picker()
+  await fill('캐릭터 이름', name, dialog)
+  await click('검색', dialog)
 }
 
 function characterLink(name: string) {
@@ -619,9 +640,8 @@ it('안전 무기 강화의 천장과 같은 표본의 재료를 표시하고 �
 it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 개별 목표를 익명으로 복원한다', async () => {
   await render()
   await ready()
-  await act(async () => field('캐릭터 이름').focus())
-  await fill('캐릭터 이름', '캐릭터1')
-  await click('검색')
+  await openPicker()
+  await searchCharacter('캐릭터1')
   await vi.waitFor(() => expect(container.textContent).toContain('12부위 합산'))
   const link = characterLink('캐릭터1')!
   expect(link.getAttribute('href')).toBe('/c/cain/story-buffer')
@@ -635,7 +655,8 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   expect(link.textContent).toContain('125,689')
   expect(field('일괄 목표').closest('section')?.textContent).not.toContain('캐릭터1')
   expect(document.activeElement).toBe(link)
-  expect(field('캐릭터 이름')).toBeNull()
+  expect(picker()).toBeNull()
+  expect(container.textContent).not.toContain(pickerTriggerLabel)
   expect(container.textContent).not.toContain('직접 입력')
   const median = cost('일반')
   await click('99%')
@@ -672,7 +693,7 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   await ready()
   expect(field('무기 목표').value).toBe('+4')
   expect(field('상의 목표').value).toBe('+3')
-  expect(field('캐릭터 이름')).not.toBeNull()
+  expect(control(pickerTriggerLabel).getAttribute('aria-haspopup')).toBe('dialog')
   expect(characterLink('캐릭터1')).toBeNull()
   expect(field('일괄 목표').closest('section')?.querySelector('h2')?.textContent).toBe('내 캐릭터')
   expect(container.textContent).not.toContain('직접 입력')
@@ -689,7 +710,7 @@ it('검색한 장비 12부위 중 달성한 부위를 빼고 일괄 목표와 �
   expect(routeLines()).toEqual([])
   await click('해제')
   expect(field('현재').value).toBe('0')
-  expect(document.activeElement).toBe(field('캐릭터 이름'))
+  expect(document.activeElement).toBe(control(pickerTriggerLabel))
   expect(href()).not.toContain('equipment')
 })
 
@@ -698,8 +719,8 @@ it('증폭 탭에서도 강화 무기의 개별 목표를 유지하고 다른 �
   await render()
   await ready()
   expect(container.textContent).not.toContain('강화, 증폭 기댓값 계산기')
-  await fill('캐릭터 이름', '캐릭터1')
-  await click('검색')
+  await openPicker()
+  await searchCharacter('캐릭터1')
   await vi.waitFor(() => expect(field('무기 목표')?.value).toBe('+13'))
   await click('무기 목표 올리기')
   await vi.waitFor(() => expect(container.textContent).toContain('+898'))
@@ -738,60 +759,69 @@ it('증폭 탭에서도 강화 무기의 개별 목표를 유지하고 다른 �
   expect(container.querySelector('dl')).toBeNull()
 })
 
-it('이름 검색 결과 없음과 장비 요청 오류를 구분한다', async () => {
+it('이름 검색 결과 없음과 장비 요청 오류를 구분하고 같은 이름으로 다시 시도할 수 있다', async () => {
   await render()
-  await fill('캐릭터 이름', '다른이름')
-  await click('검색')
-  await vi.waitFor(() => expect(container.textContent).toContain('검색 결과가 없어요'))
+  await openPicker()
+  await searchCharacter('다른이름')
+  await vi.waitFor(() => expect(picker().textContent).toContain('검색 결과가 없어요'))
   server.use(handlers.detailFailure)
-  await fill('캐릭터 이름', '캐릭터1')
-  await click('검색')
-  await vi.waitFor(() => expect(container.textContent).toContain('캐릭터를 불러오지 못했어요'))
-  expect(container.textContent).not.toContain('검색 결과가 없어요')
+  await searchCharacter('캐릭터1')
+  await vi.waitFor(() =>
+    expect(picker().querySelector('[role="alert"]')?.textContent).toBe('캐릭터를 불러오지 못했어요')
+  )
+  expect(picker().textContent).not.toContain('검색 결과가 없어요')
+
+  server.use(handlers.detail)
+  await click('검색', picker())
+  await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
+  expect(characterLink('캐릭터1')?.getAttribute('href')).toBe('/c/cain/story-buffer')
+  expect(picker()).toBeNull()
 })
 
 it('동명이인 선택을 취소해 다시 검색하고 해제 후 다른 서버의 장비를 불러온다', async () => {
   server.use(handlers.namesakes, handlers.namesakeDetail)
   await render()
-  expect(control('검색 대상').textContent).toBe('전체 서버')
-  await fill('캐릭터 이름', '캐릭터1')
-  const submit = control('검색')
-  submit.focus()
-  await click('검색')
-  const cards = () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')]
+  const trigger = control(pickerTriggerLabel)
+  trigger.focus()
+  await openPicker()
+  expect(control('검색 대상', picker()).textContent).toBe('전체 서버')
+  expect(picker().textContent).toContain('캐릭터 이름을 검색해 주세요')
+  await vi.waitFor(() => {
+    expect(picker().contains(document.activeElement)).toBe(true)
+    expect(document.activeElement?.textContent).toBe('캐릭터 불러오기')
+  })
+  await searchCharacter('캐릭터1')
   await vi.waitFor(() => expect(cards()).toHaveLength(2))
   expect(cards()[0].textContent).toContain('프레이')
   expect(cards()[1].textContent).toContain('카인')
   expect(cards()[1].textContent).not.toContain('캐릭터12')
-  expect(document.activeElement).not.toBe(submit)
   expect(field('무기 목표')).toBeNull()
-  const close = document.querySelector<HTMLButtonElement>(
-    '[role="dialog"] button[aria-label="닫기"]'
-  )
-  await act(async () => close?.click())
-  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
-  expect(field('캐릭터 이름').value).toBe('캐릭터1')
-  expect(document.activeElement).toBe(field('캐릭터 이름'))
+  await click('닫기', picker())
+  await vi.waitFor(() => {
+    expect(picker()).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+  })
   expect(field('무기 목표')).toBeNull()
 
-  await click('검색')
+  await openPicker()
+  expect(field('캐릭터 이름', picker()).value).toBe('')
+  await searchCharacter('캐릭터1')
   await vi.waitFor(() => expect(cards()).toHaveLength(2))
   await act(async () => cards()[1].click())
   await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
   expect(characterLink('캐릭터1')?.getAttribute('href')).toBe('/c/cain/story-buffer')
-  expect(document.querySelector('[role="dialog"]')).toBeNull()
-  expect(field('캐릭터 이름')).toBeNull()
+  expect(picker()).toBeNull()
 
   await click('해제')
   expect(characterLink('캐릭터1')).toBeNull()
   expect(field('무기 목표')).toBeNull()
   expect(field('현재').value).toBe('0')
-  expect(field('캐릭터 이름').value).toBe('')
-  expect(document.activeElement).toBe(field('캐릭터 이름'))
+  expect(document.activeElement).toBe(control(pickerTriggerLabel))
   expect(href()).not.toContain('equipment')
 
-  await fill('캐릭터 이름', '캐릭터1')
-  await click('검색')
+  await openPicker()
+  expect(field('캐릭터 이름', picker()).value).toBe('')
+  await searchCharacter('캐릭터1')
   await vi.waitFor(() => expect(cards()).toHaveLength(2))
   await act(async () => cards()[0].click())
   await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
@@ -801,16 +831,15 @@ it('동명이인 선택을 취소해 다시 검색하고 해제 후 다른 서�
 it('서버를 지정하고 검색하면 해당 서버에서 접두 일치하는 캐릭터를 고를 수 있다', async () => {
   server.use(handlers.namesakes, handlers.prefixDetail)
   await render()
-  await click('검색 대상')
+  await openPicker()
+  await click('검색 대상', picker())
   const option = () =>
     [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
       (node) => node.textContent === '카인'
     )
   await vi.waitFor(() => expect(option()).toBeDefined())
   await act(async () => option()?.click())
-  await fill('캐릭터 이름', '캐릭터')
-  await click('검색')
-  const cards = () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')]
+  await searchCharacter('캐릭터')
   await vi.waitFor(() => expect(cards()).toHaveLength(2))
   expect(cards().every((card) => card.textContent.includes('카인'))).toBe(true)
   const selected = cards().find((card) => card.textContent.includes('캐릭터12'))
@@ -823,12 +852,12 @@ it('서버를 지정하고 검색하면 해당 서버에서 접두 일치하는 
 
 it('접두 일치하는 캐릭터가 하나면 장비를 바로 불러온다', async () => {
   await render()
-  await fill('캐릭터 이름', '캐릭터')
-  await click('검색')
+  await openPicker()
+  await searchCharacter('캐릭터')
   await vi.waitFor(() =>
     expect(characterLink('캐릭터1')?.getAttribute('href')).toBe('/c/cain/story-buffer')
   )
-  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(picker()).toBeNull()
 })
 
 it('빈 이름 칸의 최근 목록에서 고른 캐릭터의 장비를 계산기에 불러온다', async () => {
@@ -836,7 +865,8 @@ it('빈 이름 칸의 최근 목록에서 고른 캐릭터의 장비를 계산�
   history.addRecentCharacter(characterDisplayOf(storyCharacterDetail('buffer'))!)
   try {
     await render()
-    await act(async () => field('캐릭터 이름').focus())
+    await openPicker()
+    await act(async () => field('캐릭터 이름', picker()).focus())
     const recent = () =>
       document.querySelector<HTMLButtonElement>(
         '[aria-label="최근 본 캐릭터와 즐겨찾기"] [data-search-history-item]'
@@ -863,8 +893,8 @@ it('현재 수치의 강화, 증폭 색은 계산 탭과 무관하며 익명 공
   }
 
   await render()
-  await fill('캐릭터 이름', '캐릭터1')
-  await click('검색')
+  await openPicker()
+  await searchCharacter('캐릭터1')
   await vi.waitFor(() => expect(field('무기 목표')).not.toBeNull())
   checkColors()
   await click('강화')
