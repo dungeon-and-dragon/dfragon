@@ -46,7 +46,7 @@ it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소�
     expect(foundRoute, url).toBeDefined()
     expect(links, url).toContainEqual({ rel: 'canonical', href: url })
     expect(
-      meta.some(({ name }) => name === 'robots'),
+      meta.some(({ name, content }) => name === 'robots' && content.includes('noindex')),
       url
     ).toBe(false)
   }
@@ -75,6 +75,53 @@ it('robots.txt는 /api/ 경로를 막는다', () => {
   const robots = readFileSync(new URL('../../public/robots.txt', import.meta.url), 'utf8')
 
   expect(robots.split('\n')).toContain('Disallow: /api/')
+})
+
+it('robots.txt는 AI 검색 에이전트에 공개 경로만 허용하고 AI 학습 크롤러는 차단한다', () => {
+  const robots = readFileSync(new URL('../../public/robots.txt', import.meta.url), 'utf8')
+  const blocks = robots.split('\n\n')
+  const aiSearchBlock = blocks.find((block) => block.includes('User-agent: ChatGPT-User'))
+  const aiTrainBlock = blocks.find((block) => block.includes('User-agent: GPTBot'))
+
+  expect(aiSearchBlock).toContain('User-agent: OAI-SearchBot')
+  expect(aiSearchBlock).toContain('User-agent: Perplexity-User')
+  expect(aiSearchBlock).toContain('User-agent: Claude-User')
+  expect(aiSearchBlock).toContain('User-agent: Google-Agent')
+  expect(aiSearchBlock).toContain('Allow: /')
+  expect(aiSearchBlock).toContain('Disallow: /api/')
+  expect(aiSearchBlock).toContain('Disallow: /c/')
+  expect(aiSearchBlock).not.toContain('Disallow: /\n')
+
+  expect(aiTrainBlock).toContain('User-agent: ClaudeBot')
+  expect(aiTrainBlock).toContain('User-agent: Google-Extended')
+  expect(aiTrainBlock).toContain('Disallow: /')
+})
+
+it('llms.txt는 계산기 설명과 블로그 글 요약을 포함하고 sitemap.xml은 부정확한 lastmod를 넣지 않는다', () => {
+  const post = {
+    kind: 'blog' as const,
+    slug: 'amplify-expected-cost',
+    title: '강화, 증폭 계산기에서 기대 비용과 운 분포 50%는 왜 다를까요?',
+    summary: '일반 증폭 비용을 기하분포로 계산합니다.',
+    publishedAt: '2026-12-30T11:44:55.835Z',
+    sortOrder: 0,
+    category: null,
+    toolPath: null,
+    baselineDate: null,
+    analysisKey: null,
+    hasBody: true
+  }
+  const llms = renderLlms([post])
+  const xml = sitemap([post])
+
+  expect(llms).toContain(
+    '- [던파 강화, 증폭 기댓값 계산기](https://dfragon.com/amplify): 던전앤파이터(던파) 115레벨 강화, 증폭 기댓값 계산기.'
+  )
+  expect(llms).toContain(
+    `- [${post.title}](https://dfragon.com/blog/amplify-expected-cost): ${post.summary}`
+  )
+  expect(xml).toContain('<url><loc>https://dfragon.com/blog/amplify-expected-cost</loc></url>')
+  expect(xml).not.toContain('<lastmod>')
 })
 
 it('llms.txt가 링크로 알리는 주소는 sitemap의 주소와 같다', () => {
