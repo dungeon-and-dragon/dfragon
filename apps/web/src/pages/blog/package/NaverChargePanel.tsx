@@ -30,12 +30,6 @@ const ACCOUNT_COUNT_ITEMS = [
   { value: '3', label: '3개' }
 ] as const
 
-const PAYMENT_METHOD_ITEMS: readonly { value: PaymentMethod; label: string }[] = [
-  { value: 'money', label: 'Npay 머니' },
-  { value: 'points', label: 'Npay 포인트' },
-  { value: 'culture', label: '컬쳐캐쉬 전환' }
-]
-
 const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
   money: 'Npay 머니',
   points: 'Npay 포인트',
@@ -615,7 +609,7 @@ export function NaverCoupons({ options, onChange }: NaverControls) {
           <span className="font-semibold text-fg">네이버 쿠폰 사용</span>
           {options.count > 1 && (
             <span className="text-xs text-fg-warning">
-              네이버 채널링 계정 간 선물 가능 가정, 전환 세라 선물 제한 및 상품권 한도 확인 필요
+              네이버 계정 간 선물 가능 가정, 전환 세라 선물 제한 및 상품권 한도 확인 필요
             </span>
           )}
         </div>
@@ -713,15 +707,11 @@ export function NaverChargePanel({
   )
   const activeMethod = plan.methods[options.method]
 
-  function handleMethodChange(method: PaymentMethod) {
-    onChange({ ...options, method })
-  }
-
   return (
-    <div className="pkg27-naver-panel" aria-label="네이버 채널링 충전 조건">
+    <div className="pkg27-naver-panel" aria-label="네이버 계정 충전 조건">
       {mobile && (
         <div className="pkg27-toolbar px-3 py-2 text-xs">
-          <strong className="font-semibold">네이버 채널링</strong>
+          <strong className="font-semibold">네이버 계정</strong>
           <span className="text-fg-muted">{PAYMENT_METHOD_LABELS[options.method]}</span>
         </div>
       )}
@@ -773,17 +763,6 @@ export function NaverChargePanel({
 
         <Collapsible.Panel keepMounted inert={!detailsOpen}>
           <div className="pkg27-naver-details">
-            {!mobile && (
-              <div className="pkg27-route-bar">
-                <span className="pkg27-route-label">결제 수단</span>
-                <ChipGroup
-                  items={PAYMENT_METHOD_ITEMS}
-                  value={options.method}
-                  aria-label="결제 수단"
-                  onValueChange={handleMethodChange}
-                />
-              </div>
-            )}
             {!mobile && <NaverCoupons options={options} onChange={onChange} />}
 
             {!mobile && <NaverPaymentOptions options={options} plan={plan} onChange={onChange} />}

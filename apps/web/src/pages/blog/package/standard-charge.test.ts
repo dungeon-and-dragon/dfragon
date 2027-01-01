@@ -90,7 +90,7 @@ test('한도 미적용과 한도 0원을 구분하고 같은 충전액에 할인
   expect(disabled.payment).toBe(356_000)
 })
 
-test('네이버 채널링으로 전환하면 일반 계정 할인은 계산에 포함하지 않는다', () => {
+test('네이버 계정으로 전환하면 일반 계정 할인은 계산에 포함하지 않는다', () => {
   const result = computePackage(AWAKENING_2027_PACKAGE, new Set(), defaultNaverOptions, tiers)
   expect(result.standard).toBeUndefined()
   expect(result.payment).toBe(368_000)
