@@ -13,7 +13,8 @@ const MINUTE_MS = 60_000
 
 export function applyPackageQuotes(
   quotes: readonly PackageQuote[],
-  ended: boolean
+  ended: boolean,
+  rate = AWAKENING_2027_PACKAGE.rate
 ): PackageBlogSpec {
   const spec = AWAKENING_2027_PACKAGE
   const listings = new Map<string, number | null>()
@@ -61,6 +62,7 @@ export function applyPackageQuotes(
 
   return {
     ...spec,
+    rate,
     fetchedAt,
     statusLabel,
     statusTone,
@@ -109,7 +111,10 @@ export function usePackageMarket(analysisKey: string, initiallyEnded: boolean) {
   }, [scheduled, ended, refetch])
 
   return useMemo(
-    () => (scheduled ? applyPackageQuotes(data ?? [], ended) : FOREST_BAND_PACKAGE),
+    () =>
+      scheduled
+        ? applyPackageQuotes(data?.quotes ?? [], ended, data?.goldRate?.wonPerMillionGold)
+        : FOREST_BAND_PACKAGE,
     [scheduled, data, ended]
   )
 }

@@ -100,7 +100,7 @@ export class PackagePricesService {
     if (slug !== AWAKENING.slug || revision !== AWAKENING.revision) {
       throw new PackagePriceFailure('notFound')
     }
-    const { readQuotes } = this.#dependencies
+    const { readQuotes, readGoldRate } = this.#dependencies
     if (!readQuotes || !this.#hasPublishedAnalysis) {
       throw new PackagePriceFailure('unavailable')
     }
@@ -110,11 +110,16 @@ export class PackagePricesService {
     if (!published) {
       throw new PackagePriceFailure('notFound')
     }
-    const quotes = await readQuotes(slug, revision).catch(() => {
-      throw new PackagePriceFailure('unavailable')
-    })
+    const [quotes, goldRate] = await Promise.all([
+      readQuotes(slug, revision).catch(() => {
+        throw new PackagePriceFailure('unavailable')
+      }),
+      readGoldRate?.(slug, new Date(AWAKENING.saleStartsAt), new Date(AWAKENING.saleEndsAt)).catch(
+        () => null
+      ) ?? null
+    ])
 
-    return { slug, revision, quotes }
+    return { slug, revision, quotes, goldRate }
   }
 
   async getPrices(slug: string, revision: string) {

@@ -83,6 +83,10 @@ export async function fetchPackagePrices(slug: string, { revision, market }: Pac
 const snapshotSchema = z.object({
   slug: z.literal(AWAKENING.slug),
   revision: z.literal(AWAKENING.revision),
+  goldRate: z
+    .object({ wonPerMillionGold: z.int().positive().max(99_999) })
+    .nullable()
+    .catch(null),
   quotes: z.array(
     z.object({
       marketId: z.string(),
@@ -97,19 +101,12 @@ const SSR_SNAPSHOT_TIMEOUT_MS = 1_500
 
 export const packageSnapshotQuery = queryOptions({
   queryKey: ['blog', 'package-snapshot', AWAKENING.slug, AWAKENING.revision],
-  queryFn: async ({ signal }) => {
-    const { quotes } = await request(
-      '/blog/packages/' + AWAKENING.slug + '/snapshot',
-      snapshotSchema,
-      {
-        searchParams: { revision: AWAKENING.revision },
-        signal,
-        timeout: typeof window === 'undefined' ? SSR_SNAPSHOT_TIMEOUT_MS : undefined
-      }
-    )
-
-    return quotes
-  },
+  queryFn: ({ signal }) =>
+    request('/blog/packages/' + AWAKENING.slug + '/snapshot', snapshotSchema, {
+      searchParams: { revision: AWAKENING.revision },
+      signal,
+      timeout: typeof window === 'undefined' ? SSR_SNAPSHOT_TIMEOUT_MS : undefined
+    }),
   staleTime: 30_000,
   retry: false
 })

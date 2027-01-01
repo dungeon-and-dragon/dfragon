@@ -1,5 +1,12 @@
 import { createPackagePriceJob, type PackageMarket } from '#application/package-prices/index.js'
-import { savePackageQuotes, type DatabaseClient } from '@dfragon/database'
+import {
+  reserveGoldExchangeRate,
+  saveGoldExchangeRate,
+  savePackageQuotes,
+  type DatabaseClient
+} from '@dfragon/database'
+import { createGoldExchangeRateJob } from '#application/gold-exchange-rates/index.js'
+import { readGoldSaleListings } from '#infrastructure/gold-exchange-rates/index.js'
 import { DatabaseItemDictionaryRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { ItemDictionaryService } from '@dfragon/server-core/application/item-dictionary/index.js'
 import type { FetchItemDetails } from '@dfragon/server-core/application/item-dictionary/ports.js'
@@ -67,6 +74,11 @@ export function createWorkerJobs(
     createPackagePriceJob(market, (slug, revision, quotes) =>
       savePackageQuotes(client, slug, revision, quotes)
     ),
+    createGoldExchangeRateJob({
+      readListings: readGoldSaleListings,
+      reserve: (slug, scheduledAt) => reserveGoldExchangeRate(client, slug, scheduledAt),
+      save: (slug, scheduledAt, rate) => saveGoldExchangeRate(client, slug, scheduledAt, rate)
+    }),
     createJobRunCleanupJob(cleanupService),
     createMaintenanceJob(maintenanceService),
     createNewsJob(newsService),
