@@ -50,8 +50,11 @@ function saleRecoveryBps(netGold: number, wonPerMillion: number, payment: number
   return Math.round((netGold * wonPerMillion) / (payment * 100))
 }
 
-function buildMarketSnapshot(spec: PackageBlogSpec): MarketSnapshot | null {
-  if (!spec.definition || !spec.fetchedAt) {
+function buildMarketSnapshot(
+  spec: PackageBlogSpec,
+  manualPrices?: ReadonlyMap<string, number>
+): MarketSnapshot | null {
+  if (!spec.definition || (!spec.fetchedAt && !manualPrices?.size)) {
     return null
   }
 
@@ -59,12 +62,14 @@ function buildMarketSnapshot(spec: PackageBlogSpec): MarketSnapshot | null {
 
   for (const entry of spec.market) {
     prices[entry.marketId] = {
-      lowestListingGold: entry.lowest,
+      lowestListingGold: manualPrices?.get(entry.marketId) ?? entry.lowest,
       recentSaleGold: entry.sold
     }
   }
 
-  return { fetchedAt: spec.fetchedAt, prices }
+  const fetchedAt = spec.fetchedAt ?? ''
+
+  return { fetchedAt, prices }
 }
 
 function computeRoundsFromAnalysis(
@@ -109,7 +114,8 @@ function computeRoundsFromAnalysis(
 export function computePackage(
   spec: PackageBlogSpec,
   naverOptions?: NaverOptions,
-  tiers: readonly ChargeTierSpec[] = spec.tiers
+  tiers: readonly ChargeTierSpec[] = spec.tiers,
+  manualPrices?: ReadonlyMap<string, number>
 ): ComputedPackage {
   const charges = Array.from({ length: spec.purchaseCount }, (_, index) =>
     calculateCharge((index + 1) * spec.priceSera, tiers, naverOptions)
@@ -119,7 +125,7 @@ export function computePackage(
   const listPrice = spec.purchaseCount * spec.priceSera
   const saved = listPrice - finalCharge.payment
   const effectiveDiscount = listPrice > 0 ? Math.round((saved * BASIS_POINTS) / listPrice) / 100 : 0
-  const snapshot = buildMarketSnapshot(spec)
+  const snapshot = buildMarketSnapshot(spec, manualPrices)
 
   const analyzedScenarios = new Map<string, readonly PurchaseAnalysis[]>()
 

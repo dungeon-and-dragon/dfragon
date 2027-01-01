@@ -59,3 +59,15 @@ test('첫 시세를 받기 전과 보관된 시세가 없을 때에도 결제액
     expect(result.active.rounds).toHaveLength(10)
   }
 })
+
+test('시세가 없어도 직접 입력한 판매 희망가로 해당 경로를 계산한다', () => {
+  const spec = applyPackageQuotes([], false)
+  const prices = new Map([['awakening-amplify-box', 10_000_000]])
+  const { active, routes } = computePackage(spec, undefined, spec.tiers, prices)
+
+  expect(routes.map((route) => route.netGold)).toEqual([null, null, 67_900_000])
+  expect(active.value).toBe('exchange')
+  expect(active.cost).toBe(288_100)
+  expect(active.rounds[1].recoveredWon).toBe(9700)
+  expect(active.rounds.at(-1)?.cumulativeCost).toBe(288_100)
+})
