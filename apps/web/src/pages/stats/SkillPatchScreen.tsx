@@ -679,7 +679,7 @@ function SkillCompareBanner(): React.JSX.Element {
       href="/skill-code"
       target="_blank"
       rel="noopener"
-      className="focus-ring-inset box-border flex min-h-control-md items-center justify-between gap-2 rounded-t-panel border-b border-line bg-inset px-4 text-sm text-fg no-underline hover:bg-control-hover max-sm:min-h-[44px] max-sm:px-3 max-sm:text-xs"
+      className="focus-ring-inset box-border flex min-h-control-md items-center justify-between gap-2 rounded-t-panel border-b border-line bg-inset px-3 text-sm text-fg no-underline hover:bg-control-hover max-sm:min-h-[44px] max-sm:text-xs"
     >
       <span className="flex items-center gap-2">
         <AdventureIcon

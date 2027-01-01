@@ -26,7 +26,7 @@ export function LabEpicSoulsScreen({
   )
 
   const header = characters && (
-    <header className="flex min-h-row items-center justify-end gap-3 pr-4 shadow-[inset_0_-1px_0_var(--color-line)]">
+    <header className="box-border flex min-h-[calc(var(--height-row)+1px)] items-center justify-end gap-3 px-3 shadow-[inset_0_-1px_0_var(--color-line)]">
       <Button
         type="button"
         size="sm"

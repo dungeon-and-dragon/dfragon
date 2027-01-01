@@ -107,7 +107,7 @@ export function SkillCodePage(): React.JSX.Element {
   return (
     <div className={`flex min-w-0 flex-col ${!active ? 'site-panel-fill' : ''}`}>
       <h1 className="sr-only">스킬 비교</h1>
-      <div className="grid min-w-0 grid-cols-1 gap-4 border-b border-line px-3 py-4 sm:px-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 border-b border-line px-3 py-4 sm:p-3">
         <div className="relative min-w-0">
           <CodeForm
             side="a"
@@ -135,7 +135,7 @@ export function SkillCodePage(): React.JSX.Element {
       )}
       {active && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-3">
             <div className="flex flex-wrap items-center gap-2">
               <strong className="font-semibold text-fg">{active.jobName}</strong>
               <span className="badge bg-inset num text-fg-muted">{`Lv ${formatNumber(active.level)}`}</span>

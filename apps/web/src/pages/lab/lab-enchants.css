@@ -10,7 +10,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-2) var(--spacing-4);
-  padding: var(--spacing-3) var(--spacing-4);
+  padding: var(--spacing-3);
   border-bottom: 1px solid var(--color-line);
   background: var(--color-canvas);
 }
@@ -109,12 +109,14 @@
 }
 
 .lab-enchants-controls {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-3) var(--spacing-4);
-  padding: var(--spacing-4);
+  min-height: calc(var(--height-row) + 1px);
+  gap: var(--spacing-2) var(--spacing-4);
+  padding: var(--spacing-1) var(--spacing-3);
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -188,7 +190,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-4);
-  padding: var(--spacing-4);
+  padding: var(--spacing-3);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-line);
 }
@@ -278,7 +280,7 @@
   align-items: center;
   gap: var(--spacing-3);
   height: var(--height-table-head);
-  padding-inline: var(--spacing-4);
+  padding-inline: var(--spacing-3);
   border-bottom: 1px solid var(--color-line-strong);
   background: var(--color-canvas);
   color: var(--color-fg-subtle);
@@ -300,7 +302,7 @@
   justify-content: space-between;
   gap: var(--spacing-3);
   height: var(--height-table-head);
-  padding-inline: var(--spacing-4);
+  padding-inline: var(--spacing-3);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-line);
 }
@@ -346,7 +348,7 @@
   align-items: center;
   gap: var(--spacing-3);
   min-height: var(--height-row);
-  padding: var(--spacing-2) var(--spacing-4);
+  padding: var(--spacing-2) var(--spacing-3);
   background: var(--color-canvas);
   transition: background-color var(--duration-hover) var(--ease-standard);
 }
@@ -556,7 +558,7 @@
 }
 
 .lab-enchants-candidates {
-  padding: var(--spacing-3) var(--spacing-4) var(--spacing-3) 128px;
+  padding: var(--spacing-3) var(--spacing-3) var(--spacing-3) 124px;
   background: var(--color-surface);
   border-top: 1px solid var(--color-line);
 }
@@ -924,11 +926,11 @@
   }
 
   .lab-enchants-comparison :is(th, td):first-child {
-    padding-inline-start: var(--spacing-4);
+    padding-inline-start: var(--spacing-3);
   }
 
   .lab-enchants-comparison :is(th, td):last-child {
-    padding-inline-end: var(--spacing-4);
+    padding-inline-end: var(--spacing-3);
   }
 
   .lab-enchants-comparison-count {
