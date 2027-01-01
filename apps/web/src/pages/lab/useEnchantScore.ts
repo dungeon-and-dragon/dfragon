@@ -11,7 +11,7 @@ import {
 import { useTopLoading } from '#shared/ui/use-top-loading'
 import type { QuoteSection } from './enchant-quote'
 import { findEnchantOption } from './enchant-stats'
-import type { CharacterComparison } from './equipped-slot'
+import { SLOT_ITEMS, slotItemOption, type CharacterComparison } from './equipped-slot'
 
 type ScoreResult =
   | Readonly<{ status: 'hidden' }>
@@ -28,8 +28,6 @@ type ScoreResult =
 type ScoreSimulationBody = { equipment: EquipmentSimulationChange[] } & Partial<
   Record<SlotItemCategory, string>
 >
-
-const SLOT_ITEMS = { TITLE: 'title', CREATURE: 'creature', AURA: 'aura' } as const
 
 function scoreSimulationBody(
   { detail, slots, slotItems }: CharacterComparison,
@@ -65,20 +63,12 @@ function scoreSimulationBody(
         continue
       }
 
-      const key = SLOT_ITEMS[category]
-      const options = slotItems
-        .find(({ category }) => category === key)
-        ?.tiers.flatMap(({ options }) => options)
-      const option = options?.find(({ cards }) =>
-        cards.some(
-          ({ itemId, itemName }) => itemId === selected.itemId && itemName === selected.itemName
-        )
-      )
+      const option = slotItemOption(slotItems, category, selected)
       if (!option) {
         return null
       }
 
-      body[key] = option.id
+      body[SLOT_ITEMS[category]] = option.id
     }
   }
 
