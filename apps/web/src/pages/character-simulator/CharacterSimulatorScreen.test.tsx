@@ -168,7 +168,6 @@ function control(label: string): HTMLElement {
   return found!
 }
 
-// 서약 본체를 고르면 조작 패널의 제목도 서약이 되므로, 장비창의 구획은 구획 제목으로 찾는다.
 function windowSection(title: string): HTMLElement | null {
   const section = [...container.querySelectorAll('section')].find(
     (candidate) => candidate.querySelector('h2')?.textContent === title
@@ -188,42 +187,20 @@ function windowSectionTitles(): (string | null | undefined)[] {
   )
 }
 
-function rowsIn(title: string): HTMLTableRowElement[] {
-  return [...(windowSection(title)?.querySelectorAll<HTMLTableRowElement>('tbody tr') ?? [])]
-}
-
-function rowOf(slotName: string): HTMLTableRowElement {
-  const found = rowsIn('기타').find((row) => row.querySelector('td')?.textContent === slotName)
-  expect(found, slotName).toBeDefined()
-
-  return found!
-}
-
 function itemButton(slotName: string) {
   return control(slotName === '세트' ? '장비 세트 선택' : `${slotName} 장비 선택`)
 }
 
 async function choose(slotName: string): Promise<void> {
-  const item = container.querySelector<HTMLElement>(`[aria-label="${slotName} 장비 선택"]`)
-  const button =
-    item ?? (slotName === '세트' ? itemButton(slotName) : rowOf(slotName).querySelector('button')!)
-  await act(async () => button.click())
-}
-
-function oathRowOf(label: string): HTMLTableRowElement {
-  const rows = rowsIn('서약')
-  const found = rows.find((row) => row.querySelector('td')?.textContent === label)
-  expect(found, label).toBeDefined()
-
-  return found!
-}
-
-async function chooseOath(label: string): Promise<void> {
-  await act(async () => oathRowOf(label).querySelector('button')!.click())
+  await act(async () => itemButton(slotName).click())
 }
 
 async function chooseCrystal(slotNo: number): Promise<void> {
-  await chooseOath(`결정 ${slotNo + 1}`)
+  await act(async () => buttonsIn('광휘 결정')[slotNo]!.click())
+}
+
+function numberValue(label: string): string {
+  return (control(label) as HTMLInputElement).value
 }
 
 function buttonsIn(label: string): HTMLButtonElement[] {
@@ -297,11 +274,18 @@ async function press(label: string, name: string): Promise<void> {
   await act(async () => button!.click())
 }
 
+async function openSelect(label: string) {
+  const trigger = control(label)
+  await act(async () => trigger.click())
+  const list = document.getElementById(trigger.getAttribute('aria-controls') ?? '')
+  expect(list, label).not.toBeNull()
+
+  return [...list!.querySelectorAll<HTMLElement>('[role="option"]')]
+}
+
 async function pick(label: string, option: string): Promise<void> {
-  await act(async () => control(label).click())
-  const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((candidate) =>
-    candidate.textContent?.startsWith(option)
-  )
+  const options = await openSelect(label)
+  const item = options.find((candidate) => candidate.textContent?.startsWith(option))
   expect(item, option).toBeDefined()
   await act(async () => item!.click())
 }
@@ -575,8 +559,7 @@ it('계산에 실패해도 입력한 버프 강화 레벨과 증감을 유지한
     body.buffLevel === 12 ? apiFailure(500, 'INTERNAL_SERVER_ERROR', '서버 오류') : scoresFor(body)
   )
   await waitForScores(UNCHANGED_SCORES)
-  await choose('스위칭')
-  await pick('스위칭 레벨', '12레벨')
+  await step('스위칭 레벨 내리기', 4)
   await expect.poll(() => panel()?.querySelector('[role="alert"]')?.textContent).toBe('계산 실패')
   expect(fameStat()).toBe('명성50,000')
   expect(container.textContent).toContain('버프 강화Lv. 12-4')
@@ -596,10 +579,6 @@ it('버퍼는 버프 점수 라벨과 버퍼 색으로 보인다', async () => {
     'buffer'
   ])
 })
-
-function etcNames(): string[] {
-  return rowsIn('기타').map((row) => row.querySelector('td')?.textContent ?? '')
-}
 
 function iconsIn(element: Element): (string | null)[] {
   return [...element.querySelectorAll('img')].map((image) => image.getAttribute('src'))
@@ -890,10 +869,6 @@ function variantOf(setItemId: string, slotId: EquipmentVariantSlot, rarity: stri
   return found!
 }
 
-function optionNames(): string[] {
-  return [...document.querySelectorAll('[role="option"]')].map((item) => item.textContent ?? '')
-}
-
 function has(label: string): boolean {
   return container.querySelector(`[aria-label="${label}"]`) !== null
 }
@@ -1142,7 +1117,7 @@ it('세트 밖 장비를 낀 부위는 착용 중 아이템을 첫 버튼으로 
       fame: NO_FAME
     })
   )
-  await expect.poll(() => container.querySelector('table') !== null).toBe(true)
+  await expect.poll(() => has('팔찌 장비 선택')).toBe(true)
   await choose('팔찌')
 
   expect(pressedIn('팔찌 교체')).toBe('고유 - 모독자의 조소 팔찌')
@@ -1239,19 +1214,32 @@ it('유일 장비를 고르면 조율 대신 정밀도를 100에서 시작하고
   expect(pressedIn('보조장비 조율')).toBe('III')
 })
 
-it('서약 구획은 세트, 서약, 결정을 slotNo 순서로 두고, 조율을 바꾸면 바꾼 결정만 요청한다', async () => {
-  await render(characterDetailFixture('dealer'))
+it('결정 11칸은 착용 그림과 조율만 보이고 조율을 바꾸면 바꾼 결정만 요청한다', async () => {
+  const detail = characterDetailFixture('dealer')
+  await render(detail)
   await waitForScores(UNCHANGED_SCORES)
 
-  const rows = rowsIn('서약')
-  expect(rows.map((row) => row.querySelectorAll('td')[1]?.textContent)).toEqual([
-    '야망의 용투 서약2,780',
-    '세계를 태우는 용투 서약',
-    ...Array.from({ length: 6 }, () => '용투 : 완전한 광휘 결정III'),
-    '용투 : 완전한 광휘 결정I',
-    '용투 : 완전한 광휘 결정',
-    ...Array.from({ length: 3 }, () => '용투 : 태초의 광휘 결정')
+  expect(control('서약 세트').textContent).toBe('야망의 용투 서약2,780')
+  expect(control('서약 본체').textContent).toBe('세계를 태우는 용투 서약')
+  expect(buttonNames('광휘 결정')).toEqual([
+    'III',
+    'III',
+    'III',
+    'III',
+    'III',
+    'III',
+    'I',
+    '',
+    '',
+    '',
+    ''
   ])
+  expect(iconsIn(control('광휘 결정'))).toEqual(
+    detail
+      .oath!.crystal.toSorted((a, b) => a.slotNo! - b.slotNo!)
+      .map(({ itemId }) => iconUrl(itemId))
+  )
+  expect(container.textContent).not.toContain('빈칸 채우기')
   await chooseCrystal(6)
 
   expect(pressedIn('결정 7 조율')).toBe('I')
@@ -1268,38 +1256,115 @@ it('서약 구획은 세트, 서약, 결정을 slotNo 순서로 두고, 조율�
   expect(pressedIn('결정 8 조율')).toBe('III')
 })
 
-it('장비창은 장비, 서약, 기타 구획 순서이고 기타 구획에 아바타, 스위칭, 묵언의 진의를 둔다', async () => {
+it('서약과 진의, 아바타, 스위칭은 별도 편집기 없이 조작한다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
 
-  expect(windowSectionTitles()).toEqual(['장비', '서약', '기타'])
-  expect(etcNames()).toEqual(['아바타', '스위칭', '묵언의 진의'])
+  expect(windowSectionTitles()).toEqual(['장비', '서약', '묵언의 진의', '아바타', '스위칭'])
+  expect(pressedIn('아바타')).toBe('현재 착용 아바타')
+  expect(windowSection('스위칭')?.textContent).toContain('광적인 믿음')
+  expect(numberValue('스위칭 레벨')).toBe('16')
+  expect(numberValue('짙편린 부위 수')).toBe('0')
+  expect(editorTitle()).toBeUndefined()
 })
 
-it('서약이 없는 캐릭터도 서약 구획에 비어 있는 세트, 서약, 결정 11칸 줄을 두고 묵언의 진의 줄은 두지 않는다', async () => {
+it('빈 서약은 세트의 본체만 열고 본체를 고른 뒤 결정만 채우며 진의는 비활성으로 유지한다', async () => {
   await render({ ...characterDetailFixture('dealer'), oath: null })
   await waitForScores(UNCHANGED_SCORES)
 
-  expect(windowSectionTitles()).toEqual(['장비', '서약', '기타'])
-  expect(rowsIn('서약').map((row) => row.textContent)).toEqual([
-    '세트비어 있음',
-    '서약비어 있음',
-    ...Array.from({ length: 11 }, (_, index) => `결정 ${index + 1}비어 있음`)
+  expect(control('서약 본체').hasAttribute('disabled')).toBe(true)
+  expect(actionButton('서약 종결').disabled).toBe(true)
+  expect(buttonNames('광휘 결정')).toEqual(Array(11).fill('빈칸'))
+  await pick('서약 세트', '어둠에 잠긴 그림자 서약')
+  expect(actionButton('빈칸 채우기').disabled).toBe(true)
+  expect(buttonsIn('광휘 결정').every((button) => button.disabled)).toBe(true)
+  const options = await openSelect('서약 본체')
+  expect(options.map((option) => option.textContent)).toEqual([
+    ...oathVariantsOf(SHADOW_OATH_SET).map(({ item }) => item.itemName),
+    ...oathVariantsOf(null).map(({ rarity }) => `영겁의 안개 서약 (${rarity})`)
   ])
-  expect(etcNames()).toEqual(['아바타', '스위칭'])
+  const body = oathVariantOf(SHADOW_OATH_SET, '에픽')!
+  await act(async () => options[2]!.click())
+  expect(buttonsIn('광휘 결정').every((button) => !button.disabled)).toBe(true)
+  expect(
+    [...buttonsIn('최종 데미지'), ...buttonsIn('이동 속도')].every((button) => button.disabled)
+  ).toBe(true)
+  await act(async () => control('진의 9단계').click())
+  await act(async () => actionButton('빈칸 채우기').click())
+  const epic = oathCrystalVariantsOf(SHADOW_OATH_SET).find(({ rarity }) => rarity === '에픽')!
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)).toEqual({
+      equipment: [],
+      oathSet: SHADOW_OATH_SET,
+      oathBody: body.id,
+      oath: Array.from({ length: 11 }, (_, slotNo) => ({ slotNo, tune: 3, variantId: epic.id }))
+    })
+  )
+  expect(
+    bodies.every(
+      (request) =>
+        request.oathUpgrade === undefined && (!request.oathSet || request.oathBody === body.id)
+    )
+  ).toBe(true)
+  expect(container.textContent).not.toContain('빈칸 채우기')
+  await act(async () => actionButton('되돌리기').click())
+  expect(buttonNames('광휘 결정')).toEqual(Array(11).fill('빈칸'))
+  expect(control('서약 본체').textContent).toBe(body.item.itemName)
 })
 
-it('아바타, 스위칭, 묵언의 진의 줄이 모두 없으면 기타 구획을 그리지 않는다', async () => {
-  const detail = characterDetailFixture('dealer')
-  await render({
-    ...detail,
-    character: { ...detail.character, jobGrowId: 'unknown-job-grow' },
-    buff: { ...detail.buff, equipment: null },
-    oath: null
-  })
+it('서약 종결은 빈 본체와 11칸을 한 번에 채우고 한 번에 되돌린다', async () => {
+  await render({ ...characterDetailFixture('dealer'), oath: null })
   await waitForScores(UNCHANGED_SCORES)
+  await pick('서약 세트', '야망의 용투 서약')
+  await act(async () => actionButton('서약 종결').click())
+  const variants = oathCrystalVariantsOf(DRAGON_OATH_SET)
+  const prime = variants.find(({ rarity }) => rarity === '태초')!
+  const epic = variants.find(({ rarity }) => rarity === '에픽')!
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)).toEqual({
+      equipment: [],
+      oathSet: DRAGON_OATH_SET,
+      oathBody: oathVariantOf(DRAGON_OATH_SET, '태초')!.id,
+      oath: Array.from({ length: 11 }, (_, slotNo) => ({
+        slotNo,
+        variantId: slotNo < 3 ? prime.id : epic.id,
+        tune: slotNo < 3 ? 0 : 3
+      }))
+    })
+  )
+  await act(async () => actionButton('되돌리기').click())
+  expect(control('서약 세트').textContent).toContain('야망의 용투 서약')
+  expect(buttonNames('광휘 결정')).toEqual(Array(11).fill('빈칸'))
+  expect(actionButton('빈칸 채우기').disabled).toBe(true)
+})
 
-  expect(windowSectionTitles()).toEqual(['장비', '서약'])
+it('태초 개수를 0~3개로 바꾸고 나머지 등급과 조율을 한 번에 적용한다', async () => {
+  await render(characterDetailFixture('dealer'))
+  await waitForScores(UNCHANGED_SCORES)
+  expect(control('태초 개수 올리기').hasAttribute('disabled')).toBe(true)
+  await step('태초 개수 내리기', 3)
+  expect(control('태초 개수 내리기').hasAttribute('disabled')).toBe(true)
+  expect(buttonNames('광휘 결정')).toEqual(Array(11).fill('III'))
+  await step('태초 개수 올리기', 1)
+  await pick('나머지 등급', '레전더리')
+  await press('나머지 조율', 'II')
+  await act(async () => actionButton('적용').click())
+  const variants = oathCrystalVariantsOf(DRAGON_OATH_SET)
+  const prime = variants.find(({ rarity }) => rarity === '태초')!
+  const legendary = variants.find(({ rarity }) => rarity === '레전더리')!
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.oath).toEqual([
+      { slotNo: 0, variantId: prime.id, tune: 0 },
+      ...Array.from({ length: 10 }, (_, index) => ({
+        slotNo: index + 1,
+        variantId: legendary.id,
+        tune: 2
+      }))
+    ])
+  )
+  await act(async () => actionButton('되돌리기').click())
+  expect(buttonNames('광휘 결정')).toEqual(['', ...Array(10).fill('III')])
+  expect(numberValue('태초 개수')).toBe('1')
 })
 
 it('초기화하면 바꾼 등급, 조율, 서약 결정 조율을 모두 착용한 값으로 되돌린다', async () => {
@@ -1316,10 +1381,7 @@ it('초기화하면 바꾼 등급, 조율, 서약 결정 조율을 모두 착용
 
   await act(async () => resetButton().click())
 
-  expect(pressedIn('결정 8 조율')).toBeNull()
-
-  await choose('상의')
-
+  expect(pressedIn('결정 8 조율')).toBe('0')
   expect(pressedIn('상의 교체')).toBe(
     variantOf(SOUL_FAIRY_SET, 'JACKET', '에픽', '축성').item.itemName
   )
@@ -1425,8 +1487,9 @@ it('강화 입력은 편집기를 열지 않고 장비와 마법부여 버튼은
   expect(editorTitle()).toBe('목걸이')
   expect(itemButton('상의').getAttribute('aria-expanded')).toBe('false')
   expect(has('목걸이 마법부여')).toBe(true)
-  await act(async () => oathRowOf('결정 1').querySelector('td')!.click())
-  expect(editorTitle()).toBe('서약 결정')
+  await chooseCrystal(1)
+  expect(editorTitle()).toBe('목걸이')
+  expect(control('결정 2 등급').textContent).toBe('에픽')
 })
 
 const SHADOW_SET = '3af7c961e7d8cd8b5b42c5f82af2a0ad'
@@ -1481,84 +1544,46 @@ it('장비 세트 줄을 고르면 주 세트가 선택된 세트 선택을 열�
   )
 })
 
-it('서약 세트 줄에서 다른 세트를 고르면 세트만 요청하고 서약과 광휘 결정을 그 세트의 같은 등급으로 보인다', async () => {
+it('서약 세트를 고르면 같은 등급의 본체와 광휘 결정으로 옮기고 세트만 요청한다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
-
-  await chooseOath('세트')
-
-  expect(pressedIn('서약 세트')).toBe('야망의 용투 서약')
-
-  await press('서약 세트', '어둠에 잠긴 그림자 서약')
+  await pick('서약 세트', '어둠에 잠긴 그림자 서약')
 
   await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], oathSet: SHADOW_OATH_SET }))
-  expect(oathRowOf('세트').querySelectorAll('td')[1]!.textContent).toBe(
-    '어둠에 잠긴 그림자 서약2,780'
-  )
-  expect(oathRowOf('세트').querySelector('b')!.className).toContain(rarityTextClasses.primordial)
-  expect(oathRowOf('서약').querySelectorAll('td')[1]!.textContent).toBe(
-    '태초의 어둠 속 그림자 서약'
-  )
-  expect(oathRowOf('결정 1').querySelectorAll('td')[1]!.textContent).toBe(
-    '그림자 : 완전한 광휘 결정III'
-  )
+  expect(control('서약 세트').textContent).toBe('어둠에 잠긴 그림자 서약2,780')
+  expect(control('서약 본체').textContent).toBe('태초의 어둠 속 그림자 서약')
+  const epic = oathCrystalVariantsOf(SHADOW_OATH_SET).find(({ rarity }) => rarity === '에픽')!
+  expect(iconsIn(control('결정 1 에픽'))).toEqual([iconUrl(epic.item.itemId)])
+  expect(control('결정 1 에픽').textContent).toBe('III')
 })
 
-it('응답에 서약 세트가 없으면 세트 포인트 합이 가장 큰 세트로 세트 줄과 결정 선택지를 열고 다른 세트를 요청한다', async () => {
+it('응답에 서약 세트가 없으면 세트 포인트 합이 가장 큰 세트의 결정을 보이고 다른 세트를 요청한다', async () => {
   const detail = characterDetailFixture('dealer')
   await render({ ...detail, oath: { ...detail.oath!, setInfo: null } })
   await waitForScores(UNCHANGED_SCORES)
-
-  expect(oathRowOf('세트').querySelectorAll('td')[1]!.textContent).toBe('야망의 용투 서약')
-
+  expect(control('서약 세트').textContent).toBe('야망의 용투 서약')
   await chooseCrystal(8)
-
-  expect(buttonNames('결정 9 교체')).toEqual(
-    oathCrystalVariantsOf(DRAGON_OATH_SET).map(({ item }) => item.itemName)
-  )
-
-  await chooseOath('세트')
-
-  expect(pressedIn('서약 세트')).toBe('야망의 용투 서약')
-
-  await press('서약 세트', '어둠에 잠긴 그림자 서약')
-
+  expect(control('결정 9 등급').textContent).toBe('태초')
+  await pick('서약 세트', '어둠에 잠긴 그림자 서약')
   await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], oathSet: SHADOW_OATH_SET }))
-  expect(oathRowOf('결정 1').querySelectorAll('td')[1]!.textContent).toBe(
-    '그림자 : 완전한 광휘 결정III'
-  )
+  const epic = oathCrystalVariantsOf(SHADOW_OATH_SET).find(({ rarity }) => rarity === '에픽')!
+  expect(iconsIn(control('결정 1 에픽'))).toEqual([iconUrl(epic.item.itemId)])
 })
 
-it('영겁의 안개 서약만 끼고 결정이 없어 서약 세트를 추론할 수 없으면 세트 줄을 비어 있음으로 두고, 세트를 고르면 그 세트의 결정을 더할 수 있다', async () => {
+it('영겁의 안개만 착용해 서약 세트를 추론할 수 없으면 세트를 고른 뒤 결정을 더할 수 있다', async () => {
   const detail = characterDetailFixture('buffer')
   await render({ ...detail, oath: { ...detail.oath!, setInfo: null, crystal: [] } })
   await waitForScores(UNCHANGED_SCORES, '버프 점수')
-
-  expect(oathRowOf('세트').querySelectorAll('td')[1]!.textContent).toBe('비어 있음')
-
-  await chooseCrystal(0)
-
-  expect(container.querySelector('[aria-label="결정 1 교체"]')).toBeNull()
-
-  await chooseOath('세트')
-  await press('서약 세트', '어둠에 잠긴 그림자 서약')
-  await chooseCrystal(0)
-
-  const crystals = oathCrystalVariantsOf(SHADOW_OATH_SET)
-  const [unique] = crystals
-
-  expect(buttonNames('결정 1 교체')).toEqual([
-    '비어 있음',
-    ...crystals.map(({ item }) => item.itemName)
-  ])
-
-  await act(async () => buttonOf('결정 1 교체', unique!.item.itemName).click())
-
+  expect(control('서약 세트').textContent).toBe('비어 있음')
+  expect(buttonsIn('광휘 결정')[0]!.disabled).toBe(true)
+  await pick('서약 세트', '어둠에 잠긴 그림자 서약')
+  await pick('결정 1 등급', '유니크')
+  const unique = oathCrystalVariantsOf(SHADOW_OATH_SET).find(({ rarity }) => rarity === '유니크')!
   await vi.waitFor(() =>
     expect(bodies.at(-1)).toEqual({
       equipment: [],
       oathSet: SHADOW_OATH_SET,
-      oath: [{ slotNo: 0, variantId: unique!.id, tune: 0 }]
+      oath: [{ slotNo: 0, variantId: unique.id, tune: 0 }]
     })
   )
 })
@@ -1574,45 +1599,33 @@ it('장비 세트와 서약 세트 이름은 응답이 준 세트 등급의 색�
   await waitForScores(UNCHANGED_SCORES)
 
   expect(itemButton('세트').querySelector('b')!.className).toContain(rarityTextClasses.epic)
-  expect(oathRowOf('세트').querySelector('b')!.className).toContain(rarityTextClasses.legendary)
+  expect(control('서약 세트').querySelector('b')!.className).toContain(rarityTextClasses.legendary)
 })
 
-it('서약 줄을 고르면 서약 세트 전용 서약 4등급 뒤에 영겁의 안개 서약 4등급 버튼을 두고, 다른 등급을 고르면 그 선택지 id를 요청한다', async () => {
+it('세트 전용 본체에서 다른 등급과 영겁의 안개 서약을 고르면 각각 선택한 ID를 요청한다', async () => {
   const epic = oathVariantOf(DRAGON_OATH_SET, '에픽')!
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
-
-  await chooseOath('서약')
-
-  expect(pressedIn('서약 교체')).toBe('세계를 태우는 용투 서약')
-  expect(buttonNames('서약 교체')).toEqual([
-    ...oathVariantsOf(DRAGON_OATH_SET).map(({ item }) => item.itemName),
-    ...Array.from({ length: 4 }, () => '영겁의 안개 서약')
-  ])
-
-  await act(async () => buttonOf('서약 교체', epic.item.itemName).click())
-
+  await pick('서약 본체', epic.item.itemName)
   await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], oathBody: epic.id }))
-  expect(oathRowOf('서약').querySelectorAll('td')[1]!.textContent).toBe(epic.item.itemName)
+  expect(control('서약 본체').textContent).toBe(epic.item.itemName)
+  await pick('서약 본체', '영겁의 안개 서약 (에픽)')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)).toEqual({ equipment: [], oathBody: oathVariantOf(null, '에픽')!.id })
+  )
 })
 
-it('영겁의 안개 서약을 낀 캐릭터는 서약 줄에서 착용한 안개 서약이 켜져 있고, 세트 전용 서약을 고르면 그 선택지 id를 요청한다', async () => {
+it('영겁의 안개 서약의 착용 등급을 보이고 세트 전용 본체로 바꿀 수 있다', async () => {
   const primeval = oathVariantOf(DRAGON_OATH_SET, '태초')!
   await render(characterDetailFixture('buffer'))
   await waitForScores(UNCHANGED_SCORES, '버프 점수')
-
-  await chooseOath('서약')
-
-  // 버퍼는 에픽 안개 서약을 껴 버튼 가운데 일곱 번째(세트 전용 4개 뒤 안개 서약 유니크, 레전더리 다음)가 켜진다.
-  expect(buttonsIn('서약 교체').indexOf(pressedButton('서약 교체')!)).toBe(6)
-
-  await act(async () => buttonOf('서약 교체', primeval.item.itemName).click())
-
+  expect(control('서약 본체').textContent).toBe('영겁의 안개 서약 (에픽)')
+  await pick('서약 본체', primeval.item.itemName)
   await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], oathBody: primeval.id }))
-  expect(oathRowOf('서약').querySelectorAll('td')[1]!.textContent).toBe(primeval.item.itemName)
+  expect(control('서약 본체').textContent).toBe(primeval.item.itemName)
 })
 
-it('결정 줄에서 등급을 바꾸면 조율을 새 결정에 맞게 자르고 그 결정의 선택지 id를 요청한다', async () => {
+it('결정 칸에서 등급을 바꾸면 조율을 새 결정에 맞게 자르고 그 결정의 선택지 id를 요청한다', async () => {
   const crystals = oathCrystalVariantsOf(DRAGON_OATH_SET)
   const primeval = crystals.find(({ rarity }) => rarity === '태초')!
   const epic = crystals.find(({ rarity }) => rarity === '에픽')!
@@ -1621,13 +1634,13 @@ it('결정 줄에서 등급을 바꾸면 조율을 새 결정에 맞게 자르�
 
   // 태초 결정은 3개까지라 이미 3개인 딜러는 하나를 내려야 다른 결정을 태초로 올릴 수 있다.
   await chooseCrystal(8)
-  await press('결정 9 교체', epic.item.itemName)
+  await pick('결정 9 등급', '에픽')
   await chooseCrystal(6)
 
-  expect(pressedIn('결정 7 교체')).toBe('용투 : 완전한 광휘 결정')
+  expect(control('결정 7 등급').textContent).toBe('에픽')
   expect(pressedIn('결정 7 조율')).toBe('I')
 
-  await press('결정 7 교체', primeval.item.itemName)
+  await pick('결정 7 등급', '태초')
 
   await vi.waitFor(() =>
     expect(bodies.at(-1)).toEqual({
@@ -1639,7 +1652,7 @@ it('결정 줄에서 등급을 바꾸면 조율을 새 결정에 맞게 자르�
     })
   )
   expect(has('결정 7 조율')).toBe(false)
-  expect(oathRowOf('결정 7').querySelectorAll('td')[1]!.textContent).toBe(primeval.item.itemName)
+  expect(iconsIn(control('결정 7 태초'))).toEqual([iconUrl(primeval.item.itemId)])
 })
 
 it('선택지에 없는 조율할 수 있는 무기는 착용 아이템을 켠 첫 버튼으로 두고, 조율 버튼으로 바꾼 조율을 요청한다', async () => {
@@ -1676,7 +1689,7 @@ it('선택지에 없는 조율할 수 있는 무기는 착용 아이템을 켠 �
   expect(pressedIn('무기 교체')).toBe('Beast-Saw')
 })
 
-it('서약 본체는 서약 카탈로그의 그림으로 장비창 줄과 선택 버튼에 보이고 카탈로그에 없는 본체는 빈 칸이다', async () => {
+it('서약 본체는 서약 카탈로그의 그림으로 선택 칸과 목록에 보이고 카탈로그에 없는 본체는 빈 칸이다', async () => {
   const icon = 'https://skilltab.test/oath-item/primeval.webp'
   const catalog = {
     ...oathCatalogFixture.characterDetail,
@@ -1686,103 +1699,90 @@ it('서약 본체는 서약 카탈로그의 그림으로 장비창 줄과 선택
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
 
-  await vi.waitFor(() => expect(iconsIn(oathRowOf('서약'))).toEqual([icon]))
-
-  await chooseOath('서약')
-
-  expect(iconsIn(pressedButton('서약 교체')!)).toEqual([icon])
-
-  const optionIcons = buttonsIn('서약 교체').map(iconsIn)
-
+  await vi.waitFor(() => expect(iconsIn(control('서약 본체'))).toEqual([icon]))
+  const options = await openSelect('서약 본체')
+  const optionIcons = options.map(iconsIn)
   expect(optionIcons[3]).toEqual([icon])
-  expect(optionIcons.toSpliced(3, 1).flat()).not.toContain(icon)
+  expect(optionIcons.toSpliced(3, 1).flat()).toEqual([])
 })
 
-it('태초 결정이 이미 3개면 다른 결정의 선택 버튼에 태초 결정을 두지 않는다', async () => {
+it('태초가 3개면 일반 결정의 등급 선택 목록에 태초가 없다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
+  const options = await openSelect('결정 1 등급')
+  expect(options.map((option) => option.textContent)).toEqual(['유니크', '레전더리', '에픽'])
+})
 
-  await chooseCrystal(0)
-
-  expect(buttonNames('결정 1 교체')).toEqual(
-    oathCrystalVariantsOf(DRAGON_OATH_SET)
-      .filter(({ rarity }) => rarity !== '태초')
-      .map(({ item }) => item.itemName)
+it('태초 교환은 태초 3칸만 열고 두 칸의 등급과 조율을 한 번에 교환하고 되돌린다', async () => {
+  await render(characterDetailFixture('dealer'))
+  await waitForScores(UNCHANGED_SCORES)
+  await chooseCrystal(6)
+  await act(async () => actionButton('태초 교환').click())
+  const tiles = buttonsIn('광휘 결정')
+  expect(
+    tiles.filter((button) => !button.disabled).map((button) => button.getAttribute('aria-label'))
+  ).toEqual(['결정 9 태초 교환', '결정 10 태초 교환', '결정 11 태초 교환'])
+  expect(control('광휘 결정').textContent).not.toContain('교환')
+  await act(async () => actionButton('취소').click())
+  expect(buttonsIn('광휘 결정').every((button) => !button.disabled)).toBe(true)
+  await act(async () => actionButton('태초 교환').click())
+  await act(async () => control('결정 10 태초 교환').click())
+  const variants = oathCrystalVariantsOf(DRAGON_OATH_SET)
+  const prime = variants.find(({ rarity }) => rarity === '태초')!
+  const epic = variants.find(({ rarity }) => rarity === '에픽')!
+  await vi.waitFor(() =>
+    expect(bodies).toEqual([
+      { equipment: [] },
+      {
+        equipment: [],
+        oath: [
+          { slotNo: 6, tune: 0, variantId: prime.id },
+          { slotNo: 9, tune: 1, variantId: epic.id }
+        ]
+      }
+    ])
   )
+  expect(control('결정 10 에픽').textContent).toBe('I')
+  expect(control('결정 7 태초').textContent).toBe('')
+  await act(async () => actionButton('되돌리기').click())
+  expect(control('결정 7 에픽').textContent).toBe('I')
+  expect(control('결정 10 태초').textContent).toBe('')
+  expect(resetButton().disabled).toBe(true)
 })
 
 function upgradeOptionOf(step: number, kind: OathUpgradeKind): string {
   return oathUpgradeSteps()[step - 1]!.options.find((option) => option.kind === kind)!.option
 }
 
-const UPGRADE_STEP_NAMES = [
-  '첫 번째 진의',
-  '두 번째 진의',
-  '세 번째 진의',
-  '네 번째 진의',
-  '다섯 번째 진의',
-  '여섯 번째 진의',
-  '일곱 번째 진의',
-  '여덟 번째 진의',
-  '아홉 번째 진의'
-]
-
-function upgradeLevelText(): string | null {
-  return rowOf('묵언의 진의').querySelectorAll('td')[1]!.textContent
-}
-
-it('진의 줄을 고르면 아홉 단계의 체크박스만 두고 선택지 칸은 두지 않는다', async () => {
-  await render(characterDetailFixture('dealer'))
-  await waitForScores(UNCHANGED_SCORES)
-
-  expect(upgradeLevelText()).toBe('9단계')
-
-  await choose('묵언의 진의')
-
-  expect(
-    [...container.querySelectorAll('aside [role="checkbox"]')].map((box) => [
-      box.getAttribute('aria-label'),
-      box.getAttribute('aria-checked')
-    ])
-  ).toEqual(UPGRADE_STEP_NAMES.map((name) => [name, 'true']))
-  expect(container.querySelector('[aria-label$="진의 선택지"]')).toBeNull()
-})
-
-it('진의 체크를 풀면 그 뒤 단계도 내리고, 건너뛰어 체크하면 사이 단계를 기본 선택지로 채워 바꾼 진의 전체를 요청한다', async () => {
+it('진의는 원하는 단계로 내리거나 올리고 현재 단계를 다시 누르면 한 단계 내린다', async () => {
   const worn = ['고요한 호흡', '자애의 마음', '내면의 조율', '신념의 대가', '이어진 걸음'].map(
     (option, index) => ({ step: index + 1, option })
   )
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
-  await choose('묵언의 진의')
-
-  await act(async () => control('여섯 번째 진의').click())
-
+  expect(buttonNames('최종 데미지')).toEqual(['1', '2', '3', '4'])
+  expect(buttonNames('이동 속도')).toEqual(['5', '6', '7', '8', '9'])
+  expect(control('진의 9단계').getAttribute('aria-pressed')).toBe('true')
+  await act(async () => control('진의 5단계').click())
   await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], oathUpgrade: worn }))
-  expect(upgradeLevelText()).toBe('5단계')
-  expect(control('여섯 번째 진의').getAttribute('aria-checked')).toBe('false')
-  expect(control('아홉 번째 진의').getAttribute('aria-checked')).toBe('false')
-
-  await act(async () => control('첫 번째 진의').click())
-
+  expect(control('진의 5단계').getAttribute('aria-pressed')).toBe('true')
+  expect(control('진의 6단계').getAttribute('aria-pressed')).toBe('false')
+  await act(async () => control('진의 1단계').click())
+  await act(async () => control('진의 1단계').click())
   await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], oathUpgrade: [] }))
-  expect(upgradeLevelText()).toBe(MISSING_VALUE)
-
-  await act(async () => control('세 번째 진의').click())
-
+  await act(async () => control('진의 6단계').click())
   await vi.waitFor(() =>
     expect(bodies.at(-1)).toEqual({
       equipment: [],
-      oathUpgrade: [1, 2, 3].map((step) => ({ step, option: upgradeOptionOf(step, 'Damage') }))
+      oathUpgrade: [1, 2, 3, 4, 5, 6].map((step) => ({
+        step,
+        option: upgradeOptionOf(step, step <= 4 ? 'Damage' : 'Speed')
+      }))
     })
   )
-  expect(upgradeLevelText()).toBe('3단계')
-  expect(control('두 번째 진의').getAttribute('aria-checked')).toBe('true')
+  expect(control('진의 2단계').getAttribute('aria-pressed')).toBe('true')
+  expect(control('진의 7단계').getAttribute('aria-pressed')).toBe('false')
 })
-
-function rowValueOf(slotName: string): string | null {
-  return rowOf(slotName).querySelectorAll('td')[1]!.textContent
-}
 
 // scoresFor는 고른 아바타 프리셋과 스위칭 레벨도 칭호처럼 1,000점으로 센다.
 const ONE_CHOICE_SCORES = ['1,001,000', '+1,000']
@@ -1791,81 +1791,71 @@ function editorTitle(): string | null | undefined {
   return container.querySelector('aside h2')?.textContent
 }
 
-it('아바타 줄은 현재 착용 아바타를, 스위칭 줄은 버프 강화 스킬 이름과 지금 레벨, 지금 등록한 짙편린 부위 수를 보인다', async () => {
-  await render(characterDetailFixture('dealer'))
-  await waitForScores(UNCHANGED_SCORES)
-
-  expect(rowValueOf('아바타')).toBe('현재 착용 아바타')
-  expect(rowValueOf('스위칭')).toBe('광적인 믿음 16레벨, 짙편린 0부위')
-})
-
-it('딜러가 버프 강화 장비에 등록한 짙편린 수를 스위칭 줄과 짙편린 칸에 보인다', async () => {
+it('딜러가 버프 강화 장비에 등록한 짙편린 수를 보인다', async () => {
   await render(withSwitchingEquipment(characterDetailFixture('dealer'), 9))
   await waitForScores(UNCHANGED_SCORES)
-
-  expect(rowValueOf('스위칭')).toBe('광적인 믿음 16레벨, 짙편린 9부위')
-
-  await choose('스위칭')
-
-  expect((control('짙편린 부위 수') as HTMLInputElement).value).toBe('9')
+  expect(numberValue('짙편린 부위 수')).toBe('9')
 })
 
-it('버퍼는 주 버프 스킬의 지금 레벨만 스위칭 줄에 보이고 짙편린 칸이 없다', async () => {
+it('버퍼는 주 버프 스킬의 지금 레벨만 보이고 짙편린 칸이 없다', async () => {
   await render(characterDetailFixture('buffer'))
-
-  await vi.waitFor(() => expect(rowValueOf('스위칭')).toBe('러블리 템포 30레벨'))
-
-  await choose('스위칭')
-
-  expect(has('스위칭 레벨')).toBe(true)
+  await waitForScores(UNCHANGED_SCORES, '버프 점수')
+  expect(windowSection('스위칭')?.textContent).toContain('러블리 템포')
+  expect(numberValue('스위칭 레벨')).toBe('30')
   expect(has('짙편린 부위 수')).toBe(false)
 })
 
-it('종결 아바타 프리셋이 없는 전직에는 아바타 줄만 없다', async () => {
+it('등록 레벨이 선택 범위 밖이면 스테퍼로 허용 상한과 원래 레벨 사이를 오간다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const equipment = detail.buff.equipment!
+  const skillInfo = equipment.skillInfo!
+  const buff = {
+    ...detail.buff,
+    equipment: {
+      ...equipment,
+      skillInfo: { ...skillInfo, option: { ...skillInfo.option!, level: 23 } }
+    }
+  }
+  await render({ ...detail, buff })
+  await waitForScores(UNCHANGED_SCORES)
+  expect(numberValue('스위칭 레벨')).toBe('23')
+  await step('스위칭 레벨 내리기', 1)
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], buffLevel: 20 }))
+  await step('스위칭 레벨 올리기', 1)
+  expect(numberValue('스위칭 레벨')).toBe('23')
+  expect(resetButton().disabled).toBe(true)
+})
+
+it('종결 아바타 프리셋이 없는 전직에는 아바타만 없다', async () => {
   const detail = characterDetailFixture('dealer')
   await render({ ...detail, character: { ...detail.character, jobGrowId: 'unknown-job-grow' } })
   await waitForScores(UNCHANGED_SCORES)
-
-  expect(etcNames()).toEqual(['스위칭', '묵언의 진의'])
+  expect(windowSectionTitles()).toEqual(['장비', '서약', '묵언의 진의', '스위칭'])
 })
 
-it('버프 강화 스킬을 바꿀 수 없는 캐릭터에는 스위칭 줄만 없다', async () => {
-  const detail = characterDetailFixture('dealer')
+it('버프 강화 스킬을 등록하지 않은 버퍼는 스위칭이 없다', async () => {
+  const detail = characterDetailFixture('buffer')
   await render({ ...detail, buff: { ...detail.buff, equipment: null } })
-  await waitForScores(UNCHANGED_SCORES)
-
-  expect(etcNames()).toEqual(['아바타', '묵언의 진의'])
+  await waitForScores(UNCHANGED_SCORES, '버프 점수')
+  expect(windowSection('스위칭')).toBeNull()
+  expect(has('스위칭 레벨')).toBe(false)
 })
 
-it('스위칭 줄을 고르면 스킬 이름 칸에 배운 레벨부터 10레벨 위까지 고르게 두고, 고른 레벨을 요청하며 지금 레벨로 돌아오면 원본 점수로 돌아간다', async () => {
+it('스위칭 레벨은 배운 레벨부터 10레벨 위까지 조작하고 원래 값으로 돌아오면 변경을 지운다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
-
-  await choose('스위칭')
-
-  expect(editorTitle()).toBe('스위칭')
-  expect(container.querySelector('aside .label')?.textContent).toBe('광적인 믿음')
-  expect(control('스위칭 레벨').textContent).toBe('16레벨')
-
-  await act(async () => control('스위칭 레벨').click())
-
-  expect(optionNames()).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((n) => `${n}레벨`))
-
-  await act(async () =>
-    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
-      .find(({ textContent }) => textContent === '20레벨')!
-      .click()
-  )
-
+  await step('스위칭 레벨 내리기', 6)
+  expect(numberValue('스위칭 레벨')).toBe('10')
+  expect(control('스위칭 레벨 내리기').hasAttribute('disabled')).toBe(true)
+  await act(async () => control('스위칭 레벨 최대').click())
   await waitForScores(ONE_CHOICE_SCORES)
   expect(bodies.at(-1)).toEqual({ equipment: [], buffLevel: 20 })
-  expect(rowValueOf('스위칭')).toBe('광적인 믿음 20레벨, 짙편린 0부위')
+  expect(numberValue('스위칭 레벨')).toBe('20')
+  expect(control('스위칭 레벨 올리기').hasAttribute('disabled')).toBe(true)
   expect(resetButton().disabled).toBe(false)
-
-  await pick('스위칭 레벨', '16레벨')
-
+  await step('스위칭 레벨 내리기', 4)
   await waitForScores(UNCHANGED_SCORES)
-  expect(rowValueOf('스위칭')).toBe('광적인 믿음 16레벨, 짙편린 0부위')
+  expect(numberValue('스위칭 레벨')).toBe('16')
   expect(resetButton().disabled).toBe(true)
 })
 
@@ -1873,34 +1863,27 @@ it('딜러가 짙편린 칸에서 부위 수를 12까지 올리면 그 수를 �
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
 
-  await choose('스위칭')
-
-  expect(container.querySelectorAll('aside .label')[1]?.textContent).toBe('짙편린')
-  expect((control('짙편린 부위 수') as HTMLInputElement).value).toBe('0')
+  expect(numberValue('짙편린 부위 수')).toBe('0')
   expect(control('짙편린 부위 수 내리기').hasAttribute('disabled')).toBe(true)
 
-  await step('짙편린 부위 수 올리기', 12)
+  await act(async () => control('짙편린 부위 수 최대').click())
 
   await waitForScores(ONE_CHOICE_SCORES)
   expect(bodies.at(-1)).toEqual({ equipment: [], switchingEquipment: 12 })
-  expect(rowValueOf('스위칭')).toBe('광적인 믿음 16레벨, 짙편린 12부위')
+  expect(numberValue('짙편린 부위 수')).toBe('12')
   expect(control('짙편린 부위 수 올리기').hasAttribute('disabled')).toBe(true)
   expect(resetButton().disabled).toBe(false)
 
   await step('짙편린 부위 수 내리기', 12)
 
   await waitForScores(UNCHANGED_SCORES)
-  expect(rowValueOf('스위칭')).toBe('광적인 믿음 16레벨, 짙편린 0부위')
   expect(resetButton().disabled).toBe(true)
 })
 
-it('아바타 줄에서 종결 아바타와 엠블렘을 고르면 프리셋을 요청하고, 현재 착용 아바타로 돌아오면 원본 점수로 돌아간다', async () => {
+it('아바타에서 종결 아바타와 엠블렘을 고르면 프리셋을 요청하고, 현재 착용 아바타로 돌아오면 원본 점수로 돌아간다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
 
-  await choose('아바타')
-
-  expect(editorTitle()).toBe('아바타')
   expect(buttonNames('아바타')).toEqual(['현재 착용 아바타', '종결 아바타와 엠블렘'])
   expect(pressedIn('아바타')).toBe('현재 착용 아바타')
 
@@ -1908,22 +1891,20 @@ it('아바타 줄에서 종결 아바타와 엠블렘을 고르면 프리셋을 
 
   await waitForScores(ONE_CHOICE_SCORES)
   expect(bodies.at(-1)).toEqual({ equipment: [], avatarPreset: 'best' })
-  expect(rowValueOf('아바타')).toBe('종결 아바타와 엠블렘')
+  expect(pressedIn('아바타')).toBe('종결 아바타와 엠블렘')
 
   await press('아바타', '현재 착용 아바타')
 
   await waitForScores(UNCHANGED_SCORES)
-  expect(rowValueOf('아바타')).toBe('현재 착용 아바타')
+  expect(pressedIn('아바타')).toBe('현재 착용 아바타')
   expect(resetButton().disabled).toBe(true)
 })
 
 it('초기화하면 고른 아바타 프리셋, 스위칭 레벨과 짙편린 부위 수를 함께 되돌린다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
-  await choose('아바타')
   await press('아바타', '종결 아바타와 엠블렘')
-  await choose('스위칭')
-  await pick('스위칭 레벨', '12레벨')
+  await step('스위칭 레벨 내리기', 4)
   await step('짙편린 부위 수 올리기', 2)
   await waitForScores(['1,003,000', '+3,000'])
   expect(container.textContent).toContain('버프 강화Lv. 12-4')
@@ -1937,10 +1918,9 @@ it('초기화하면 고른 아바타 프리셋, 스위칭 레벨과 짙편린 �
   await act(async () => resetButton().click())
 
   await waitForScores(UNCHANGED_SCORES)
-  expect(rowValueOf('아바타')).toBe('현재 착용 아바타')
-  expect(rowValueOf('스위칭')).toBe('광적인 믿음 16레벨, 짙편린 0부위')
-  expect(control('스위칭 레벨').textContent).toBe('16레벨')
-  expect((control('짙편린 부위 수') as HTMLInputElement).value).toBe('0')
+  expect(pressedIn('아바타')).toBe('현재 착용 아바타')
+  expect(numberValue('스위칭 레벨')).toBe('16')
+  expect(numberValue('짙편린 부위 수')).toBe('0')
 })
 
 function enchantTiers(slotLabel: string): string[] {
@@ -2079,17 +2059,13 @@ it('바꾼 값을 주소에 남기고, 그 주소로 다시 열면 같은 값으
   await press('하의 마법부여', '최종 데미지 증가 +3%')
   await choose('칭호')
   await pressSlotItem('칭호 교체', '진정한 각성을 이룬 자')
-  await chooseOath('세트')
-  await press('서약 세트', '어둠에 잠긴 그림자 서약')
+  await pick('서약 세트', '어둠에 잠긴 그림자 서약')
   await chooseCrystal(7)
   await press('결정 8 조율', 'III')
-  await choose('묵언의 진의')
-  await act(async () => control('세 번째 진의').click())
-  await act(async () => control('다섯 번째 진의').click())
-  await choose('아바타')
+  await act(async () => control('진의 3단계').click())
+  await act(async () => control('진의 5단계').click())
   await press('아바타', '종결 아바타와 엠블렘')
-  await choose('스위칭')
-  await pick('스위칭 레벨', '20레벨')
+  await act(async () => control('스위칭 레벨 최대').click())
   await step('짙편린 부위 수 올리기', 2)
   await vi.waitFor(() => expect(bodies.at(-1)?.switchingEquipment).toBe(2))
   const changedBody = bodies.at(-1)
@@ -2302,8 +2278,11 @@ it('모바일 빠른 편집에서 시트를 열지 않고 여러 부위의 수�
   await press('편집 구역', '아바타, 스위칭')
   expect(scoreRows()).toEqual(['1,050,003', '+50,003'])
   expect(fameStat()).toContain('명성')
-  await choose('스위칭')
-  expect(document.querySelector('[role="dialog"] [aria-label="짙편린 부위 수"]')).not.toBeNull()
+  expect(windowSection('서약')).toBeNull()
+  expect(windowSection('묵언의 진의')).not.toBeNull()
+  await step('짙편린 부위 수 올리기', 1)
+  expect(numberValue('짙편린 부위 수')).toBe('1')
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
 })
 
 it('모바일 일괄 변경 시트에서 고른 두 부위만 풀조율하고 시트를 연 채로 명성과 점수를 확인한다', async () => {
