@@ -10,7 +10,7 @@ import {
   TextFieldNumericInput,
   useDataTable
 } from '@dfragon/ui'
-import { type ReactNode, useLayoutEffect, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useState } from 'react'
 import { type BlogPost, type PackageItemData } from '#entities/blog'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
@@ -376,7 +376,65 @@ function RoutesSection({ computed, mobile }: { computed: ComputedPackage; mobile
   )
 }
 
-function MarketSection({ spec, mobile }: { spec: PackageBlogSpec; mobile: boolean }) {
+const SALE_PRICE_LABEL = '판매 희망가 (골드)'
+const MAX_SALE_PRICE_GOLD = 9_999_999_999
+const WHOLE_GOLD = /^\d+$/
+
+function SalePriceField({
+  entry,
+  value,
+  onChange
+}: {
+  entry: PackageMarketSpec
+  value: number | undefined
+  onChange: (marketId: string, gold: number | undefined) => void
+}) {
+  const [invalidDraft, setInvalidDraft] = useState<string | null>(null)
+
+  function handleChange(raw: string, valid: boolean) {
+    if (raw !== '' && (!valid || !WHOLE_GOLD.test(raw))) {
+      setInvalidDraft(raw)
+
+      return
+    }
+
+    setInvalidDraft(null)
+    onChange(entry.marketId, raw === '' ? undefined : Number(raw))
+  }
+
+  function handleBlur() {
+    setInvalidDraft(null)
+  }
+
+  return (
+    <TextField size="sm" invalid={invalidDraft !== null}>
+      <TextFieldNumericInput
+        aria-label={`${entry.label} ${SALE_PRICE_LABEL}`}
+        placeholder={entry.lowest !== null ? formatNumber(entry.lowest) : undefined}
+        value={invalidDraft ?? value ?? ''}
+        min={0}
+        max={MAX_SALE_PRICE_GOLD}
+        step={1}
+        onValueChange={handleChange}
+        onBlur={handleBlur}
+      />
+    </TextField>
+  )
+}
+
+function MarketSection({
+  spec,
+  mobile,
+  editable,
+  manualPrices,
+  onPriceChange
+}: {
+  spec: PackageBlogSpec
+  mobile: boolean
+  editable: boolean
+  manualPrices: ReadonlyMap<string, number>
+  onPriceChange: (marketId: string, gold: number | undefined) => void
+}) {
   const columns = useMemo(
     () => [
       {
@@ -425,14 +483,32 @@ function MarketSection({ spec, mobile }: { spec: PackageBlogSpec; mobile: boolea
             {entry.sold !== null ? goldText(Math.round(entry.sold)) : <UnconfirmedValue />}
           </td>
         )
+      },
+      {
+        id: 'salePrice',
+        header: (
+          <th scope="col" className="table-num">
+            {SALE_PRICE_LABEL}
+          </th>
+        ),
+        cell: (entry: PackageMarketSpec) => (
+          <td className="pkg27-sale-price">
+            <SalePriceField
+              entry={entry}
+              value={manualPrices.get(entry.marketId)}
+              onChange={onPriceChange}
+            />
+          </td>
+        )
       }
     ],
-    [mobile]
+    [manualPrices, mobile, onPriceChange]
   )
 
   const table = useDataTable({
     data: spec.market,
     getRowId: (entry) => entry.marketId,
+    columnVisibility: { salePrice: editable },
     columns
   })
 
@@ -859,6 +935,7 @@ export function PackageCalculator({
   children: (sections: BlogPost['sections']) => ReactNode
 }) {
   const [manualRate, setManualRate] = useState<number | null>(null)
+  const [manualPrices, setManualPrices] = useState<ReadonlyMap<string, number>>(() => new Map())
   const rate = manualRate ?? initialSpec.rate
   const spec = useMemo(() => ({ ...initialSpec, rate }), [initialSpec, rate])
   const [mobile, setMobile] = useState(false)
@@ -877,11 +954,32 @@ export function PackageCalculator({
   const [tiers, setTiers] = useState<readonly ChargeTierSpec[]>(spec.tiers)
   const [naverOptions, setNaverOptions] = useState<NaverOptions>(() => defaultNaverOptions)
   const isNaver = accountMode === 'naver'
+  const isAwakening = spec.id === '677'
 
   const computed = useMemo(
-    () => computePackage(spec, isNaver ? naverOptions : undefined, tiers),
-    [isNaver, naverOptions, spec, tiers]
+    () =>
+      computePackage(
+        spec,
+        isNaver ? naverOptions : undefined,
+        tiers,
+        isAwakening ? manualPrices : undefined
+      ),
+    [isAwakening, isNaver, manualPrices, naverOptions, spec, tiers]
   )
+
+  const changeSalePrice = useCallback((marketId: string, gold: number | undefined) => {
+    setManualPrices((current) => {
+      const next = new Map(current)
+
+      if (gold === undefined) {
+        next.delete(marketId)
+      } else {
+        next.set(marketId, gold)
+      }
+
+      return next
+    })
+  }, [])
 
   function resetRate() {
     setManualRate(null)
@@ -915,7 +1013,7 @@ export function PackageCalculator({
       <GoldRateField
         rate={rate}
         onChange={setManualRate}
-        onReset={spec.id === '677' ? resetRate : undefined}
+        onReset={isAwakening ? resetRate : undefined}
       />
     </div>
   )
@@ -994,7 +1092,15 @@ export function PackageCalculator({
     {
       id: 'market',
       title: PACKAGE_SECTIONS.market,
-      body: <MarketSection spec={spec} mobile={mobile} />
+      body: (
+        <MarketSection
+          spec={spec}
+          mobile={mobile}
+          editable={isAwakening}
+          manualPrices={manualPrices}
+          onPriceChange={changeSalePrice}
+        />
+      )
     },
     {
       id: 'rounds',

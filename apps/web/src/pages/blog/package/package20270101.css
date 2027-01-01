@@ -509,6 +509,11 @@
   white-space: normal;
 }
 
+.pkg27-sale-price .field-input {
+  inline-size: 12ch;
+  text-align: right;
+}
+
 .pkg27-table .table .pkg27-round-number,
 .pkg27-table .table .pkg27-round-badge {
   width: 1%;
@@ -767,6 +772,16 @@
   .pkg27-table[data-layout='rounds'] [data-col='reward'],
   .pkg27-table[data-layout='market'] th:first-child {
     text-align: center;
+  }
+
+  .pkg27-table[data-layout='market']:has(.pkg27-sale-price) .table :is(th, td) {
+    padding-inline: var(--spacing-1);
+    font-size: var(--text-xs);
+  }
+
+  .pkg27-sale-price .field-box {
+    padding-inline: var(--spacing-2);
+    font-size: var(--text-xs);
   }
 
   .pkg27-table .table [data-repeat='true'] {
