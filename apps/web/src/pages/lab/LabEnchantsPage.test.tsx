@@ -813,7 +813,7 @@ it('캐릭터 불러오기 팝업을 열 때 자동 포커스하지 않고, 입�
   expect(popup.textContent).not.toContain('즐겨찾기한 캐릭터가 없습니다.')
 })
 
-it('부위를 바꾼 견적이 화면 위로 사라지면 같은 계산 결과를 상단에 고정한다', async () => {
+function watchQuotePosition() {
   type QuoteIntersection = { isIntersecting: boolean; boundingClientRect: { bottom: number } }
   let reportQuoteIntersection: ((entries: QuoteIntersection[]) => void) | undefined
   vi.stubGlobal(
@@ -830,12 +830,16 @@ it('부위를 바꾼 견적이 화면 위로 사라지면 같은 계산 결과�
       disconnect(): void {}
     }
   )
-  async function reportQuotePosition(isIntersecting: boolean, bottom: number) {
+
+  return async (isIntersecting: boolean, bottom: number) => {
     await act(async () =>
       reportQuoteIntersection!([{ isIntersecting, boundingClientRect: { bottom } }])
     )
   }
+}
 
+it('견적이 화면 위로 사라지면 선택한 등급이나 직접 편집한 견적의 점수를 상단에 고정한다', async () => {
+  const reportQuotePosition = watchQuotePosition()
   const bar = () => container.querySelector('.site-simulator-summary')
   const requested: string[] = []
   server.use(...comparisonHandlers((id) => requested.push(id)))
@@ -849,26 +853,34 @@ it('부위를 바꾼 견적이 화면 위로 사라지면 같은 계산 결과�
       '132,500(+12,500)124,300(+4,300)120,100(+100)'
     )
   )
+  expect(bar()).toBeNull()
+  expect(summary()).not.toContain('변경 후 점수')
+  await reportQuotePosition(false, 1_200)
+  expect(bar()).toBeNull()
+  await reportQuotePosition(false, -1)
+  expect(bar()?.textContent).toContain('카인캐릭터1장비 점수현재120,000변경 후132,500차이+12,500')
+  await click(preset('배럭'))
+  expect(bar()?.textContent).toContain('변경 후120,100차이+100')
+  await click(preset('종결'))
   await setTier('상의', '준종결')
   await vi.waitFor(() => expect(summary()).toContain('변경 후 점수124,300(+4,300)'))
   expect(summary()).toContain('추가 예상 비용1부위200만')
   expect(summary()).not.toContain('-100만')
-  await reportQuotePosition(false, 1_200)
-  expect(bar()).toBeNull()
-  await reportQuotePosition(false, -1)
   expect(bar()?.textContent).toContain('카인캐릭터1장비 점수현재120,000변경 후124,300차이+4,300')
   await reportQuotePosition(true, 200)
   expect(bar()).toBeNull()
   await reportQuotePosition(false, -1)
   await click(button('초기화'))
-  expect(bar()).toBeNull()
+  expect(bar()?.textContent).toContain('변경 후132,500차이+12,500')
   expect(summary()).not.toContain('변경 후 점수')
   expect(requested.toSorted()).toEqual(['jacket-0', 'jacket-1', 'jacket-2'])
   await click(roleChip('버퍼'))
   expect(control('핵심 옵션').textContent).not.toContain('132,500')
+  expect(bar()).toBeNull()
 })
 
 it('보유한 버퍼 마법부여도 등급 비교에서 교체하고 후보 없는 부위는 착용 옵션을 더한다', async () => {
+  const reportQuotePosition = watchQuotePosition()
   const requests: Record<string, string | null>[] = []
   server.use(
     ...bufferComparisonHandlers((equipment) =>
@@ -917,4 +929,9 @@ it('보유한 버퍼 마법부여도 등급 비교에서 교체하고 후보 없
   await click(preset('배럭'))
   expect(summary()).toContain('추가 예상 비용0부위0')
   expect(control('상의 견적 포함').getAttribute('aria-checked')).toBe('false')
+  await reportQuotePosition(false, -1)
+  expect(container.querySelector('.site-simulator-summary')?.textContent).toContain(
+    '버프 점수현재100,000변경 후97,000차이-3,000'
+  )
+  expect(requests).toHaveLength(3)
 })

@@ -1,10 +1,10 @@
-import { isEnchantCategory, LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
+import { LAB_ITEM_TIERS, type LabItemTier } from '@dfragon/lib/lab-items'
 import { numberFormatter } from '@dfragon/lib/number-format'
 import { type EnchantRole, SCORE_TONES } from '#entities/character'
 import { useEnchantOptions } from '#entities/item'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { valueDelta } from '#shared/ui/value-delta'
-import type { QuoteSection } from './enchant-quote'
+import { presetComparisonSections, type QuoteSection } from './enchant-quote'
 import { enchantStats } from './enchant-stats'
 import type { CharacterComparison } from './equipped-slot'
 import { type EnchantScoreResult, useEnchantScore } from './useEnchantScore'
@@ -132,14 +132,7 @@ export function EnchantComparison({
     ? enchantStats(presets[0]?.sections ?? [], role, slots, buffer.detail, 'worn')
     : null
   const columns = presets.map(({ tier, sections }) => {
-    const simulatedSections = buffer
-      ? sections.map((section) => ({
-          ...section,
-          rows: section.rows.map((row) =>
-            isEnchantCategory(row.category) && row.selected ? { ...row, included: true } : row
-          )
-        }))
-      : sections
+    const simulatedSections = presetComparisonSections(sections, buffer !== null)
 
     return {
       tier,

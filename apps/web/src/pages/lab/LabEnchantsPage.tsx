@@ -38,6 +38,7 @@ import {
 import {
   formatUnifiedGold,
   lastCheckedAtOf,
+  presetComparisonSections,
   type QuoteChanges,
   type ResolvedSlot,
   quoteOf,
@@ -130,8 +131,17 @@ export function LabEnchantsPage(): React.JSX.Element {
   const hasQuote =
     isCustomized || summary.sections.some(({ rows }) => rows.some((row) => row.selected))
   const customComparison = items && hasQuote && isCustomized ? scoreComparison : null
-  const { score, simulation } = useEnchantScore(customComparison, role, summary.sections, true)
   const [watchQuote, scrolledPastQuote] = useScrolledPast()
+  const barComparison = items && scrolledPastQuote ? scoreComparison : null
+  const simulationSections = isCustomized
+    ? summary.sections
+    : presetComparisonSections(summary.sections, role === 'buffer' && scoreComparison !== null)
+  const { score, simulation } = useEnchantScore(
+    customComparison ?? barComparison,
+    role,
+    simulationSections,
+    true
+  )
   const characterCounts = summary.counts
   const lastCheckedAt = lastCheckedAtOf(groups ?? [])
   const totalLabel = character !== null ? '추가 예상 비용' : '총 예상 비용'
@@ -435,11 +445,11 @@ export function LabEnchantsPage(): React.JSX.Element {
         </div>
       )}
 
-      {customComparison && (
+      {barComparison && (
         <SimulatorSummaryBar
           skillRates={false}
           shown={scrolledPastQuote}
-          detail={customComparison.detail}
+          detail={barComparison.detail}
           simulation={simulation}
         />
       )}
