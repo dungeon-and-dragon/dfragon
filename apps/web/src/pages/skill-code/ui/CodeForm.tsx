@@ -29,6 +29,7 @@ import type { CharacterFilter } from '#pages/skill-code/model/character-filter'
 import { CODE_COLORS, CODE_NAMES, type CodeSide } from './code-sides'
 import { CodeMarker } from './CodeMarker'
 import { CharacterSetDetails } from './CharacterSetDetails'
+import { InvalidSkillCodeDialog } from './InvalidSkillCodeDialog'
 import { WorldBossCharacters } from './WorldBossCharacters'
 import {
   type CodeInput,
@@ -112,6 +113,7 @@ export function CodeForm({
   const popup = useRef<HTMLDivElement>(null)
   const recent = useSearchHistoryPopup(field, popup)
   const request = useRef<AbortController | null>(null)
+  const [invalidCodeOpen, setInvalidCodeOpen] = useState(false)
   const [search, setSearch] = useState<SearchState | null>(null)
   const [editingCharacter, setEditingCharacter] = useState(false)
   const focusAfterRender = useRef<'edit' | 'clear' | 'card' | null>(null)
@@ -192,6 +194,13 @@ export function CodeForm({
     }
     setSearch(null)
     setEditingCharacter(false)
+    if (result.status === 'invalid-code') {
+      setInvalidCodeOpen(true)
+      onChange(side, { status: 'draft', text: '' })
+
+      return
+    }
+
     if (
       result.status === 'loaded' &&
       result.character &&
@@ -297,6 +306,10 @@ export function CodeForm({
         tab.focus()
       }
     }
+  }
+
+  function closeInvalidCode(): void {
+    setInvalidCodeOpen(false)
   }
 
   function clearInput(): void {
@@ -466,6 +479,7 @@ export function CodeForm({
           close={closeResults}
         />
       )}
+      {invalidCodeOpen && <InvalidSkillCodeDialog finalFocus={field} onClose={closeInvalidCode} />}
       {feedback.status === 'error' && (
         <div role="alert" className="flex items-center gap-2 text-xs font-medium text-fg-danger">
           <WarningIcon className="size-icon-sm shrink-0" />
