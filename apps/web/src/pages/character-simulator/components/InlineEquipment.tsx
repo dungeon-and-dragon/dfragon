@@ -23,6 +23,7 @@ import {
 } from '#pages/character-simulator/model/useEquipmentSelection'
 import type { BulkActions } from './BulkEditor'
 import type { SetPointView } from '#pages/character-simulator/model/simulator-set-points'
+import type { SimulatorPlatinums } from '#pages/character-simulator/model/simulator-platinum'
 import type { SimulatorTarget } from '#pages/character-simulator/model/simulator-target'
 import { ItemText, SetText } from './EquipmentList'
 import { EnchantText, ReinforceControl } from './SlotControls'
@@ -44,6 +45,7 @@ const CHANGED =
 type Equipment = Extract<SimulatorTarget, { kind: 'equipment' }>
 type Props = {
   targets: readonly SimulatorTarget[]
+  platinums: SimulatorPlatinums
   rows: readonly SimulatorRow[]
   changes: SimulatorChanges
   changed: ReadonlySet<string>
@@ -229,6 +231,7 @@ function EquipmentRow({
 
 export function InlineEquipment({
   targets,
+  platinums,
   rows,
   changes,
   changed,
@@ -374,6 +377,7 @@ export function InlineEquipment({
         {extras.map(({ slotItem, key }) => {
           const pickItem = () => onSelect(key)
           const id = slotItemChoiceOf(slotItem, changes)
+          const platinum = slotItem.category === 'aura' ? null : platinums[slotItem.category]
           const chosen = slotItem.choices.find((choice) => choice.id === id)
           const item = chosen
             ? { itemId: chosen.itemId, itemName: chosen.name, rarity: chosen.rarity }
@@ -392,7 +396,7 @@ export function InlineEquipment({
                 aria-label={`${slotItem.slotName} 장비 선택`}
                 onClick={pickItem}
               >
-                <ItemText item={item} />
+                <ItemText item={item} platinumLevel={platinum?.value ?? null} />
                 <ChevronDownIcon className="ms-auto size-icon-sm shrink-0 text-fg-muted" />
               </button>
             </div>

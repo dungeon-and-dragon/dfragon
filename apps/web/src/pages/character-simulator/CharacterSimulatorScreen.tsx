@@ -1,6 +1,6 @@
 import { StateMessage } from '#shared/ui/StateMessage'
-import { BottomSheet, Button } from '@dfragon/ui'
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { BottomSheet } from '@dfragon/ui'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   type SkillLevelAction,
   type SkillLevels,
@@ -13,27 +13,23 @@ import { useCharacterDetail } from '#entities/character-detail'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useTopLoading } from '#shared/ui/use-top-loading'
 import { SimulatorSummaryBar, useScrolledPast } from '#widgets/character-page-header'
-import { ItemTooltipRoleProvider } from '#widgets/item-tooltip'
 import { useEnchantOptions } from '#entities/item'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
 import { SkillDescriptionSource } from './api/useSkillDescriptions'
 import { type JobSkill, useSkillRatesSimulation } from './api/useSkillRatesSimulation'
-import { EquipmentSimulator } from './components/EquipmentSimulator'
+import { EquipmentEditor, EquipmentSimulator } from './components/EquipmentSimulator'
 import {
   simulatorHistoryReducer,
   type SimulatorHistory,
   type SimulatorHistoryAction
 } from './model/simulator-history'
-import { BulkEditor } from './components/BulkEditor'
-import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
 import { SimulatorHeader } from './components/SimulatorHeader'
 import { type SimulatorView, SimulatorViewBar } from './components/SimulatorViewBar'
 import { SkillLevelEditor } from './components/SkillLevelEditor'
 import { SkillLevelingSection } from './components/SkillLevelingSection'
 import { SkillRatesPanel } from './components/SkillRatesPanel'
 import { SkillUpgradeLists } from './components/SkillUpgradePicker'
-import { SlotEditor, type SlotEditorActions } from './components/SlotEditor'
-import { type BulkChange, bulkStatusOf, changeInBulk } from './model/simulator-bulk'
+import type { SlotEditorActions } from './components/SlotEditor'
 import {
   hasChanges,
   hasSkillUpgradeChanges,
@@ -41,7 +37,6 @@ import {
   NO_SKILL_UPGRADES,
   rowsInEquipmentSet,
   type SimulationBody,
-  type SimulatorAction,
   type SimulatorChanges,
   type SkillLevelChange,
   simulationBody,
@@ -62,12 +57,7 @@ import {
 } from './model/simulator-platinum'
 import { simulatorSetPointsOf } from './model/simulator-set-points'
 import { encodeChanges, restoreChanges } from './model/simulator-share'
-import {
-  sectionOf,
-  selectedTargetOf,
-  targetTitleOf,
-  toSimulatorTargets
-} from './model/simulator-target'
+import { toSimulatorTargets } from './model/simulator-target'
 import { toSimulatorSwitching } from './model/simulator-switching'
 import {
   jobSkillsIn,
@@ -89,7 +79,6 @@ import { skillRatesByName } from './model/skill-rate-rows'
 const SIMULATOR_TITLE = '장비 시뮬레이터'
 const SKILL_RATES_TITLE = '스킬 퍼쿨'
 const NARROW_QUERY = '(width < 768px)'
-const BULK_TITLE = '일괄 변경'
 const NO_SKILL_LEVEL_CHANGES: readonly SkillLevelChange[] = []
 const NO_SKILL_LEVELS: SkillLevels = new Map()
 const NO_UPGRADE_REQUEST = {}
@@ -236,12 +225,7 @@ function Simulator({
     [wornRows, changes.equipmentSet]
   )
   const oath = useMemo(() => oathInSet(wornOath, changes.oath.set), [wornOath, changes.oath.set])
-  const targets = useMemo(
-    () => toSimulatorTargets(equipmentSet, rows, avatarPresetAvailable, switching, oath),
-    [equipmentSet, rows, avatarPresetAvailable, switching, oath]
-  )
-  const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const [bulkOpen, setBulkOpen] = useState(false)
+  const targets = useMemo(() => toSimulatorTargets(equipmentSet, rows), [equipmentSet, rows])
   const [selectedSkillId, setSelectedSkillId] = useState<number | null>(null)
   const [view, setView] = useState<SimulatorView>('equipment')
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -374,18 +358,14 @@ function Simulator({
   const skillViewShown =
     skillRates && (catalogResult.status !== 'success' || skillLeveling !== null)
   const shownView = skillViewShown ? view : 'equipment'
-  const equipmentHeadingId = useId()
-  const oathHeadingId = useId()
-  const etcHeadingId = useId()
-  const selected = selectedTargetOf(targets, selectedKey)
   const [watchHeader, scrolledPastHeader] = useScrolledPast()
   const actions: SlotEditorActions = {
     onEquipmentSetChange: (set, setItemId) =>
-      dispatch({ type: 'equipmentSet', rows: wornRows, equipmentSet: set, setItemId }),
-    onChange: (slot, draft) => dispatch({ type: 'change', slot, draft }),
+      edit({ type: 'equipmentSet', rows: wornRows, equipmentSet: set, setItemId }),
+    onChange: (slot, draft) => edit({ type: 'change', slot, draft }),
     onSlotItemChange: (slotItem, id) => {
       if (!skillRates) {
-        dispatch({ type: 'slotItem', slotItem, id })
+        edit({ type: 'slotItem', slotItem, id })
 
         return
       }
@@ -395,7 +375,7 @@ function Simulator({
     },
     onAvatarPresetChange: (preset) => {
       if (!skillRates) {
-        dispatch({ type: 'avatarPreset', preset })
+        edit({ type: 'avatarPreset', preset })
 
         return
       }
@@ -403,38 +383,33 @@ function Simulator({
       save(withSelectablePlatinum(detail, rows, next, 'weaponAvatar'))
     },
     onBuffLevelChange: (buffSwitching, level) =>
-      dispatch({ type: 'buffLevel', switching: buffSwitching, level }),
+      edit({ type: 'buffLevel', switching: buffSwitching, level }),
     onSwitchingEquipmentChange: (buffSwitching, count) =>
-      dispatch({ type: 'switchingEquipment', switching: buffSwitching, count }),
-    onOathSetChange: (setId) => dispatch({ type: 'oathSet', oath: wornOath, setId }),
+      edit({ type: 'switchingEquipment', switching: buffSwitching, count }),
+    onOathSetChange: (setId) => edit({ type: 'oathSet', oath: wornOath, setId }),
     onOathSetOptionChange: (name) => {
       const option = oathSetOptionChangeOf(oathOption, name)
-      dispatch({ type: 'oathSetOption', option })
+      edit({ type: 'oathSetOption', option })
     },
     onPlatinumLevelChange: (category, picked) => {
       const level = platinumLevelChangeOf(platinums[category], picked)
-      dispatch({ type: 'platinumLevel', category, level })
+      edit({ type: 'platinumLevel', category, level })
     },
-    onOathBodyChange: (oathBody, id) => dispatch({ type: 'oathBody', body: oathBody, id }),
     onOathUpgradeUnlockChange: (upgrade, step, unlocked) =>
-      dispatch({ type: 'oathUpgradeUnlock', upgrade, step, unlocked }),
+      edit({ type: 'oathUpgradeUnlock', upgrade, step, unlocked }),
     onOathUpgradeOptionChange: (upgrade, step, option) =>
-      dispatch({ type: 'oathUpgradeOption', upgrade, step, option }),
-    onCrystalChange: (crystal, draft) => dispatch({ type: 'crystal', oath, crystal, draft })
-  }
-
-  function dispatch(action: SimulatorAction): void {
-    if (skillRates) {
-      save(simulatorReducer(changes, action))
-
-      return
-    }
-    edit(action)
+      edit({ type: 'oathUpgradeOption', upgrade, step, option })
   }
 
   function edit(action: SimulatorHistoryAction): void {
     const next = simulatorHistoryReducer(history, action)
     if (next === history) {
+      return
+    }
+
+    if (skillRates) {
+      save(next.changes)
+
       return
     }
     setHistory(next)
@@ -449,23 +424,12 @@ function Simulator({
     onChangesSave?.(encodeChanges(next))
   }
 
-  function select(key: string): void {
-    setSelectedKey(key)
-    setBulkOpen(false)
-    setSheetOpen(narrow)
-  }
-
-  function openBulk(): void {
-    setBulkOpen(true)
-    setSheetOpen(narrow)
-  }
-
   function reset(): void {
-    dispatch({ type: 'reset' })
+    edit({ type: 'reset' })
   }
 
   function changeSkillLevels(next: SkillLevels): void {
-    dispatch({ type: 'skillLevels', skillLevels: skillLevelRecordOf(next) })
+    edit({ type: 'skillLevels', skillLevels: skillLevelRecordOf(next) })
   }
 
   function scrollEditorToTop(): void {
@@ -511,7 +475,7 @@ function Simulator({
 
   function pickUpgrade(kind: UpgradeKind, row: SimulatorUpgradeRow, type: UpgradeType): void {
     const next = skillUpgradesAfter(changes.skillUpgrades, kind, row, type)
-    dispatch({ type: 'skillUpgrades', skillUpgrades: next })
+    edit({ type: 'skillUpgrades', skillUpgrades: next })
   }
 
   function resetSkills(): void {
@@ -541,30 +505,10 @@ function Simulator({
       ? { upgrades: skillUpgrades, levelOf: skillLevelOf, onPick: pickUpgrade }
       : null
 
-  const hasOathRows = targets.some((target) => sectionOf(target) === 'oath')
-  const hasEtcRows = targets.some((target) => sectionOf(target) === 'etc')
   const skillDetail =
     skillLeveling !== null && selectedSkillId !== null
       ? skillLevelDetailOf(skillLeveling, selectedSkillId)
       : null
-  const bulkActions = {
-    statusOf: (bulk: BulkChange) => bulkStatusOf(bulk, { rows, oath }, changes),
-    onChange: (bulk: BulkChange) => save(changeInBulk(changes, bulk, { rows, oath }))
-  }
-  const bulkEditor = <BulkEditor rows={rows} changes={changes} actions={bulkActions} />
-  const slotEditor = selected !== undefined && (
-    <ItemTooltipRoleProvider role={detail.card?.role}>
-      <SlotEditor
-        target={selected}
-        oath={oath}
-        oathOption={oathOption}
-        platinums={platinums}
-        upgradeOptionsShown={skillRates}
-        changes={changes}
-        actions={actions}
-      />
-    </ItemTooltipRoleProvider>
-  )
   const skillEditor = skillDetail !== null && (
     <SkillLevelEditor
       detail={skillDetail}
@@ -576,34 +520,15 @@ function Simulator({
   const upgradeLists = shownView === 'skill' && upgradePicker !== null && (
     <SkillUpgradeLists picker={upgradePicker} finalLevelOf={finalSkillLevelOf} />
   )
-  const equipmentEditor = bulkOpen ? bulkEditor : slotEditor
-  const editor = shownView === 'skill' ? skillEditor : equipmentEditor
-  const slotTitle = selected !== undefined ? targetTitleOf(selected) : null
-  const skillTitle = skillDetail !== null ? skillDetail.skill.name : null
-  const equipmentTitle = bulkOpen ? BULK_TITLE : slotTitle
-  const editorTitle = shownView === 'skill' ? skillTitle : equipmentTitle
-  const shownKey = bulkOpen ? undefined : selected?.key
+  const skillTitle = skillDetail?.skill.name
   const skillPoints =
     skillLeveling !== null
       ? { remaining: skillLeveling.leveling.remainingSp, total: skillLeveling.leveling.totalSp }
       : null
 
+  const editorProps = { detail, context, rows, targets, edit, actions, narrow, oath, setPoints }
   if (!skillRates) {
-    return (
-      <EquipmentSimulator
-        detail={detail}
-        context={context}
-        rows={rows}
-        targets={targets}
-        history={history}
-        edit={edit}
-        actions={actions}
-        simulation={simulation}
-        narrow={narrow}
-        oath={oath}
-        setPoints={setPoints}
-      />
-    )
+    return <EquipmentSimulator {...editorProps} history={history} simulation={simulation} />
   }
 
   const screen = (
@@ -611,7 +536,6 @@ function Simulator({
     <div className="site-panels [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]">
       <div ref={watchHeader} className="site-panel">
         <SimulatorHeader
-          skillRates={skillRates}
           title={title}
           detail={detail}
           simulation={simulation}
@@ -625,108 +549,81 @@ function Simulator({
         detail={detail}
         simulation={simulation}
       />
-      <div className="grid grid-cols-[320px_minmax(0,1fr)] items-start gap-(--site-panel-gap) max-md:grid-cols-1">
-        <aside
-          ref={editorPanel}
-          aria-label={editorTitle ?? undefined}
-          className="site-panel min-w-0 md:sticky md:top-[var(--summary-height)] md:max-h-[calc(100dvh-var(--summary-height))] md:overflow-y-auto max-md:hidden"
-        >
-          {editorTitle !== null && (
-            <div className="section-title">
-              <h2>{editorTitle}</h2>
+      <div
+        className={
+          shownView === 'skill'
+            ? 'grid grid-cols-[320px_minmax(0,1fr)] items-start gap-(--site-panel-gap) max-md:grid-cols-1'
+            : 'site-panels max-md:pb-16'
+        }
+      >
+        {shownView === 'skill' && !narrow && (
+          <aside
+            ref={editorPanel}
+            aria-label={skillTitle}
+            className="site-panel min-w-0 md:sticky md:top-[var(--summary-height)] md:max-h-[calc(100dvh-var(--summary-height))] md:overflow-y-auto max-md:hidden"
+          >
+            {skillTitle && (
+              <div className="section-title">
+                <h2>{skillTitle}</h2>
+              </div>
+            )}
+            {skillEditor}
+            {upgradeLists}
+          </aside>
+        )}
+        <div className="site-panels min-w-0">
+          {skillViewShown && (
+            <div className="site-panel">
+              <SimulatorViewBar
+                view={shownView}
+                onViewChange={changeView}
+                skillPoints={skillPoints}
+                skillChanged={skillChanged}
+                onSkillReset={resetSkills}
+              />
             </div>
           )}
-          {editor}
-          {!narrow && upgradeLists}
-        </aside>
-        <div className="site-panel flex min-w-0 flex-col gap-4">
-          {skillViewShown && (
-            <SimulatorViewBar
-              view={shownView}
-              onViewChange={changeView}
-              skillPoints={skillPoints}
-              skillChanged={skillChanged}
-              onSkillReset={resetSkills}
+          {shownView === 'skill' ? (
+            <div className="site-panel flex min-w-0 flex-col gap-4">
+              <SkillLevelingSection
+                status={catalogResult.status}
+                skillLeveling={skillLeveling}
+                upgrades={skillUpgrades}
+                finalLevelOf={finalSkillLevelOf}
+                selectedSkillId={selectedSkillId}
+                onPress={pressSkill}
+              />
+              {narrow && upgradeLists}
+            </div>
+          ) : (
+            <EquipmentEditor
+              {...editorProps}
+              changes={changes}
+              skillOptions={{ oathOption, platinums }}
             />
-          )}
-          {shownView === 'skill' && (
-            <SkillLevelingSection
-              status={catalogResult.status}
-              skillLeveling={skillLeveling}
-              upgrades={skillUpgrades}
-              finalLevelOf={finalSkillLevelOf}
-              selectedSkillId={selectedSkillId}
-              onPress={pressSkill}
-            />
-          )}
-          {narrow && upgradeLists}
-          {shownView === 'equipment' && (
-            <>
-              <section aria-labelledby={equipmentHeadingId}>
-                <div className="section-title justify-between gap-4">
-                  <h2 id={equipmentHeadingId}>장비</h2>
-                  <Button size="sm" aria-pressed={bulkOpen} onClick={openBulk}>
-                    {BULK_TITLE}
-                  </Button>
-                </div>
-                <EquipmentList
-                  rows={rows}
-                  targets={targets}
-                  changes={changes}
-                  platinums={platinums}
-                  setPoint={setPoints.equipment}
-                  selectedKey={shownKey}
-                  onSelect={select}
-                />
-              </section>
-              {hasOathRows && (
-                <section aria-labelledby={oathHeadingId}>
-                  <div className="section-title">
-                    <h2 id={oathHeadingId}>서약</h2>
-                  </div>
-                  <OathList
-                    targets={targets}
-                    changes={changes}
-                    setPoint={setPoints.oath}
-                    selectedKey={shownKey}
-                    onSelect={select}
-                  />
-                </section>
-              )}
-              {hasEtcRows && (
-                <section aria-labelledby={etcHeadingId}>
-                  <div className="section-title">
-                    <h2 id={etcHeadingId}>기타</h2>
-                  </div>
-                  <EtcList
-                    targets={targets}
-                    changes={changes}
-                    weaponAvatar={platinums.weaponAvatar}
-                    selectedKey={shownKey}
-                    onSelect={select}
-                  />
-                </section>
-              )}
-            </>
           )}
         </div>
-        {skillRates && (
-          <div className="site-panel min-w-0 max-md:order-first md:col-start-2">
-            <SkillRatesPanel
-              character={character}
-              upgrades={skillUpgrades}
-              result={skillRatesResult}
-            />
-          </div>
-        )}
+        <div
+          className={
+            shownView === 'skill'
+              ? 'site-panel min-w-0 max-md:order-first md:col-start-2'
+              : 'site-panel min-w-0 max-md:order-first'
+          }
+        >
+          <SkillRatesPanel
+            character={character}
+            upgrades={skillUpgrades}
+            result={skillRatesResult}
+          />
+        </div>
       </div>
       <BottomSheet
         open={sheetOpen}
-        title={editorTitle ?? ''}
+        title={skillTitle ?? ''}
         bodyPadding="none"
         onOpenChange={setSheetOpen}
       >
-        {editor}
+        {skillEditor}
       </BottomSheet>
     </div>
   )
