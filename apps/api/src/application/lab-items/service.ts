@@ -545,6 +545,7 @@ type IconRead = () => Promise<LabCurrencyIcon | null>
 // 운영 아이콘은 2KB 안쪽이라 8MB면 표의 아이콘과 후보 아이콘이 모두 남는다.
 const ICON_CACHE_MAX_BYTES = 8 * 1024 * 1024
 
+const LAB_ITEMS_TTL_MS = 30_000
 const ORB_CATALOG_TTL_MS = 5000
 
 export class LabItemService {
@@ -839,7 +840,25 @@ export class LabItemService {
     })
   }
 
+  // SSR과 브라우저가 같은 목록을 쓴다. 요청이 끊겨도 다른 요청을 위한 갱신은 계속한다.
+  private readonly items = new LRUCache<string, LabItems>({
+    max: 1,
+    ttl: LAB_ITEMS_TTL_MS,
+    ttlResolution: 0,
+    allowStale: true,
+    noDeleteOnFetchRejection: true,
+    fetchMethod: (_key, _previous, { signal }) => this.loadItems(signal)
+  })
+
   async get(signal: AbortSignal): Promise<LabItems> {
+    signal.throwIfAborted()
+    const items = await this.items.forceFetch('items')
+    signal.throwIfAborted()
+
+    return items
+  }
+
+  private async loadItems(signal: AbortSignal): Promise<LabItems> {
     await this.prices?.refresh()
     const storedRows = await this.repository.readLabItemPrices({
       includeAuctionItemIds: this.sales !== undefined
@@ -878,6 +897,7 @@ export class LabItemService {
   }
 
   async close(): Promise<void> {
+    this.items.clear()
     await this.sales?.close()
   }
 
