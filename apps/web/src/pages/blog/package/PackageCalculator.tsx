@@ -38,6 +38,12 @@ import type {
   PackageTraitBadge
 } from './package-types'
 import { SettingsAccordion, StandardChargeEditor, StandardChargePanel } from './StandardChargePanel'
+import {
+  MAX_GOLD_RATE,
+  MAX_SALE_PRICE_GOLD,
+  type AccountMode,
+  usePackagePreferences
+} from './usePackagePreferences'
 import './package20270101.css'
 
 const BADGE_CLASSES: Readonly<Record<PackageBadgeTone, string>> = {
@@ -47,7 +53,7 @@ const BADGE_CLASSES: Readonly<Record<PackageBadgeTone, string>> = {
   success: 'badge pkg27-badge-success'
 }
 
-type AccountMode = 'standard' | 'naver'
+const NO_MANUAL_PRICES: ReadonlyMap<string, number> = new Map()
 
 const ACCOUNT_MODE_ITEMS: readonly { value: AccountMode; label: string }[] = [
   { value: 'standard', label: '일반 계정' },
@@ -378,7 +384,6 @@ function RoutesSection({ computed, mobile }: { computed: ComputedPackage; mobile
 }
 
 const SALE_PRICE_LABEL = '판매 희망가 (골드)'
-const MAX_SALE_PRICE_GOLD = 9_999_999_999
 const WHOLE_GOLD = /^\d+$/
 
 function SalePriceField({
@@ -928,7 +933,7 @@ function GoldRateField({
             aria-label="100만 골드당 원화 (원)"
             value={draft ?? rate}
             min={1}
-            max={99_999}
+            max={MAX_GOLD_RATE}
             step={1}
             onValueChange={handleChange}
             onBlur={handleBlur}
@@ -947,9 +952,10 @@ export function PackageCalculator({
   initialSpec: PackageBlogSpec
   children: (sections: BlogPost['sections']) => ReactNode
 }) {
-  const [manualRate, setManualRate] = useState<number | null>(null)
-  const [manualPrices, setManualPrices] = useState<ReadonlyMap<string, number>>(() => new Map())
-  const rate = manualRate ?? initialSpec.rate
+  const isAwakening = initialSpec.id === '677'
+  const [preferences, setPreferences] = usePackagePreferences(isAwakening)
+  const manualPrices = preferences?.manualPrices ?? NO_MANUAL_PRICES
+  const rate = preferences?.manualRate ?? initialSpec.rate
   const spec = useMemo(() => ({ ...initialSpec, rate }), [initialSpec, rate])
   const [mobile, setMobile] = useState(false)
   useLayoutEffect(() => {
@@ -963,13 +969,10 @@ export function PackageCalculator({
     return () => viewport.removeEventListener('change', resize)
   }, [])
 
-  const [accountMode, setAccountMode] = useState<AccountMode>('standard')
-  const [tiers, setTiers] = useState<readonly ChargeTierSpec[]>(spec.tiers)
-  const [configuredNaverOptions, setNaverOptions] = useState<NaverOptions>(
-    () => defaultNaverOptions
-  )
+  const accountMode = preferences?.accountMode ?? 'standard'
+  const tiers = preferences?.tiers ?? spec.tiers
+  const configuredNaverOptions = preferences?.naverOptions ?? defaultNaverOptions
   const isNaver = accountMode === 'naver'
-  const isAwakening = spec.id === '677'
   const naverOptions = useMemo(
     () => (isAwakening ? { ...configuredNaverOptions, count: 1 } : configuredNaverOptions),
     [configuredNaverOptions, isAwakening]
@@ -987,26 +990,47 @@ export function PackageCalculator({
     [isAwakening, isNaver, manualPrices, naverOptions, spec, tiers]
   )
 
-  const changeSalePrice = useCallback((marketId: string, gold: number | undefined) => {
-    setManualPrices((current) => {
-      const next = new Map(current)
+  const changeSalePrice = useCallback(
+    (marketId: string, gold: number | undefined) => {
+      setPreferences((current) => {
+        const nextPrices = new Map(current?.manualPrices)
 
-      if (gold === undefined) {
-        next.delete(marketId)
-      } else {
-        next.set(marketId, gold)
-      }
+        if (gold === undefined) {
+          nextPrices.delete(marketId)
+        } else {
+          nextPrices.set(marketId, gold)
+        }
 
-      return next
-    })
-  }, [])
+        const nextManualPrices = nextPrices.size > 0 ? nextPrices : undefined
+
+        return { ...current, manualPrices: nextManualPrices }
+      })
+    },
+    [setPreferences]
+  )
+
+  function setManualRate(manualRate: number | undefined) {
+    setPreferences((current) => ({ ...current, manualRate }))
+  }
+
+  function setTiers(tiers: readonly ChargeTierSpec[] | undefined) {
+    setPreferences((current) => ({ ...current, tiers }))
+  }
+
+  function setAccountMode(accountMode: AccountMode) {
+    setPreferences((current) => ({ ...current, accountMode }))
+  }
+
+  function setNaverOptions(naverOptions: NaverOptions) {
+    setPreferences((current) => ({ ...current, naverOptions }))
+  }
 
   function resetRate() {
-    setManualRate(null)
+    setManualRate(undefined)
   }
 
   function resetTiers() {
-    setTiers(spec.tiers)
+    setTiers(undefined)
   }
 
   const standardEditor = computed.standard && (
