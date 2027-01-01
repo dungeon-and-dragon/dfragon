@@ -350,3 +350,19 @@ export function quoteOf(options: QuoteOptions, preset: LabItemTier, changes: Quo
 
 export type QuoteSection = ReturnType<typeof quoteOf>['sections'][number]
 export type ResolvedSlot = QuoteSection['rows'][number]
+
+export function presetComparisonSections(
+  sections: readonly QuoteSection[],
+  includeAllEnchants: boolean
+): readonly QuoteSection[] {
+  if (!includeAllEnchants) {
+    return sections
+  }
+
+  return sections.map((section) => ({
+    ...section,
+    rows: section.rows.map((row) =>
+      isEnchantCategory(row.category) && row.selected ? { ...row, included: true } : row
+    )
+  }))
+}
