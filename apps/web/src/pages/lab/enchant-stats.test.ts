@@ -322,3 +322,42 @@ it('모든 속성 강화 13을 착용해도 시뮬레이션에서 속성 강화 
   expect(quote.includedCount).toBe(1)
   expect(enchantStats(quote.sections, 'dealer', slots, detail).allElements).toBe(0)
 })
+
+it('암속성 강화와 같은 수치의 선택 보주를 보유해도 모든 속성 강화 카드는 견적에 포함한다', () => {
+  const weapon = card('무기 카드', [
+    { upgrade: 0, status: [{ name: '모든 속성 강화', value: '15' }], reinforceSkill: [] }
+  ])
+  const box = card('선택 상자', [
+    { upgrade: 0, status: [{ name: '단일 속성 강화', value: '15' }], reinforceSkill: [] }
+  ])
+  const detail = characterDetailViewSchema.parse({
+    ...characterDetailFixture('dealer'),
+    equipment: {
+      equipment: [{ slotId: 'WEAPON', enchant: { status: [{ name: '암속성 강화', value: 15 }] } }]
+    }
+  })
+  const groups: LabItemGroup[] = [
+    { category: 'WEAPON', role: 'dealer', tier: '준종결', items: [weapon, box] }
+  ]
+  const slots: CharacterComparison['slots'] = [
+    {
+      slotId: 'WEAPON',
+      role: 'dealer',
+      tiers: [
+        {
+          tier: '준종결',
+          options: [
+            { ...option(weapon, [{ name: '모든 속성 강화', value: 15 }]), cards: [weapon, box] }
+          ]
+        }
+      ]
+    }
+  ]
+  const options = quoteOptionsOf(groups, 'dealer', { detail, slots, slotItems: [] })
+  const quote = quoteOf(options, '준종결')
+  expect(quote.includedCount).toBe(1)
+  expect(enchantStats(quote.sections, 'dealer', slots, detail).allElements).toBe(15)
+  const single = quoteOf(options, '준종결', { WEAPON: { itemName: box.itemName } })
+  expect(single.includedCount).toBe(0)
+  expect(enchantStats(single.sections, 'dealer', slots, detail).allElements).toBe(0)
+})

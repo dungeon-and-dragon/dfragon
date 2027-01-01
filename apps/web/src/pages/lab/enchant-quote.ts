@@ -1,12 +1,19 @@
 import { cardOptionRows, type EnchantRole } from '@dfragon/lib/enchant-options'
-import { LAB_ITEM_TIERS, type LabItemCategory, type LabItemTier } from '@dfragon/lib/lab-items'
+import {
+  isEnchantCategory,
+  LAB_ITEM_TIERS,
+  type LabItemCategory,
+  type LabItemTier
+} from '@dfragon/lib/lab-items'
 import { numberFormatter } from '@dfragon/lib/number-format'
 import { enchantLabelsForDisplay } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import type { LabItem, LabItemGroup } from './api/useLabItems'
 import {
+  addsAllElements,
   equippedSlotOf,
   hasStrongerEnchant,
+  slotItemOption,
   type CharacterComparison,
   type EquippedSlot
 } from './equipped-slot'
@@ -214,6 +221,10 @@ function statusOf(
   }
 
   if (slot.tier && LAB_ITEM_TIERS.indexOf(slot.tier) <= LAB_ITEM_TIERS.indexOf(tier)) {
+    if (slot.singleElement && tier === slot.tier && selected && addsAllElements(selected)) {
+      return 'upgrade'
+    }
+
     if (
       slot.partial &&
       (tier === slot.tier || !selected || !hasStrongerEnchant(slot.partial, selected))
@@ -232,6 +243,9 @@ export function quoteOptionsOf(
   role: EnchantRole,
   comparison: CharacterComparison | null
 ) {
+  const characterRole = comparison?.detail.card?.role
+  const matchesRole = characterRole === role || (role === 'dealer' && characterRole === 'synergy')
+
   return SLOT_GROUPS.map((group) => {
     const slots = group.categories.map((category) => {
       const options = groups.filter(
@@ -241,7 +255,20 @@ export function quoteOptionsOf(
         ? equippedSlotOf(comparison, category, options, role)
         : undefined
 
-      return { category, options, characterSlot, comparing: comparison !== null }
+      const choices = options.map(({ tier, items }) => {
+        const available =
+          comparison &&
+          matchesRole &&
+          !isEnchantCategory(category) &&
+          statusOf(characterSlot, tier, undefined) !== 'owned'
+            ? items.filter((item) => slotItemOption(comparison.slotItems, category, item))
+            : items
+        const representative = pickRepresentative(available.length ? available : items)
+
+        return { tier, items, representative }
+      })
+
+      return { category, options: choices, characterSlot, comparing: comparison !== null }
     })
 
     return { group, slots }
@@ -262,8 +289,9 @@ export function quoteOf(options: QuoteOptions, preset: LabItemTier, changes: Quo
     const rows = slots.map(({ category, options, characterSlot, comparing }) => {
       const change = changes[category]
       const tier = change?.tier ?? preset
-      const candidates = options.find((option) => option.tier === tier)?.items ?? []
-      const representative = pickRepresentative(candidates)
+      const choice = options.find((option) => option.tier === tier)
+      const candidates = choice?.items ?? []
+      const representative = choice?.representative
       const selected =
         candidates.find((item) => item.itemName === change?.itemName) ?? representative
       const characterStatus = comparing ? statusOf(characterSlot, tier, selected) : null

@@ -24,6 +24,7 @@ type EnchantValues = {
 export type EquippedSlot = Readonly<{
   currentLabel: string
   tier: LabItemTier | undefined
+  singleElement?: boolean
   partial?: EnchantValues & { role: EnchantRole; options: readonly LabEnchantOption[] }
 }>
 
@@ -32,6 +33,22 @@ export type CharacterComparison = Readonly<{
   slots: EnchantOptions['slots']
   slotItems: EnchantOptions['slotItems']
 }>
+
+export const SLOT_ITEMS = { TITLE: 'title', CREATURE: 'creature', AURA: 'aura' } as const
+
+export function slotItemOption(
+  slotItems: CharacterComparison['slotItems'],
+  category: keyof typeof SLOT_ITEMS,
+  item: LabItem
+) {
+  const group = slotItems.find((entry) => entry.category === SLOT_ITEMS[category])
+
+  return group?.tiers
+    .flatMap((tier) => tier.options)
+    .find(({ cards }) =>
+      cards.some(({ itemId, itemName }) => itemId === item.itemId && itemName === item.itemName)
+    )
+}
 
 const SINGLE_ELEMENT = '단일 속성 강화'
 const ALL_ELEMENTS = '모든 속성 강화'
@@ -135,6 +152,10 @@ export function hasStrongerEnchant(current: NonNullable<EquippedSlot['partial']>
   )
 }
 
+export function addsAllElements(item: LabItem): boolean {
+  return stagesOf(item)[0]?.status.some(({ name }) => name === ALL_ELEMENTS) === true
+}
+
 export function equippedSlotOf(
   { detail, slots, slotItems }: CharacterComparison,
   category: LabItemCategory,
@@ -169,7 +190,11 @@ export function equippedSlotOf(
           option.skillLevel === skillLevel &&
           matchesEnchant(display, option.display, role, single)
         ) {
-          return { currentLabel, tier }
+          const singleElement = display.some(
+            ({ name }) => name !== ALL_ELEMENTS && enchantGroup(name) === ALL_ELEMENTS
+          )
+
+          return { currentLabel, tier, singleElement }
         }
         for (const stage of lower) {
           const target = stageValues(stage)
@@ -204,15 +229,9 @@ export function equippedSlotOf(
     return undefined
   }
 
-  const slotItemCategory = {
-    CREATURE: 'creature',
-    AURA: 'aura',
-    TITLE: 'title'
-  }[category]
-
   const slotItemCards =
     slotItems
-      .find((entry) => entry.category === slotItemCategory)
+      .find((entry) => entry.category === SLOT_ITEMS[category])
       ?.tiers.flatMap((tier) => tier.options)
       .flatMap((option) => option.cards) ?? []
 

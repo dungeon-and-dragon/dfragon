@@ -542,3 +542,37 @@ it('준종결 풀업은 유지하고 부가 옵션이 다른 미확정 신발은
   const unknown = shoeQuote(shoeStage(0, 2, 5, 30))
   expect(quoteOf(unknown.options, '배럭').totalGold).toBe(1000)
 })
+
+it('캐릭터 비교에서 점수를 계산할 수 있는 칭호와 오라의 가격과 선택지를 함께 쓴다', async () => {
+  const cheapTitle = { ...item('칭호 상자', 'box'), unitPrice: 100 }
+  const cheapAura = { ...item('오라 상자', 'aura-box'), unitPrice: 200 }
+  const candidates: LabItemGroup[] = [
+    {
+      category: 'TITLE',
+      role: 'all',
+      tier: '준종결',
+      items: [cheapTitle, { ...title, unitPrice: 300 }]
+    },
+    {
+      category: 'AURA',
+      role: 'all',
+      tier: '준종결',
+      items: [cheapAura, { ...aura, unitPrice: 400 }]
+    }
+  ]
+  expect(quoteOf(quoteOptionsOf(candidates, 'dealer', null), '준종결').totalGold).toBe(300)
+  const options = quoteOptionsOf(candidates, 'dealer', compared)
+  const preset = quoteOf(options, '준종결')
+  expect(preset.totalGold).toBe(700)
+  const custom = quoteOf(options, '준종결', { TITLE: { itemName: cheapTitle.itemName } })
+  expect(custom.totalGold).toBe(500)
+  const bodies = simulation(() => response(1_100_000))
+  await render([preset.sections, custom.sections])
+  await vi.waitFor(() =>
+    expect(scores()).toEqual([
+      { status: 'success', baseline: 1_000_000, simulated: 1_100_000 },
+      { status: 'unavailable' }
+    ])
+  )
+  expect(bodies).toEqual([{ equipment: [], title: 'title-option', aura: 'aura-option' }])
+})
