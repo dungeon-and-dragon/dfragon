@@ -38,12 +38,6 @@ export function applyPackageQuotes(
       ? ' ~ ' + formatSeoulFullDateTime(new Date(last).toISOString())
       : ''
   const reference = fetchedAt ? formatSeoulFullDateTime(fetchedAt) + range : '미확인'
-  const rewards = spec.rewards.map((reward) => {
-    const gold = sales.get(reward.id) ?? null
-
-    return { ...reward, gold }
-  })
-
   const statusLabel = ended ? '판매 종료' : spec.statusLabel
   const statusTone = ended ? 'neutral' : spec.statusTone
 
@@ -53,18 +47,6 @@ export function applyPackageQuotes(
     const sold = sales.get(item.marketId) ?? null
 
     return { ...item, lowest, sold }
-  })
-
-  const milestones = spec.milestones.map((item) => {
-    const reward = rewards.find((row) => row.label === item.rewardName)
-
-    if (!reward) {
-      return item
-    }
-
-    const replacementPending = reward.gold === null
-
-    return { ...item, replacementGold: reward.gold, replacementPending }
   })
 
   const basis = spec.basis.map((item) => {
@@ -84,8 +66,6 @@ export function applyPackageQuotes(
     statusTone,
     marketReference,
     market,
-    rewards,
-    milestones,
     basis
   }
 }

@@ -7,22 +7,19 @@ export type PackageSettingsProps = {
   purchase: ReactNode
   coupons?: ReactNode
   paymentOptions?: ReactNode
-  rewards: ReactNode
 }
 
 export function usePackageSettingsTabs({
   purchase,
   coupons,
-  paymentOptions,
-  rewards
+  paymentOptions
 }: PackageSettingsProps) {
   const [tab, setTab] = useState('purchase')
   const body = useRef<HTMLDivElement>(null)
   const tabs = [
     { value: 'purchase', label: '구매 조건', content: purchase },
     { value: 'coupons', label: '쿠폰', content: coupons },
-    { value: 'payment', label: '결제', content: paymentOptions },
-    { value: 'rewards', label: '보유 보상', content: rewards }
+    { value: 'payment', label: '결제', content: paymentOptions }
   ].filter((item) => item.content !== undefined)
   const activeTab = tabs.some((item) => item.value === tab) ? tab : 'purchase'
 
