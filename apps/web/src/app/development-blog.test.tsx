@@ -50,6 +50,7 @@ it.each(['공지사항', '블로그'])(
 
       return article!
     })
+    expect(link.target).toBe('')
     await act(async () => link.click())
     expect(window.location.pathname).toBe('/blog/forest-band')
     expect(container.querySelector('aside nav a[aria-current="page"]')).toBeNull()
@@ -138,7 +139,14 @@ async function renderAwakening(now: string, getRate?: () => number, getListing =
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(now))
   server.use(
-    http.get('*/site-posts', () => HttpResponse.json({ posts: [{ ...article, hasBody: true }] })),
+    http.get('*/site-posts', () =>
+      HttpResponse.json({
+        posts: [
+          { ...article, hasBody: true },
+          { ...forestBand, hasBody: true }
+        ]
+      })
+    ),
     http.get('*/site-posts/blog/' + slug, () =>
       HttpResponse.json({ ...article, bodyMarkdown: '판매 경로별 비교' })
     ),
@@ -195,6 +203,14 @@ it('판매 종료 후 글 주소가 바뀌어도 각성의 서 분석 키로 마
   )
   expect(requests).toEqual(['?revision=2027-01-01.1'])
   expect(container.querySelector('.pkg27-status-bar')?.textContent).toContain('판매 종료')
+  const otherArticle = container.querySelector<HTMLAnchorElement>(
+    '.blog-rail a[href="/blog/forest-band"]'
+  )
+  expect(otherArticle?.target).toBe('_blank')
+  expect(otherArticle?.relList.contains('noopener')).toBe(true)
+  expect(container.querySelector<HTMLAnchorElement>('.blog-rail a[href="#summary"]')?.target).toBe(
+    ''
+  )
   expect(container.textContent).not.toContain('실사용 가치')
   expect(container.textContent).not.toContain('대체 시세')
   expect(container.querySelectorAll('[data-layout="rounds"] tbody tr')).toHaveLength(11)
