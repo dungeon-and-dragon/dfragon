@@ -190,7 +190,7 @@ it('/amplify는 SEO, GEO 메타 태그, WebApplication 그래프와 스크린 �
 })
 
 it.each([
-  { status: 200, reference: '시세 기준 2027-01-01 12:10', cost: '65,000원' },
+  { status: 200, reference: '시세 기준 2027-01-01 12:10', cost: '181,400원' },
   { status: 503, reference: '시세 기준 미확인', cost: '미확인' }
 ])(
   '시세 응답이 $status일 때 주또주 글과 구매 요약을 서버 HTML에 표시한다',
@@ -211,6 +211,11 @@ it.each([
           : HttpResponse.json({
               slug: post.analysisKey,
               revision: '2027-01-01.1',
+              goldRate: {
+                wonPerMillionGold: 600,
+                checkedAt: '2027-01-01T03:00:00.000Z',
+                sampleCount: 9
+              },
               quotes: [
                 {
                   marketId: 'awakening-bundle',

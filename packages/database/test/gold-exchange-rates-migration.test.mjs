@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { createDatabaseClient } from '../dist/index.js'
+import {
+  createDatabaseClient,
+  readGoldExchangeRate,
+  reserveGoldExchangeRate,
+  saveGoldExchangeRate
+} from '../dist/index.js'
 
 const port = process.env.DFRAGON_TEST_TIMELINE_PORT
 const migration = new URL(
@@ -53,4 +58,36 @@ test('골드 환산 시세는 같은 시각에 한 번만 등록하고 집계 �
   await assert.rejects(save({ ...complete, sampleCount: 4 }), constraint)
   await assert.rejects(save({ ...complete, wonPerMillionGold: 0 }), constraint)
   assert.equal((await save(complete)).count, 1)
+})
+
+test('같은 회차를 한 번만 선점하고 판매 기간의 마지막 성공 시세를 보존한다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await createRateTable(t)
+  const slug = '2027-awakening'
+  const startsAt = new Date('2026-12-31T15:00:00Z')
+  const endsAt = new Date('2027-01-27T21:00:00Z')
+  const first = startsAt
+  const later = new Date('2027-01-24T21:00:00Z')
+  const failed = new Date('2027-01-25T03:00:00Z')
+  const reserve = (scheduledAt) => reserveGoldExchangeRate(client, slug, scheduledAt)
+  const save = (scheduledAt, rate) => saveGoldExchangeRate(client, slug, scheduledAt, rate)
+  const read = () => readGoldExchangeRate(client, slug, startsAt, endsAt)
+
+  assert.equal(await read(), null)
+  const reservations = await Promise.all([reserve(first), reserve(first)])
+  assert.deepEqual(reservations.toSorted(), [false, true])
+  assert.equal(await reserve(later), true)
+  assert.equal(await reserve(failed), true)
+  assert.equal(await read(), null)
+  const earliest = { wonPerMillionGold: 580, sampleCount: 5, checkedAt: '2026-12-31T15:00:02.000Z' }
+  assert.equal(await save(first, earliest), 1)
+  assert.deepEqual(await read(), earliest)
+  const latest = { wonPerMillionGold: 600, sampleCount: 7, checkedAt: '2027-01-24T21:00:04.000Z' }
+  assert.equal(await save(later, latest), 1)
+  assert.equal(await save(later, { ...latest, wonPerMillionGold: 650 }), 0)
+  assert.equal(await reserve(endsAt), true)
+  assert.equal(await save(endsAt, { ...latest, checkedAt: endsAt.toISOString() }), 1)
+  assert.deepEqual(await read(), latest)
+  assert.equal(await readGoldExchangeRate(client, 'other', startsAt, endsAt), null)
 })
