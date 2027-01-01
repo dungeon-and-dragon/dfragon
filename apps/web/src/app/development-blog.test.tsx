@@ -5,7 +5,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { http, HttpResponse } from 'msw'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { packageSnapshotQuery } from '#pages/blog'
 import { packagePricesUrl } from '#pages/blog/api/package-prices.handlers'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
@@ -16,6 +16,8 @@ import { getRouter } from './router'
 vi.mock('#app/RootDocument', () => ({
   RootDocument: ({ children }: { children: React.ReactNode }) => children
 }))
+
+beforeEach(() => localStorage.clear())
 
 it.each(['공지사항', '블로그'])(
   '개발 사이트 푸터의 %s에서 숲속의 유랑악단 글을 열고 골드 기준 원화를 바꾼다',
