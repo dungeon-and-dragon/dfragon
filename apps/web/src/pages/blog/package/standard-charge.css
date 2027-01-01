@@ -75,8 +75,16 @@
   background: var(--color-surface);
 }
 
-.pkg27-std-tier-label {
+.pkg27-std-tier-heading {
+  display: flex;
+  flex-wrap: wrap;
   align-self: center;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-1);
+}
+
+.pkg27-std-tier-label {
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
   font-weight: var(--font-weight-semibold);
@@ -152,7 +160,7 @@
     gap: var(--spacing-2);
   }
 
-  .pkg27-std-tier-label {
+  .pkg27-std-tier-heading {
     grid-column: 1 / -1;
   }
 

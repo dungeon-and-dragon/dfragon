@@ -1,3 +1,6 @@
+import { allocateCharge } from './allocate-charge'
+import type { ChargeTierSpec, StandardPlan } from './package-types'
+
 export type PaymentMethod = 'money' | 'points' | 'culture'
 
 export type NaverAccount = {
@@ -9,6 +12,7 @@ export type NaverOptions = {
   count: number
   accounts: NaverAccount[]
   method: PaymentMethod
+  tiers: readonly ChargeTierSpec[]
   purchaseDiscount: number
   conversionFee: number
   moneyReward: number
@@ -19,6 +23,7 @@ export const defaultNaverOptions: NaverOptions = {
   count: 1,
   accounts: Array.from({ length: 3 }, () => ({ coupons: [], giftLimit: null })),
   method: 'money',
+  tiers: [],
   purchaseDiscount: 0,
   conversionFee: 6,
   moneyReward: 0,
@@ -51,6 +56,7 @@ export type NaverPlan = {
   gameCash: number
   discount: number
   surplus: number
+  charge: StandardPlan
   methods: Record<PaymentMethod, { payment: number; reward: number }>
 }
 
@@ -149,10 +155,13 @@ export function planNaverCharge(amount: number, options: NaverOptions): NaverPla
   const accounts = allocateCoupons(total, options.accounts.slice(0, options.count)).map(planAccount)
   const discount = accounts.reduce((sum, account) => sum + account.discount, 0)
   const gameCash = total - discount
-  const moneyReward = Math.round((gameCash * options.moneyReward) / 100)
-  const pointsReward = Math.round((gameCash * options.pointsReward) / 100)
+  const { payment, plan: charge } = allocateCharge(gameCash, options.tiers)
+  const { remainder } = charge
+  const directPayment = payment - remainder
+  const moneyReward = Math.round((remainder * options.moneyReward) / 100)
+  const pointsReward = Math.round((remainder * options.pointsReward) / 100)
   const culturePayment = Math.round(
-    (gameCash * (100 - options.purchaseDiscount)) / (100 - options.conversionFee)
+    (remainder * (100 - options.purchaseDiscount)) / (100 - options.conversionFee)
   )
 
   return {
@@ -160,10 +169,11 @@ export function planNaverCharge(amount: number, options: NaverOptions): NaverPla
     gameCash,
     discount,
     surplus: total - amount,
+    charge,
     methods: {
-      money: { payment: gameCash, reward: moneyReward },
-      points: { payment: gameCash, reward: pointsReward },
-      culture: { payment: culturePayment, reward: pointsReward }
+      money: { payment, reward: moneyReward },
+      points: { payment, reward: pointsReward },
+      culture: { payment: directPayment + culturePayment, reward: pointsReward }
     }
   }
 }

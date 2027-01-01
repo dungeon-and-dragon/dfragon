@@ -783,15 +783,21 @@ function buildBasisEntries(
     { label: '골드 환산', value: `100만 골드당 ${formatWon(spec.rate)}` }
   ]
 
-  if (computed.standard) {
-    const conditions = computed.standard.rows.map((row) => {
+  const charge = computed.standard ?? computed.naver?.charge
+
+  if (charge && charge.rows.length > 0) {
+    const conditions = charge.rows.map((row) => {
       const rate = formatNumber(row.discount, { maximumFractionDigits: 2 })
       const limit = row.limit !== null ? `한도 ${formatWon(row.limit)}` : '한도 미적용'
 
       return `${row.label} ${rate}% (${limit})`
     })
 
-    return [...basis, { label: '충전 할인', value: conditions.join(', ') }]
+    basis.push({ label: '충전 할인', value: conditions.join(', ') })
+  }
+
+  if (computed.standard) {
+    return basis
   }
 
   const naverEntries: PackageBlogSpec['basis'] = [
@@ -990,7 +996,12 @@ export function PackageCalculator({
   }
 
   const standardEditor = computed.standard && (
-    <StandardChargeEditor plan={computed.standard} onChange={setTiers} onReset={resetTiers} />
+    <StandardChargeEditor
+      plan={computed.standard}
+      showRemainder
+      onChange={setTiers}
+      onReset={resetTiers}
+    />
   )
   const purchase = (
     <div className="pkg27-control-stack">

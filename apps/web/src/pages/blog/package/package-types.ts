@@ -3,6 +3,7 @@ import type { PackageItemData } from '#entities/blog'
 import type { NaverPlan } from './naver-charge'
 
 export type ChargeTierSpec = Readonly<{
+  customId?: number
   label: string
   discount: number
   limit: number | null
