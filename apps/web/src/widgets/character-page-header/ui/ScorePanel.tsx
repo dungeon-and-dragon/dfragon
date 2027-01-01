@@ -9,7 +9,7 @@ import {
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { valueDelta } from '#shared/ui/value-delta'
 import { ValueWithDelta } from '#shared/ui/ValueWithDelta'
-import type { EquipmentSimulationResult } from '#pages/character-simulator/api/useEquipmentSimulation'
+import type { EquipmentSimulationResult } from '#entities/character-detail'
 
 const integer = numberFormatter()
 

@@ -23,11 +23,12 @@ import { goldText } from '#shared/lib/gold-text'
 import { PageNote } from '#shared/ui/PageNote'
 import { RelativeTime } from '#shared/ui/RelativeTime'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
+import { SimulatorSummaryBar, useScrolledPast } from '#widgets/character-page-header'
 import { CharacterPickerDialog, CharacterPickerTrigger } from '#widgets/character-table'
 import { CharacterSearchBox } from '#widgets/global-bar'
 import { useLabItems } from './api/useLabItems'
 import { developmentEnchantGroups } from './development-enchants'
-import { EnchantComparison, EnchantScore } from './EnchantComparison'
+import { EnchantComparison, EnchantScoreValue } from './EnchantComparison'
 import { EnchantGroup } from './EnchantGroup'
 import {
   EnchantPickerSkeleton,
@@ -43,6 +44,7 @@ import {
   quoteOptionsOf
 } from './enchant-quote'
 import type { CharacterComparison } from './equipped-slot'
+import { useEnchantScore } from './useEnchantScore'
 import './lab-enchants.css'
 
 const integer = numberFormatter()
@@ -127,6 +129,9 @@ export function LabEnchantsPage(): React.JSX.Element {
   const isCustomized = summary.customized
   const hasQuote =
     isCustomized || summary.sections.some(({ rows }) => rows.some((row) => row.selected))
+  const customComparison = items && hasQuote && isCustomized ? scoreComparison : null
+  const { score, simulation } = useEnchantScore(customComparison, role, summary.sections, true)
+  const [watchQuote, scrolledPastQuote] = useScrolledPast()
   const characterCounts = summary.counts
   const lastCheckedAt = lastCheckedAtOf(groups ?? [])
   const totalLabel = character !== null ? '추가 예상 비용' : '총 예상 비용'
@@ -253,7 +258,10 @@ export function LabEnchantsPage(): React.JSX.Element {
   )
 
   return (
-    <section aria-label="장비 마법부여" className="lab-enchants">
+    <section
+      aria-label="장비 마법부여"
+      className="lab-enchants [--summary-height:var(--height-row)] max-md:[--summary-height:calc(var(--height-row)+var(--spacing-6))]"
+    >
       {character !== null && (
         <section aria-label="선택한 캐릭터" className="lab-enchants-character">
           {mobile ? (
@@ -348,7 +356,7 @@ export function LabEnchantsPage(): React.JSX.Element {
         </p>
       )}
       {items && (
-        <div className="lab-enchants-overview">
+        <div ref={watchQuote} className="lab-enchants-overview">
           <EnchantComparison
             presets={presets}
             comparison={scoreComparison}
@@ -388,15 +396,10 @@ export function LabEnchantsPage(): React.JSX.Element {
                   </div>
                 </div>
 
-                {isCustomized && scoreComparison && (
+                {customComparison && (
                   <div className="lab-enchants-total-block">
                     <span className="lab-enchants-metric-label">변경 후 점수</span>
-                    <EnchantScore
-                      debounceInitial
-                      comparison={scoreComparison}
-                      role={role}
-                      sections={summary.sections}
-                    />
+                    <EnchantScoreValue role={role} score={score} />
                   </div>
                 )}
 
@@ -430,6 +433,15 @@ export function LabEnchantsPage(): React.JSX.Element {
             <p className="section state">{presetTier} 마법부여 카드가 없습니다.</p>
           )}
         </div>
+      )}
+
+      {customComparison && (
+        <SimulatorSummaryBar
+          skillRates={false}
+          shown={scrolledPastQuote}
+          detail={customComparison.detail}
+          simulation={simulation}
+        />
       )}
 
       {items && hasQuote && (

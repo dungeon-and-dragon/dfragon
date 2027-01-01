@@ -272,6 +272,17 @@ function withPendingRelease(detail: Detail): Detail {
 
 export const 딜러: Story = screenStory('dealer', simulatorStoryHandlers.calculated)
 
+export const 상단점수: Story = {
+  ...딜러,
+  tags: ['ui-example-simulation-summary'],
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByText('차이', { exact: true })
+    const page = canvasElement.ownerDocument
+    page.defaultView?.scrollTo({ top: page.documentElement.scrollHeight, behavior: 'instant' })
+    await waitForElement(() => canvasElement.querySelector('.site-simulator-summary') ?? undefined)
+  }
+}
+
 export const 값바꿈: Story = {
   ...screenStory('dealer', simulatorStoryHandlers.calculated),
   play: changeDealerEquipment

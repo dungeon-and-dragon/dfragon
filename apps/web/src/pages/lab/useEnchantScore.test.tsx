@@ -122,9 +122,9 @@ function Score({
   quote: QuoteSection[]
   debounceInitial: boolean
 }) {
-  const result = useEnchantScore(comparison, role, quote, debounceInitial)
+  const { score } = useEnchantScore(comparison, role, quote, debounceInitial)
 
-  return <output>{JSON.stringify(result)}</output>
+  return <output>{JSON.stringify(score)}</output>
 }
 
 async function render(

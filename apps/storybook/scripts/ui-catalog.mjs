@@ -17,6 +17,10 @@ const descriptions = {
     '검색 결과와 모험단 캐릭터 카드에 전신 이미지, 이름, 서버, 직업, 명성, 점수를 함께 보여 준다.',
   '#widgets/character-table#CharacterCell':
     '모험단 캐릭터 표, 서버, 이름, 직업을 조합한다. 레이드 열은 표에서 정한다.',
+  '#widgets/character-page-header#ScorePanel':
+    '시뮬레이션의 현재 점수, 변경 후 점수, 차이를 표시한다.',
+  '#widgets/character-page-header#SimulatorSummaryBar':
+    '장비, 마법부여 시뮬레이션에서 서버, 캐릭터 이름, 점수를 상단에 고정한다.',
   '#widgets/character-table#CharacterMetric': '명성, 장비 점수, 버프 점수, 증감 수치를 표시한다.',
   '#widgets/character-table#ScoreValue': '장비 점수, 버프 점수의 근사값 정보가 있는 목록에서 쓴다.',
   '#widgets/character-table#CharacterComparisonTable':
@@ -44,6 +48,8 @@ const descriptions = {
   '#widgets/auction-orb-choice#AuctionOrbChoice': '경매 보주 선택 카드'
 }
 const examples = {
+  '#widgets/character-page-header#ScorePanel': ['ui-example-simulation-summary'],
+  '#widgets/character-page-header#SimulatorSummaryBar': ['ui-example-simulation-summary'],
   '#widgets/character-table#CharacterPickerTrigger': ['ui-example-character-picker-trigger'],
   '#widgets/character-table#CharacterPickerDialog': [
     'ui-example-enchant-roster',

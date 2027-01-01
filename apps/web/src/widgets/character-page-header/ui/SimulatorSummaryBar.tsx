@@ -1,6 +1,6 @@
 import { type CharacterDetailView, ServerBadge } from '#entities/character'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
-import type { EquipmentSimulationResult } from '#pages/character-simulator/api/useEquipmentSimulation'
+import type { EquipmentSimulationResult } from '#entities/character-detail'
 import { ScorePanel } from './ScorePanel'
 
 /**
@@ -26,7 +26,7 @@ export function SimulatorSummaryBar({
 
   return (
     <div className="site-simulator-summary fixed inset-x-0 top-(--site-sticky-top,0px) z-sticky px-(--site-content-gutter,0px)">
-      <div className="site-panel box-border flex h-[var(--summary-height)] flex-wrap items-center gap-x-6 gap-y-1 border-b border-line px-4 md:px-3">
+      <div className="site-panel box-border flex min-h-(--summary-height) flex-wrap items-center gap-x-6 gap-y-1 border-b border-line px-4 max-md:py-2 md:px-3">
         <div className="flex min-w-0 items-center gap-2">
           <ServerBadge serverId={character.serverId} />
           <span className="min-w-0 truncate font-semibold">

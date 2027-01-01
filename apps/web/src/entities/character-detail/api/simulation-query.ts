@@ -30,6 +30,11 @@ export const equipmentSimulationSchema = z.object({
 
 export type EquipmentSimulation = z.output<typeof equipmentSimulationSchema>
 
+export type EquipmentSimulationResult =
+  | Readonly<{ status: 'loading' }>
+  | Readonly<{ status: 'success'; simulation: EquipmentSimulation; calculating: boolean }>
+  | Readonly<{ status: 'error' }>
+
 /** `variantId`, `tune`, `potency`, `release`가 null이면 착용 아이템의 값을 그대로 둔다. */
 export type EquipmentSimulationChange = Readonly<{
   slotId: EnchantGradeSlot
