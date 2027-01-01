@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, onTestFinished, vi } from 'vitest'
+import { packageSnapshotQuery } from '#pages/blog'
 import { packagePricesUrl } from '#pages/blog/api/package-prices.handlers'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { server } from '#testing/test-support/msw-server'
@@ -127,14 +128,14 @@ it('공지사항 갱신이 늦어도 블로그로 옮긴 뒤 숨긴 글을 다�
   expect(container.querySelector('.blog-index')?.textContent).not.toContain(forestBand.title)
 })
 
-it('판매 종료 후 글 주소가 바뀌어도 각성의 서 분석 키로 마지막 시세를 읽는다', async () => {
+async function renderAwakening(now: string, getRate?: () => number) {
   const slug = 'custom-awakening'
   const article = { ...forestBand, slug, title: '2027 각성의 서', analysisKey: '2027-awakening' }
   const requests: string[] = []
   window.history.replaceState(null, '', '/blog/' + slug)
   vi.stubGlobal('scrollTo', vi.fn())
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2027-02-01T12:00:00+09:00'))
+  vi.setSystemTime(new Date(now))
   server.use(
     http.get('*/site-posts', () => HttpResponse.json({ posts: [{ ...article, hasBody: true }] })),
     http.get('*/site-posts/blog/' + slug, () =>
@@ -148,6 +149,11 @@ it('판매 종료 후 글 주소가 바뀌어도 각성의 서 분석 키로 마
       return HttpResponse.json({
         slug: article.analysisKey,
         revision: '2027-01-01.1',
+        goldRate: getRate && {
+          wonPerMillionGold: getRate(),
+          checkedAt: '2027-01-27T15:00:00.000Z',
+          sampleCount: 7
+        },
         quotes: [
           {
             marketId: 'awakening-bundle',
@@ -171,6 +177,12 @@ it('판매 종료 후 글 주소가 바뀌어도 각성의 서 분석 키로 마
     vi.unstubAllGlobals()
   })
   await act(async () => root.render(<RouterProvider router={router} />))
+
+  return { container, requests, queryClient: router.options.context.queryClient }
+}
+
+it('판매 종료 후 글 주소가 바뀌어도 각성의 서 분석 키로 마지막 시세를 읽는다', async () => {
+  const { container, requests } = await renderAwakening('2027-02-01T12:00:00+09:00')
   await vi.waitFor(() =>
     expect(container.querySelector('.pkg27-kpi-grid')?.textContent).toContain('65,000원')
   )
@@ -183,4 +195,41 @@ it('판매 종료 후 글 주소가 바뀌어도 각성의 서 분석 키로 마
   expect(ninth.textContent).toContain('3개')
   expect(ninth.querySelectorAll('img')).toHaveLength(1)
   expect(ninth.querySelector('img')?.getAttribute('src')).toBe('/media/package/677/bonus-9.png')
+})
+
+it('골드 환산 시세가 갱신돼도 직접 입력한 값은 유지하고 비우면 최신 시세를 적용한다', async () => {
+  let rate = 600
+  const { container, queryClient } = await renderAwakening('2027-01-28T05:51:00+09:00', () => rate)
+  const input = await vi.waitFor(() => {
+    const field = container.querySelector<HTMLInputElement>(
+      'input[aria-label="100만 골드당 원화 (원)"]'
+    )
+    expect(field?.value).toBe('600')
+
+    return field!
+  })
+  const updateRate = async (value: number) => {
+    rate = value
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: packageSnapshotQuery.queryKey })
+    })
+  }
+  const enter = async (value: string) => {
+    await act(async () => {
+      input.focus()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => input.blur())
+  }
+
+  await updateRate(610)
+  await vi.waitFor(() => expect(input.value).toBe('610'))
+  await enter('700')
+  await updateRate(620)
+  expect(input.value).toBe('700')
+  expect(container.querySelector('.pkg27-kpi-grid')?.textContent).toContain('152,300원')
+  await enter('')
+  await vi.waitFor(() => expect(input.value).toBe('620'))
+  expect(container.querySelector('.pkg27-kpi-grid')?.textContent).toContain('175,580원')
 })

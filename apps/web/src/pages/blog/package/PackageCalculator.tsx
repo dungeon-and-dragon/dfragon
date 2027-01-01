@@ -803,7 +803,15 @@ function BasisSection({
   )
 }
 
-function GoldRateField({ rate, onChange }: { rate: number; onChange: (next: number) => void }) {
+function GoldRateField({
+  rate,
+  onChange,
+  onReset
+}: {
+  rate: number
+  onChange: (next: number) => void
+  onReset?: () => void
+}) {
   const [draft, setDraft] = useState<string | null>(null)
   const invalid = draft !== null && (draft === '' || Number(draft) !== rate)
 
@@ -815,6 +823,9 @@ function GoldRateField({ rate, onChange }: { rate: number; onChange: (next: numb
   }
 
   function handleBlur() {
+    if (draft === '') {
+      onReset?.()
+    }
     setDraft(null)
   }
 
@@ -847,7 +858,8 @@ export function PackageCalculator({
   initialSpec: PackageBlogSpec
   children: (sections: BlogPost['sections']) => ReactNode
 }) {
-  const [rate, setRate] = useState(initialSpec.rate)
+  const [manualRate, setManualRate] = useState<number | null>(null)
+  const rate = manualRate ?? initialSpec.rate
   const spec = useMemo(() => ({ ...initialSpec, rate }), [initialSpec, rate])
   const [mobile, setMobile] = useState(false)
   useLayoutEffect(() => {
@@ -870,6 +882,10 @@ export function PackageCalculator({
     () => computePackage(spec, isNaver ? naverOptions : undefined, tiers),
     [isNaver, naverOptions, spec, tiers]
   )
+
+  function resetRate() {
+    setManualRate(null)
+  }
 
   function resetTiers() {
     setTiers(spec.tiers)
@@ -896,7 +912,11 @@ export function PackageCalculator({
       </div>
 
       {isNaver && <NaverAccountCount options={naverOptions} onChange={setNaverOptions} />}
-      <GoldRateField rate={rate} onChange={setRate} />
+      <GoldRateField
+        rate={rate}
+        onChange={setManualRate}
+        onReset={spec.id === '677' ? resetRate : undefined}
+      />
     </div>
   )
   const accountLabel = isNaver ? `네이버 계정 ID ${naverOptions.count}개` : '일반 계정'

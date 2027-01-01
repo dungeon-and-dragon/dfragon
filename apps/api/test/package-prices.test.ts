@@ -664,14 +664,38 @@ test('각성의 서는 공개된 분석에서만 판매 종료 후에도 저장�
       checkedAt: '2027-01-27T20:50:03.000Z'
     }
   ]
-  const readQuotes = t.mock.fn(async () => quotes)
+  const goldRate = {
+    wonPerMillionGold: 600,
+    sampleCount: 7,
+    checkedAt: '2027-01-27T15:00:03.000Z'
+  }
+  let failGoldRate = false
+  let failQuotes = false
+  const readQuotes = t.mock.fn(async () => {
+    if (failQuotes) {
+      throw new Error('synthetic DB failure')
+    }
+
+    return quotes
+  })
+  const readGoldRate = t.mock.fn(async (slug: string, startsAt: Date, endsAt: Date) => {
+    assert.equal(slug, AWAKENING.slug)
+    assert.equal(startsAt.toISOString(), '2026-12-31T15:00:00.000Z')
+    assert.equal(endsAt.toISOString(), '2027-01-27T21:00:00.000Z')
+    if (failGoldRate) {
+      throw new Error('synthetic DB failure')
+    }
+
+    return goldRate
+  })
   const { get } = await startApi(
     t,
     {
       now: () => Date.parse(AWAKENING.saleEndsAt),
       fetchManifest: () => assert.fail(),
       fetchPrices: () => assert.fail(),
-      readQuotes
+      readQuotes,
+      readGoldRate
     },
     { ...sitePosts, hasPublishedAnalysis: async (key) => shown && key === AWAKENING.slug }
   )
@@ -680,12 +704,27 @@ test('각성의 서는 공개된 분석에서만 판매 종료 후에도 저장�
   shown = true
   assert.equal((await get(url + 'x')).status, 404)
   assert.equal(readQuotes.mock.callCount(), 0)
+  assert.equal(readGoldRate.mock.callCount(), 0)
   const response = await get(url)
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), {
     slug: AWAKENING.slug,
     revision: AWAKENING.revision,
-    quotes
+    quotes,
+    goldRate
   })
   assert.equal(readQuotes.mock.callCount(), 1)
+
+  failGoldRate = true
+  const partial = await get(url)
+  assert.equal(partial.status, 200)
+  assert.deepEqual(await partial.json(), {
+    slug: AWAKENING.slug,
+    revision: AWAKENING.revision,
+    quotes,
+    goldRate: null
+  })
+
+  failQuotes = true
+  assert.equal((await get(url)).status, 503)
 })

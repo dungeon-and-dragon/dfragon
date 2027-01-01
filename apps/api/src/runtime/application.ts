@@ -1,6 +1,7 @@
 import {
   type DatabaseConfiguration,
   readPackageQuotes,
+  readGoldExchangeRate,
   createPublicSitePostReader,
   createDatabaseClient,
   createDatabaseAccountStore,
@@ -144,6 +145,7 @@ function createDatabaseSubscribers(
     'candidateStore' | 'readAdventureNames' | 'readCharacterScores' | 'searchStoredCharacters'
   > & {
     readQuotes?: NonNullable<ApiHttpAppOptions['packagePrices']>['readQuotes']
+    readGoldRate?: NonNullable<ApiHttpAppOptions['packagePrices']>['readGoldRate']
     catalogStore?: CatalogDetailCache
   } {
   if (database === undefined) {
@@ -239,6 +241,7 @@ function createDatabaseSubscribers(
     adventureGuild: new DatabaseAdventureGuildRepository(client),
     adventureSettings: createAdventureSettingsRepository(client, development),
     readQuotes: (slug, revision) => readPackageQuotes(client, slug, revision),
+    readGoldRate: (slug, startsAt, endsAt) => readGoldExchangeRate(client, slug, startsAt, endsAt),
     sitePosts: createPublicSitePostReader(client),
     rankingStats: new DatabaseRankingStatsRepository(client),
     worldBossRankings: new DatabaseWorldBossRankingsRepository(client),
@@ -399,6 +402,7 @@ export function createApiRuntimeOptions(
     },
     packagePrices: {
       readQuotes: database.readQuotes,
+      readGoldRate: database.readGoldRate,
       fetchManifest: () => fetchPackageMarketManifest(configuration.packageMarketUrl),
       fetchPrices: fetchPackagePrices,
       isMaintenance

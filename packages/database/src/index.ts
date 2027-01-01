@@ -485,3 +485,9 @@ export {
   type PostRevision
 } from './site-posts.js'
 export { readPackageQuotes, savePackageQuotes } from './package-market.js'
+export {
+  type GoldExchangeRate,
+  readGoldExchangeRate,
+  reserveGoldExchangeRate,
+  saveGoldExchangeRate
+} from './gold-exchange-rate.js'
