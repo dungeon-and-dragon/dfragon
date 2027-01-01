@@ -5,6 +5,7 @@ import {
   createPublicSitePostReader,
   createDatabaseClient,
   createDatabaseAccountStore,
+  createDatabaseSimulatorPresetStore,
   createDatabaseAdventureVerificationStore,
   reactivateCharacter,
   takeAdventureNameCheck,
@@ -163,6 +164,7 @@ function createDatabaseSubscribers(
     discord !== undefined
       ? {
           repository: createDatabaseAccountStore(client),
+          simulatorPresets: createDatabaseSimulatorPresetStore(client),
           discord: createDiscordOAuth(discord),
           webOrigin: discord.webOrigin
         }

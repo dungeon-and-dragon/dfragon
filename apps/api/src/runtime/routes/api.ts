@@ -1,7 +1,7 @@
 import { publicPostRoutes } from '#presentation/http/site-posts/index.js'
 import type { AccessLogEnv } from '@dfragon/http-server'
 import { Hono } from 'hono'
-import { AccountController } from '#presentation/http/account/index.js'
+import { AccountController, simulatorPresetRoutes } from '#presentation/http/account/index.js'
 import { AdventureVerificationController } from '#presentation/http/adventure-verification/index.js'
 import {
   AdventureGuildController,
@@ -34,8 +34,15 @@ import type { ApiServices } from '#runtime/api-services.js'
 export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   const routes = new Hono<AccessLogEnv>()
   if (services.accountLogin !== undefined) {
-    const { service, webOrigin } = services.accountLogin
+    const { service, webOrigin, simulatorPresets } = services.accountLogin
     routes.route('/auth', new AccountController(service, webOrigin).routes())
+    if (simulatorPresets !== undefined) {
+      routes.route(
+        '/account/simulator-presets',
+        simulatorPresetRoutes(simulatorPresets, service, webOrigin)
+      )
+    }
+
     if (services.adventureSettings !== undefined) {
       const owned = new OwnedAdventureController(services.adventureSettings, service, webOrigin)
       routes.route('/account/adventures', owned.routes())
