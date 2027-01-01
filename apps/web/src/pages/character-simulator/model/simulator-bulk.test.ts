@@ -340,3 +340,16 @@ it('마법부여 목록을 받기 전에 장비 세트를 바꾸고 강화를 �
     amplified: true
   })
 })
+
+it('선택한 장비만 등급 적용 여부를 판단하고 서약 일괄 변경은 막는다', () => {
+  const { rows, oath } = targetOf(dealer)
+  const selected = rows.filter((row) => row.kind === 'equipment' && row.slot.slotId === 'JACKET')
+  const target = { rows: selected, oath, selectedOnly: true }
+  const grade = { kind: 'item', grade: '잠식' } as const
+  const changed = changeInBulk(NO_CHANGES, grade, target)
+  expect(Object.keys(changed.equipment)).toEqual(['JACKET'])
+  expect(bulkStatusOf(grade, target, changed)).toBe('applied')
+  expect(bulkStatusOf(grade, { rows, oath }, changed)).toBe('available')
+  expect(bulkStatusOf({ kind: 'bestOath' }, target, changed)).toBe('unavailable')
+  expect(changeInBulk(changed, { kind: 'bestOath' }, target)).toEqual(changed)
+})

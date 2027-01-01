@@ -790,9 +790,11 @@ it('플래티넘 레벨이 없던 때의 주소와 고를 수 없는 레벨이 �
 it('장비 시뮬레이터 화면에는 플래티넘 레벨과 레어 무기 아바타 레벨이 없다', async () => {
   await render(skillRatesResponse(), undefined, CharacterSimulatorScreen, withRareWeaponAvatar())
 
-  await openRow('프로스트의 전설 플래티넘')
+  const title = () => container.querySelector<HTMLButtonElement>('[aria-label="칭호 장비 선택"]')
+  await vi.waitFor(() => expect(title()?.textContent).toBe('프로스트의 전설 플래티넘'))
+  await act(async () => title()!.click())
   expect(chipsIn(TITLE_LEVELS)).toEqual([])
-  expect(rowText('프로스트의 전설 플래티넘')).not.toContain('Lv')
+  expect(title()?.textContent).not.toContain('Lv')
 
   await openRow('현재 착용 아바타')
   expect(chipsIn(WEAPON_AVATAR_LEVELS)).toEqual([])
