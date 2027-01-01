@@ -1,0 +1,373 @@
+.sim-board {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+.sim-summary,
+.sim-results,
+.sim-tabs,
+.sim-actions,
+.sim-heading,
+.sim-bulk,
+.sim-bulk-controls,
+.sim-reinforce,
+.sim-item,
+.sim-field,
+.sim-crystal-edit,
+.sim-slot-actions,
+.sim-sticky,
+.sim-mode,
+.sim-quick {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+.sim-summary {
+  padding: var(--spacing-4);
+  gap: var(--spacing-6);
+}
+.sim-results {
+  gap: var(--spacing-8);
+  margin-inline-start: auto;
+  align-items: flex-start;
+  white-space: nowrap;
+}
+.sim-tabs,
+.sim-heading,
+.sim-mode,
+.sim-quick {
+  justify-content: space-between;
+}
+.sim-tabs {
+  padding-inline: var(--spacing-2);
+}
+.sim-heading {
+  min-height: var(--height-control-lg);
+  padding-inline: var(--spacing-3);
+  border-bottom: 1px solid var(--color-line);
+}
+.sim-heading .section-title,
+.sim-dialog .section-title {
+  padding: 0;
+  margin: 0 auto 0 0;
+  border: 0;
+}
+.sim-bulk,
+.sim-mode {
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-inset);
+}
+.sim-bulk-controls {
+  margin-inline-start: auto;
+  gap: var(--spacing-3);
+}
+.sim-row {
+  display: grid;
+  grid-template-columns: 24px 64px minmax(0, 1.25fr) 184px 152px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-bottom: 1px solid var(--color-line);
+  min-height: var(--height-control-lg);
+  box-sizing: border-box;
+}
+.sim-head {
+  min-height: var(--height-control-md);
+  font-size: var(--text-xs);
+  color: var(--color-fg-subtle);
+  font-weight: var(--font-weight-medium);
+}
+.sim-row:hover,
+.sim-row:has([aria-checked='true']),
+.sim-phone-row:has([aria-checked='true']) {
+  background: var(--color-inset);
+}
+.sim-board [data-changed='true'] {
+  box-shadow: inset var(--spacing-1) 0 var(--color-signal);
+  background: var(--color-control);
+}
+.sim-item .select,
+.sim-enchant .select {
+  width: 100%;
+  justify-content: space-between;
+  border-color: transparent;
+  background: transparent;
+  padding-inline: var(--spacing-1);
+}
+.sim-item .select:hover,
+.sim-enchant .select:hover {
+  border-color: var(--color-line-strong);
+  background: var(--color-canvas);
+}
+.sim-enchant {
+  min-width: 0;
+}
+.sim-row .chip,
+.sim-quick .chip,
+.sim-field .chip,
+.sim-crystal-edit .chip {
+  padding-inline: var(--spacing-2);
+  min-width: var(--height-control-sm);
+  justify-content: center;
+  height: var(--height-control-xs);
+  font-size: var(--text-xs);
+}
+.sim-extras,
+.sim-lower {
+  display: grid;
+  gap: var(--spacing-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.sim-extras {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: var(--spacing-3);
+}
+.sim-fields,
+.sim-composer,
+.sim-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+}
+.sim-fields {
+  align-items: flex-start;
+}
+.sim-field {
+  width: 100%;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+.sim-composer {
+  padding-block: var(--spacing-3);
+  background: var(--color-inset);
+}
+.sim-composer .sim-heading {
+  padding: 0;
+  min-height: 0;
+  border: 0;
+}
+.sim-crystals {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--spacing-2);
+  padding: var(--spacing-4);
+}
+.sim-crystal,
+.sim-track button {
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-canvas);
+  border-radius: var(--radius-control);
+  color: var(--color-fg-muted);
+  font: inherit;
+  cursor: pointer;
+  padding: var(--spacing-1);
+}
+.sim-crystal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  gap: var(--spacing-1);
+}
+.sim-crystal:disabled,
+.sim-track button:disabled {
+  cursor: default;
+  background: var(--color-inset);
+  color: var(--color-fg-subtle);
+  border-color: var(--color-line);
+}
+.sim-crystal[aria-pressed='true'],
+.sim-crystal:enabled:hover,
+.sim-track button:enabled:hover {
+  border-color: var(--color-signal);
+  box-shadow: var(--shadow-selected);
+  color: var(--color-signal);
+}
+.sim-crystal[data-target='true'],
+.sim-track button[aria-pressed='true'] {
+  color: var(--color-on-signal);
+  background: var(--color-signal);
+  border-color: var(--color-signal);
+}
+.sim-crystal[data-target='true']:hover,
+.sim-track button[aria-pressed='true']:hover {
+  color: var(--color-on-signal);
+  background: var(--color-signal-hover);
+}
+.sim-crystal-edit {
+  padding: var(--spacing-3);
+  border-top: 1px solid var(--color-line);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.sim-track {
+  display: flex;
+  gap: var(--spacing-1);
+  padding: var(--spacing-4);
+}
+.sim-track button {
+  flex: 1;
+  min-height: var(--height-control-sm);
+}
+.sim-track button:nth-child(5) {
+  margin-inline-start: var(--spacing-3);
+}
+.sim-sticky,
+.sim-fixed {
+  position: fixed;
+  z-index: var(--z-index-sticky);
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-panel);
+}
+.sim-sticky {
+  top: 0;
+  padding: var(--spacing-2) var(--spacing-4);
+  gap: var(--spacing-6);
+}
+.sim-results[data-compact='true'] .stat-value {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+.sim-sticky .stat {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+.sim-oath {
+  scroll-margin-top: var(--spacing-16);
+}
+.sim-dialog {
+  width: min(760px, 90vw);
+  padding: var(--spacing-6);
+  max-height: 85dvh;
+  overflow: auto;
+}
+.sim-slot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--spacing-4);
+  padding-block: var(--spacing-4);
+  align-items: center;
+  border-bottom: 1px solid var(--color-line);
+}
+.sim-number {
+  display: grid;
+  place-items: center;
+  width: var(--height-control-sm);
+  height: var(--height-control-sm);
+  background: var(--color-inset);
+  border-radius: var(--radius-control);
+}
+.sim-comparison {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.sim-comparison :is(th, td) {
+  border-bottom: 1px solid var(--color-line);
+  padding: var(--spacing-3) var(--spacing-1);
+  text-align: center;
+}
+.sim-comparison th:first-child {
+  text-align: left;
+  width: 20%;
+  color: var(--color-fg-muted);
+  font-weight: var(--font-weight-medium);
+}
+.sim-comparison thead th {
+  vertical-align: bottom;
+}
+.sim-comparison tbody tr:nth-child(-n + 3) {
+  background: var(--color-inset);
+}
+@media (width < 768px) {
+  .sim-board {
+    padding-bottom: calc(2 * var(--spacing-16));
+  }
+  .sim-summary {
+    padding: var(--spacing-3);
+    gap: var(--spacing-3);
+  }
+  .sim-tabs {
+    padding: var(--spacing-2);
+  }
+  .sim-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .sim-actions .btn,
+  .sim-bulk .btn,
+  .sim-composer .btn,
+  .sim-comparison .btn {
+    padding-inline: var(--spacing-2);
+    font-size: var(--text-xs);
+  }
+  .sim-bulk {
+    flex-wrap: wrap;
+  }
+  .sim-bulk-controls {
+    width: 100%;
+    gap: var(--spacing-1);
+    justify-content: space-between;
+  }
+  .sim-phone-row {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: var(--spacing-2);
+    border-bottom: 1px solid var(--color-line);
+    padding: var(--spacing-2) var(--spacing-3);
+  }
+  .sim-phone-row .sim-enchant {
+    flex: 1;
+    margin-inline-start: calc(var(--size-game-icon) + var(--spacing-2));
+  }
+  .sim-extras,
+  .sim-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sim-fixed {
+    bottom: 0;
+    inset-inline: 0;
+    display: grid;
+    justify-items: center;
+    gap: var(--spacing-2);
+    padding: var(--spacing-2) var(--spacing-3) calc(var(--spacing-2) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+  }
+  .sim-results {
+    width: 100%;
+    justify-content: space-around;
+    gap: var(--spacing-2);
+  }
+  .sim-results .stat {
+    align-items: center;
+    gap: 0;
+  }
+  .sim-crystals {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: var(--spacing-3);
+  }
+  .sim-field {
+    flex-wrap: wrap;
+  }
+  .sim-slot {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--spacing-2);
+  }
+  .sim-slot-actions {
+    grid-column: 2;
+  }
+  .sim-comparison :is(td, th) {
+    padding-block: var(--spacing-2);
+    font-size: var(--text-xs);
+  }
+}

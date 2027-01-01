@@ -1,4 +1,4 @@
-const BOARD_WIDTHS = [390, 375, 720, 1320, 1440, 1600] as const
+const BOARD_WIDTHS = [390, 375, 720, 1280, 1320, 1440, 1600] as const
 
 type BoardWidth = (typeof BOARD_WIDTHS)[number]
 
