@@ -10,7 +10,7 @@ import {
   type BlogPost
 } from '#entities/blog'
 import { useSitePosts } from '#app/use-site-posts'
-import { BlogArticlePage } from '#pages/blog'
+import { BlogArticlePage, packageSnapshotQuery } from '#pages/blog'
 import { isDevelopmentSite } from '#shared/config/development-site'
 import { articleHead, DNF_GAME, MAX_PREVIEW_ROBOTS, siteUrl } from '#shared/lib/page-head'
 
@@ -82,6 +82,10 @@ export const Route = createFileRoute('/blog/$slug')({
       if (!post && !example) {
         throw notFound()
       }
+
+      if (typeof window === 'undefined' && post?.analysisKey === AWAKENING.slug) {
+        await context.queryClient.prefetchQuery(packageSnapshotQuery)
+      }
       const analysis = post?.analysisKey
         ? { 'forest-band': forestBandAnalysis, [AWAKENING.slug]: AWAKENING }[post.analysisKey]
         : example?.analysis
@@ -98,8 +102,14 @@ export const Route = createFileRoute('/blog/$slug')({
 
     const path = blogPostPath(slug)
     const extra = BLOG_SEO_EXTRAS[slug]
+    const about =
+      article.analysisKey === AWAKENING.slug
+        ? [DNF_GAME, { '@type': 'Thing', name: AWAKENING.items['awakening-bundle'] }]
+        : (extra?.about ?? [DNF_GAME])
     const wordCount =
-      'bodyMarkdown' in article ? markdownWordCount(article.bodyMarkdown) : undefined
+      'bodyMarkdown' in article && !article.analysisKey
+        ? markdownWordCount(article.bodyMarkdown)
+        : undefined
 
     return articleHead({
       type: 'BlogPosting',
@@ -112,7 +122,7 @@ export const Route = createFileRoute('/blog/$slug')({
       section: '던전앤파이터',
       tag: extra?.tag,
       keywords: extra?.keywords,
-      about: extra?.about ?? [DNF_GAME],
+      about,
       mentions: extra?.mentions,
       wordCount,
       breadcrumbs: [

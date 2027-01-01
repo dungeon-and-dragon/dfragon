@@ -1,5 +1,6 @@
 import { AWAKENING } from '@dfragon/lib/package-analysis'
 import type { MarketSnapshot } from '@dfragon/lib/package-analysis'
+import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import type { PackageArticle } from '#entities/blog'
 import { SearchHttpFailure } from '#shared/api/api-error'
@@ -92,12 +93,23 @@ const snapshotSchema = z.object({
   )
 })
 
-export async function fetchPackageSnapshot() {
-  const { quotes } = await request(
-    '/blog/packages/' + AWAKENING.slug + '/snapshot',
-    snapshotSchema,
-    { searchParams: { revision: AWAKENING.revision } }
-  )
+const SSR_SNAPSHOT_TIMEOUT_MS = 1_500
 
-  return quotes
-}
+export const packageSnapshotQuery = queryOptions({
+  queryKey: ['blog', 'package-snapshot', AWAKENING.slug, AWAKENING.revision],
+  queryFn: async ({ signal }) => {
+    const { quotes } = await request(
+      '/blog/packages/' + AWAKENING.slug + '/snapshot',
+      snapshotSchema,
+      {
+        searchParams: { revision: AWAKENING.revision },
+        signal,
+        timeout: typeof window === 'undefined' ? SSR_SNAPSHOT_TIMEOUT_MS : undefined
+      }
+    )
+
+    return quotes
+  },
+  staleTime: 30_000,
+  retry: false
+})
