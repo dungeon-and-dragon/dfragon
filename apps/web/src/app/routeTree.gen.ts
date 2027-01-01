@@ -47,6 +47,7 @@ import { Route as NoticesSlugRouteImport } from './routes/notices.$slug'
 import { Route as ProfessionsAlchemistRouteImport } from './routes/professions.alchemist'
 import { Route as ProfessionsDollControllerRouteImport } from './routes/professions.doll-controller'
 import { Route as ProfessionsEnchanterRouteImport } from './routes/professions.enchanter'
+import { Route as SeriashopPackagesLatestRouteImport } from './routes/seriashop-packages.latest'
 import { Route as StatsCombosRouteImport } from './routes/stats.combos'
 import { Route as StatsJobsRouteImport } from './routes/stats.jobs'
 import { Route as StatsSetsRouteImport } from './routes/stats.sets'
@@ -257,6 +258,11 @@ const ProfessionsEnchanterRoute = ProfessionsEnchanterRouteImport.update({
   path: '/enchanter',
   getParentRoute: () => ProfessionsRoute,
 } as any)
+const SeriashopPackagesLatestRoute = SeriashopPackagesLatestRouteImport.update({
+  id: '/seriashop-packages/latest',
+  path: '/seriashop-packages/latest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StatsCombosRoute = StatsCombosRouteImport.update({
   id: '/stats/combos',
   path: '/stats/combos',
@@ -385,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/professions/alchemist': typeof ProfessionsAlchemistRoute
   '/professions/doll-controller': typeof ProfessionsDollControllerRoute
   '/professions/enchanter': typeof ProfessionsEnchanterRoute
+  '/seriashop-packages/latest': typeof SeriashopPackagesLatestRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -442,6 +449,7 @@ export interface FileRoutesByTo {
   '/professions/alchemist': typeof ProfessionsAlchemistRoute
   '/professions/doll-controller': typeof ProfessionsDollControllerRoute
   '/professions/enchanter': typeof ProfessionsEnchanterRoute
+  '/seriashop-packages/latest': typeof SeriashopPackagesLatestRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -499,6 +507,7 @@ export interface FileRoutesById {
   '/professions/alchemist': typeof ProfessionsAlchemistRoute
   '/professions/doll-controller': typeof ProfessionsDollControllerRoute
   '/professions/enchanter': typeof ProfessionsEnchanterRoute
+  '/seriashop-packages/latest': typeof SeriashopPackagesLatestRoute
   '/stats/combos': typeof StatsCombosRoute
   '/stats/jobs': typeof StatsJobsRoute
   '/stats/sets': typeof StatsSetsRoute
@@ -558,6 +567,7 @@ export interface FileRouteTypes {
     | '/professions/alchemist'
     | '/professions/doll-controller'
     | '/professions/enchanter'
+    | '/seriashop-packages/latest'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -615,6 +625,7 @@ export interface FileRouteTypes {
     | '/professions/alchemist'
     | '/professions/doll-controller'
     | '/professions/enchanter'
+    | '/seriashop-packages/latest'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -671,6 +682,7 @@ export interface FileRouteTypes {
     | '/professions/alchemist'
     | '/professions/doll-controller'
     | '/professions/enchanter'
+    | '/seriashop-packages/latest'
     | '/stats/combos'
     | '/stats/jobs'
     | '/stats/sets'
@@ -726,6 +738,7 @@ export interface RootRouteChildren {
   LabEpicSoulsRoute: typeof LabEpicSoulsRoute
   LabMultisearchRoute: typeof LabMultisearchRoute
   NoticesSlugRoute: typeof NoticesSlugRoute
+  SeriashopPackagesLatestRoute: typeof SeriashopPackagesLatestRoute
   StatsCombosRoute: typeof StatsCombosRoute
   StatsJobsRoute: typeof StatsJobsRoute
   StatsSetsRoute: typeof StatsSetsRoute
@@ -1015,6 +1028,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfessionsEnchanterRouteImport
       parentRoute: typeof ProfessionsRoute
     }
+    '/seriashop-packages/latest': {
+      id: '/seriashop-packages/latest'
+      path: '/seriashop-packages/latest'
+      fullPath: '/seriashop-packages/latest'
+      preLoaderRoute: typeof SeriashopPackagesLatestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stats/combos': {
       id: '/stats/combos'
       path: '/stats/combos'
@@ -1214,6 +1234,7 @@ const rootRouteChildren: RootRouteChildren = {
   LabEpicSoulsRoute: LabEpicSoulsRoute,
   LabMultisearchRoute: LabMultisearchRoute,
   NoticesSlugRoute: NoticesSlugRoute,
+  SeriashopPackagesLatestRoute: SeriashopPackagesLatestRoute,
   StatsCombosRoute: StatsCombosRoute,
   StatsJobsRoute: StatsJobsRoute,
   StatsSetsRoute: StatsSetsRoute,

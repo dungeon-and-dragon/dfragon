@@ -189,6 +189,44 @@ it('/amplify는 SEO, GEO 메타 태그, WebApplication 그래프와 스크린 �
   expect(body).toContain('<h1 class="sr-only">던파 강화, 증폭 기댓값 계산기</h1>')
 })
 
+it('최신 주또주 주소는 직전에 조회한 공개 글의 게시 시각으로 계산기를 선택한다', async () => {
+  const previous = { ...forestBand, hasBody: true }
+  const latest = {
+    ...previous,
+    slug: 'awakening-calculator',
+    analysisKey: '2027-awakening',
+    publishedAt: '2027-01-01T00:00:00+09:00',
+    sortOrder: 1
+  }
+  const unrelated = { ...latest, slug: 'update', analysisKey: null }
+  const empty = {
+    ...latest,
+    slug: 'empty-calculator',
+    publishedAt: '2027-01-02T00:00:00+09:00',
+    hasBody: false
+  }
+  const notice = { ...empty, kind: 'notice', slug: 'calculator-notice', hasBody: true }
+  let published = [notice, empty, unrelated, previous, latest]
+  server.use(http.get('*/site-posts', () => HttpResponse.json({ posts: published })))
+
+  const initial = await renderPath('/seriashop-packages/latest')
+
+  expect(initial.status).toBe(307)
+  expect(initial.headers.get('location')).toBe('/blog/awakening-calculator')
+
+  published = [notice, empty, unrelated, previous]
+  const fallback = await renderPath('/seriashop-packages/latest')
+
+  expect(fallback.status).toBe(307)
+  expect(fallback.headers.get('location')).toBe('/blog/forest-band')
+
+  published = [notice, empty, unrelated]
+  const missing = await renderPath('/seriashop-packages/latest')
+
+  expect(missing.status).toBe(404)
+  expect(missing.headers.has('location')).toBe(false)
+})
+
 it.each([
   { status: 200, reference: '시세 기준 2027-01-01 12:10', cost: '181,400원' },
   { status: 503, reference: '시세 기준 미확인', cost: '미확인' }
