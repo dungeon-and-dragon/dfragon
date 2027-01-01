@@ -166,7 +166,7 @@ it('계정 목록 조회와 저장 오류를 전달하고 로컬로 대체하지
   ])
 })
 
-it('계정이 다르면 같은 변경의 계산 캐시도 분리하고 캐릭터 갱신 후에는 저장 목록만 남긴다', async () => {
+it('계정이 달라도 같은 변경은 한 번 계산하고 캐릭터 갱신 후에는 저장 목록만 남긴다', async () => {
   const client = queryClient()
   const local = simulatorPresetStore(guest, identity, client)!
   await local.save(1, changes)
@@ -185,12 +185,8 @@ it('계정이 다르면 같은 변경의 계산 캐시도 분리하고 캐릭터
     http.post(characterUrl(identity, '/refresh'), () => HttpResponse.json(detail))
   )
   await client.fetchQuery(query)
-  expect(client.getQueryData(other.queryKey)).toBeUndefined()
   await client.fetchQuery(other)
-  expect(requests).toEqual([
-    { equipment: [], avatarPreset: 'best' },
-    { equipment: [], avatarPreset: 'best' }
-  ])
+  expect(requests).toEqual([{ equipment: [], avatarPreset: 'best' }])
 
   function Refresh() {
     const { refresh } = useRefreshCharacterDetail()
