@@ -14,13 +14,17 @@ export class PackagePricesController {
   routes(): Hono<AccessLogEnv> {
     const routes = new Hono<AccessLogEnv>()
     routes.onError(createFailureHandler(packagePriceFailureResponse))
-    routes.get('/:slug/prices', async (c) => {
+    routes.get('/:slug/:source{prices|snapshot}', async (c) => {
       const query = new URL(c.req.url).searchParams
       const slug = packageSlug.safeParse(c.req.param('slug'))
       const revision = packageRevision.safeParse(query.get('revision'))
 
       if (query.size !== 1 || !slug.success || !revision.success) {
         throw new PackagePriceFailure('request')
+      }
+
+      if (c.req.param('source') === 'snapshot') {
+        return c.json(await this.#service.getSnapshot(slug.data, revision.data))
       }
 
       return c.json(await this.#service.getPrices(slug.data, revision.data))

@@ -1,4 +1,4 @@
-import { FOREST_BAND } from '@dfragon/lib/package-analysis'
+import { AWAKENING, FOREST_BAND } from '@dfragon/lib/package-analysis'
 import type { PublicSitePosts } from '#application/site-posts/index.js'
 import type { AuctionMarketPrices } from '@dfragon/server-core/application/auction-prices/ports.js'
 import PQueue from 'p-queue'
@@ -94,6 +94,27 @@ export class PackagePricesService {
     this.#hasPublishedAnalysis = hasPublishedAnalysis
     this.#dependencies = dependencies
     this.#now = dependencies.now ?? Date.now
+  }
+
+  async getSnapshot(slug: string, revision: string) {
+    if (slug !== AWAKENING.slug || revision !== AWAKENING.revision) {
+      throw new PackagePriceFailure('notFound')
+    }
+    const { readQuotes } = this.#dependencies
+    if (!readQuotes || !this.#hasPublishedAnalysis) {
+      throw new PackagePriceFailure('unavailable')
+    }
+    const published = await this.#hasPublishedAnalysis(slug).catch(() => {
+      throw new PackagePriceFailure('unavailable')
+    })
+    if (!published) {
+      throw new PackagePriceFailure('notFound')
+    }
+    const quotes = await readQuotes(slug, revision).catch(() => {
+      throw new PackagePriceFailure('unavailable')
+    })
+
+    return { slug, revision, quotes }
   }
 
   async getPrices(slug: string, revision: string) {

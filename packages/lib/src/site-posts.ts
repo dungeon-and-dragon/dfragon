@@ -11,7 +11,15 @@ export const SITE_TOOL_PATHS = [
   '/lab/multisearch',
   '/simulator'
 ] as const
-export const SITE_ANALYSIS_KEYS = ['forest-band'] as const
+export const SITE_ANALYSIS_KEYS = ['forest-band', '2027-awakening'] as const
+export const PACKAGE_SECTIONS = {
+  summary: '10개 구매 요약',
+  routes: '판매 경로 비교',
+  market: '구성품별 시세',
+  rounds: '회차별 보상과 부담액',
+  rewards: '실사용 가치',
+  basis: '출처와 계산 기준'
+} as const
 export const FOREST_BAND_SECTIONS = {
   summary: '10개 구매 요약',
   market: '구성품 경매장 시세',
