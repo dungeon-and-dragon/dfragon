@@ -825,12 +825,27 @@ model Account {
   termsAcceptedAt       DateTime         @map("terms_accepted_at") @db.Timestamptz(3)
   privacyAcknowledgedAt DateTime         @map("privacy_acknowledged_at") @db.Timestamptz(3)
   sessions              AccountSession[]
+  simulatorPresets      SimulatorPreset[]
   ownedAdventures       AdventureOwner[]
   adventureVerifications AdventureVerification[]
 
   adventureSettings AdventureSettings[]
 
   @@map("accounts")
+}
+
+model SimulatorPreset {
+  accountId   BigInt   @map("account_id")
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  serverId    String   @map("server_id")
+  characterId String   @map("character_id")
+  slotNo      Int      @map("slot_no") @db.SmallInt
+  name        String?
+  changes     Json     @map("changes_json") @db.JsonB
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([accountId, serverId, characterId, slotNo])
+  @@map("simulator_presets")
 }
 
 model AccountSession {
