@@ -47,7 +47,7 @@ function accountLabel(index: number) {
     return '본계정'
   }
 
-  return `보조 ID ${index}`
+  return `부계정 ${index}`
 }
 
 function formatGifts(gifts: readonly { value: number; count: number }[]) {
