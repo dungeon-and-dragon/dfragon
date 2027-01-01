@@ -49,6 +49,7 @@ test('점검 중 통계 계산과 점검 취소 확인은 계속하고 사전 jo
 
   const jobs = createWorkerJobs(client, {
     waitUntilAvailable: () => resumed,
+    market: { findId: () => assert.fail(), fetchPrices: () => assert.fail() },
     fetchItemDetails: () => assert.fail()
   })
 
