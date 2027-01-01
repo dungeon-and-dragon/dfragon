@@ -12,6 +12,7 @@ import {
   useRef,
   useState
 } from 'react'
+import { usePackageToolSlug } from '#entities/blog'
 import { useIsScreenSharing } from '#features/capture-search'
 import { isMultisearchPath, NEW_TAB_LINK } from '#shared/lib/navigation'
 import { useTodayGrade } from '#widgets/global-bar/api/useTodayGrade'
@@ -131,17 +132,19 @@ function useMoreMenu(path: string, defaultOpen: boolean) {
 function Navigation({
   more,
   current,
+  packageSlug,
   grade,
   onClick
 }: {
   more: ReturnType<typeof useMoreMenu>
   current: MenuItem | undefined
+  packageSlug: string | undefined
   grade: number | null
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   const moreId = useId()
 
-  function renderItems(items: readonly MenuItem[]) {
+  function renderItems(items: readonly MenuItem[], slug?: string) {
     return (
       <ul>
         {items.map((item) => (
@@ -149,6 +152,19 @@ function Navigation({
             <NavigationLink item={item} current={current === item} onClick={onClick} />
           </li>
         ))}
+        {slug && (
+          <li>
+            <Link
+              to="/blog/$slug"
+              params={{ slug }}
+              activeOptions={{ exact: true, includeSearch: false }}
+              className="site-nav-item focus-ring-inset"
+              onClick={onClick}
+            >
+              주또주 계산기
+            </Link>
+          </li>
+        )}
       </ul>
     )
   }
@@ -162,7 +178,7 @@ function Navigation({
       <NavigationLink item={ADVENTURE} current={current === ADVENTURE} onClick={onClick} />
       <div className="site-nav-group">
         <h2 className="site-nav-title">도구</h2>
-        {renderItems(TOOL_ITEMS)}
+        {renderItems(TOOL_ITEMS, packageSlug)}
       </div>
       <Collapsible.Root className="site-nav-more" {...more}>
         <Collapsible.Trigger
@@ -188,6 +204,7 @@ function Navigation({
 
 export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }) {
   const grade = useTodayGrade()
+  const packageSlug = usePackageToolSlug()
   const { pathname, href } = useLocation()
   const path = pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname
   const current = currentItem(path)
@@ -340,7 +357,13 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
         <Brand onClick={selectFromDrawer} />
         {native ? close : <Drawer.Close render={close} />}
       </header>
-      <Navigation more={mobileMore} current={current} grade={grade} onClick={selectFromDrawer} />
+      <Navigation
+        more={mobileMore}
+        current={current}
+        packageSlug={packageSlug}
+        grade={grade}
+        onClick={selectFromDrawer}
+      />
     </div>
   )
 
@@ -383,7 +406,12 @@ export function SiteNavigation({ main }: { main: RefObject<HTMLElement | null> }
 
       <aside className="site-sidebar">
         <div className="site-sidebar-inner">
-          <Navigation more={desktopMore} current={current} grade={grade} />
+          <Navigation
+            more={desktopMore}
+            current={current}
+            packageSlug={packageSlug}
+            grade={grade}
+          />
         </div>
       </aside>
 
