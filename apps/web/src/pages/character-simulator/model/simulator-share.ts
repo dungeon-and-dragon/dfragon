@@ -69,7 +69,7 @@ const savedSkillUpgradesSchema = z
   .transform((saved) => Object.fromEntries(Object.entries(saved).filter(isSkillUpgrade)))
 
 // SimulatorChanges에 필드가 늘면 z.object가 그 키를 버려 공유한 주소에서 값만 빠지므로, 출력 타입이 맞는지 컴파일 때 확인한다.
-const savedChangesSchema = z.object({
+export const savedChangesSchema = z.object({
   equipmentSet: z.string().nullable(),
   equipment: z.record(z.string(), slotDraftSchema),
   slotItems: z.record(z.string(), z.string()),
@@ -106,9 +106,8 @@ const searchSchema = z.object({
   changes: z.string().optional().catch(undefined)
 })
 
-type SavedChanges = z.infer<typeof savedChangesSchema>
 type SavedSlotDraft = z.infer<typeof slotDraftSchema>
-type SavedUpgrade = NonNullable<SavedChanges['oath']['upgrade']>
+type SavedUpgrade = NonNullable<SimulatorChanges['oath']['upgrade']>
 
 export type SimulatorSearch = Readonly<{ changes?: string | undefined }>
 
@@ -135,7 +134,7 @@ export function encodeChanges(changes: SimulatorChanges): string | undefined {
   return toBase64Url(JSON.stringify(changes))
 }
 
-function decodeChanges(saved: string): SavedChanges | null {
+function decodeChanges(saved: string): SimulatorChanges | null {
   let json: unknown
 
   // 주소창에서 고친 값처럼 읽을 수 없는 값은 버리고 착용한 상태로 연다.
@@ -185,13 +184,17 @@ function restoreSlot(
     return restored
   }
 
+  if (slot.enchantChoicesStatus === 'success') {
+    return simulatorReducer(restored, { type: 'change', slot, draft: { enchantId } })
+  }
+
   return withEnchant(restored, slot, enchantId)
 }
 
 function restoreRows(
   changes: SimulatorChanges,
   rows: readonly SimulatorRow[],
-  saved: SavedChanges
+  saved: SimulatorChanges
 ): SimulatorChanges {
   return rows.reduce((restored, row) => {
     if (row.kind === 'equipment') {
@@ -202,6 +205,10 @@ function restoreRows(
 
     if (id === undefined) {
       return restored
+    }
+
+    if (row.slotItem.choicesStatus === 'success') {
+      return simulatorReducer(restored, { type: 'slotItem', slotItem: row.slotItem, id })
     }
 
     // 칭호, 크리쳐, 오라 선택지도 실험실 목록에서 따로 받아 아직 없을 수 있어, 고른 id를 그대로 두고 slotItemChoiceOf가 거른다.
@@ -227,7 +234,7 @@ function restoreUpgrade(
 
 function restoresPrimeval(
   crystal: SimulatorOathCrystal,
-  saved: SavedChanges['oath']['crystals']
+  saved: SimulatorChanges['oath']['crystals']
 ): boolean {
   const variantId = saved[crystal.slotNo]?.variantId ?? null
 
@@ -237,7 +244,7 @@ function restoresPrimeval(
 function restoreOath(
   changes: SimulatorChanges,
   wornOath: SimulatorOath,
-  saved: SavedChanges['oath']
+  saved: SimulatorChanges['oath']
 ): SimulatorChanges {
   const withSet =
     saved.set !== null
@@ -275,7 +282,7 @@ function restoreOath(
 function restoreEtc(
   changes: SimulatorChanges,
   context: RestoreContext,
-  saved: SavedChanges
+  saved: SimulatorChanges
 ): SimulatorChanges {
   const { avatarPresetAvailable, switching } = context
   const withAvatar =
@@ -317,6 +324,13 @@ export function restoreChanges(
     return NO_CHANGES
   }
 
+  return revalidateChanges(context, decoded)
+}
+
+export function revalidateChanges(
+  context: RestoreContext,
+  decoded: SimulatorChanges
+): SimulatorChanges {
   const { wornRows, equipmentSet, wornOath } = context
   const withSet =
     decoded.equipmentSet !== null

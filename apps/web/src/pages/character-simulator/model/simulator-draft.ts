@@ -53,12 +53,17 @@ import {
   type SimulatorOathUpgrade
 } from './simulator-oath-upgrade'
 import {
+  type CrystalCombination,
   type CrystalDraft,
+  combineCrystals,
+  fillEmptyCrystals,
+  swapPrimevalCrystal,
   changeCrystal,
   changeOathBody,
   changeOathSet,
   hasOathChanges,
   NO_OATH_CHANGES,
+  type NormalCrystal,
   type OathChanges,
   type OathCrystalChange,
   oathCrystalChanges,
@@ -355,6 +360,13 @@ export type SimulatorAction =
       crystal: SimulatorOathCrystal
       draft: Partial<CrystalDraft>
     }>
+  | Readonly<{ type: 'combineCrystals'; oath: SimulatorOath; combination: CrystalCombination }>
+  | Readonly<{
+      type: 'fillEmptyCrystals'
+      oath: SimulatorOath
+      choice: NormalCrystal
+    }>
+  | Readonly<{ type: 'swapPrimeval'; oath: SimulatorOath; from: number; to: number }>
   | Readonly<{ type: 'oathSetOption'; option: string | null }>
   | Readonly<{ type: 'platinumLevel'; category: PlatinumCategory; level: number | null }>
   | Readonly<{ type: 'skillLevels'; skillLevels: Readonly<Record<string, number>> }>
@@ -1456,6 +1468,15 @@ export function simulatorReducer(
 
       return { ...changes, oath }
     }
+    case 'combineCrystals':
+      return { ...changes, oath: combineCrystals(changes.oath, action.oath, action.combination) }
+    case 'fillEmptyCrystals':
+      return { ...changes, oath: fillEmptyCrystals(changes.oath, action.oath, action.choice) }
+    case 'swapPrimeval':
+      return {
+        ...changes,
+        oath: swapPrimevalCrystal(changes.oath, action.oath, action.from, action.to)
+      }
     case 'oathSetOption':
       return { ...changes, oathSetOption: action.option }
     case 'platinumLevel': {
