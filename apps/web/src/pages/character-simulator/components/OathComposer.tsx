@@ -22,6 +22,8 @@ import {
 } from '#pages/character-simulator/model/simulator-oath'
 import type { SetPointView } from '#pages/character-simulator/model/simulator-set-points'
 import { useOathIconOf } from '#pages/character-simulator/model/useOathIconOf'
+import type { SimulatorOathOption } from '#pages/character-simulator/model/simulator-oath-option'
+import { TextChoiceControl } from './SlotControls'
 import { SetText } from './EquipmentList'
 import { TuneSelect } from './TuneSelect'
 
@@ -31,6 +33,8 @@ type Props = {
   setPoint: SetPointView | null
   edit: (action: SimulatorHistoryAction) => void
   onSetChange: (setId: number) => void
+  oathOption: SimulatorOathOption | null
+  onOptionChange: (name: string) => void
 }
 
 const NORMAL_GRADES = ['유니크', '레전더리', '에픽'] as const
@@ -83,7 +87,15 @@ function OathSelect<Value extends string | number>({
   )
 }
 
-function OathFields({ oath, changes, setPoint, onSetChange, edit }: Props) {
+function OathFields({
+  oath,
+  changes,
+  setPoint,
+  onSetChange,
+  oathOption,
+  onOptionChange,
+  edit
+}: Props) {
   const { body, setId } = oath
   const iconOf = useOathIconOf()
   const setOptions = oath.sets.map((set) => ({ id: set.setId, text: set.name }))
@@ -126,6 +138,14 @@ function OathFields({ oath, changes, setPoint, onSetChange, edit }: Props) {
           <SetText name={oathSetNameOf(oath) ?? '비어 있음'} setPoint={setPoint} />
         </OathSelect>
       </div>
+      {oathOption && (
+        <TextChoiceControl
+          label="서약 세트 선택지"
+          value={oathOption.value}
+          options={oathOption.options.map((name) => ({ id: name, name }))}
+          onChange={onOptionChange}
+        />
+      )}
       <div className={FIELD}>
         본체
         <OathSelect label="서약 본체" value={bodyId} options={options} onChange={changeBody}>

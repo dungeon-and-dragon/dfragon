@@ -31,12 +31,10 @@ const CURRENT = 'current'
 const SIGNED: Intl.NumberFormatOptions = { signDisplay: 'always' }
 const CONTROL_LINE = 'flex h-control-sm items-center'
 
-// icon이 있으면 Neople 아이템 그림 대신 그 그림을 쓴다(서약 본체).
 type ItemFace = Readonly<{
   itemId: string | null
   name: string | null
   rarity: ItemView['rarity']
-  icon?: string | null
 }>
 
 // 하나는 늘 켜져 있는 목록이라 켜진 버튼을 다시 눌러 꺼지는 변화는 버린다.
@@ -80,7 +78,7 @@ function ItemChoiceChip({
   onChoose: (value: string) => void
   priceRow?: React.ReactNode
 }): React.JSX.Element {
-  const icon = <ItemIcon itemId={item.itemId} src={item.icon} rarity={item.rarity} />
+  const icon = <ItemIcon itemId={item.itemId} rarity={item.rarity} />
   const described =
     item.itemId !== null ? (
       <ItemTooltip itemId={item.itemId}>
@@ -568,81 +566,6 @@ export function TextChoiceControl({
           {option.name}
         </ChoiceChip>
       ))}
-    </div>
-  )
-}
-
-/**
- * 서약 본체와 결정처럼 아이콘과 이름으로 고르는 선택이다. 착용 아이템이 선택지에 없으면 착용 중 항목을 첫 항목으로 두고,
- * 선택지가 없으면 착용 아이템을 고정해 보인다.
- */
-export function OathItemControl({
-  label,
-  worn,
-  wornListed,
-  choices,
-  value,
-  iconOf = () => null,
-  onChange
-}: {
-  label: string
-  worn: ItemView
-  wornListed: boolean
-  choices: readonly Readonly<{
-    id: string
-    itemId: string
-    name: string
-    rarity: ItemView['rarity']
-  }>[]
-  value: string | null
-  iconOf?: (item: ItemView) => string | null
-  onChange: (id: string | null) => void
-}): React.JSX.Element {
-  const chosen = value ?? CURRENT
-  const wornIcon = iconOf(worn)
-  const wornFace: ItemFace = {
-    itemId: worn.itemId,
-    name: worn.itemName,
-    rarity: worn.rarity,
-    icon: wornIcon
-  }
-
-  if (choices.length === 0) {
-    return (
-      <div className={`${CONTROL_LINE} min-w-0 gap-3`}>
-        <ItemIcon itemId={worn.itemId} src={wornIcon} rarity={worn.rarity} />
-        <ItemName name={worn.itemName} rarity={worn.rarity} weight="normal" />
-      </div>
-    )
-  }
-
-  function changeItem(next: string): void {
-    const id = next === CURRENT ? null : next
-    onChange(id)
-  }
-
-  return (
-    <div className="chip-list" role="group" aria-label={label}>
-      {!wornListed && (
-        <ItemChoiceChip value={CURRENT} item={wornFace} chosen={chosen} onChoose={changeItem} />
-      )}
-      {choices.map((choice) => {
-        const icon = iconOf({
-          itemId: choice.itemId,
-          itemName: choice.name,
-          rarity: choice.rarity
-        })
-
-        return (
-          <ItemChoiceChip
-            key={choice.id}
-            value={choice.id}
-            item={{ ...choice, icon }}
-            chosen={chosen}
-            onChoose={changeItem}
-          />
-        )
-      })}
     </div>
   )
 }

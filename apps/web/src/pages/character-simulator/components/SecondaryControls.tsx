@@ -18,10 +18,18 @@ import {
   SWITCHING_EQUIPMENT_COPY,
   switchingEquipmentOf
 } from '#pages/character-simulator/model/simulator-switching'
+import {
+  platinumLevelText,
+  type SimulatorPlatinum
+} from '#pages/character-simulator/model/simulator-platinum'
+import { PlatinumLevelSelect } from './PlatinumLevelSelect'
+import { TextControl } from './SlotControls'
 import type { SlotEditorActions } from './SlotEditor'
 
 type Props = {
   upgrade: SimulatorOathUpgrade | null
+  upgradeOptionsShown: boolean
+  weaponAvatar: SimulatorPlatinum | null
   avatarPresetAvailable: boolean
   switching: BuffSwitching | null
   changes: SimulatorChanges
@@ -35,11 +43,13 @@ const AVATARS = [
 
 function UpgradeTrack({
   upgrade,
+  upgradeOptionsShown,
   changes,
   actions
-}: Pick<Props, 'upgrade' | 'changes' | 'actions'>) {
+}: Pick<Props, 'upgrade' | 'upgradeOptionsShown' | 'changes' | 'actions'>) {
   const heading = useId()
-  const current = upgrade ? upgradeOf(upgrade, changes.oath.upgrade).length : 0
+  const selections = upgrade ? upgradeOf(upgrade, changes.oath.upgrade) : []
+  const current = selections.length
   const steps = upgrade?.steps ?? oathUpgradeSteps()
   const groups = [
     { name: '최종 데미지', steps: steps.slice(0, 4) },
@@ -82,6 +92,30 @@ function UpgradeTrack({
           </div>
         ))}
       </div>
+      {upgradeOptionsShown && upgrade && current > 0 && (
+        <div className="grid gap-2 px-4 pb-4">
+          {upgrade.steps.map(({ step, name, options }) => {
+            const selection = selections[step - 1]
+            if (!selection || !options.length) {
+              return null
+            }
+            const changeOption = (option: string) =>
+              actions.onOathUpgradeOptionChange(upgrade, step, option)
+
+            return (
+              <div key={step} className="flex items-center justify-between gap-2">
+                {name}
+                <TextControl
+                  label={`${name} 선택지`}
+                  value={selection.option}
+                  options={options}
+                  onChange={changeOption}
+                />
+              </div>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }
@@ -167,24 +201,33 @@ function Switching({
 
 export function SecondaryControls({
   upgrade,
+  upgradeOptionsShown,
+  weaponAvatar,
   avatarPresetAvailable,
   switching,
   changes,
   actions
 }: Props) {
   const heading = useId()
+  const changeWeaponAvatar = (level: number | null) =>
+    actions.onPlatinumLevelChange('weaponAvatar', level)
   const chooseAvatar = (value: string) =>
     actions.onAvatarPresetChange(value === BEST_AVATAR_PRESET ? BEST_AVATAR_PRESET : null)
 
   return (
     <div className="flex min-w-0 flex-col gap-(--site-panel-gap)">
-      <UpgradeTrack upgrade={upgrade} changes={changes} actions={actions} />
+      <UpgradeTrack
+        upgrade={upgrade}
+        upgradeOptionsShown={upgradeOptionsShown}
+        changes={changes}
+        actions={actions}
+      />
       {avatarPresetAvailable && (
         <section className="site-panel" aria-labelledby={heading}>
           <div className="section-title">
             <h2 id={heading}>아바타</h2>
           </div>
-          <div className="flex p-4 max-md:[&_.chip]:px-2">
+          <div className="flex flex-col items-start gap-3 p-4 max-md:[&_.chip]:px-2">
             <SegmentedChips>
               <ChipGroup
                 aria-label="아바타"
@@ -193,6 +236,19 @@ export function SecondaryControls({
                 onValueChange={chooseAvatar}
               />
             </SegmentedChips>
+            {weaponAvatar && (
+              <>
+                <span className="label">
+                  레어 무기 아바타
+                  {weaponAvatar.value !== null && ` ${platinumLevelText(weaponAvatar.value)}`}
+                </span>
+                <PlatinumLevelSelect
+                  label="레어 무기 아바타 레벨"
+                  platinum={weaponAvatar}
+                  onChange={changeWeaponAvatar}
+                />
+              </>
+            )}
           </div>
         </section>
       )}

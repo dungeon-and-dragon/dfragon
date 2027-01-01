@@ -169,9 +169,7 @@ async function changeVariant({ canvasElement }: { canvasElement: HTMLElement }) 
 }
 
 async function changeTune({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '보조장비')
   await toggle(canvasElement, '보조장비 조율', 'II')
-  await choose(canvasElement, '상의')
   await toggle(canvasElement, '상의 조율', 'III')
 }
 
@@ -249,7 +247,6 @@ async function changeInBulk({ canvasElement }: { canvasElement: HTMLElement }) {
 }
 
 async function changeWeaponTune({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '무기')
   await toggle(canvasElement, '무기 조율', 'II')
 }
 
@@ -268,6 +265,18 @@ function withPendingRelease(detail: Detail): Detail {
 }
 
 export const 딜러: Story = screenStory('dealer', simulatorStoryHandlers.calculated)
+
+export const 프리셋: Story = {
+  ...딜러,
+  play: async ({ canvasElement }) => {
+    const button = await waitForElement(() =>
+      [...canvasElement.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find(
+        (candidate) => candidate.textContent.startsWith('프리셋')
+      )
+    )
+    button.click()
+  }
+}
 
 export const 상단점수: Story = {
   ...딜러,
@@ -391,6 +400,11 @@ export const 마법부여실패: Story = {
 export const 휴대폰: Story = {
   ...screenStory('dealer', simulatorStoryHandlers.calculated),
   globals: { viewport: { value: 'phone', isRotated: false } }
+}
+
+export const 서약휴대폰: Story = {
+  ...휴대폰,
+  play: changeOathSet
 }
 
 export const 버퍼: Story = screenStory('buffer', simulatorStoryHandlers.calculated)

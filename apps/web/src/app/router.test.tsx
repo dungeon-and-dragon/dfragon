@@ -616,6 +616,21 @@ it.each([
   expect(currentMenu()).toBeNull()
 })
 
+it('개인정보처리방침에 계정별 장비 시뮬레이터 프리셋의 저장 항목과 삭제 시점을 표시한다', async () => {
+  window.history.replaceState(null, '', '/privacy')
+  await act(async () => root.render(<WebApp host={host} />))
+
+  const heading = [...container.querySelectorAll('article h2')].find(
+    (element) => element.textContent === '장비 시뮬레이터 프리셋'
+  )
+  const facts = heading?.closest('section')?.querySelector('dl')?.textContent
+  expect(facts).toContain(
+    '캐릭터별 1~3번 슬롯에 저장한 시뮬레이터 변경 내역(장비, 서약, 아바타, 스위칭, 공유 주소에서 불러온 스킬 설정)과 별명(선택)'
+  )
+  expect(facts).toContain('로그인한 계정별')
+  expect(facts).toContain('계정을 삭제하면 저장한 프리셋도 함께 삭제합니다.')
+})
+
 it('본문 뒤 푸터에 공지사항, 블로그, 약관, 문의 채널, DFragon과 Neople 로고를 표시한다', async () => {
   await act(async () => root.render(<WebApp host={host} />))
 

@@ -1,5 +1,5 @@
 import { BottomSheet, Button, ChipGroup, CloseIcon, IconButton } from '@dfragon/ui'
-import { use, useMemo, useState } from 'react'
+import { type ReactNode, use, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { type CharacterDetailView, ServerBadge } from '#entities/character'
 import type { EquipmentSimulationResult } from '#entities/character-detail'
@@ -21,7 +21,11 @@ import type {
   SimulatorHistoryAction
 } from '#pages/character-simulator/model/simulator-history'
 import type { SimulatorOath } from '#pages/character-simulator/model/simulator-oath'
-import { NO_PLATINUMS } from '#pages/character-simulator/model/simulator-platinum'
+import type { SimulatorOathOption } from '#pages/character-simulator/model/simulator-oath-option'
+import {
+  NO_PLATINUMS,
+  type SimulatorPlatinums
+} from '#pages/character-simulator/model/simulator-platinum'
 import type { SimulatorSetPoints } from '#pages/character-simulator/model/simulator-set-points'
 import type { RestoreContext } from '#pages/character-simulator/model/simulator-share'
 import {
@@ -39,15 +43,13 @@ import { SimulatorPresets } from './SimulatorPresets'
 import { EnchantControl } from './SlotControls'
 import { SlotEditor, type SlotEditorActions } from './SlotEditor'
 
-type Props = {
+type EditorProps = {
   detail: CharacterDetailView
   context: RestoreContext
   rows: readonly SimulatorRow[]
   targets: readonly SimulatorTarget[]
-  history: SimulatorHistory
   edit: (action: SimulatorHistoryAction) => void
   actions: SlotEditorActions
-  simulation: EquipmentSimulationResult
   narrow: boolean
   oath: SimulatorOath
   setPoints: SimulatorSetPoints
@@ -60,23 +62,14 @@ const SECTIONS = [
 ]
 
 export function EquipmentSimulator({
-  detail,
-  context,
-  rows,
-  targets,
   history,
-  edit,
-  actions,
   simulation,
-  narrow,
-  oath,
-  setPoints
-}: Props) {
+  ...editorProps
+}: EditorProps & { history: SimulatorHistory; simulation: EquipmentSimulationResult }) {
+  const { detail, context, rows, narrow, edit } = editorProps
   const { changes, previous } = history
   const slots = use(SimulatorSlotsContext)
   const [watch, scrolled] = useScrolledPast()
-  const [section, setSection] = useState('equipment')
-  const [panel, setPanel] = useState<{ key: string; enchant: boolean } | null>(null)
   const needsConversion = rows.some((row) => {
     if (row.kind !== 'equipment') {
       return false
@@ -90,11 +83,6 @@ export function EquipmentSimulator({
   const diff = useMemo(
     () => simulatorDiffOf(context, changes, conversions),
     [context, changes, conversions]
-  )
-  const changed = new Set(
-    [...diff.direct, ...diff.automatic].flatMap((entry) =>
-      'slotId' in entry ? [entry.slotId] : []
-    )
   )
   const undo = previous.length ? () => edit({ type: 'undo' }) : undefined
   const reset = () => edit({ type: 'reset' })
@@ -142,102 +130,6 @@ export function EquipmentSimulator({
     </div>
   )
   const { character } = detail
-  const selected = targets.find((target) => target.key === panel?.key)
-  const bulkOpen = panel?.key === 'bulk'
-  const title = selected ? targetTitleOf(selected) : '일괄 변경'
-  const selection = useEquipmentSelection(targets, changes)
-  const slotsInOrder = [
-    ...selection.equipment,
-    ...targets.filter((target) => target.kind === 'slotItem')
-  ]
-  const index = slotsInOrder.findIndex((target) => target.key === selected?.key)
-
-  function close() {
-    setPanel(null)
-  }
-  function select(key: string, enchant = false) {
-    if (!narrow && key === panel?.key && enchant === panel.enchant) {
-      close()
-
-      return
-    }
-    setPanel({ key, enchant })
-  }
-  function changeSection(next: string) {
-    setSection(next)
-    close()
-    window.scrollTo(0, 0)
-  }
-  function move(offset: number) {
-    const next = slotsInOrder[index + offset]
-    if (next) {
-      select(next.key)
-    }
-  }
-
-  const previousSlot = () => move(-1)
-  const nextSlot = () => move(1)
-  const bulkTarget = { rows: selection.selectedRows, oath, selectedOnly: true }
-  const bulkActions = {
-    statusOf: (bulk: BulkChange) => bulkStatusOf(bulk, bulkTarget, changes),
-    onChange: (bulk: BulkChange) => edit({ type: 'bulk', bulk, ...bulkTarget })
-  }
-  function changeEnchant(patch: Partial<SlotDraft>) {
-    if (selected?.kind === 'equipment') {
-      actions.onChange(selected.slot, patch)
-    }
-  }
-  function changeOpen(open: boolean) {
-    if (!open) {
-      close()
-    }
-  }
-
-  const controls = bulkOpen ? (
-    <BulkEditor
-      selectedOnly
-      rows={selection.selectedRows}
-      changes={changes}
-      actions={bulkActions}
-    />
-  ) : (
-    selected && (
-      <ItemTooltipRoleProvider role={detail.card?.role}>
-        {!narrow && panel?.enchant && selected.kind === 'equipment' ? (
-          <div className="p-3">
-            <EnchantControl
-              slot={selected.slot}
-              slotLabel={title}
-              draft={draftOf(selected.slot, changes)}
-              onChange={changeEnchant}
-            />
-          </div>
-        ) : (
-          <SlotEditor
-            key={selected.key}
-            inline={!narrow}
-            target={selected}
-            oath={oath}
-            oathOption={null}
-            platinums={NO_PLATINUMS}
-            upgradeOptionsShown={false}
-            changes={changes}
-            actions={actions}
-          />
-        )}
-      </ItemTooltipRoleProvider>
-    )
-  )
-  const editor = !narrow && controls && (
-    <aside aria-label={title} className="max-h-[55dvh] overflow-auto border-b border-line bg-inset">
-      <div className="section-title sticky top-0 z-10 justify-between bg-inset">
-        <h2>{title}</h2>
-        <IconButton aria-label="닫기" size="sm" icon={<CloseIcon />} onClick={close} />
-      </div>
-      {controls}
-    </aside>
-  )
-  const list = { targets, changes, selectedKey: selected?.key, onSelect: select }
 
   return (
     <div className="site-panels max-md:pb-[calc(2*var(--spacing-16)+env(safe-area-inset-bottom))]">
@@ -268,9 +160,144 @@ export function EquipmentSimulator({
           </div>
         </div>
       )}
+      <EquipmentEditor
+        {...editorProps}
+        changes={changes}
+        diff={diff}
+        mobileResults={mobileResults}
+      />
+    </div>
+  )
+}
+
+export function EquipmentEditor({
+  detail,
+  context,
+  rows,
+  targets,
+  changes,
+  edit,
+  actions,
+  narrow,
+  oath,
+  setPoints,
+  diff = simulatorDiffOf(context, changes),
+  mobileResults,
+  skillOptions
+}: EditorProps & {
+  changes: SimulatorChanges
+  diff?: ReturnType<typeof simulatorDiffOf>
+  mobileResults?: ReactNode
+  skillOptions?: { oathOption: SimulatorOathOption | null; platinums: SimulatorPlatinums }
+}) {
+  const platinums = skillOptions?.platinums ?? NO_PLATINUMS
+  const editorStart = useRef<HTMLDivElement>(null)
+  const [section, setSection] = useState('equipment')
+  const [panel, setPanel] = useState<{ key: string; enchant: boolean } | null>(null)
+  const changed = new Set(
+    [...diff.direct, ...diff.automatic].flatMap((entry) =>
+      'slotId' in entry ? [entry.slotId] : []
+    )
+  )
+  const selected = targets.find((target) => target.key === panel?.key)
+  const bulkOpen = panel?.key === 'bulk'
+  const title = selected ? targetTitleOf(selected) : '일괄 변경'
+  const selection = useEquipmentSelection(targets, changes)
+  const slotsInOrder = [
+    ...selection.equipment,
+    ...targets.filter((target) => target.kind === 'slotItem')
+  ]
+  const index = slotsInOrder.findIndex((target) => target.key === selected?.key)
+
+  function close() {
+    setPanel(null)
+  }
+  function select(key: string, enchant = false) {
+    if (!narrow && key === panel?.key && enchant === panel.enchant) {
+      close()
+
+      return
+    }
+    setPanel({ key, enchant })
+  }
+  function changeSection(next: string) {
+    setSection(next)
+    close()
+    if (skillOptions) {
+      editorStart.current?.scrollIntoView({ block: 'start' })
+    } else {
+      window.scrollTo(0, 0)
+    }
+  }
+  function move(offset: number) {
+    const next = slotsInOrder[index + offset]
+    if (next) {
+      select(next.key)
+    }
+  }
+
+  const previousSlot = () => move(-1)
+  const nextSlot = () => move(1)
+  const bulkTarget = { rows: selection.selectedRows, oath, selectedOnly: true }
+  const bulkActions = {
+    statusOf: (bulk: BulkChange) => bulkStatusOf(bulk, bulkTarget, changes),
+    onChange: (bulk: BulkChange) => edit({ type: 'bulk', bulk, ...bulkTarget })
+  }
+  function changeEnchant(patch: Partial<SlotDraft>) {
+    if (selected?.kind === 'equipment') {
+      actions.onChange(selected.slot, patch)
+    }
+  }
+  function changeOpen(open: boolean) {
+    if (!open) {
+      close()
+    }
+  }
+
+  const controls = bulkOpen ? (
+    <BulkEditor rows={selection.selectedRows} changes={changes} actions={bulkActions} />
+  ) : (
+    selected && (
+      <ItemTooltipRoleProvider role={detail.card?.role}>
+        {!narrow && panel?.enchant && selected.kind === 'equipment' ? (
+          <div className="p-3">
+            <EnchantControl
+              slot={selected.slot}
+              slotLabel={title}
+              draft={draftOf(selected.slot, changes)}
+              onChange={changeEnchant}
+            />
+          </div>
+        ) : (
+          <SlotEditor
+            key={selected.key}
+            inline={!narrow}
+            target={selected}
+            platinums={platinums}
+            changes={changes}
+            actions={actions}
+          />
+        )}
+      </ItemTooltipRoleProvider>
+    )
+  )
+  const editor = !narrow && controls && (
+    <aside aria-label={title} className="max-h-[55dvh] overflow-auto border-b border-line bg-inset">
+      <div className="section-title sticky top-0 z-10 justify-between bg-inset">
+        <h2>{title}</h2>
+        <IconButton aria-label="닫기" size="sm" icon={<CloseIcon />} onClick={close} />
+      </div>
+      {controls}
+    </aside>
+  )
+  const list = { targets, changes, selectedKey: selected?.key, onSelect: select }
+
+  return (
+    <div ref={editorStart} className="site-panels min-w-0 scroll-mt-(--summary-height)">
       {(!narrow || section === 'equipment') && (
         <InlineEquipment
           {...list}
+          platinums={platinums}
           rows={rows}
           selection={selection}
           changed={changed}
@@ -291,11 +318,15 @@ export function EquipmentSimulator({
               changes={changes}
               edit={edit}
               onSetChange={actions.onOathSetChange}
+              oathOption={skillOptions?.oathOption ?? null}
+              onOptionChange={actions.onOathSetOptionChange}
             />
           )}
           {(!narrow || section === 'etc') && (
             <SecondaryControls
               upgrade={oath.upgrade}
+              upgradeOptionsShown={!!skillOptions}
+              weaponAvatar={platinums.weaponAvatar}
               avatarPresetAvailable={context.avatarPresetAvailable}
               switching={context.switching}
               changes={changes}
