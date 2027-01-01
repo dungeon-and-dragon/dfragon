@@ -137,27 +137,42 @@ export function AmplifyPage() {
   return (
     <Tabs.Root key={revision} value={kind} onValueChange={changeMode} className="site-panels">
       <h1 className="sr-only">던파 강화, 증폭 기댓값 계산기</h1>
-      <div className="site-panel flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 max-md:pt-2 md:px-3">
-        <div className="shrink-0 max-md:order-last max-md:-mx-4 max-md:w-[calc(100%+32px)] max-md:border-t max-md:border-line max-md:px-4">
-          <Tabs.List aria-label="계산기">
-            <Tabs.Tab value="amplify" ref={kind === 'amplify' ? modeTab : undefined}>
-              증폭
-            </Tabs.Tab>
-            <Tabs.Tab value="reinforce" ref={kind === 'reinforce' ? modeTab : undefined}>
-              강화
-            </Tabs.Tab>
-          </Tabs.List>
+      <div className="site-panel overflow-clip">
+        <div
+          className={
+            detail
+              ? 'flex items-center'
+              : 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-md:px-3 max-md:pt-2 md:pr-3'
+          }
+        >
+          <div
+            className={
+              detail
+                ? 'min-w-0 flex-1'
+                : 'shrink-0 max-md:order-last max-md:-mx-3 max-md:w-[calc(100%+24px)] max-md:border-t max-md:border-line'
+            }
+          >
+            <Tabs.List aria-label="계산기">
+              <Tabs.Tab value="amplify" ref={kind === 'amplify' ? modeTab : undefined}>
+                증폭
+              </Tabs.Tab>
+              <Tabs.Tab value="reinforce" ref={kind === 'reinforce' ? modeTab : undefined}>
+                강화
+              </Tabs.Tab>
+            </Tabs.List>
+          </div>
+          {!detail && (
+            <CalculatorCharacterPicker
+              key={equipment ? 'equipment' : 'slot'}
+              trigger={pickerTrigger}
+              onLoad={loadCharacter}
+            />
+          )}
         </div>
-        {detail ? (
-          <div className="min-w-0 max-md:w-full md:min-w-[264px] md:py-2">
+        {detail && (
+          <div className="p-3">
             <SelectedCharacterCard detail={detail} linkRef={detailLink} onClear={resetCharacter} />
           </div>
-        ) : (
-          <CalculatorCharacterPicker
-            key={equipment ? 'equipment' : 'slot'}
-            trigger={pickerTrigger}
-            onLoad={loadCharacter}
-          />
         )}
       </div>
       <Tabs.Panel key={kind} value={kind} className="focus-ring-inset">
