@@ -39,9 +39,18 @@ test('판매 기간 밖과 점검으로 늦어진 회차는 건너뛴다', async
 test('검색에 실패한 아이템과 실패한 거래가는 갱신하지 않고 등록가와 조회 시각만 저장한다', async () => {
   const at = end - 600_000
   const saved: PackageQuote[] = []
+  const searched: string[] = []
   const job = createPackagePriceJob(
     {
-      findId: async (name) => (name === AWAKENING.items['awakening-bundle'] ? 'bundle' : null),
+      findId: async (name) => {
+        searched.push(name)
+
+        if (name === AWAKENING.items['awakening-bundle']) {
+          return 'bundle'
+        }
+
+        return null
+      },
       fetchPrices: async () => ({
         listing: { status: 'ok', unitPrice: 780 },
         sales: { status: 'temporary_failure' }
@@ -56,6 +65,10 @@ test('검색에 실패한 아이템과 실패한 거래가는 갱신하지 않�
     () => at
   )
   await job.run({}, context)
+  assert.equal(searched.length, 7)
+  assert.equal(new Set(searched).size, 7)
+  assert.ok(!searched.includes('극한을 다스린 자 오라 상자'))
+  assert.ok(!searched.includes('SD 시란 크리쳐 선택 상자'))
   assert.deepEqual(saved, [
     {
       marketId: 'awakening-bundle',

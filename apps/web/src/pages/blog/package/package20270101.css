@@ -148,14 +148,6 @@
   color: var(--color-signal);
 }
 
-.pkg27-kpi-cell[data-emphasis='success'] .pkg27-kpi-value {
-  color: var(--color-fg-success);
-}
-
-.pkg27-kpi-cell[data-emphasis='danger'] .pkg27-kpi-value {
-  color: var(--color-fg-danger);
-}
-
 .pkg27-kpi-sub {
   color: var(--color-fg-muted);
   font-size: var(--text-xs);
@@ -412,18 +404,6 @@
   word-break: keep-all;
 }
 
-.pkg27-milestone-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2);
-  padding-top: var(--spacing-2);
-  border-top: 1px solid var(--color-line);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  font-variant-numeric: tabular-nums;
-}
-
 .pkg27-item-trigger {
   display: inline-flex;
   align-items: center;
@@ -574,19 +554,6 @@
   font-size: var(--text-xs);
   line-height: var(--text-xs--line-height);
   font-weight: var(--font-weight-medium);
-}
-
-.pkg27-owned-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--spacing-2);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  color: var(--color-fg-muted);
-  cursor: pointer;
-  white-space: nowrap;
 }
 
 .pkg27-badge-neutral {
@@ -755,11 +722,6 @@
     border-top: 1px solid var(--color-line);
   }
 
-  .pkg27-milestone-foot {
-    padding-top: 0;
-    border: 0;
-  }
-
   .pkg27-account-list {
     gap: 0;
   }
@@ -841,4 +803,22 @@
   .pkg27-gift-limit-input {
     width: 100%;
   }
+}
+
+.tooltip-item.pkg27-coin-tooltip:has(.item-card-status) {
+  width: 20rem;
+}
+
+.pkg27-coin-tooltip .tooltip-card-row {
+  align-items: baseline;
+}
+
+.pkg27-coin-tooltip .tooltip-card-row > :first-child {
+  flex-shrink: 0;
+}
+
+.pkg27-coin-tooltip .tooltip-card-row > :last-child {
+  flex-shrink: 1;
+  text-align: right;
+  word-break: keep-all;
 }

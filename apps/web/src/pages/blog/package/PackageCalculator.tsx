@@ -5,7 +5,6 @@ import {
   DataTable,
   ExternalLinkIcon,
   StatusChip,
-  Switch,
   TableScroll,
   TextField,
   TextFieldNumericInput,
@@ -35,7 +34,6 @@ import type {
   PackageBadgeTone,
   PackageBlogSpec,
   PackageMarketSpec,
-  PackageRewardSpec,
   PackageTraitBadge
 } from './package-types'
 import { SettingsAccordion, StandardChargeEditor, StandardChargePanel } from './StandardChargePanel'
@@ -102,10 +100,6 @@ function recoveredText(round: ComputedRound) {
   return formatWon(round.recoveredWon)
 }
 
-function formatGold(amount: number) {
-  return `${goldText(amount)} 골드`
-}
-
 function UnconfirmedValue() {
   return <span className="pkg27-unconfirmed">미확인</span>
 }
@@ -148,6 +142,7 @@ function ItemWithTooltip({
   return (
     <ItemDetailTooltip
       item={toTooltipDetail(item)}
+      className={item.typeDetail === '코인' ? 'pkg27-coin-tooltip' : undefined}
       side={label ? 'top' : 'right'}
       footer={detail && <div className="mt-2 border-t border-line pt-2 text-xs">{detail}</div>}
     >
@@ -184,16 +179,6 @@ function RoundCostValue({
   }
 
   return <span className={cost < 0 ? 'text-fg-success' : 'text-fg'}>{text}원</span>
-}
-
-function SavingsValue({ savings }: { savings: number | null }) {
-  if (savings === null) {
-    return <UnconfirmedValue />
-  }
-
-  const { text } = valueDelta({ baseline: 0, simulated: savings })
-
-  return `${text}원`
 }
 
 function SummarySection({
@@ -288,18 +273,6 @@ function SummarySection({
                 <span className="pkg27-milestone-name">{milestone.rewardName}</span>
               </ItemWithTooltip>
             </div>
-            {(milestone.replacementGold !== null || milestone.replacementPending) && (
-              <div className="pkg27-milestone-foot">
-                <span className="text-fg-subtle">대체 시세</span>
-                {milestone.replacementGold !== null ? (
-                  <span className="font-medium text-fg">
-                    {formatGold(milestone.replacementGold)}
-                  </span>
-                ) : (
-                  <UnconfirmedValue />
-                )}
-              </div>
-            )}
           </div>
         ))}
       </div>
@@ -682,8 +655,7 @@ function RoundsSection({
           <strong className="font-semibold text-fg">
             {active.isLowestCost ? `${active.label} 기준` : '시세 미확인'}
           </strong>
-          , 100만 골드당 {formatWon(spec.rate)},{' '}
-          <span className="whitespace-nowrap">귀속 보상 가치 제외</span>
+          , 100만 골드당 {formatWon(spec.rate)}
         </span>
         <span className="num text-xs text-fg-muted">
           2~10회 프리미엄 코인 합계 {formatNumber(totalPremiumCoins)}개
@@ -694,168 +666,6 @@ function RoundsSection({
           <DataTable table={table} wrap aria-labelledby="rounds" />
         </TableScroll>
       </div>
-    </>
-  )
-}
-
-function resolveSavingsTone(savingsWon: number | null) {
-  if (savingsWon === null || savingsWon === 0) {
-    return undefined
-  }
-
-  if (savingsWon > 0) {
-    return 'success'
-  }
-
-  return 'danger'
-}
-
-function OwnedSwitch({
-  reward,
-  owned,
-  onToggleOwned
-}: {
-  reward: PackageRewardSpec
-  owned: boolean
-  onToggleOwned: (id: string, owned: boolean) => void
-}) {
-  function handleCheckedChange(checked: boolean) {
-    onToggleOwned(reward.id, checked)
-  }
-
-  return (
-    <label className="pkg27-owned-toggle">
-      <Switch
-        aria-label={`${reward.label} 이미 보유`}
-        checked={owned}
-        onCheckedChange={handleCheckedChange}
-      />
-      {owned ? '이미 보유' : '필요'}
-    </label>
-  )
-}
-
-function RewardsSection({
-  spec,
-  computed,
-  ownedIds,
-  onToggleOwned
-}: {
-  spec: PackageBlogSpec
-  computed: ComputedPackage
-  ownedIds: ReadonlySet<string>
-  onToggleOwned?: (id: string, owned: boolean) => void
-}) {
-  const { active } = computed
-  const savingsTone = resolveSavingsTone(active.savingsWon)
-
-  const columns = useMemo(
-    () => [
-      {
-        id: 'reward',
-        header: <th scope="col">주요 보상</th>,
-        cell: (reward: PackageRewardSpec) => (
-          <th scope="row" className="text-left font-normal">
-            <ItemWithTooltip
-              item={reward.item}
-              label={
-                onToggleOwned ? undefined : `${formatNumber(reward.purchase)}회 ${reward.label}`
-              }
-            >
-              <div className="pkg27-item-title-row">
-                <span className="badge pkg27-badge-neutral">{formatNumber(reward.purchase)}회</span>
-                {onToggleOwned && <span className="pkg27-item-name">{reward.label}</span>}
-              </div>
-            </ItemWithTooltip>
-          </th>
-        )
-      },
-      {
-        id: 'gold',
-        header: (
-          <th scope="col" className="table-num">
-            대체 시세
-          </th>
-        ),
-        cell: (reward: PackageRewardSpec) => (
-          <td className="table-num">
-            {reward.gold !== null ? formatGold(reward.gold) : <UnconfirmedValue />}
-          </td>
-        )
-      },
-      {
-        id: 'owned',
-        header: (
-          <th scope="col" className="table-num">
-            보유 여부
-          </th>
-        ),
-        cell: (reward: PackageRewardSpec) => {
-          const owned = ownedIds.has(reward.id)
-          const ownedLabel = owned ? '이미 보유' : '필요'
-
-          return (
-            <td className="table-num">
-              {onToggleOwned ? (
-                <OwnedSwitch reward={reward} owned={owned} onToggleOwned={onToggleOwned} />
-              ) : (
-                ownedLabel
-              )}
-            </td>
-          )
-        }
-      }
-    ],
-    [onToggleOwned, ownedIds]
-  )
-
-  const table = useDataTable({
-    data: spec.rewards,
-    getRowId: (reward) => reward.id,
-    columns
-  })
-
-  return (
-    <>
-      <div className="pkg27-table" data-layout="rewards">
-        <TableScroll>
-          <DataTable table={table} wrap aria-labelledby="rewards" />
-        </TableScroll>
-      </div>
-      <dl className="pkg27-kpi-grid" aria-live="polite">
-        <div className="pkg27-kpi-cell">
-          <dt className="pkg27-kpi-label">총 대체 가치</dt>
-          <dd className="pkg27-kpi-value">
-            {active.replacementGold !== null ? (
-              goldText(active.replacementGold)
-            ) : (
-              <UnconfirmedValue />
-            )}
-          </dd>
-          <dd className="pkg27-kpi-sub">필요 보상 기준</dd>
-        </div>
-        <div className="pkg27-kpi-cell">
-          <dt className="pkg27-kpi-label">원화 환산액</dt>
-          <dd className="pkg27-kpi-value">
-            {active.equivalentWon !== null ? formatWon(active.equivalentWon) : <UnconfirmedValue />}
-          </dd>
-          <dd className="pkg27-kpi-sub">100만 골드당 {formatWon(spec.rate)}</dd>
-        </div>
-        <div className="pkg27-kpi-cell">
-          <dt className="pkg27-kpi-label">실질 부담액</dt>
-          <dd className="pkg27-kpi-value">
-            {active.cost !== null ? formatWon(active.cost) : <UnconfirmedValue />}
-          </dd>
-          {active.isLowestCost && <dd className="pkg27-kpi-sub">{active.label}</dd>}
-        </div>
-        <div className="pkg27-kpi-cell" data-emphasis={savingsTone}>
-          <dt className="pkg27-kpi-label">실사용 절약액</dt>
-          <dd className="pkg27-kpi-value">
-            <SavingsValue savings={active.savingsWon} />
-          </dd>
-          <dd className="pkg27-kpi-sub">환산액 − 실질 부담액</dd>
-        </div>
-      </dl>
     </>
   )
 }
@@ -1054,27 +864,12 @@ export function PackageCalculator({
   const [accountMode, setAccountMode] = useState<AccountMode>('standard')
   const [tiers, setTiers] = useState<readonly ChargeTierSpec[]>(spec.tiers)
   const [naverOptions, setNaverOptions] = useState<NaverOptions>(() => defaultNaverOptions)
-  const [ownedIds, setOwnedIds] = useState<ReadonlySet<string>>(() => new Set())
   const isNaver = accountMode === 'naver'
 
   const computed = useMemo(
-    () => computePackage(spec, ownedIds, isNaver ? naverOptions : undefined, tiers),
-    [isNaver, naverOptions, ownedIds, spec, tiers]
+    () => computePackage(spec, isNaver ? naverOptions : undefined, tiers),
+    [isNaver, naverOptions, spec, tiers]
   )
-
-  function handleToggleOwned(id: string, owned: boolean) {
-    setOwnedIds((previous) => {
-      const next = new Set(previous)
-
-      if (owned) {
-        next.add(id)
-      } else {
-        next.delete(id)
-      }
-
-      return next
-    })
-  }
 
   function resetTiers() {
     setTiers(spec.tiers)
@@ -1088,9 +883,6 @@ export function PackageCalculator({
       <div className="pkg27-route-bar">
         <div className="pkg27-item-title-row">
           <span className="pkg27-route-label">계정 유형</span>
-          {accountMode === 'naver' && (
-            <TraitBadge badge={{ label: '넥슨 ID 네이버 간편 로그인 제외', tone: 'neutral' }} />
-          )}
           {accountMode === 'naver' && spec.id === '656' && (
             <TraitBadge badge={{ label: '가상 비교', tone: 'warning' }} />
           )}
@@ -1121,19 +913,7 @@ export function PackageCalculator({
       />
     ) : (
       standardEditor
-    ),
-    rewards: spec.rewards.map((reward) => (
-      <div key={reward.id} className="flex items-center justify-between gap-3 text-sm">
-        <ItemWithTooltip item={reward.item}>
-          <span className="pkg27-item-name">{reward.label}</span>
-        </ItemWithTooltip>
-        <OwnedSwitch
-          reward={reward}
-          owned={ownedIds.has(reward.id)}
-          onToggleOwned={handleToggleOwned}
-        />
-      </div>
-    ))
+    )
   }
   const naverPanel = computed.naver && (
     <NaverChargePanel
@@ -1200,18 +980,6 @@ export function PackageCalculator({
       id: 'rounds',
       title: PACKAGE_SECTIONS.rounds,
       body: <RoundsSection spec={spec} computed={computed} mobile={mobile} />
-    },
-    {
-      id: 'rewards',
-      title: PACKAGE_SECTIONS.rewards,
-      body: (
-        <RewardsSection
-          spec={spec}
-          computed={computed}
-          ownedIds={ownedIds}
-          onToggleOwned={mobile ? undefined : handleToggleOwned}
-        />
-      )
     },
     {
       id: 'basis',

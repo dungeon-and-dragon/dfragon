@@ -112,12 +112,14 @@ export function ItemDetailTooltip({
   item,
   role,
   footer,
+  className,
   side = 'right',
   children
 }: {
   item: ItemTooltipDetail
   role?: EnchantRole
   footer?: ReactNode
+  className?: string
   side?: TooltipPopupProps['side']
   children: ReactElement
 }): React.JSX.Element {
@@ -125,7 +127,7 @@ export function ItemDetailTooltip({
     <Tooltip.Root>
       <Tooltip.Trigger delay={0} closeDelay={0} render={children} />
       <Tooltip.Popup side={side} align="start" sideOffset={8}>
-        <div className="tooltip-item">
+        <div className={className ? `tooltip-item ${className}` : 'tooltip-item'}>
           <TooltipCard item={item} role={role} />
           {footer}
         </div>

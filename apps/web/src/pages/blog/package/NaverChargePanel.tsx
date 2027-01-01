@@ -74,20 +74,25 @@ function formatAccountGiftCell(
   return formatGifts(gifts)
 }
 
-function formatTransfers(transfers: readonly { amount: number; discount: number }[]) {
+function Transfers({ transfers }: { transfers: AccountPlan['transfers'] }) {
   if (transfers.length === 0) {
     return MISSING_VALUE
   }
 
-  return transfers
-    .map(({ amount, discount }) => {
-      if (discount > 0) {
-        return `${formatNumber(amount)}원 (−${formatNumber(discount)}원)`
-      }
-
-      return `${formatNumber(amount)}원 (무쿠폰)`
-    })
-    .join(', ')
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1">
+      {transfers.map(({ amount, discount }, index) => (
+        <span key={index} className="inline-flex items-center gap-1 whitespace-nowrap">
+          {formatWon(amount)}
+          {discount > 0 ? (
+            <span className="badge pkg27-badge-success">−{formatWon(discount)}</span>
+          ) : (
+            <span className="text-xs text-fg-subtle">쿠폰 없음</span>
+          )}
+        </span>
+      ))}
+    </div>
+  )
 }
 
 function RateInput({
@@ -489,7 +494,7 @@ function AccountAllocationTable({ options, plan }: { options: NaverOptions; plan
             data-col="transfers"
             className="num text-fg-muted"
           >
-            {formatTransfers(row.plan.transfers)}
+            <Transfers transfers={row.plan.transfers} />
           </td>
         )
       },

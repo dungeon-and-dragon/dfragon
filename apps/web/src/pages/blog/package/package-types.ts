@@ -55,14 +55,6 @@ export type PackageRepeatRoundSpec = Readonly<{
   premiumCoins: number | null
 }>
 
-export type PackageRewardSpec = Readonly<{
-  id: string
-  purchase: number
-  label: string
-  item: PackageItemData
-  gold: number | null
-}>
-
 export type PackageSourceLink = Readonly<{
   label: string
   href: string
@@ -80,8 +72,6 @@ export type PackageMilestoneSpec = Readonly<{
   rewardName: string
   meta: string
   item: PackageItemData
-  replacementGold: number | null
-  replacementPending?: boolean
 }>
 
 export type PackageBlogSpec = Readonly<{
@@ -106,7 +96,6 @@ export type PackageBlogSpec = Readonly<{
   market: readonly PackageMarketSpec[]
   rounds: readonly PackageRoundSpec[]
   repeatRound: PackageRepeatRoundSpec
-  rewards: readonly PackageRewardSpec[]
   basis: readonly PackageBasisItem[]
 }>
 
@@ -124,9 +113,6 @@ export type ComputedRoute = Readonly<{
   payment: number
   isLowestCost: boolean
   rounds: readonly ComputedRound[]
-  replacementGold: number | null
-  equivalentWon: number | null
-  savingsWon: number | null
 }>
 
 export type ComputedRound = Readonly<{

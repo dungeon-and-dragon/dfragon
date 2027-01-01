@@ -127,22 +127,19 @@ export const FOREST_BAND_PACKAGE: PackageBlogSpec = {
       tag: '첫 구매',
       rewardName: '[EVENT]플로럴 스태그 크리쳐 확정 변경권',
       meta: '1회 확정 지급',
-      item: FOREST_BAND_FIRST_ITEM,
-      replacementGold: null
+      item: FOREST_BAND_FIRST_ITEM
     },
     {
       tag: '9회',
       rewardName: '[EVENT]종이달 오르골 칭호 선택 상자',
       meta: '프리미엄 코인 3개',
-      item: forestBandBonusItems[7],
-      replacementGold: forestBandAnalysis.rewards[0].gold
+      item: forestBandBonusItems[7]
     },
     {
       tag: '10회',
       rewardName: '[EVENT]실반 소네트 페어리 크리쳐 선택 상자',
       meta: '프리미엄 코인 3개',
-      item: forestBandBonusItems[8],
-      replacementGold: forestBandAnalysis.rewards[1].gold
+      item: forestBandBonusItems[8]
     }
   ],
   routes: forestBandAnalysis.routes.map((route) => ({
@@ -187,22 +184,6 @@ export const FOREST_BAND_PACKAGE: PackageBlogSpec = {
     label: '11회+',
     premiumCoins: 1
   },
-  rewards: [
-    {
-      id: 'finalTitle',
-      purchase: 9,
-      label: '[EVENT]종이달 오르골 칭호 선택 상자',
-      item: forestBandBonusItems[7],
-      gold: forestBandAnalysis.rewards[0].gold
-    },
-    {
-      id: 'finalCreature',
-      purchase: 10,
-      label: '[EVENT]실반 소네트 페어리 크리쳐 선택 상자',
-      item: forestBandBonusItems[8],
-      gold: forestBandAnalysis.rewards[1].gold
-    }
-  ],
   basis: [
     {
       label: '공식 출처',
@@ -219,7 +200,7 @@ export const FOREST_BAND_PACKAGE: PackageBlogSpec = {
     { label: '경매장 수수료', value: `${forestBandAnalysis.fee}%` },
     {
       label: '시세 기준',
-      value: `${formatSeoulFullDateTime(forestBandAnalysis.fetchedAt)} 최저 등록가, 대체 시세 최근 거래가`
+      value: `${formatSeoulFullDateTime(forestBandAnalysis.fetchedAt)} 최저 등록가`
     },
     {
       label: '코인 교환',
@@ -385,14 +366,9 @@ const awakeningDefinition: PackageDefinition = {
       boxIds.map((marketId) => [marketId, { kind: 'tradable', marketId } as const])
     ),
     [amplifyId]: { kind: 'tradable', marketId: amplifyId },
-    coins: { kind: 'material' },
-    awakeningAura: { kind: 'boundReward', equivalentMarketId: 'awakeningAura' },
-    awakeningCreature: { kind: 'boundReward', equivalentMarketId: 'awakeningCreature' }
+    coins: { kind: 'material' }
   },
-  rewards: [
-    { purchase: 9, items: [{ itemId: 'awakeningAura', quantity: 1 }] },
-    { purchase: 10, items: [{ itemId: 'awakeningCreature', quantity: 1 }] }
-  ],
+  rewards: [],
   exchanges: {
     ...Object.fromEntries(
       Object.entries(boxCoins).map(([itemId, quantity]) => [
@@ -428,24 +404,19 @@ export const AWAKENING_2027_PACKAGE: PackageBlogSpec = {
       tag: '첫 구매',
       rewardName: '[EVENT]모험가의 의지 칭호 세트 상자',
       meta: '1회 확정 지급',
-      item: awakeningFirstItem,
-      replacementGold: null
+      item: awakeningFirstItem
     },
     {
       tag: '9회',
       rewardName: '[EVENT]극한을 다스린 자 오라 상자',
       meta: '프리미엄 코인 3개',
-      item: awakeningBonusItems[7],
-      replacementGold: null,
-      replacementPending: true
+      item: awakeningBonusItems[7]
     },
     {
       tag: '10회',
       rewardName: '[EVENT]SD 시란 크리쳐 선택 상자',
       meta: '프리미엄 코인 3개',
-      item: awakeningBonusItems[8],
-      replacementGold: null,
-      replacementPending: true
+      item: awakeningBonusItems[8]
     }
   ],
   routes: [
@@ -561,22 +532,6 @@ export const AWAKENING_2027_PACKAGE: PackageBlogSpec = {
     label: '11회+',
     premiumCoins: 1
   },
-  rewards: [
-    {
-      id: 'awakeningAura',
-      purchase: 9,
-      label: '[EVENT]극한을 다스린 자 오라 상자',
-      item: awakeningBonusItems[7],
-      gold: null
-    },
-    {
-      id: 'awakeningCreature',
-      purchase: 10,
-      label: '[EVENT]SD 시란 크리쳐 선택 상자',
-      item: awakeningBonusItems[8],
-      gold: null
-    }
-  ],
   basis: [
     {
       label: '공식 출처',

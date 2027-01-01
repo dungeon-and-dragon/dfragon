@@ -64,17 +64,6 @@ function buildMarketSnapshot(spec: PackageBlogSpec): MarketSnapshot | null {
     }
   }
 
-  for (const reward of spec.rewards) {
-    const item = spec.definition.items[reward.id]
-
-    if (item?.kind === 'boundReward' && item.equivalentMarketId !== null) {
-      prices[item.equivalentMarketId] = {
-        lowestListingGold: null,
-        recentSaleGold: reward.gold
-      }
-    }
-  }
-
   return { fetchedAt: spec.fetchedAt, prices }
 }
 
@@ -119,7 +108,6 @@ function computeRoundsFromAnalysis(
 
 export function computePackage(
   spec: PackageBlogSpec,
-  ownedRewardIds: ReadonlySet<string>,
   naverOptions?: NaverOptions,
   tiers: readonly ChargeTierSpec[] = spec.tiers
 ): ComputedPackage {
@@ -140,8 +128,7 @@ export function computePackage(
       .filter((route) => route.actions !== undefined)
       .map((route) => ({
         id: route.value,
-        actions: route.actions ?? [],
-        ownedRewardIds: [...ownedRewardIds]
+        actions: route.actions ?? []
       }))
 
     if (scenarios.length > 0) {
@@ -190,10 +177,7 @@ export function computePackage(
         listPrice,
         payment: finalCharge.payment,
         isLowestCost: false,
-        rounds,
-        replacementGold: null,
-        equivalentWon: null,
-        savingsWon: null
+        rounds
       }
     }
 
@@ -204,12 +188,6 @@ export function computePackage(
     const cost = lastRound.cumulativeCost
     const recoveryBps =
       netGold !== null ? saleRecoveryBps(netGold, spec.rate, finalCharge.payment) : null
-    const replacementGold = lastAnalyzed.replacementNeededGold
-    const baseBurden = lastAnalyzed.listing.listPrice.burdenWon
-    const baseSavings = lastAnalyzed.listing.listPrice.savingsNeededWon
-    const equivalentWon =
-      baseBurden !== null && baseSavings !== null ? baseSavings + baseBurden : null
-    const savingsWon = equivalentWon !== null && cost !== null ? equivalentWon - cost : null
 
     return {
       value: routeSpec.value,
@@ -224,10 +202,7 @@ export function computePackage(
       listPrice,
       payment: finalCharge.payment,
       isLowestCost: false,
-      rounds,
-      replacementGold,
-      equivalentWon,
-      savingsWon
+      rounds
     }
   })
 

@@ -176,6 +176,9 @@ it('판매 종료 후 글 주소가 바뀌어도 각성의 서 분석 키로 마
   )
   expect(requests).toEqual(['?revision=2027-01-01.1'])
   expect(container.querySelector('.pkg27-status-bar')?.textContent).toContain('판매 종료')
+  expect(container.textContent).not.toContain('실사용 가치')
+  expect(container.textContent).not.toContain('대체 시세')
+  expect(container.querySelectorAll('[data-layout="rounds"] tbody tr')).toHaveLength(11)
   const ninth = container.querySelector('[data-layout="rounds"] tbody tr:nth-child(9)')!
   expect(ninth.textContent).toContain('3개')
   expect(ninth.querySelectorAll('img')).toHaveLength(1)

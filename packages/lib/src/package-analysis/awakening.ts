@@ -11,9 +11,7 @@ export const AWAKENING = {
     'awakening-aura': '2027 각성의 서 오라 상자',
     'awakening-creature': '2027 각성의 서 크리쳐 상자',
     'awakening-sera': '2027 각성의 서 세라 상자',
-    'awakening-amplify-box': '황금빛 장비 증폭권[골고라이언] 상자',
-    awakeningAura: '극한을 다스린 자 오라 상자',
-    awakeningCreature: 'SD 시란 크리쳐 선택 상자'
+    'awakening-amplify-box': '황금빛 장비 증폭권[골고라이언] 상자'
   }
 } as const
 
