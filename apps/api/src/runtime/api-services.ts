@@ -7,9 +7,12 @@ import type { NeopleStageTimings } from '@dfragon/server-core/application/charac
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
 import { neopleCharacterImageUrl } from '@dfragon/neople'
-import { AccountService } from '#application/account/index.js'
+import { AccountService, createSimulatorPresetService } from '#application/account/index.js'
 import type { DiscordOAuth } from '#application/account/ports.js'
-import type { AccountRepository } from '#application/account/repository.js'
+import type {
+  AccountRepository,
+  SimulatorPresetRepository
+} from '#application/account/repository.js'
 import { AdventureVerificationService } from '#application/adventure-verification/index.js'
 import { AvatarPricesService } from '#application/avatar-prices/index.js'
 import type { FetchAvatarPrices } from '#application/avatar-prices/ports.js'
@@ -113,6 +116,7 @@ import {
 export interface ApiServicesOptions {
   readonly account?: {
     readonly repository: AccountRepository
+    readonly simulatorPresets?: SimulatorPresetRepository
     readonly discord: DiscordOAuth
     readonly webOrigin: string
     readonly now?: () => Date
@@ -267,6 +271,8 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
             accountTokens,
             account.now
           ),
+          simulatorPresets:
+            account.simulatorPresets && createSimulatorPresetService(account.simulatorPresets),
           webOrigin: account.webOrigin
         }
       : undefined

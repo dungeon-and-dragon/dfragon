@@ -53,3 +53,4 @@ export {
   slotItemIds
 } from './slot-items.js'
 export { addedWeaponSlots, editWeapon, weaponItemIds, withWeapon } from './weapon.js'
+export { simulatorPresetChanges, type SimulatorPresetChanges } from './preset.js'

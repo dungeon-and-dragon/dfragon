@@ -421,6 +421,8 @@ export {
   type AuctionOrbSource
 } from './auction-orbs.js'
 export { createDatabaseAccountStore } from './accounts.js'
+export { createDatabaseSimulatorPresetStore } from './simulator-presets.js'
+export type { SimulatorPresetScope, SimulatorPresetSlot } from './simulator-presets.js'
 export {
   readAccountMembers,
   type AccountMember,

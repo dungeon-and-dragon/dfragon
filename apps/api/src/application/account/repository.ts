@@ -1,3 +1,5 @@
+import type { SimulatorPresetScope, SimulatorPresetSlot } from '@dfragon/database'
+import type { SimulatorPresetChanges } from '#domain/equipment-simulation/index.js'
 import type { Account, DiscordProfile } from '#domain/account/index.js'
 
 export interface DiscordLogin {
@@ -36,4 +38,22 @@ export interface AccountRepository {
   ): Promise<Account | null>
   revokeSession(tokenHash: string, accountId: string, now: Date): Promise<boolean>
   deleteAccount(tokenHash: string, accountId: string, now: Date): Promise<boolean>
+}
+
+export interface SimulatorPresetRepository {
+  list(scope: SimulatorPresetScope): Promise<
+    {
+      slotNo: number
+      name: string | null
+      changes: unknown
+      updatedAt: Date
+    }[]
+  >
+  save(
+    slot: SimulatorPresetSlot,
+    changes: SimulatorPresetChanges,
+    name?: string | null
+  ): Promise<void>
+  rename(slot: SimulatorPresetSlot, name: string | null): Promise<boolean>
+  delete(slot: SimulatorPresetSlot): Promise<boolean>
 }
