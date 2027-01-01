@@ -336,14 +336,16 @@ function SlotItemChoiceChip({
 }
 
 export function ReinforceControl({
+  selectKind = false,
   slot,
   slotLabel,
   draft,
   onChange
 }: {
-  slot: SimulatorSlot
+  selectKind?: boolean
+  slot: Pick<SimulatorSlot, 'reinforceEditable' | 'reinforceLimit'>
   slotLabel: string
-  draft: SlotDraft
+  draft: Pick<SlotDraft, 'amplified' | 'reinforce'>
   onChange: (draft: Partial<SlotDraft>) => void
 }): React.JSX.Element {
   const disabled = !slot.reinforceEditable
@@ -358,8 +360,29 @@ export function ReinforceControl({
     onChange({ amplified })
   }
 
+  const kind = draft.amplified ? '증폭' : '강화'
+  function changeKind(value: string | null) {
+    if (value !== null) {
+      changeAmplified(value === '증폭')
+    }
+  }
+
   return (
-    <div className={`${CONTROL_LINE} gap-3`}>
+    <div className={`${CONTROL_LINE} gap-2`}>
+      {selectKind && (
+        <Select.Root value={kind} disabled={disabled} onValueChange={changeKind}>
+          <Select.Trigger aria-label={`${slotLabel} 강화 방식`} size="xs">
+            {kind}
+          </Select.Trigger>
+          <Select.Popup>
+            {['강화', '증폭'].map((option) => (
+              <Select.Item key={option} value={option}>
+                <Select.ItemText>{option}</Select.ItemText>
+              </Select.Item>
+            ))}
+          </Select.Popup>
+        </Select.Root>
+      )}
       {/* 숫자 칸은 놓인 자리의 글자색을 따르므로 강화, 증폭 색은 감싼 요소가 정한다. */}
       <div className={tone}>
         <NumberField
@@ -372,15 +395,17 @@ export function ReinforceControl({
           format={SIGNED}
         />
       </div>
-      <label className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap text-fg-muted">
-        <Switch
-          aria-label={`${slotLabel} 증폭`}
-          checked={draft.amplified}
-          disabled={disabled}
-          onCheckedChange={changeAmplified}
-        />
-        증폭
-      </label>
+      {!selectKind && (
+        <label className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap text-fg-muted">
+          <Switch
+            aria-label={`${slotLabel} 증폭`}
+            checked={draft.amplified}
+            disabled={disabled}
+            onCheckedChange={changeAmplified}
+          />
+          증폭
+        </label>
+      )}
     </div>
   )
 }

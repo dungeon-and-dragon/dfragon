@@ -1,6 +1,6 @@
 import { StateMessage } from '#shared/ui/StateMessage'
 import { BottomSheet, Button } from '@dfragon/ui'
-import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   type SkillLevelAction,
   type SkillLevels,
@@ -18,6 +18,12 @@ import { useEnchantOptions } from '#entities/item'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
 import { SkillDescriptionSource } from './api/useSkillDescriptions'
 import { type JobSkill, useSkillRatesSimulation } from './api/useSkillRatesSimulation'
+import { EquipmentSimulator } from './components/EquipmentSimulator'
+import {
+  simulatorHistoryReducer,
+  type SimulatorHistory,
+  type SimulatorHistoryAction
+} from './model/simulator-history'
 import { BulkEditor } from './components/BulkEditor'
 import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
 import { SimulatorHeader } from './components/SimulatorHeader'
@@ -200,12 +206,31 @@ function Simulator({
     () => toSimulatorSwitching(detail, simulatorRole(detail.card)),
     [detail]
   )
-  const [changes, setChanges] = useState(() =>
-    restoreChanges(
-      { wornRows, equipmentSet, wornOath, avatarPresetAvailable, switching },
-      savedChanges
-    )
+  const context = useMemo(
+    () => ({ wornRows, equipmentSet, wornOath, avatarPresetAvailable, switching }),
+    [wornRows, equipmentSet, wornOath, avatarPresetAvailable, switching]
   )
+  const [history, setHistory] = useState<SimulatorHistory>(() => ({
+    changes: restoreChanges(context, savedChanges),
+    previous: []
+  }))
+  const [fetchedAt, setFetchedAt] = useState(detail.freshness.lastSuccessfulFetchAt)
+  if (!skillRates && fetchedAt !== detail.freshness.lastSuccessfulFetchAt) {
+    setFetchedAt(detail.freshness.lastSuccessfulFetchAt)
+    setHistory(simulatorHistoryReducer(history, { type: 'refresh', context }))
+  }
+  const { changes } = history
+  const encoded = useMemo(
+    () => (skillRates ? undefined : encodeChanges(changes)),
+    [changes, skillRates]
+  )
+  const lastEncoded = useRef(encoded)
+  useEffect(() => {
+    if (lastEncoded.current !== encoded) {
+      lastEncoded.current = encoded
+      onChangesSave?.(encoded)
+    }
+  }, [encoded, onChangesSave])
   const rows = useMemo(
     () => rowsInEquipmentSet(wornRows, changes.equipmentSet),
     [wornRows, changes.equipmentSet]
@@ -359,11 +384,21 @@ function Simulator({
       dispatch({ type: 'equipmentSet', rows: wornRows, equipmentSet: set, setItemId }),
     onChange: (slot, draft) => dispatch({ type: 'change', slot, draft }),
     onSlotItemChange: (slotItem, id) => {
+      if (!skillRates) {
+        dispatch({ type: 'slotItem', slotItem, id })
+
+        return
+      }
       const next = simulatorReducer(changes, { type: 'slotItem', slotItem, id })
       const { category } = slotItem
       save(category !== 'aura' ? withSelectablePlatinum(detail, rows, next, category) : next)
     },
     onAvatarPresetChange: (preset) => {
+      if (!skillRates) {
+        dispatch({ type: 'avatarPreset', preset })
+
+        return
+      }
       const next = simulatorReducer(changes, { type: 'avatarPreset', preset })
       save(withSelectablePlatinum(detail, rows, next, 'weaponAvatar'))
     },
@@ -389,7 +424,20 @@ function Simulator({
   }
 
   function dispatch(action: SimulatorAction): void {
-    save(simulatorReducer(changes, action))
+    if (skillRates) {
+      save(simulatorReducer(changes, action))
+
+      return
+    }
+    edit(action)
+  }
+
+  function edit(action: SimulatorHistoryAction): void {
+    const next = simulatorHistoryReducer(history, action)
+    if (next === history) {
+      return
+    }
+    setHistory(next)
   }
 
   function save(next: SimulatorChanges): void {
@@ -397,7 +445,7 @@ function Simulator({
       return
     }
 
-    setChanges(next)
+    setHistory({ changes: next, previous: [] })
     onChangesSave?.(encodeChanges(next))
   }
 
@@ -539,6 +587,24 @@ function Simulator({
     skillLeveling !== null
       ? { remaining: skillLeveling.leveling.remainingSp, total: skillLeveling.leveling.totalSp }
       : null
+
+  if (!skillRates) {
+    return (
+      <EquipmentSimulator
+        detail={detail}
+        context={context}
+        rows={rows}
+        targets={targets}
+        history={history}
+        edit={edit}
+        actions={actions}
+        simulation={simulation}
+        narrow={narrow}
+        oath={oath}
+        setPoints={setPoints}
+      />
+    )
+  }
 
   const screen = (
     // 위에 붙는 요약 줄의 높이다. 조작 패널은 요약 줄 아래에 붙고, 선택 버튼이 길면 창 높이 안에서 따로 스크롤한다.

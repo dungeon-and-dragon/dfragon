@@ -261,7 +261,7 @@ function PickButton({
   )
 }
 
-function SetText({
+export function SetText({
   name,
   setPoint
 }: {
@@ -278,7 +278,7 @@ function SetText({
   )
 }
 
-function ItemText({
+export function ItemText({
   item,
   icon = null,
   tune = null,
