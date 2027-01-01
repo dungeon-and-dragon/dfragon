@@ -93,6 +93,54 @@ test('네이버 결제는 일반 충전 할인과 중복하지 않고 예상 적
   expect(result.active.rounds.at(-1)?.paidTotal).toBe(360_170)
 })
 
+test('쿠폰 적용 후 직접 입력 할인 한도를 쓰고 남은 금액에 결제 수단별 조건을 적용한다', () => {
+  const tiers = [
+    { label: '직접 입력 1', discount: 10, limit: 10_000 },
+    { label: '직접 입력 2', discount: 20, limit: 30_000 }
+  ]
+  const plan = planNaverCharge(50_000, {
+    ...defaultNaverOptions,
+    accounts: [{ coupons: [50_000], giftLimit: null }],
+    tiers,
+    moneyReward: 2.5,
+    pointsReward: 1,
+    purchaseDiscount: 8
+  })
+
+  expect(plan.gameCash).toBe(43_000)
+  expect(plan.discount).toBe(7_000)
+  expect(plan.charge).toEqual({
+    rows: [
+      { ...tiers[0], applied: 10_000, saved: 1_000 },
+      { ...tiers[1], applied: 30_000, saved: 6_000 }
+    ],
+    remainder: 3_000
+  })
+  expect(plan.methods).toEqual({
+    money: { payment: 36_000, reward: 75 },
+    points: { payment: 36_000, reward: 30 },
+    culture: { payment: 35_936, reward: 30 }
+  })
+})
+
+test('네이버 회차별 누적 충전액에 할인율이 높은 직접 입력부터 한도를 적용한다', () => {
+  const result = computePackage(AWAKENING_2027_PACKAGE, {
+    ...defaultNaverOptions,
+    accounts: [{ coupons: [30_000], giftLimit: null }],
+    method: 'culture',
+    tiers: [
+      { label: '직접 입력 1', discount: 10, limit: 25_000 },
+      { label: '직접 입력 2', discount: 20, limit: 40_000 }
+    ],
+    purchaseDiscount: 8
+  })
+
+  expect(result.active.rounds[0]).toMatchObject({ payment: 25_600, paidTotal: 25_600 })
+  expect(result.active.rounds[1]).toMatchObject({ payment: 32_815, paidTotal: 58_415 })
+  expect(result.active.rounds.at(-1)?.paidTotal).toBe(346_160)
+  expect(result.payment).toBe(346_160)
+})
+
 test('네이버 쿠폰을 적용해도 각 판매 경로의 10회 누적 부담액은 요약과 일치한다', () => {
   const spec = FOREST_BAND_PACKAGE
   const regular = computePackage(spec)
