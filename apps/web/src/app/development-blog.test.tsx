@@ -54,6 +54,7 @@ it.each(['공지사항', '블로그'])(
     expect(window.location.pathname).toBe('/blog/forest-band')
     expect(container.querySelector('aside nav a[aria-current="page"]')).toBeNull()
     await vi.waitFor(() => expect(container.querySelector('.pkg27-kpi-grid')).not.toBeNull())
+    expect(container.querySelector('input[aria-label$="판매 희망가 (골드)"]')).toBeNull()
     const rate = container.querySelector<HTMLInputElement>(
       'input[aria-label="100만 골드당 원화 (원)"]'
     )!
@@ -128,7 +129,7 @@ it('공지사항 갱신이 늦어도 블로그로 옮긴 뒤 숨긴 글을 다�
   expect(container.querySelector('.blog-index')?.textContent).not.toContain(forestBand.title)
 })
 
-async function renderAwakening(now: string, getRate?: () => number) {
+async function renderAwakening(now: string, getRate?: () => number, getListing = () => 30_000_000) {
   const slug = 'custom-awakening'
   const article = { ...forestBand, slug, title: '2027 각성의 서', analysisKey: '2027-awakening' }
   const requests: string[] = []
@@ -158,7 +159,13 @@ async function renderAwakening(now: string, getRate?: () => number) {
           {
             marketId: 'awakening-bundle',
             kind: 'listing',
-            gold: 30_000_000,
+            gold: getListing(),
+            checkedAt: '2027-01-27T20:50:02.000Z'
+          },
+          {
+            marketId: 'awakening-bundle',
+            kind: 'sales',
+            gold: 29_000_000,
             checkedAt: '2027-01-27T20:50:02.000Z'
           }
         ]
@@ -232,4 +239,67 @@ it('골드 환산 시세가 갱신돼도 직접 입력한 값은 유지하고 �
   await enter('')
   await vi.waitFor(() => expect(input.value).toBe('620'))
   expect(container.querySelector('.pkg27-kpi-grid')?.textContent).toContain('175,580원')
+})
+
+it('판매 희망가를 회차별 부담액에 반영하고 입력란을 비우면 최신 최저 등록가를 적용한다', async () => {
+  let listing = 30_000_000
+  const { container, queryClient } = await renderAwakening(
+    '2027-01-28T05:51:00+09:00',
+    undefined,
+    () => listing
+  )
+  const enter = async (input: HTMLInputElement, value: string) => {
+    await act(async () => {
+      input.focus()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  const bundle = await vi.waitFor(() => {
+    const input = container.querySelector<HTMLInputElement>(
+      'input[aria-label="2027 각성의 서 패키지 판매 희망가 (골드)"]'
+    )
+    expect(input?.placeholder).toBe('30,000,000')
+
+    return input!
+  })
+  const summary = container.querySelector('.pkg27-kpi-grid')!
+  const amplify = container.querySelector<HTMLInputElement>(
+    'input[aria-label="황금빛 장비 증폭권[골고라이언] 상자 판매 희망가 (골드)"]'
+  )!
+  const rate = container.querySelector<HTMLInputElement>(
+    'input[aria-label="100만 골드당 원화 (원)"]'
+  )!
+
+  expect(bundle.value).toBe('')
+  expect(amplify.placeholder).toBe('')
+  await enter(bundle, '0')
+  expect(summary.textContent).toContain('356,000원패키지 판매')
+  await enter(bundle, '25000000')
+  expect(summary.textContent).toContain('113,500원패키지 판매')
+  await enter(bundle, '1.5')
+  expect(bundle.getAttribute('aria-invalid')).toBe('true')
+  expect(summary.textContent).toContain('113,500원패키지 판매')
+  await enter(amplify, '45000000')
+  expect(bundle.value).toBe('25,000,000')
+  expect(summary.textContent).toContain('50,450원코인 교환')
+  expect(
+    container.querySelector('[data-layout="rounds"] tbody tr:nth-child(10)')?.textContent
+  ).toContain('50,450원')
+
+  await enter(rate, '600')
+  expect(summary.textContent).toContain('172,670원코인 교환')
+  listing = 50_000_000
+  await act(async () => {
+    await queryClient.refetchQueries({ queryKey: packageSnapshotQuery.queryKey })
+  })
+  await vi.waitFor(() => expect(bundle.placeholder).toBe('50,000,000'))
+  expect(bundle.value).toBe('25,000,000')
+  expect(amplify.value).toBe('45,000,000')
+  expect(summary.textContent).toContain('172,670원코인 교환')
+  expect(bundle.closest('tr')?.textContent).toContain('5,000만2,900만')
+  await enter(bundle, '')
+  expect(bundle.value).toBe('')
+  expect(amplify.value).toBe('45,000,000')
+  expect(summary.textContent).toContain('65,000원패키지 판매')
 })
