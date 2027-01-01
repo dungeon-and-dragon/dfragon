@@ -52,7 +52,7 @@ type AccountMode = 'standard' | 'naver'
 
 const ACCOUNT_MODE_ITEMS: readonly { value: AccountMode; label: string }[] = [
   { value: 'standard', label: '일반 계정' },
-  { value: 'naver', label: '네이버 채널링' }
+  { value: 'naver', label: '네이버 계정' }
 ]
 
 const NAVER_SOURCE_LINKS = [
@@ -927,7 +927,7 @@ function buildBasisEntries(
     },
     {
       label: '선물 단위',
-      value: '세라상품권 50,000 / 30,000 / 10,000 / 5,000원권 (네이버 채널링 간)'
+      value: '세라상품권 50,000 / 30,000 / 10,000 / 5,000원권 (네이버 계정 간)'
     },
     {
       label: '게임캐쉬 충전',
@@ -947,8 +947,8 @@ function buildBasisEntries(
     ...basis,
     ...naverEntries,
     {
-      label: '네이버 채널링 출처',
-      value: '네이버 채널링 공지 및 도움말',
+      label: '네이버 계정 출처',
+      value: '네이버 계정 공지 및 도움말',
       links: NAVER_SOURCE_LINKS
     }
   ]
@@ -1107,7 +1107,7 @@ export function PackageCalculator({
       <GoldRateField rate={rate} onChange={setRate} />
     </div>
   )
-  const accountLabel = isNaver ? `네이버 채널링 ID ${naverOptions.count}개` : '일반 계정'
+  const accountLabel = isNaver ? `네이버 계정 ID ${naverOptions.count}개` : '일반 계정'
   const tabSettings = {
     payment: computed.payment,
     accountLabel,
