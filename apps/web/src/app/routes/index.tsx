@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { CharacterSearchPage, parseCharacterSearchEntry } from '#pages/character-search'
+import { isDevelopmentSite } from '#shared/config/development-site'
 import { pageHead, siteUrl } from '#shared/lib/page-head'
 
 export const Route = createFileRoute('/')({
@@ -29,7 +30,15 @@ export const Route = createFileRoute('/')({
       url
     }
 
-    return pageHead({ title: '검색', path: '/', indexed, structuredData })
+    const head = pageHead({ title: '검색', path: '/', indexed, structuredData })
+    if (indexed && !isDevelopmentSite) {
+      head.meta.push({
+        name: 'naver-site-verification',
+        content: '410c3cc3cc10de92dfac94844fa712ff258d81f7'
+      })
+    }
+
+    return head
   },
   component: CharacterSearchPage
 })

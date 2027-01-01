@@ -18,6 +18,7 @@ const MENU_NAV = /<nav\b[^>]*aria-label="사이트 메뉴"[^>]*>([\s\S]*?)<\/nav
 const MENU_LINK = /<a\b[^>]*href="([^"]+)"/g
 const MORE_TRIGGER = /<button\b[^>]*aria-expanded="false"[^>]*>[\s\S]*?더보기[\s\S]*?<\/button>/
 const MORE_PANEL = /<div\b[^>]* inert=""[^>]*>([\s\S]*?)<\/div>/
+const NAVER_VERIFICATION = /<meta name="naver-site-verification" content="[a-f0-9]{40}"\/>/g
 const SEARCH_FORM = /<form[^>]*role="search"/
 
 vi.hoisted(() => {
@@ -273,6 +274,7 @@ it('첫 화면은 한글 읽기가 포함된 제목, 검색창, 대표 주소, W
   const [head] = html.split('</head>')
 
   expect(response.status).toBe(200)
+  expect(head.match(NAVER_VERIFICATION)).toHaveLength(1)
   expect(head).toContain('<title>검색 - DFragon 디프래곤</title>')
   expect(head).toContain('property="og:title" content="검색 - DFragon 디프래곤"')
   expect(head).toContain('<link rel="canonical" href="https://dfragon.com/"/>')
