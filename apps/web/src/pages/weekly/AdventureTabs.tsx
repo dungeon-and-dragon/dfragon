@@ -21,7 +21,7 @@ export function AdventureTabs({
       ref={ref}
       className="section sticky top-(--site-sticky-top,0px) z-sticky flex flex-wrap items-center gap-x-4 bg-canvas py-0"
     >
-      <RouteTabs label="모험단" className="min-w-0 grow px-1">
+      <RouteTabs label="모험단" className="min-w-0 grow">
         <Link
           to="/adventures/owned/$adventureId"
           params={params}

@@ -356,7 +356,7 @@ export function LabEnchantsPage(): React.JSX.Element {
             active={isCustomized ? null : presetTier}
           />
           {showsPriceExamples && (
-            <p className="lab-enchants-price-example m-0 px-4 text-xs text-fg-muted">
+            <p className="lab-enchants-price-example m-0 px-3 text-xs text-fg-muted">
               2026. 12. 22. 기준 가격 예시
             </p>
           )}
