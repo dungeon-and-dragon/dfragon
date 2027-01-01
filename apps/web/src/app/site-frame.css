@@ -564,6 +564,18 @@ body:has(dialog.site-drawer[open]) {
     padding-inline: 0;
   }
 
+  .site-sidebar .site-nav-group .site-nav-item {
+    padding-inline-start: var(--spacing-3);
+  }
+
+  .site-sidebar .site-nav > .site-nav-item {
+    padding-inline-start: var(--spacing-4);
+  }
+
+  .site-sidebar .site-nav-more .site-nav-item {
+    padding-inline-start: calc(var(--spacing-3) + var(--spacing-2));
+  }
+
   .site-workspace .site-simulator-summary {
     --site-edge: calc(var(--site-outer-margin) + var(--site-workspace-gutter));
     inset-inline-start: calc(var(--site-edge) + var(--site-sidebar-width) + var(--site-column-gap));
