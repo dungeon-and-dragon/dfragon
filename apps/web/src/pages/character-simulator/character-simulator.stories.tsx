@@ -1,5 +1,6 @@
 import { equipmentVariantsOf } from '@dfragon/lib/equipment-variants'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { http, type RequestHandler } from 'msw'
 import { loadingResponse } from '#entities/character-detail/api/character-detail.handlers'
@@ -115,7 +116,7 @@ type Detail = ReturnType<typeof storyCharacterDetail>
 function screenStory(role: Role, handlers: Handlers, edit = (detail: Detail) => detail): Story {
   const detail = edit(storyCharacterDetail(role))
   const { serverId, characterId } = detail.character
-  const msw = [...handlers(detail), ...characterDetailHandlers(detail)]
+  const msw = [adventureHandlers.guest, ...handlers(detail), ...characterDetailHandlers(detail)]
 
   return {
     parameters: { msw },

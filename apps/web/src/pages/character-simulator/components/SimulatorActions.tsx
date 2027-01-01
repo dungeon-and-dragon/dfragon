@@ -1,6 +1,6 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import { BottomSheet, Button, CloseIcon, Dialog, IconButton } from '@dfragon/ui'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { ClipboardCopyButton } from '#shared/ui/ClipboardCopyButton'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import {
@@ -171,7 +171,7 @@ export function SimulatorActions({
   narrow,
   onUndo,
   onReset,
-  onPresets
+  presets
 }: {
   context: RestoreContext
   changes: SimulatorChanges
@@ -179,7 +179,7 @@ export function SimulatorActions({
   narrow: boolean
   onUndo: (() => void) | undefined
   onReset: () => void
-  onPresets?: () => void
+  presets: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const count = diff.direct.length + diff.automatic.length
@@ -189,9 +189,7 @@ export function SimulatorActions({
 
   return (
     <div className="flex items-center gap-2 max-md:justify-between max-md:gap-0 max-md:px-2 max-md:pb-2 max-md:[&_.btn]:px-2 max-md:[&_.btn]:text-xs">
-      <Button size="sm" variant="primary" disabled={!onPresets} onClick={onPresets}>
-        프리셋
-      </Button>
+      {presets}
       <Button size="sm" variant="ghost" disabled={!count} onClick={showChanges}>
         {title}
       </Button>
@@ -202,26 +200,47 @@ export function SimulatorActions({
         초기화
       </Button>
       <ClipboardCopyButton label="공유" text={shareUrl(changes)} />
-      {open &&
-        (narrow ? (
-          <BottomSheet title={title} open onOpenChange={setOpen}>
-            {content}
-          </BottomSheet>
-        ) : (
-          <Dialog.Root open onOpenChange={setOpen}>
-            <Dialog.Popup>
-              <div className="flex max-h-[85dvh] w-[min(760px,90vw)] flex-col gap-4 overflow-auto p-6">
-                <header className="flex items-center justify-between">
-                  <Dialog.Title className="section-title">{title}</Dialog.Title>
-                  <Dialog.Close
-                    render={<IconButton aria-label="닫기" icon={<CloseIcon />} size="sm" />}
-                  />
-                </header>
-                {content}
-              </div>
-            </Dialog.Popup>
-          </Dialog.Root>
-        ))}
+      {open && (
+        <SimulatorWindow title={title} narrow={narrow} onOpenChange={setOpen}>
+          {content}
+        </SimulatorWindow>
+      )}
     </div>
+  )
+}
+
+export function SimulatorWindow({
+  title,
+  narrow,
+  onOpenChange,
+  children
+}: {
+  title: string
+  narrow: boolean
+  onOpenChange: (open: boolean) => void
+  children: ReactNode
+}) {
+  if (narrow) {
+    return (
+      <BottomSheet title={title} open onOpenChange={onOpenChange}>
+        {children}
+      </BottomSheet>
+    )
+  }
+
+  return (
+    <Dialog.Root open onOpenChange={onOpenChange}>
+      <Dialog.Popup>
+        <div className="flex max-h-[85dvh] w-[min(760px,90vw)] flex-col gap-4 overflow-auto p-6">
+          <header className="flex items-center justify-between">
+            <Dialog.Title className="section-title">{title}</Dialog.Title>
+            <Dialog.Close
+              render={<IconButton aria-label="닫기" icon={<CloseIcon />} size="sm" />}
+            />
+          </header>
+          {children}
+        </div>
+      </Dialog.Popup>
+    </Dialog.Root>
   )
 }

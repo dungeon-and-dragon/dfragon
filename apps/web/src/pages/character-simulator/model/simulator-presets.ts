@@ -3,22 +3,26 @@ import { z } from 'zod'
 import { accountRequest, type useAccountSession } from '#entities/account'
 import { type CharacterIdentity, validateIdentity } from '#entities/character'
 import {
+  characterSimulationQuery,
   EQUIPMENT_SIMULATION_PATH,
-  equipmentSimulationSchema,
-  requestCharacterJson
+  equipmentSimulationSchema
 } from '#entities/character-detail'
 import { rowsInEquipmentSet, type SimulatorChanges, simulationBody } from './simulator-draft'
 import { oathInSet } from './simulator-oath'
 import { type RestoreContext, revalidateChanges, savedChangesSchema } from './simulator-share'
 
 export const PRESET_SLOTS = [1, 2, 3] as const
+export const PRESET_NAME_LIMIT = 20
 const slotSchema = z.literal(PRESET_SLOTS)
 const loneSurrogate = /\p{Surrogate}/u
 const presetName = z
   .string()
   .trim()
   .refine(
-    (value) => !loneSurrogate.test(value) && !value.includes('\0') && Array.from(value).length <= 20
+    (value) =>
+      !loneSurrogate.test(value) &&
+      !value.includes('\0') &&
+      Array.from(value).length <= PRESET_NAME_LIMIT
   )
   .transform((value) => (value === '' ? null : value))
   .nullable()
@@ -43,7 +47,7 @@ export type SimulatorPreset = Readonly<{
 }>
 type Session = Pick<ReturnType<typeof useAccountSession>, 'status' | 'account' | 'handleError'>
 type PresetEdit =
-  | { kind: 'save'; changes: SimulatorChanges; name?: string | null }
+  | { kind: 'save'; changes: SimulatorChanges; name?: string | null; createOnly?: boolean }
   | { kind: 'rename'; name: string | null }
   | { kind: 'delete' }
 
@@ -91,6 +95,9 @@ function localPresets(key: string): StoredPreset[] {
 function editLocalPreset(key: string, slotNo: Slot, edit: PresetEdit) {
   const presets = localPresets(key)
   const current = presets.find((preset) => preset.slotNo === slotNo)
+  if (edit.kind === 'save' && edit.createOnly && current) {
+    throw new Error('SIMULATOR_PRESET_ALREADY_EXISTS')
+  }
   const next = presets.filter((preset) => preset.slotNo !== slotNo)
   if (edit.kind !== 'save' && current === undefined) {
     throw new Error('SIMULATOR_PRESET_NOT_FOUND')
@@ -146,6 +153,7 @@ export function simulatorPresetStore(
   const accountId = session.account?.id ?? null
   const path = `/account/simulator-presets/${serverId}/${characterId}`
   const key = `dfragon:simulator-presets:${serverId}:${characterId}`
+  const storageKey = accountId !== null ? null : key
   const queryKey = ['simulator-presets', serverId, characterId, accountId]
 
   async function list(signal: AbortSignal): Promise<SimulatorPreset[]> {
@@ -167,11 +175,24 @@ export function simulatorPresetStore(
     }
   }
 
+  const listQuery = queryOptions({ queryKey, queryFn: ({ signal }) => list(signal), retry: false })
+
   async function change(slotNo: Slot, edit: PresetEdit) {
     slotSchema.parse(slotNo)
     if (accountId === null) {
-      editLocalPreset(key, slotNo, edit)
+      try {
+        editLocalPreset(key, slotNo, edit)
+      } catch (error) {
+        await client.invalidateQueries({ queryKey })
+        throw error
+      }
     } else {
+      if (edit.kind === 'save' && edit.createOnly) {
+        const latest = await client.fetchQuery({ ...listQuery, staleTime: 0 })
+        if (latest.some((preset) => preset.slotNo === slotNo)) {
+          throw new Error('SIMULATOR_PRESET_ALREADY_EXISTS')
+        }
+      }
       try {
         await editRequest(`${path}/${slotNo}`, accountId, edit)
       } catch (error) {
@@ -189,33 +210,21 @@ export function simulatorPresetStore(
     const rows = rowsInEquipmentSet(context.wornRows, changes.equipmentSet)
     const oath = oathInSet(context.wornOath, changes.oath.set)
     const body = simulationBody(rows, oath, changes)
-    const simulationPath = EQUIPMENT_SIMULATION_PATH
 
-    // 캐릭터 갱신 시 useRefreshCharacterDetail이 이 경로 아래의 계산 결과를 모두 초기화한다.
-
-    return queryOptions({
-      queryKey: [
-        'character',
-        serverId,
-        characterId,
-        simulationPath,
-        'preset',
-        accountId,
-        preset.slotNo,
-        body
-      ],
-      queryFn: ({ signal }) =>
-        requestCharacterJson(identity, simulationPath, equipmentSimulationSchema, {
-          method: 'post',
-          json: body,
-          signal
-        })
-    })
+    return characterSimulationQuery(
+      identity,
+      body,
+      EQUIPMENT_SIMULATION_PATH,
+      equipmentSimulationSchema
+    )
   }
 
   return {
-    listQuery: queryOptions({ queryKey, queryFn: ({ signal }) => list(signal), retry: false }),
+    storageKey,
+    listQuery,
     simulationQuery,
+    create: (slotNo: Slot, changes: SimulatorChanges, name: string | null) =>
+      change(slotNo, { kind: 'save', changes, name, createOnly: true }),
     save: (slotNo: Slot, changes: SimulatorChanges, name?: string | null) =>
       change(slotNo, { kind: 'save', changes, name }),
     rename: (slotNo: Slot, name: string | null) => change(slotNo, { kind: 'rename', name }),
