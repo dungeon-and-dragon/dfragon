@@ -55,6 +55,7 @@
   .pkg27-floating-slot {
     inset-inline: 0;
     margin-inline: auto;
+    min-width: 640px;
     max-width: calc(100vw - var(--spacing-8));
   }
 }

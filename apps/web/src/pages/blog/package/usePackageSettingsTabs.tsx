@@ -3,6 +3,7 @@ import { type ReactNode, useRef, useState } from 'react'
 
 export type PackageSettingsProps = {
   payment: number
+  bonus: number
   accountLabel: string
   purchase: ReactNode
   coupons?: ReactNode

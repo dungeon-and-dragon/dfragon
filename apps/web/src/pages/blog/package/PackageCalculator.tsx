@@ -17,6 +17,7 @@ import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { valueDelta } from '#shared/ui/value-delta'
 import { ItemDetailTooltip, type ItemTooltipDetail } from '#widgets/item-tooltip'
+import { cashLimit } from './allocate-charge'
 import { computePackage } from './calculate-package'
 import { DesktopSettings, DesktopSettingsBar } from './DesktopSettingsBar'
 import { defaultNaverOptions, type NaverOptions } from './naver-charge'
@@ -546,10 +547,7 @@ function RoundsSection({
 }) {
   const { active } = computed
   const repeatPayment =
-    computed.naver ||
-    computed.standard?.rows.some(
-      (row) => row.discount > 0 && (row.limit === null || row.applied < row.limit)
-    )
+    computed.naver || computed.standard?.rows.some((row) => row.applied < cashLimit(row))
       ? `정가 ${formatNumber(spec.priceSera)}세라`
       : formatWon(spec.priceSera)
   const totalPremiumCoins = spec.rounds.reduce((sum, round) => sum + (round.premiumCoins ?? 0), 0)
@@ -787,10 +785,13 @@ function buildBasisEntries(
 
   if (charge && charge.rows.length > 0) {
     const conditions = charge.rows.map((row) => {
-      const rate = formatNumber(row.discount, { maximumFractionDigits: 2 })
-      const limit = row.limit !== null ? `한도 ${formatWon(row.limit)}` : '한도 미적용'
+      const bonus = 'bonus' in row
+      const rate = formatNumber(bonus ? row.bonus : row.discount, { maximumFractionDigits: 2 })
+      const limitLabel = bonus ? '결제 한도' : '한도'
+      const limit = row.limit !== null ? `${limitLabel} ${formatWon(row.limit)}` : '한도 미적용'
+      const label = bonus ? `${row.label} 추가 적립` : row.label
 
-      return `${row.label} ${rate}% (${limit})`
+      return `${label} ${rate}% (${limit})`
     })
 
     basis.push({ label: '충전 할인', value: conditions.join(', ') })
@@ -1046,7 +1047,10 @@ export function PackageCalculator({
   const naverAccountLabel =
     naverAccountCount !== undefined ? `네이버 계정 ID ${naverAccountCount}개` : '네이버 계정'
   const accountLabel = isNaver ? naverAccountLabel : '일반 계정'
+  const charge = computed.standard ?? computed.naver?.charge
+  const bonus = charge?.rows.reduce((sum, row) => sum + ('bonus' in row ? row.saved : 0), 0) ?? 0
   const tabSettings = {
+    bonus,
     payment: computed.payment,
     accountLabel,
     purchase,

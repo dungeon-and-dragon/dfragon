@@ -2,12 +2,13 @@ import type { PackageAction, PackageDefinition } from '@dfragon/lib/package-anal
 import type { PackageItemData } from '#entities/blog'
 import type { NaverPlan } from './naver-charge'
 
-export type ChargeTierSpec = Readonly<{
-  customId?: number
-  label: string
-  discount: number
-  limit: number | null
-}>
+export type ChargeTierSpec = Readonly<
+  {
+    customId?: number
+    label: string
+    limit: number | null
+  } & ({ discount: number } | { bonus: number })
+>
 
 export type StandardPlan = Readonly<{
   rows: readonly (ChargeTierSpec & { applied: number; saved: number })[]
