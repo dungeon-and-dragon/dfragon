@@ -92,38 +92,22 @@ async function press(canvas: HTMLElement, label: string, times = 1): Promise<voi
 
 async function choose(canvas: HTMLElement, slotName: string): Promise<void> {
   const label = slotName === '세트' ? '장비 세트 선택' : `${slotName} 장비 선택`
-  const row = await waitForElement(
-    () =>
-      canvas.querySelector<HTMLElement>(`[aria-label="${label}"]`) ??
-      [...canvas.querySelectorAll<HTMLElement>('tbody tr')].find(
-        (candidate) => candidate.querySelector('td')?.textContent === slotName
-      )
-  )
-  if (row.matches('button')) {
-    row.click()
-  } else {
-    row.querySelector<HTMLElement>('button')?.click()
-  }
-  await pause(STEP_SETTLE_MS)
+  await press(canvas, label)
 }
 
-// 서약 구획 줄의 첫 칸은 "세트", "서약", "결정 1"처럼 줄 이름이다.
-async function chooseOath(canvas: HTMLElement, label: string): Promise<void> {
-  const row = await waitForElement(() => {
-    const section = [...canvas.querySelectorAll('section')].find(
-      (candidate) => candidate.querySelector('h2')?.textContent === '서약'
-    )
-
-    return [...(section?.querySelectorAll<HTMLElement>('tbody tr') ?? [])].find(
-      (candidate) => candidate.querySelector('td')?.textContent === label
-    )
-  })
-  row.querySelector<HTMLElement>('button')?.click()
-  await pause(STEP_SETTLE_MS)
+async function openSection(canvas: HTMLElement, name: string) {
+  await waitForElement(() => canvas.querySelector('[aria-label="무기 장비 선택"]') ?? undefined)
+  if (canvas.querySelector('[aria-label="편집 구역"]')) {
+    await toggle(canvas, '편집 구역', name)
+  }
 }
 
 async function chooseCrystal(canvas: HTMLElement, slotNo: number): Promise<void> {
-  await chooseOath(canvas, `결정 ${slotNo + 1}`)
+  const tile = await waitForElement(
+    () => canvas.querySelectorAll<HTMLButtonElement>('[aria-label="광휘 결정"] button')[slotNo]
+  )
+  tile.click()
+  await pause(STEP_SETTLE_MS)
 }
 
 type Detail = ReturnType<typeof storyCharacterDetail>
@@ -197,6 +181,7 @@ async function chooseExalted({ canvasElement }: { canvasElement: HTMLElement }) 
 }
 
 async function changeOathTune({ canvasElement }: { canvasElement: HTMLElement }) {
+  await openSection(canvasElement, '서약')
   await chooseCrystal(canvasElement, 6)
   await toggle(canvasElement, '결정 7 조율', 'III')
   await chooseCrystal(canvasElement, 7)
@@ -209,38 +194,41 @@ async function changeEquipmentSet({ canvasElement }: { canvasElement: HTMLElemen
 }
 
 async function changeOathSet({ canvasElement }: { canvasElement: HTMLElement }) {
-  await chooseOath(canvasElement, '세트')
-  await toggle(canvasElement, '서약 세트', '어둠에 잠긴 그림자 서약')
+  await openSection(canvasElement, '서약')
+  await pick(canvasElement, '서약 세트', '어둠에 잠긴 그림자 서약')
 }
 
 async function changeOathGrades({ canvasElement }: { canvasElement: HTMLElement }) {
-  await chooseOath(canvasElement, '서약')
-  await toggle(canvasElement, '서약 교체', '전장을 태우는 용투 서약')
-  // 태초 결정은 3개까지라 결정 9를 내린 뒤 결정 8을 태초로 올린다.
-  await chooseCrystal(canvasElement, 8)
-  await toggle(canvasElement, '결정 9 교체', '용투 : 완전한 광휘 결정')
+  await openSection(canvasElement, '서약')
+  await pick(canvasElement, '서약 본체', '전장을 태우는 용투 서약')
   await chooseCrystal(canvasElement, 7)
-  await toggle(canvasElement, '결정 8 교체', '용투 : 태초의 광휘 결정')
+  const swap = await waitForElement(() =>
+    [...canvasElement.querySelectorAll('button')].find(
+      (button) => button.textContent === '태초 교환'
+    )
+  )
+  swap.click()
+  await press(canvasElement, '결정 9 태초 교환')
 }
 
 async function changeMistOath({ canvasElement }: { canvasElement: HTMLElement }) {
-  await chooseOath(canvasElement, '서약')
-  await toggle(canvasElement, '서약 교체', '세계를 태우는 용투 서약')
+  await openSection(canvasElement, '서약')
+  await pick(canvasElement, '서약 본체', '세계를 태우는 용투 서약')
 }
 
 async function changeOathUpgrade({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '묵언의 진의')
-  await press(canvasElement, '여섯 번째 진의')
+  await openSection(canvasElement, '아바타, 스위칭')
+  await press(canvasElement, '진의 5단계')
 }
 
 async function changeSwitching({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '스위칭')
-  await pick(canvasElement, '스위칭 레벨', '20레벨')
+  await openSection(canvasElement, '아바타, 스위칭')
+  await press(canvasElement, '스위칭 레벨 최대')
   await press(canvasElement, '짙편린 부위 수 올리기', 3)
 }
 
 async function chooseBestAvatar({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '아바타')
+  await openSection(canvasElement, '아바타, 스위칭')
   await toggle(canvasElement, '아바타', '종결 아바타와 엠블렘')
 }
 

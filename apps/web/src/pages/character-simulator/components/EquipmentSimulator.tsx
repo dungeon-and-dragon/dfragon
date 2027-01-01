@@ -1,5 +1,5 @@
 import { BottomSheet, Button, ChipGroup, CloseIcon, IconButton } from '@dfragon/ui'
-import { use, useId, useMemo, useState } from 'react'
+import { use, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { type CharacterDetailView, ServerBadge } from '#entities/character'
 import type { EquipmentSimulationResult } from '#entities/character-detail'
@@ -24,12 +24,12 @@ import { NO_PLATINUMS } from '#pages/character-simulator/model/simulator-platinu
 import type { SimulatorSetPoints } from '#pages/character-simulator/model/simulator-set-points'
 import type { RestoreContext } from '#pages/character-simulator/model/simulator-share'
 import {
-  sectionOf,
   type SimulatorTarget,
   targetTitleOf
 } from '#pages/character-simulator/model/simulator-target'
-import { BulkEditor, OathBulkControl } from './BulkEditor'
-import { EtcList, OathList } from './EquipmentList'
+import { BulkEditor } from './BulkEditor'
+import { OathComposer } from './OathComposer'
+import { SecondaryControls } from './SecondaryControls'
 import { useEquipmentSelection } from '#pages/character-simulator/model/useEquipmentSelection'
 import { InlineEquipment } from './InlineEquipment'
 import { SimulationResults } from './SimulationResults'
@@ -75,8 +75,6 @@ export function EquipmentSimulator({
   const [watch, scrolled] = useScrolledPast()
   const [section, setSection] = useState('equipment')
   const [panel, setPanel] = useState<{ key: string; enchant: boolean } | null>(null)
-  const oathHeading = useId()
-  const etcHeading = useId()
   const needsConversion = rows.some((row) => {
     if (row.kind !== 'equipment') {
       return false
@@ -132,14 +130,12 @@ export function EquipmentSimulator({
   const selected = targets.find((target) => target.key === panel?.key)
   const bulkOpen = panel?.key === 'bulk'
   const title = selected ? targetTitleOf(selected) : '일괄 변경'
-  const selectedSection = selected && sectionOf(selected)
   const selection = useEquipmentSelection(targets, changes)
   const slotsInOrder = [
     ...selection.equipment,
     ...targets.filter((target) => target.kind === 'slotItem')
   ]
   const index = slotsInOrder.findIndex((target) => target.key === selected?.key)
-  const hasEtc = targets.some((target) => sectionOf(target) === 'etc')
 
   function close() {
     setPanel(null)
@@ -170,10 +166,6 @@ export function EquipmentSimulator({
   const bulkActions = {
     statusOf: (bulk: BulkChange) => bulkStatusOf(bulk, bulkTarget, changes),
     onChange: (bulk: BulkChange) => edit({ type: 'bulk', bulk, ...bulkTarget })
-  }
-  const oathActions = {
-    statusOf: (bulk: BulkChange) => bulkStatusOf(bulk, { rows: [], oath }, changes),
-    onChange: (bulk: BulkChange) => edit({ type: 'bulk', bulk, rows: [], oath })
   }
   function changeEnchant(patch: Partial<SlotDraft>) {
     if (selected?.kind === 'equipment') {
@@ -275,34 +267,35 @@ export function EquipmentSimulator({
           bulkActions={bulkActions}
         />
       )}
-      <div className="grid items-start gap-(--site-panel-gap) md:grid-cols-2">
-        {(!narrow || section === 'oath') && (
-          <section aria-labelledby={oathHeading} className="site-panel min-w-0">
-            <div className="section-title justify-between">
-              <h2 id={oathHeading}>서약</h2>
-              <OathBulkControl actions={oathActions} />
-            </div>
-            {selectedSection === 'oath' && editor}
-            <OathList {...list} setPoint={setPoints.oath} />
-          </section>
-        )}
-        {hasEtc && (!narrow || section === 'etc') && (
-          <section aria-labelledby={etcHeading} className="site-panel min-w-0">
-            <div className="section-title">
-              <h2 id={etcHeading}>기타</h2>
-            </div>
-            {selectedSection === 'etc' && editor}
-            <EtcList {...list} weaponAvatar={null} />
-          </section>
-        )}
-      </div>
+      {(!narrow || section !== 'equipment') && (
+        <div className="grid items-start gap-(--site-panel-gap) md:grid-cols-2">
+          {(!narrow || section === 'oath') && (
+            <OathComposer
+              oath={oath}
+              setPoint={setPoints.oath}
+              changes={changes}
+              edit={edit}
+              onSetChange={actions.onOathSetChange}
+            />
+          )}
+          {(!narrow || section === 'etc') && (
+            <SecondaryControls
+              upgrade={oath.upgrade}
+              avatarPresetAvailable={context.avatarPresetAvailable}
+              switching={context.switching}
+              changes={changes}
+              actions={actions}
+            />
+          )}
+        </div>
+      )}
       {narrow && (
         <>
           <div className="fixed inset-x-0 bottom-0 z-sticky grid justify-items-center gap-2 border-t border-line bg-canvas px-3 pt-2 pb-[calc(var(--spacing-2)+env(safe-area-inset-bottom))] shadow-panel">
             <SegmentedChips>
               <ChipGroup
                 aria-label="편집 구역"
-                items={hasEtc ? SECTIONS : SECTIONS.slice(0, 2)}
+                items={SECTIONS}
                 value={section}
                 onValueChange={changeSection}
               />

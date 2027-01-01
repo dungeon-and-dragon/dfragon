@@ -415,7 +415,7 @@ it('요청이 실패하면 실패 문구를 보인다', async () => {
 it('장비 시뮬레이터 탭은 제목을 반복하지 않고 퍼쿨 패널을 표시하거나 요청하지 않는다', async () => {
   await render(skillRatesResponse(), undefined, CharacterSimulatorScreen)
 
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
+  await vi.waitFor(() => expect(container.querySelector('[aria-label="서약 세트"]')).not.toBeNull())
   expect(container.querySelector('h1')).toBeNull()
   expect([...container.querySelectorAll('h2')].map((heading) => heading.textContent)).not.toContain(
     '스킬 퍼쿨'
@@ -514,15 +514,16 @@ it('선택지가 없던 때의 주소는 가운데 선택지로 열고, 고를 �
 
 it('장비 시뮬레이터 화면에는 서약 세트 선택지가 없다', async () => {
   await render(skillRatesResponse(), undefined, CharacterSimulatorScreen)
-  await openOathSet()
-
-  await press('서약 세트', '태고의 페어리 서약')
-
-  expect(chipsIn('서약 세트 선택지')).toEqual([])
+  await vi.waitFor(() => expect(selectOf('서약 세트')).not.toBeNull())
+  await pick('서약 세트', '태고의 페어리 서약')
+  await vi.waitFor(() =>
+    expect(equipmentBodies.at(-1)).toEqual({ equipment: [], oathSet: FAIRY_OATH_SET })
+  )
+  expect(container.querySelector('[aria-label="서약 세트 선택지"]')).toBeNull()
 })
 
 function selectOf(label: string): HTMLElement | null {
-  return container.querySelector(`aside [role="combobox"][aria-label="${label}"]`)
+  return container.querySelector(`[role="combobox"][aria-label="${label}"]`)
 }
 
 // 닫힌 Select도 trigger가 focus를 받으면 숨긴 선택지를 미리 그리므로, 연 trigger가 가리키는 목록에서만 찾는다.
@@ -796,8 +797,9 @@ it('장비 시뮬레이터 화면에는 플래티넘 레벨과 레어 무기 아
   expect(chipsIn(TITLE_LEVELS)).toEqual([])
   expect(title()?.textContent).not.toContain('Lv')
 
-  await openRow('현재 착용 아바타')
-  expect(chipsIn(WEAPON_AVATAR_LEVELS)).toEqual([])
+  const avatar = container.querySelector('[aria-label="아바타"]')
+  expect(avatar?.textContent).toContain('현재 착용 아바타')
+  expect(container.querySelector(`[aria-label="${WEAPON_AVATAR_LEVELS}"]`)).toBeNull()
 })
 
 it('플래티넘 레벨은 장비 점수 요청에 싣지 않는다', async () => {
