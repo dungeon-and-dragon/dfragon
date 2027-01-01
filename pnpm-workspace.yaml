@@ -27,7 +27,7 @@ catalog:
   '@types/pngjs': 6.0.5
   '@types/react': 19.3.0
   '@types/react-dom': 19.3.0
-  '@vitejs/plugin-react': 6.3.0
+  '@vitejs/plugin-react': 6.4.0
   '@xstate/react': 6.1.0
   croner: 11.0.1
   dataloader: 2.2.3
@@ -59,8 +59,8 @@ catalog:
   tailwindcss: 4.3.5
   typescript: 7.0.2
   'typescript-compiler-api': 'npm:typescript@6.0.2'
-  vite: 8.3.8
-  vitest: 5.1.1
+  vite: 8.4.6
+  vitest: 5.1.2
   xstate: 5.33.4
   zod: 4.6.7
   zustand: 5.1.0
