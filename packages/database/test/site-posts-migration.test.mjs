@@ -94,6 +94,13 @@ test('글 migration은 초기 글을 숨기고 종류별 주소를 구분하며 
     bodySizeConstraint
   )
 
+  await applyMigration(client, '20270101132000_package_market_quotes')
+  const slug = '2027-awakening'
+  const draft = await client.sitePost.findFirstOrThrow({ where: { slug } })
+  assert.equal(draft.shown, false)
+  assert.equal(draft.analysisKey, slug)
+  assert.ok(draft.bodyMarkdown.trim())
+
   await client.$executeRaw`DROP TABLE site_posts`
   await client.$executeRaw`DROP TYPE "SitePostKind"`
   assert.deepEqual(await readChoices(), before)
