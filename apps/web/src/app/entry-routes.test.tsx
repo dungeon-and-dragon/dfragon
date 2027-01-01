@@ -188,6 +188,56 @@ it('/amplify는 SEO, GEO 메타 태그, WebApplication 그래프와 스크린 �
   expect(body).toContain('<h1 class="sr-only">던파 강화, 증폭 기댓값 계산기</h1>')
 })
 
+it.each([
+  { status: 200, reference: '시세 기준 2027-01-01 12:10', cost: '65,000원' },
+  { status: 503, reference: '시세 기준 미확인', cost: '미확인' }
+])(
+  '시세 응답이 $status일 때 주또주 글과 구매 요약을 서버 HTML에 표시한다',
+  async ({ status, reference, cost }) => {
+    const post = {
+      ...forestBand,
+      slug: 'awakening-calculator',
+      title: '던파 2027 각성의 서 패키지 주또주 계산기',
+      summary: '경매장 시세로 10개 구매 부담액을 비교합니다.',
+      analysisKey: '2027-awakening',
+      bodyMarkdown: '회차별 보상을 확인하세요.'
+    }
+    server.use(
+      http.get('*/site-posts/blog/awakening-calculator', () => HttpResponse.json(post)),
+      http.get('*/blog/packages/2027-awakening/snapshot', () =>
+        status === 503
+          ? new HttpResponse(null, { status })
+          : HttpResponse.json({
+              slug: post.analysisKey,
+              revision: '2027-01-01.1',
+              quotes: [
+                {
+                  marketId: 'awakening-bundle',
+                  kind: 'listing',
+                  gold: 30_000_000,
+                  checkedAt: '2027-01-01T03:10:00.000Z'
+                }
+              ]
+            })
+      )
+    )
+
+    const response = await renderPath('/blog/awakening-calculator')
+    const [head, body] = (await response.text()).split('</head>')
+    const article = body.split('<article')[1].split('</article>')[0]
+    const burden = article.split('최저 실질 부담액')[1].split('</dd>')[0]
+
+    expect(response.status).toBe(200)
+    expect(head).toContain(`<title>${post.title} - DFragon 디프래곤</title>`)
+    expect(head).toContain(`name="description" content="${post.summary}"`)
+    expect(head).toContain('"@type":"Thing","name":"2027 각성의 서 패키지"')
+    expect(head).not.toContain('"wordCount"')
+    expect(article).toContain(reference)
+    expect(burden).toContain(cost)
+    expect(article).toContain('회차별 보상과 부담액')
+  }
+)
+
 it('/blog/amplify-expected-cost는 계산기 연결과 블로그 메타 태그, 구조화 데이터 그래프를 서버에서 그린다', async () => {
   const post = {
     ...forestBand,

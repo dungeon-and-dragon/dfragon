@@ -2,7 +2,7 @@ import { AWAKENING, PACKAGE_INTERVAL_MS, type PackageQuote } from '@dfragon/lib/
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, useMemo } from 'react'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
-import { fetchPackageSnapshot } from '#pages/blog/api/package-prices'
+import { packageSnapshotQuery } from '#pages/blog/api/package-prices'
 import { AWAKENING_2027_PACKAGE, FOREST_BAND_PACKAGE } from './packages-data'
 import type { PackageBlogSpec } from './package-types'
 
@@ -74,14 +74,11 @@ export function usePackageMarket(analysisKey: string, initiallyEnded: boolean) {
   const scheduled = analysisKey === AWAKENING.slug
   const [ended, setEnded] = useState(initiallyEnded)
   const { data, refetch } = useQuery({
-    queryKey: ['blog', 'package-snapshot', analysisKey, AWAKENING.revision],
-    queryFn: fetchPackageSnapshot,
+    ...packageSnapshotQuery,
     enabled: scheduled,
-    retry: false,
     refetchInterval: ended
       ? false
       : () => PACKAGE_INTERVAL_MS - ((Date.now() - COLLECTION_DELAY_MS) % PACKAGE_INTERVAL_MS),
-    staleTime: 0,
     refetchOnWindowFocus: !ended,
     refetchOnReconnect: !ended
   })
