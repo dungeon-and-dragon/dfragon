@@ -52,9 +52,9 @@ it.each(['공지사항', '블로그'])(
     await act(async () => link.click())
     expect(window.location.pathname).toBe('/blog/forest-band')
     expect(container.querySelector('aside nav a[aria-current="page"]')).toBeNull()
-    await vi.waitFor(() => expect(container.querySelector('.package-summary')).not.toBeNull())
+    await vi.waitFor(() => expect(container.querySelector('.pkg27-kpi-grid')).not.toBeNull())
     const rate = container.querySelector<HTMLInputElement>(
-      'input[aria-label="100만 골드당 기준 원화 (원)"]'
+      'input[aria-label="100만 골드당 원화 (원)"]'
     )!
     expect(rate.inputMode).toBe('numeric')
     expect(rate.value).toBe('1,000')
@@ -63,7 +63,7 @@ it.each(['공지사항', '블로그'])(
       setter.call(rate, '900')
       rate.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    expect(container.querySelector('.package-summary')?.textContent).toContain('39,879원')
+    expect(container.querySelector('.pkg27-kpi-grid')?.textContent).toContain('39,879원')
     server.use(
       http.get('*/site-posts', () => HttpResponse.json({ posts: [] })),
       http.get('*/site-posts/blog/forest-band', () => new HttpResponse(null, { status: 404 }))
@@ -75,7 +75,7 @@ it.each(['공지사항', '블로그'])(
     await act(async () => {
       await router.navigate({ to: '/blog/$slug', params: { slug: 'forest-band' } })
     })
-    expect(container.querySelector('.package-summary')).toBeNull()
+    expect(container.querySelector('.pkg27-kpi-grid')).toBeNull()
     expect(container.textContent).toContain('없는 주소입니다.')
   }
 )
@@ -125,4 +125,59 @@ it('공지사항 갱신이 늦어도 블로그로 옮긴 뒤 숨긴 글을 다�
   })
   expect(container.querySelector('.blog-index')).not.toBeNull()
   expect(container.querySelector('.blog-index')?.textContent).not.toContain(forestBand.title)
+})
+
+it('판매 종료 후 글 주소가 바뀌어도 각성의 서 분석 키로 마지막 시세를 읽는다', async () => {
+  const slug = 'custom-awakening'
+  const article = { ...forestBand, slug, title: '2027 각성의 서', analysisKey: '2027-awakening' }
+  const requests: string[] = []
+  window.history.replaceState(null, '', '/blog/' + slug)
+  vi.stubGlobal('scrollTo', vi.fn())
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2027-02-01T12:00:00+09:00'))
+  server.use(
+    http.get('*/site-posts', () => HttpResponse.json({ posts: [{ ...article, hasBody: true }] })),
+    http.get('*/site-posts/blog/' + slug, () =>
+      HttpResponse.json({ ...article, bodyMarkdown: '판매 경로별 비교' })
+    ),
+    todayGradeHandlers.grade(85),
+    http.get(API_BASE_URL + '/auth/session', () => HttpResponse.json({ account: null })),
+    http.get('*/blog/packages/2027-awakening/snapshot', ({ request }) => {
+      requests.push(new URL(request.url).search)
+
+      return HttpResponse.json({
+        slug: article.analysisKey,
+        revision: '2027-01-01.1',
+        quotes: [
+          {
+            marketId: 'awakening-bundle',
+            kind: 'listing',
+            gold: 30_000_000,
+            checkedAt: '2027-01-27T20:50:02.000Z'
+          }
+        ]
+      })
+    })
+  )
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const router = getRouter()
+  onTestFinished(async () => {
+    await act(async () => root.unmount())
+    router.options.context.queryClient.clear()
+    container.remove()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+  await act(async () => root.render(<RouterProvider router={router} />))
+  await vi.waitFor(() =>
+    expect(container.querySelector('.pkg27-kpi-grid')?.textContent).toContain('65,000원')
+  )
+  expect(requests).toEqual(['?revision=2027-01-01.1'])
+  expect(container.querySelector('.pkg27-status-bar')?.textContent).toContain('판매 종료')
+  const ninth = container.querySelector('[data-layout="rounds"] tbody tr:nth-child(9)')!
+  expect(ninth.textContent).toContain('3개')
+  expect(ninth.querySelectorAll('img')).toHaveLength(1)
+  expect(ninth.querySelector('img')?.getAttribute('src')).toBe('/media/package/677/bonus-9.png')
 })

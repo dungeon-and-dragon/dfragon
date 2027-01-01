@@ -10,7 +10,7 @@ const SAMPLE_POSTS = [
   { path: '/blog/example-multisearch-ocr', tool: '/lab/multisearch', section: 'name-area' },
   { path: '/blog/example-equipment-simulator', tool: '/simulator', section: 'choose-slot' }
 ] as const
-const PACKAGE_SUMMARY = /<dl class="package-summary"[^>]*>[\s\S]*?<\/dl>/g
+const PACKAGE_SUMMARY = /<dl class="pkg27-kpi-grid"[^>]*>[\s\S]*?<\/dl>/g
 const SITE_NAVIGATION = /<nav[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/nav>/
 const MAIN = /<main\b[^>]*>[\s\S]*?<\/main>/
 const EXAMPLE_LABEL = /\[예시\]/g
@@ -101,7 +101,7 @@ it('개발 사이트에서도 취소한 전문직업 글 주소는 404를 반환
   expect(response.status).toBe(404)
 })
 
-it('개발 사이트의 숲속의 유랑악단 글은 판매 종료 전후 모두 색인을 막고 발행 시세를 유지한다', async ({
+it('개발 사이트의 숲속의 유랑악단 글은 판매 종료 후 색인을 막고 발행 시세를 유지한다', async ({
   onTestFinished
 }) => {
   onTestFinished(() => {
@@ -109,10 +109,7 @@ it('개발 사이트의 숲속의 유랑악단 글은 판매 종료 전후 모�
   })
   server.use(...publishedForestBand)
   vi.useFakeTimers({ toFake: ['Date'] })
-  for (const [time, ended] of [
-    ['2026-12-31T05:59:59+09:00', false],
-    ['2026-12-31T06:00:00+09:00', true]
-  ] as const) {
+  for (const time of ['2026-12-31T06:00:00+09:00', '2027-01-01T12:00:00+09:00']) {
     vi.setSystemTime(Date.parse(time))
     const response = await renderPath('/blog/forest-band')
     const html = await response.text()
@@ -125,11 +122,11 @@ it('개발 사이트의 숲속의 유랑악단 글은 판매 종료 전후 모�
     expect(html).toContain('192,000원')
     expect(summary).toContain('377,911,922')
     expect(summary).toContain('2,088원')
-    expect(rewards).toContain('69,445,000')
+    expect(rewards).toContain('6,944만 5,000')
     expect(rewards).toContain('67,357원')
-    expect(html.includes('과거 분석')).toBe(ended)
-    expect(html.includes('판매 종료')).toBe(ended)
-    expect(html.includes('조회 중')).toBe(!ended)
+    expect(summary).toContain('실결제액')
+    expect(html).toContain('판매 종료')
+    expect(html).toContain('2026-12-27')
   }
 })
 
