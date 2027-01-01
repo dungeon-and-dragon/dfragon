@@ -5,24 +5,18 @@ import type { usePrices } from './api/prices'
 import { type auctionItems, MATERIALS, MAX_PRICE, type Market, type Overrides } from './market'
 
 function PriceComparison({ market }: { market: Market }) {
-  const { direct, fromCubes, source } = contradictionPrice(market.prices)
+  const { direct, fromCubes } = contradictionPrice(market.prices)
   const options = [
-    { name: MATERIALS.contradiction, count: 1, amount: direct, recommended: source === 'direct' },
-    {
-      name: MATERIALS.clearCube,
-      count: CUBES_PER_CRYSTAL,
-      amount: fromCubes,
-      recommended: source === 'clearCube'
-    }
+    { name: MATERIALS.contradiction, count: 1, amount: direct },
+    { name: MATERIALS.clearCube, count: CUBES_PER_CRYSTAL, amount: fromCubes }
   ]
 
   return (
     <div className="grid gap-2 border-t border-line pt-3 text-xs" aria-live="polite">
-      {options.map(({ name, count, amount, recommended }) => (
+      {options.map(({ name, count, amount }) => (
         <div key={name} className="flex flex-wrap items-center justify-between gap-1">
-          <span className="inline-flex items-center gap-1">
+          <span>
             {name} {formatCount(count)}개
-            {recommended && <span className="badge bg-canvas font-semibold text-signal">추천</span>}
           </span>
           <strong className="num">
             {amount !== null ? `${formatCount(amount)} 골드` : '미확인'}

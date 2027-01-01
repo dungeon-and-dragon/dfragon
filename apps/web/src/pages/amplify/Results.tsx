@@ -323,10 +323,9 @@ export function Results({
   }, [active, options])
   const [percent, setPercent] = useState(50)
   const [selected, setSelected] = useState<string>()
-  const recommended = comparison?.recommended
   const partial = comparison?.partial
   const featured =
-    comparison?.rows.find((row) => row.method === selected && row.plan) ?? recommended
+    comparison?.rows.find((row) => row.method === selected && row.plan) ?? comparison?.recommended
   const plan = featured?.plan
   const samples = featured?.samples
   const showDistribution = !loading && samples != null
@@ -367,11 +366,8 @@ export function Results({
           {featured && plan && (
             <>
               <div className="grid grid-cols-1 gap-1">
-                <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
+                <h3 className="m-0 flex items-center text-sm font-semibold">
                   <MethodLabel method={featured.method} />
-                  {featured === recommended && (
-                    <span className="badge bg-inset text-signal">추천</span>
-                  )}
                 </h3>
                 {routeSummary(plan, active).map(
                   ({ key, label, steps, recovery, kind: routeKind }) => (
@@ -413,9 +409,6 @@ export function Results({
                         onSelect={row.plan ? choose(row.method) : undefined}
                       />
                       {row.method === '거지증폭' && <PurificationTooltip />}
-                      {row === recommended && (
-                        <span className="badge bg-canvas font-semibold text-signal">추천</span>
-                      )}
                     </span>
                   </td>
                   <td className={row === featured ? 'table-num font-semibold' : 'table-num'}>
