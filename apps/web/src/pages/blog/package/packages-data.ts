@@ -218,7 +218,7 @@ const awakeningBundle: PackageItemData = {
   status: [
     { name: '판매가', value: '36,800세라' },
     { name: '판매 기간', value: '2027-01-01 ~ 2027-01-28 점검 전' },
-    { name: '거래', value: '미개봉 통판매 가능' },
+    { name: '거래', value: '미개봉 패키지 판매 가능' },
     { name: '첫 구매', value: '[EVENT]모험가의 의지 칭호 세트 상자' }
   ]
 }
@@ -422,14 +422,14 @@ export const AWAKENING_2027_PACKAGE: PackageBlogSpec = {
   routes: [
     {
       value: 'whole',
-      label: '통판매',
+      label: '패키지 판매',
       composition: '2027 각성의 서 패키지 10개',
       item: awakeningBundle,
       actions: [{ kind: 'sell', itemId: bundleId, quantity: 1 }]
     },
     {
       value: 'split',
-      label: '상자 분리 판매',
+      label: '까서 판매',
       composition: '거래가능 상자 5종 × 10개',
       item: awakeningAvatar,
       actions: [
@@ -456,7 +456,7 @@ export const AWAKENING_2027_PACKAGE: PackageBlogSpec = {
     {
       marketId: 'awakening-bundle',
       label: awakeningBundle.name,
-      detail: '미개봉 통판매 가능, 상자 5종',
+      detail: '미개봉 패키지 판매 가능, 상자 5종',
       item: awakeningBundle,
       lowest: null,
       sold: null
