@@ -117,6 +117,7 @@ const RESPONSE_HEADER_RULES = {
   },
   '/blog': { headers: { 'Cache-Control': 'no-store' } },
   '/blog/**': { headers: { 'Cache-Control': 'no-store' } },
+  '/seriashop-packages/latest': { headers: { 'Cache-Control': 'no-store' } },
   '/notices': { headers: { 'Cache-Control': 'no-store' } },
   '/notices/**': { headers: { 'Cache-Control': 'no-store' } },
   '/sitemap.xml': { headers: { 'Cache-Control': 'no-store' } },
