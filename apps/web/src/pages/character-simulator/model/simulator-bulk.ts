@@ -32,8 +32,14 @@ import {
 export const BULK_ITEM_GRADES = ['에픽', '잠식', '축성', '흑아'] as const
 export type BulkItemGrade = (typeof BULK_ITEM_GRADES)[number]
 
-const ARMOR_SLOTS: readonly EnchantGradeSlot[] = ['JACKET', 'SHOULDER', 'PANTS', 'SHOES', 'WAIST']
-const ACCESSORY_SLOTS: readonly EnchantGradeSlot[] = ['AMULET', 'WRIST', 'RING']
+export const ARMOR_SLOTS: readonly EnchantGradeSlot[] = [
+  'JACKET',
+  'SHOULDER',
+  'PANTS',
+  'SHOES',
+  'WAIST'
+]
+export const ACCESSORY_SLOTS: readonly EnchantGradeSlot[] = ['AMULET', 'WRIST', 'RING']
 const ITEM_SLOTS: Readonly<Record<BulkItemGrade, readonly EnchantGradeSlot[]>> = {
   에픽: EQUIPMENT_VARIANT_SLOTS,
   잠식: ARMOR_SLOTS,
@@ -56,7 +62,11 @@ const EPIC_GRADE = '에픽'
 const NORMAL_KIND = '일반'
 
 /** rows와 oath는 고른 장비 세트와 서약 세트로 옮긴 것이다. */
-type BulkTarget = Readonly<{ rows: readonly SimulatorRow[]; oath: SimulatorOath }>
+export type BulkTarget = Readonly<{
+  rows: readonly SimulatorRow[]
+  oath: SimulatorOath
+  selectedOnly?: boolean
+}>
 
 type BulkStep = Readonly<{ action: SimulatorAction; applied: boolean }>
 
@@ -109,7 +119,10 @@ function itemSteps(
   })
 }
 
-function tuneSteps({ rows, oath }: BulkTarget, changes: SimulatorChanges): BulkStep[] {
+function tuneSteps(
+  { rows, oath, selectedOnly }: BulkTarget,
+  changes: SimulatorChanges
+): BulkStep[] {
   const slotSteps = slotsOf(rows).flatMap((slot) => {
     const current = draftOf(slot, changes)
     const tune = tuneLimitOf(slot, current.variantId)
@@ -120,6 +133,10 @@ function tuneSteps({ rows, oath }: BulkTarget, changes: SimulatorChanges): BulkS
 
     return [slotStep(slot, current, { tune })]
   })
+
+  if (selectedOnly) {
+    return slotSteps
+  }
 
   const crystalTuneSteps = oath.crystals.flatMap((crystal): BulkStep[] => {
     const current = crystalDraftOf(crystal, changes.oath)
@@ -139,11 +156,12 @@ function tuneSteps({ rows, oath }: BulkTarget, changes: SimulatorChanges): BulkS
 
 function reinforceSlotsOf(
   rows: readonly SimulatorRow[],
-  changes: SimulatorChanges
+  changes: SimulatorChanges,
+  selectedOnly = false
 ): SimulatorSlot[] {
   return slotsOf(rows).filter(
     (slot) =>
-      slot.slotId !== WEAPON_SLOT_ID &&
+      (selectedOnly || slot.slotId !== WEAPON_SLOT_ID) &&
       slot.reinforceEditable &&
       hasItem(slot, draftOf(slot, changes))
   )
@@ -237,13 +255,17 @@ function stepsOf(bulk: BulkChange, target: BulkTarget, changes: SimulatorChanges
     case 'reinforce': {
       const { reinforce, amplified } = bulk
 
-      return reinforceSlotsOf(target.rows, changes).map((slot) =>
+      return reinforceSlotsOf(target.rows, changes, target.selectedOnly).map((slot) =>
         slotStep(slot, draftOf(slot, changes), { reinforce, amplified })
       )
     }
     case 'bestEnchant':
       return enchantSteps(target, changes)
     case 'bestOath':
+      if (target.selectedOnly) {
+        return []
+      }
+
       return oathSteps(target, changes)
   }
 }
@@ -259,10 +281,17 @@ export function bulkStatusOf(
     return 'unavailable'
   }
 
-  // 그 등급이 없는 세트의 장비를 낀 부위가 남으면 모두 바뀐 것으로 보이지 않는다.
-  const covered = bulk.kind !== 'item' || steps.length === ITEM_SLOTS[bulk.grade].length
+  if (bulk.kind === 'item') {
+    const slots = ITEM_SLOTS[bulk.grade]
+    const expected = target.selectedOnly
+      ? slotsOf(target.rows).filter((slot) => slots.includes(slot.slotId)).length
+      : slots.length
+    if (steps.length !== expected) {
+      return 'available'
+    }
+  }
 
-  if (covered && steps.every(({ applied }) => applied)) {
+  if (steps.every(({ applied }) => applied)) {
     return 'applied'
   }
 
@@ -282,9 +311,12 @@ export function changeInBulk(
 
 export function highestReinforceOf(
   rows: readonly SimulatorRow[],
-  changes: SimulatorChanges
+  changes: SimulatorChanges,
+  selectedOnly = false
 ): number {
-  const values = reinforceSlotsOf(rows, changes).map((slot) => draftOf(slot, changes).reinforce)
+  const values = reinforceSlotsOf(rows, changes, selectedOnly).map(
+    (slot) => draftOf(slot, changes).reinforce
+  )
 
   return Math.min(REINFORCE_LIMIT, Math.max(0, ...values))
 }

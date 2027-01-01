@@ -21,10 +21,12 @@ export function CharacterTabs({
   tab,
   detail,
   onTabChange,
+  simulatorActions,
   simulator
 }: {
   tab: CharacterTab
   simulator?: ReactNode
+  simulatorActions?: ReactNode
   detail: CharacterDetailView
   onTabChange: (tab: CharacterTab) => void
 }): React.JSX.Element {
@@ -36,17 +38,28 @@ export function CharacterTabs({
 
   return (
     <Tabs.Root value={tab} onValueChange={handleValueChange} className={ROOT}>
-      <Tabs.List aria-label="캐릭터 정보">
-        {CHARACTER_TABS.map(({ id, label }) => (
-          <Tabs.Tab
-            key={id}
-            value={id}
-            ref={id === 'simulator' && tab === id ? revealSimulatorTab : undefined}
-          >
-            {label}
-          </Tabs.Tab>
-        ))}
-      </Tabs.List>
+      <div
+        className={
+          simulatorActions
+            ? 'flex min-w-0 items-center justify-between gap-2 pe-3 max-md:flex-col max-md:items-stretch max-md:pe-0'
+            : 'contents'
+        }
+      >
+        <div className="min-w-0 grow">
+          <Tabs.List aria-label="캐릭터 정보">
+            {CHARACTER_TABS.map(({ id, label }) => (
+              <Tabs.Tab
+                key={id}
+                value={id}
+                ref={id === 'simulator' && tab === id ? revealSimulatorTab : undefined}
+              >
+                {label}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </div>
+        {simulatorActions}
+      </div>
       {CHARACTER_TABS.map(({ id, Content }) => (
         <Tabs.Panel
           key={id}

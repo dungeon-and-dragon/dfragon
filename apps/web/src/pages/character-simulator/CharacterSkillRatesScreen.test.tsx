@@ -415,7 +415,7 @@ it('요청이 실패하면 실패 문구를 보인다', async () => {
 it('장비 시뮬레이터 탭은 제목을 반복하지 않고 퍼쿨 패널을 표시하거나 요청하지 않는다', async () => {
   await render(skillRatesResponse(), undefined, CharacterSimulatorScreen)
 
-  await vi.waitFor(() => expect(container.querySelector('table')).not.toBeNull())
+  await vi.waitFor(() => expect(container.querySelector('[aria-label="서약 세트"]')).not.toBeNull())
   expect(container.querySelector('h1')).toBeNull()
   expect([...container.querySelectorAll('h2')].map((heading) => heading.textContent)).not.toContain(
     '스킬 퍼쿨'
@@ -427,7 +427,7 @@ const FAIRY_OATH_SET = 16202
 const FAIRY_OPTIONS = ['페어리 : 노블 엠프레스', '페어리 : 로열가드', '페어리 : 페어리 랜드']
 
 function chipsIn(label: string): HTMLButtonElement[] {
-  return [...container.querySelectorAll<HTMLButtonElement>(`aside [aria-label="${label}"] button`)]
+  return [...container.querySelectorAll<HTMLButtonElement>(`[aria-label="${label}"] button`)]
 }
 
 function pressedIn(label: string): string | undefined {
@@ -440,25 +440,20 @@ async function press(label: string, name: string): Promise<void> {
   await act(async () => chip!.click())
 }
 
-async function openRow(name: string): Promise<void> {
-  const findRow = () =>
-    [...container.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes(name))
-
-  await vi.waitFor(() => expect(findRow()).toBeDefined())
-  await act(async () => findRow()!.querySelector('button')!.click())
-}
-
-async function openOathSet(): Promise<void> {
-  await openRow('야망의 용투 서약')
+async function openSlot(name: string): Promise<void> {
+  const picker = () =>
+    container.querySelector<HTMLButtonElement>(`[aria-label="${name} 장비 선택"]`)
+  await vi.waitFor(() => expect(picker()).not.toBeNull())
+  await act(async () => picker()!.click())
 }
 
 // 딜러 fixture의 장비는 소울 페어리 세트, 서약은 야망의 용투 세트다.
 it('서약 세트를 장비 세트와 같은 세트로 바꾸면 가운데 선택지를 고른 채 선택지를 보이고, 고른 선택지를 퍼쿨 요청과 주소에 싣는다', async () => {
   await render(skillRatesResponse())
-  await openOathSet()
+  await vi.waitFor(() => expect(selectOf('서약 세트')).not.toBeNull())
   expect(chipsIn('서약 세트 선택지')).toEqual([])
 
-  await press('서약 세트', '태고의 페어리 서약')
+  await pick('서약 세트', '태고의 페어리 서약')
   expect(chipsIn('서약 세트 선택지').map(({ textContent }) => textContent)).toEqual(FAIRY_OPTIONS)
   expect(pressedIn('서약 세트 선택지')).toBe('페어리 : 로열가드')
   await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], oathSet: FAIRY_OATH_SET }))
@@ -482,14 +477,14 @@ it('서약 세트를 장비 세트와 같은 세트로 바꾸면 가운데 선�
 
 it('같은 서약 세트를 다시 누르면 고른 선택지를 두고, 다른 서약 세트로 바꾸면 지우고 감춘다', async () => {
   await render(skillRatesResponse())
-  await openOathSet()
-  await press('서약 세트', '태고의 페어리 서약')
+  await vi.waitFor(() => expect(selectOf('서약 세트')).not.toBeNull())
+  await pick('서약 세트', '태고의 페어리 서약')
   await press('서약 세트 선택지', '페어리 : 페어리 랜드')
-  await press('서약 세트', '태고의 페어리 서약')
+  await pick('서약 세트', '태고의 페어리 서약')
   expect(pressedIn('서약 세트 선택지')).toBe('페어리 : 페어리 랜드')
   expect(saved).toBeDefined()
 
-  await press('서약 세트', '야망의 용투 서약')
+  await pick('서약 세트', '야망의 용투 서약')
 
   expect(chipsIn('서약 세트 선택지')).toEqual([])
   expect(saved).toBeUndefined()
@@ -514,15 +509,16 @@ it('선택지가 없던 때의 주소는 가운데 선택지로 열고, 고를 �
 
 it('장비 시뮬레이터 화면에는 서약 세트 선택지가 없다', async () => {
   await render(skillRatesResponse(), undefined, CharacterSimulatorScreen)
-  await openOathSet()
-
-  await press('서약 세트', '태고의 페어리 서약')
-
-  expect(chipsIn('서약 세트 선택지')).toEqual([])
+  await vi.waitFor(() => expect(selectOf('서약 세트')).not.toBeNull())
+  await pick('서약 세트', '태고의 페어리 서약')
+  await vi.waitFor(() =>
+    expect(equipmentBodies.at(-1)).toEqual({ equipment: [], oathSet: FAIRY_OATH_SET })
+  )
+  expect(container.querySelector('[aria-label="서약 세트 선택지"]')).toBeNull()
 })
 
 function selectOf(label: string): HTMLElement | null {
-  return container.querySelector(`aside [role="combobox"][aria-label="${label}"]`)
+  return container.querySelector(`[role="combobox"][aria-label="${label}"]`)
 }
 
 // 닫힌 Select도 trigger가 focus를 받으면 숨긴 선택지를 미리 그리므로, 연 trigger가 가리키는 목록에서만 찾는다.
@@ -558,7 +554,7 @@ const WORN_UPGRADE = [
 
 it('묵언의 진의는 해금한 1~4단계에만 선택지를 보이고, 고른 선택지를 퍼쿨 요청과 주소에 싣는다', async () => {
   await render(skillRatesResponse())
-  await openRow('묵언의 진의')
+  await vi.waitFor(() => expect(selectOf('첫 번째 진의 선택지')).not.toBeNull())
 
   expect(selectOf('첫 번째 진의 선택지')?.textContent).toBe('쿨타임 감소')
   expect(selectOf('네 번째 진의 선택지')?.textContent).toBe('최종 데미지')
@@ -590,10 +586,10 @@ it('묵언의 진의는 해금한 1~4단계에만 선택지를 보이고, 고른
 
 it('진의 해금을 풀면 그 단계의 선택지를 감춘다', async () => {
   await render(skillRatesResponse())
-  await openRow('묵언의 진의')
-  const third = container.querySelector<HTMLElement>('aside [aria-label="세 번째 진의"]')
+  await vi.waitFor(() => expect(selectOf('첫 번째 진의 선택지')).not.toBeNull())
+  const second = container.querySelector<HTMLElement>('[aria-label="진의 2단계"]')
 
-  await act(async () => third!.click())
+  await act(async () => second!.click())
 
   expect(selectOf('두 번째 진의 선택지')).not.toBeNull()
   expect(selectOf('세 번째 진의 선택지')).toBeNull()
@@ -601,15 +597,6 @@ it('진의 해금을 풀면 그 단계의 선택지를 감춘다', async () => {
 
 const TITLE_LEVELS = '칭호 플래티넘 레벨'
 const WEAPON_AVATAR_LEVELS = '레어 무기 아바타 레벨'
-
-function rowText(name: string): string | null {
-  const row = [...container.querySelectorAll('tbody tr')].find((candidate) =>
-    candidate.textContent?.includes(name)
-  )
-  expect(row, name).toBeDefined()
-
-  return row!.textContent
-}
 
 function withTitle(itemName: string): CharacterDetailView {
   const detail = characterDetailFixture('dealer')
@@ -634,7 +621,7 @@ function withRareWeaponAvatar(): CharacterDetailView {
 // 딜러 fixture의 칭호는 프로스트의 전설 플래티넘[35Lv]이다.
 it('칭호의 플래티넘 레벨을 바꾸면 퍼쿨 요청과 주소에 싣고, 착용한 레벨로 되돌리면 뺀다', async () => {
   await render(skillRatesResponse())
-  await openRow('프로스트의 전설 플래티넘')
+  await openSlot('칭호')
 
   expect(pressedIn(TITLE_LEVELS)).toBe('35Lv')
   expect(chipsIn(TITLE_LEVELS).map(({ textContent }) => textContent)).toEqual(
@@ -646,7 +633,7 @@ it('칭호의 플래티넘 레벨을 바꾸면 퍼쿨 요청과 주소에 싣고
   const changed = { equipment: [], platinumLevels: { title: 75 } }
   await vi.waitFor(() => expect(bodies.at(-1)).toEqual(changed))
   expect(pressedIn(TITLE_LEVELS)).toBe('75Lv')
-  expect(rowText('프로스트의 전설 플래티넘')).toContain('75Lv')
+  expect(container.querySelector('[aria-label="칭호 장비 선택"]')?.textContent).toContain('75Lv')
   const shared = saved
 
   await press(TITLE_LEVELS, '35Lv')
@@ -663,7 +650,7 @@ it('칭호의 플래티넘 레벨을 바꾸면 퍼쿨 요청과 주소에 싣고
 it('플래티넘 칭호를 다른 플래티넘 칭호로 바꾸면 착용한 레벨을 유지한다', async () => {
   const detail = withTitle('진정한 각성을 이룬 자 플래티넘[60Lv]')
   await render(skillRatesResponse(), undefined, CharacterSkillRatesScreen, detail)
-  await openRow('진정한 각성을 이룬 자 플래티넘')
+  await openSlot('칭호')
 
   await vi.waitFor(() => expect(chipsIn('칭호 교체').length).toBeGreaterThan(1))
   const next = chipsIn('칭호 교체').find(({ textContent }) =>
@@ -685,10 +672,10 @@ it('이름에 레벨이 없는 칭호와 크리쳐에는 플래티넘 레벨이 
   const detail = withTitle('군자의 사계')
   await render(skillRatesResponse(), undefined, CharacterSkillRatesScreen, detail)
 
-  await openRow('군자의 사계')
+  await openSlot('칭호')
   expect(chipsIn(TITLE_LEVELS)).toEqual([])
 
-  await openRow('운명을 담는 재단사')
+  await openSlot('크리쳐')
   expect(chipsIn('크리쳐 플래티넘 레벨')).toEqual([])
 })
 
@@ -696,7 +683,7 @@ it('크리쳐의 플래티넘 레벨을 바꾸면 퍼쿨 요청에 싣는다', a
   const detail = characterDetailFixture('dealer')
   const creature = { ...detail.creature!, itemName: '순백의 옵타티오[75Lv]' }
   await render(skillRatesResponse(), undefined, CharacterSkillRatesScreen, { ...detail, creature })
-  await openRow('순백의 옵타티오')
+  await openSlot('크리쳐')
   expect(pressedIn('크리쳐 플래티넘 레벨')).toBe('75Lv')
 
   await press('크리쳐 플래티넘 레벨', '80Lv')
@@ -708,7 +695,7 @@ it('크리쳐의 플래티넘 레벨을 바꾸면 퍼쿨 요청에 싣는다', a
 
 it('착용한 레어 무기 아바타의 레벨을 바꾸면 퍼쿨 요청에 싣고 아바타 줄에 보인다', async () => {
   await render(skillRatesResponse(), undefined, CharacterSkillRatesScreen, withRareWeaponAvatar())
-  await openRow('현재 착용 아바타')
+  await vi.waitFor(() => expect(chipsIn('아바타')).toHaveLength(2))
   expect(pressedIn(WEAPON_AVATAR_LEVELS)).toBe('75Lv')
   expect(chipsIn(WEAPON_AVATAR_LEVELS).map(({ textContent }) => textContent)).toEqual(
     [40, 45, 60, 70, 75, 80].map((level) => `${level}Lv`)
@@ -719,12 +706,14 @@ it('착용한 레어 무기 아바타의 레벨을 바꾸면 퍼쿨 요청에 �
   await vi.waitFor(() =>
     expect(bodies.at(-1)).toEqual({ equipment: [], platinumLevels: { weaponAvatar: 45 } })
   )
-  expect(rowText('현재 착용 아바타')).toContain('레어 무기 아바타 45Lv')
+  expect(
+    container.querySelector('[aria-label="아바타"]')?.closest('section')?.textContent
+  ).toContain('레어 무기 아바타 45Lv')
 })
 
 it('레어 무기 아바타를 끼지 않았으면 종결 아바타로 바꿨을 때만 레벨을 고르고, 착용 아바타로 되돌리면 고른 레벨을 지운다', async () => {
   await render(skillRatesResponse())
-  await openRow('현재 착용 아바타')
+  await vi.waitFor(() => expect(chipsIn('아바타')).toHaveLength(2))
   expect(chipsIn(WEAPON_AVATAR_LEVELS)).toEqual([])
 
   await press('아바타', '종결 아바타와 엠블렘')
@@ -747,7 +736,7 @@ it('레어 무기 아바타를 끼지 않았으면 종결 아바타로 바꿨을
 
 it('고른 무기 아바타 레벨을 다시 누르면 고르기 전으로 돌아간다', async () => {
   await render(skillRatesResponse())
-  await openRow('현재 착용 아바타')
+  await vi.waitFor(() => expect(chipsIn('아바타')).toHaveLength(2))
   await press('아바타', '종결 아바타와 엠블렘')
   const beforeLevel = saved
 
@@ -761,7 +750,7 @@ it('고른 무기 아바타 레벨을 다시 누르면 고르기 전으로 돌�
 
 it('레벨을 바꾼 플래티넘 칭호를 레벨이 없는 칭호로 바꾸면 바꾼 레벨을 지운다', async () => {
   await render(skillRatesResponse())
-  await openRow('프로스트의 전설 플래티넘')
+  await openSlot('칭호')
   await press(TITLE_LEVELS, '75Lv')
 
   const next = chipsIn('칭호 교체').find(({ textContent }) => textContent?.includes('군자의 사계'))
@@ -790,12 +779,15 @@ it('플래티넘 레벨이 없던 때의 주소와 고를 수 없는 레벨이 �
 it('장비 시뮬레이터 화면에는 플래티넘 레벨과 레어 무기 아바타 레벨이 없다', async () => {
   await render(skillRatesResponse(), undefined, CharacterSimulatorScreen, withRareWeaponAvatar())
 
-  await openRow('프로스트의 전설 플래티넘')
+  const title = () => container.querySelector<HTMLButtonElement>('[aria-label="칭호 장비 선택"]')
+  await vi.waitFor(() => expect(title()?.textContent).toBe('프로스트의 전설 플래티넘'))
+  await act(async () => title()!.click())
   expect(chipsIn(TITLE_LEVELS)).toEqual([])
-  expect(rowText('프로스트의 전설 플래티넘')).not.toContain('Lv')
+  expect(title()?.textContent).not.toContain('Lv')
 
-  await openRow('현재 착용 아바타')
-  expect(chipsIn(WEAPON_AVATAR_LEVELS)).toEqual([])
+  const avatar = container.querySelector('[aria-label="아바타"]')
+  expect(avatar?.textContent).toContain('현재 착용 아바타')
+  expect(container.querySelector(`[aria-label="${WEAPON_AVATAR_LEVELS}"]`)).toBeNull()
 })
 
 it('플래티넘 레벨은 장비 점수 요청에 싣지 않는다', async () => {

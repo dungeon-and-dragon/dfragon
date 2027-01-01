@@ -433,7 +433,68 @@ export function crystalChoicesOf(
   return crystal.choices.filter((choice) => choice.rarity !== PRIMEVAL || choice.id === variantId)
 }
 
-/** 결정을 바꾸면 조율은 새 결정의 최대 단계까지 유지한다. 태초 결정이 상한을 넘게 되는 변경은 받지 않는다. */
+export function crystalCountsOf(oath: SimulatorOath, changes: OathChanges) {
+  const counts = { primordial: 0, epic: 0, legendary: 0, unique: 0, rare: 0, other: 0, empty: 0 }
+
+  for (const crystal of oath.crystals) {
+    const { rarity } = crystalItemOf(crystal, changes)
+    if (isEmptyCrystal(crystal, changes)) {
+      counts.empty++
+    } else if (
+      rarity === 'primordial' ||
+      rarity === 'epic' ||
+      rarity === 'legendary' ||
+      rarity === 'unique' ||
+      rarity === 'rare'
+    ) {
+      counts[rarity]++
+    } else {
+      counts.other++
+    }
+  }
+
+  return counts
+}
+
+type CrystalEdit = Readonly<{ crystal: SimulatorOathCrystal; draft: CrystalDraft }>
+
+function applyCrystalEdits(
+  changes: OathChanges,
+  oath: SimulatorOath,
+  edits: readonly CrystalEdit[]
+): OathChanges {
+  if (edits.length === 0 || (oath.body?.empty === true && changes.body === null)) {
+    return changes
+  }
+
+  const crystals = { ...changes.crystals }
+  for (const { crystal, draft } of edits) {
+    const { variantId, tune } = draft
+    if (variantId !== crystal.wornVariantId && crystalChoiceOf(crystal, variantId) === undefined) {
+      return changes
+    }
+
+    if (!isInRange(tune, crystalTuneLimitOf(crystal, variantId))) {
+      return changes
+    }
+
+    if (variantId === crystal.wornVariantId && tune === crystal.wornTune) {
+      delete crystals[crystal.slotNo]
+    } else {
+      crystals[crystal.slotNo] = draft
+    }
+  }
+
+  // 착용한 태초로 돌아가는 경우와 두 칸을 교환하는 경우 모두 최종 조합으로 검사한다.
+  const next = { ...changes, crystals }
+
+  if (crystalCountsOf(oath, next).primordial > PRIMEVAL_OATH_CRYSTAL_LIMIT) {
+    return changes
+  }
+
+  return next
+}
+
 export function changeCrystal(
   changes: OathChanges,
   oath: SimulatorOath,
@@ -443,22 +504,108 @@ export function changeCrystal(
   const current = crystalDraftOf(crystal, changes)
   const variantId = draft.variantId !== undefined ? draft.variantId : current.variantId
   const limit = crystalTuneLimitOf(crystal, variantId)
-  const tune = draft.tune !== undefined ? draft.tune : Math.min(current.tune, limit)
-  const choosable =
-    variantId === crystal.wornVariantId ||
-    crystalChoicesOf(oath, crystal, changes).some((choice) => choice.id === variantId)
+  const tune = draft.tune ?? Math.min(current.tune, limit)
 
-  if (!choosable || !isInRange(tune, limit)) {
+  return applyCrystalEdits(changes, oath, [{ crystal, draft: { variantId, tune } }])
+}
+
+export type NormalCrystal = Readonly<{ grade: '유니크' | '레전더리' | '에픽'; tune: number }>
+export type CrystalCombination = NormalCrystal & Readonly<{ primeval: number }>
+
+function isEmptyCrystal(crystal: SimulatorOathCrystal, changes: OathChanges): boolean {
+  return crystal.empty && crystalDraftOf(crystal, changes).variantId === null
+}
+
+function crystalEdit(crystal: SimulatorOathCrystal, choice: OathChoice, tune: number): CrystalEdit {
+  return { crystal, draft: { variantId: choice.id, tune } }
+}
+
+export function combineCrystals(
+  changes: OathChanges,
+  oath: SimulatorOath,
+  combination: CrystalCombination
+): OathChanges {
+  const { primeval, grade, tune } = combination
+  const occupied = oath.crystals.filter((crystal) => !isEmptyCrystal(crystal, changes))
+  if (!isInRange(primeval, Math.min(occupied.length, PRIMEVAL_OATH_CRYSTAL_LIMIT))) {
     return changes
   }
 
-  const { [crystal.slotNo]: _previous, ...others } = changes.crystals
-
-  if (variantId === crystal.wornVariantId && tune === crystal.wornTune) {
-    return { ...changes, crystals: others }
+  const kept = occupied.filter((crystal) => crystalItemOf(crystal, changes).rarity === PRIMEVAL)
+  const others = occupied.filter((crystal) => !kept.includes(crystal))
+  const edits: CrystalEdit[] = []
+  for (const [index, crystal] of [...kept, ...others].entries()) {
+    const target = index < primeval ? '태초' : grade
+    const choice = crystal.choices.find((candidate) => candidate.grade === target)
+    if (choice === undefined) {
+      return changes
+    }
+    edits.push(crystalEdit(crystal, choice, index < primeval ? 0 : tune))
   }
 
-  return { ...changes, crystals: { ...others, [crystal.slotNo]: { variantId, tune } } }
+  return applyCrystalEdits(changes, oath, edits)
+}
+
+export function fillEmptyCrystals(
+  changes: OathChanges,
+  oath: SimulatorOath,
+  { grade, tune }: NormalCrystal
+): OathChanges {
+  const edits = oath.crystals.flatMap((crystal) => {
+    const choice = crystal.choices.find((candidate) => candidate.grade === grade)
+
+    if (!isEmptyCrystal(crystal, changes) || choice === undefined) {
+      return []
+    }
+
+    return [crystalEdit(crystal, choice, tune)]
+  })
+
+  return applyCrystalEdits(changes, oath, edits)
+}
+
+export function swapPrimevalCrystal(
+  changes: OathChanges,
+  oath: SimulatorOath,
+  from: number,
+  to: number,
+  fallback?: {
+    readonly rarity?: SimulatorOathCrystal['choices'][number]['rarity']
+    readonly tune?: number
+  }
+): OathChanges {
+  const source = oath.crystals.find(({ slotNo }) => slotNo === from)
+  const target = oath.crystals.find(({ slotNo }) => slotNo === to)
+  if (
+    source === undefined ||
+    target === undefined ||
+    isEmptyCrystal(target, changes) ||
+    crystalItemOf(source, changes).rarity !== PRIMEVAL ||
+    crystalCountsOf(oath, changes).primordial !== PRIMEVAL_OATH_CRYSTAL_LIMIT
+  ) {
+    return changes
+  }
+
+  const rarity = crystalItemOf(target, changes).rarity
+  if (rarity === PRIMEVAL) {
+    return changes
+  }
+
+  const matched = source.choices.find((choice) => choice.rarity === rarity)
+  const normal =
+    matched ?? source.choices.find((choice) => choice.rarity === (fallback?.rarity ?? 'unique'))
+  const primeval = target.choices.find((choice) => choice.rarity === PRIMEVAL)
+  if (normal === undefined || primeval === undefined) {
+    return changes
+  }
+
+  const nextTune =
+    matched !== undefined ? crystalDraftOf(target, changes).tune : (fallback?.tune ?? 0)
+
+  return applyCrystalEdits(changes, oath, [
+    crystalEdit(source, normal, Math.min(nextTune, normal.maxTune)),
+    crystalEdit(target, primeval, 0)
+  ])
 }
 
 /** 서약이 없는 캐릭터가 세트 전용 본체를 고르면 그 세트를 서약 세트로 골라 결정 선택지를 연다. */
@@ -482,8 +629,28 @@ export function changeOathBody(
   }
 
   const set = findOathVariant(choice.itemId)?.setId ?? changes.set
+  if (set === null || set === changes.set) {
+    return { ...changes, body: id, set }
+  }
 
-  return { ...changes, body: id, set }
+  const crystals: Record<number, CrystalDraft> = {}
+  for (const [key, entry] of Object.entries(changes.crystals)) {
+    const slotNo = Number(key)
+    if (entry.variantId === null) {
+      crystals[slotNo] = entry
+      continue
+    }
+
+    const moved = moveOathCrystalToSet(entry.variantId, set)
+    if (moved !== null) {
+      crystals[slotNo] = {
+        variantId: moved.id,
+        tune: Math.min(entry.tune, moved.tuneSetPoints.length - 1)
+      }
+    }
+  }
+
+  return { ...changes, body: id, set, crystals }
 }
 
 /**

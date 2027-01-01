@@ -15,7 +15,7 @@ import { Field, Fields } from './EditorFields'
 
 const SIGNED: Intl.NumberFormatOptions = { signDisplay: 'always' }
 
-type BulkActions = Readonly<{
+export type BulkActions = Readonly<{
   statusOf: (bulk: BulkChange) => BulkStatus
   onChange: (bulk: BulkChange) => void
 }>
@@ -72,7 +72,7 @@ export function BulkEditor({
   changes: SimulatorChanges
   actions: BulkActions
 }): React.JSX.Element {
-  const [reinforce, setReinforce] = useState(() => highestReinforceOf(rows, changes))
+  const [reinforce, setReinforce] = useState(() => highestReinforceOf(rows, changes, true))
 
   return (
     <Fields>
@@ -115,13 +115,6 @@ export function BulkEditor({
       <Field label="마법부여">
         <BulkChips label="마법부여 일괄 변경">
           <BulkChip bulk={{ kind: 'bestEnchant' }} actions={actions}>
-            종결
-          </BulkChip>
-        </BulkChips>
-      </Field>
-      <Field label="서약">
-        <BulkChips label="서약 일괄 변경">
-          <BulkChip bulk={{ kind: 'bestOath' }} actions={actions}>
             종결
           </BulkChip>
         </BulkChips>

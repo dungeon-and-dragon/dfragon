@@ -115,15 +115,30 @@ const PLATINUM_CHANGED = encodeChanges({
   platinumLevels: { title: 75, creature: null, weaponAvatar: 80 }
 })
 
-function selectRow(name: string): NonNullable<Story['play']> {
+function showControl(
+  section: '장비' | '서약' | '아바타, 스위칭',
+  label: string
+): NonNullable<Story['play']> {
   return async ({ canvasElement }) => {
-    const row = await waitForElement(() =>
-      [...canvasElement.querySelectorAll<HTMLElement>('tbody tr')].find((candidate) =>
-        candidate.textContent?.includes(name)
-      )
+    const title = await waitForElement(
+      () =>
+        canvasElement.querySelector<HTMLButtonElement>('[aria-label="칭호 장비 선택"]') ?? undefined
     )
-
-    row.querySelector('button')?.click()
+    if (section === '장비') {
+      title.click()
+    } else {
+      const sections = canvasElement.querySelector('[aria-label="편집 구역"]')
+      if (sections) {
+        const chip = await waitForElement(() =>
+          [...sections.querySelectorAll('button')].find((button) => button.textContent === section)
+        )
+        chip.click()
+      }
+    }
+    const control = await waitForElement(
+      () => canvasElement.ownerDocument.querySelector(`[aria-label="${label}"]`) ?? undefined
+    )
+    control.scrollIntoView({ block: 'center', behavior: 'instant' })
   }
 }
 
@@ -134,6 +149,7 @@ function hoverIcon(name: string): NonNullable<Story['play']> {
       () => canvasElement.querySelector(`tbody [role="img"][aria-label="${name}"]`) ?? undefined
     )
 
+    icon.scrollIntoView({ block: 'center', behavior: 'instant' })
     icon.parentElement?.dispatchEvent(new MouseEvent('mouseenter'))
   }
 }
@@ -154,7 +170,15 @@ function screenStory(
   }
 }
 
-export const 표: Story = screenStory(skillRatesHandlers.table)
+export const 표: Story = {
+  ...screenStory(skillRatesHandlers.table),
+  play: async ({ canvas }) => {
+    const table = await canvas.findByRole('heading', { name: '스킬 퍼쿨', level: 2 })
+    table.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }
+}
+
+export const 장비보기: Story = screenStory(skillRatesHandlers.leveling)
 
 export const 계산내역: Story = {
   ...screenStory(skillRatesHandlers.table),
@@ -165,26 +189,26 @@ export const 장비바꿈: Story = screenStory(skillRatesHandlers.table, WEAPON_
 
 export const 서약선택지: Story = {
   ...screenStory(skillRatesHandlers.table, OATH_OPTION_CHANGED),
-  play: selectRow('태고의 페어리 서약')
+  play: showControl('서약', '서약 세트 선택지')
 }
 
 export const 서약선택지휴대폰: Story = { ...서약선택지, globals: PHONE }
 
 export const 플래티넘레벨: Story = {
   ...screenStory(skillRatesHandlers.table, PLATINUM_CHANGED),
-  play: selectRow('프로스트의 전설 플래티넘')
+  play: showControl('장비', '칭호 플래티넘 레벨')
 }
 
 export const 플래티넘레벨휴대폰: Story = { ...플래티넘레벨, globals: PHONE }
 
 export const 무기아바타레벨: Story = {
   ...screenStory(skillRatesHandlers.table, PLATINUM_CHANGED),
-  play: selectRow('종결 아바타와 엠블렘')
+  play: showControl('아바타, 스위칭', '레어 무기 아바타 레벨')
 }
 
 export const 진의: Story = {
   ...screenStory(skillRatesHandlers.table),
-  play: selectRow('묵언의 진의')
+  play: showControl('아바타, 스위칭', '첫 번째 진의 선택지')
 }
 
 export const 진의휴대폰: Story = { ...진의, globals: PHONE }
@@ -252,6 +276,7 @@ export const 보스데미지: Story = {
         (button) => button.textContent === '보스 데미지'
       )
     )
+    tab.scrollIntoView({ block: 'center', behavior: 'instant' })
     tab.click()
   }
 }

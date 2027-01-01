@@ -3,7 +3,7 @@ import { analyticsEnabled, setAnalyticsEnabled } from '#shared/lib/analytics-pre
 import { CONTACT_EMAIL, NEOPLE_COPYRIGHT_NOTICE } from '#shared/config/site-information'
 
 const TERMS_DATE = '2026년 12월 23일'
-const PRIVACY_DATE = '2026년 12월 30일'
+const PRIVACY_DATE = '2027년 1월 2일'
 
 export function TermsPage(): React.JSX.Element {
   return (
@@ -89,6 +89,17 @@ export function PrivacyPage(): React.JSX.Element {
             '탈퇴 시 처리',
             '계정에 연결된 인증 기록, 연동 권한과 개인 설정을 삭제합니다. 공개 모험단 목록에서 숨긴 캐릭터의 숨김 상태는 유지합니다.'
           ]
+        ]}
+      />
+      <FactSection
+        title="장비 시뮬레이터 프리셋"
+        facts={[
+          [
+            '수집 항목',
+            '서버, 캐릭터 ID, 캐릭터별 1~3번 슬롯에 저장한 시뮬레이터 변경 내역(장비, 서약, 아바타, 스위칭, 공유 주소에서 불러온 스킬 설정)과 별명(선택)'
+          ],
+          ['목적', '로그인한 계정별로 프리셋 저장과 불러오기'],
+          ['탈퇴 시 처리', '계정을 삭제하면 저장한 프리셋도 함께 삭제합니다.']
         ]}
       />
       <FactSection

@@ -1,5 +1,6 @@
 import { equipmentVariantsOf } from '@dfragon/lib/equipment-variants'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { http, type RequestHandler } from 'msw'
 import { loadingResponse } from '#entities/character-detail/api/character-detail.handlers'
@@ -91,32 +92,23 @@ async function press(canvas: HTMLElement, label: string, times = 1): Promise<voi
 }
 
 async function choose(canvas: HTMLElement, slotName: string): Promise<void> {
-  const row = await waitForElement(() =>
-    [...canvas.querySelectorAll<HTMLElement>('tbody tr')].find(
-      (candidate) => candidate.querySelector('td')?.textContent === slotName
-    )
-  )
-  row.querySelector<HTMLElement>('button')?.click()
-  await pause(STEP_SETTLE_MS)
+  const label = slotName === '세트' ? '장비 세트 선택' : `${slotName} 장비 선택`
+  await press(canvas, label)
 }
 
-// 서약 구획 줄의 첫 칸은 "세트", "서약", "결정 1"처럼 줄 이름이다.
-async function chooseOath(canvas: HTMLElement, label: string): Promise<void> {
-  const row = await waitForElement(() => {
-    const section = [...canvas.querySelectorAll('section')].find(
-      (candidate) => candidate.querySelector('h2')?.textContent === '서약'
-    )
-
-    return [...(section?.querySelectorAll<HTMLElement>('tbody tr') ?? [])].find(
-      (candidate) => candidate.querySelector('td')?.textContent === label
-    )
-  })
-  row.querySelector<HTMLElement>('button')?.click()
-  await pause(STEP_SETTLE_MS)
+async function openSection(canvas: HTMLElement, name: string) {
+  await waitForElement(() => canvas.querySelector('[aria-label="무기 장비 선택"]') ?? undefined)
+  if (canvas.querySelector('[aria-label="편집 구역"]')) {
+    await toggle(canvas, '편집 구역', name)
+  }
 }
 
 async function chooseCrystal(canvas: HTMLElement, slotNo: number): Promise<void> {
-  await chooseOath(canvas, `결정 ${slotNo + 1}`)
+  const tile = await waitForElement(
+    () => canvas.querySelectorAll<HTMLButtonElement>('[aria-label="광휘 결정"] button')[slotNo]
+  )
+  tile.click()
+  await pause(STEP_SETTLE_MS)
 }
 
 type Detail = ReturnType<typeof storyCharacterDetail>
@@ -124,7 +116,7 @@ type Detail = ReturnType<typeof storyCharacterDetail>
 function screenStory(role: Role, handlers: Handlers, edit = (detail: Detail) => detail): Story {
   const detail = edit(storyCharacterDetail(role))
   const { serverId, characterId } = detail.character
-  const msw = [...handlers(detail), ...characterDetailHandlers(detail)]
+  const msw = [adventureHandlers.guest, ...handlers(detail), ...characterDetailHandlers(detail)]
 
   return {
     parameters: { msw },
@@ -135,7 +127,7 @@ function screenStory(role: Role, handlers: Handlers, edit = (detail: Detail) => 
 async function changeDealerEquipment({ canvasElement }: { canvasElement: HTMLElement }) {
   await press(canvasElement, '무기 수치 올리기', 2)
   await choose(canvasElement, '상의')
-  await press(canvasElement, '상의 증폭')
+  await pick(canvasElement, '상의 강화 방식', '증폭')
   await press(canvasElement, '상의 수치 올리기', 10)
   await choose(canvasElement, '하의')
   await toggle(canvasElement, '하의 마법부여', '최종 데미지 증가 +3%')
@@ -177,9 +169,7 @@ async function changeVariant({ canvasElement }: { canvasElement: HTMLElement }) 
 }
 
 async function changeTune({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '보조장비')
   await toggle(canvasElement, '보조장비 조율', 'II')
-  await choose(canvasElement, '상의')
   await toggle(canvasElement, '상의 조율', 'III')
 }
 
@@ -190,6 +180,7 @@ async function chooseExalted({ canvasElement }: { canvasElement: HTMLElement }) 
 }
 
 async function changeOathTune({ canvasElement }: { canvasElement: HTMLElement }) {
+  await openSection(canvasElement, '서약')
   await chooseCrystal(canvasElement, 6)
   await toggle(canvasElement, '결정 7 조율', 'III')
   await chooseCrystal(canvasElement, 7)
@@ -202,42 +193,46 @@ async function changeEquipmentSet({ canvasElement }: { canvasElement: HTMLElemen
 }
 
 async function changeOathSet({ canvasElement }: { canvasElement: HTMLElement }) {
-  await chooseOath(canvasElement, '세트')
-  await toggle(canvasElement, '서약 세트', '어둠에 잠긴 그림자 서약')
+  await openSection(canvasElement, '서약')
+  await pick(canvasElement, '서약 세트', '어둠에 잠긴 그림자 서약')
 }
 
 async function changeOathGrades({ canvasElement }: { canvasElement: HTMLElement }) {
-  await chooseOath(canvasElement, '서약')
-  await toggle(canvasElement, '서약 교체', '전장을 태우는 용투 서약')
-  // 태초 결정은 3개까지라 결정 9를 내린 뒤 결정 8을 태초로 올린다.
-  await chooseCrystal(canvasElement, 8)
-  await toggle(canvasElement, '결정 9 교체', '용투 : 완전한 광휘 결정')
+  await openSection(canvasElement, '서약')
+  await pick(canvasElement, '서약 본체', '전장을 태우는 용투 서약')
   await chooseCrystal(canvasElement, 7)
-  await toggle(canvasElement, '결정 8 교체', '용투 : 태초의 광휘 결정')
+  const swap = await waitForElement(() =>
+    [...canvasElement.querySelectorAll('button')].find(
+      (button) => button.textContent === '태초 교환'
+    )
+  )
+  swap.click()
+  await press(canvasElement, '결정 9 태초 교환')
 }
 
 async function changeMistOath({ canvasElement }: { canvasElement: HTMLElement }) {
-  await chooseOath(canvasElement, '서약')
-  await toggle(canvasElement, '서약 교체', '세계를 태우는 용투 서약')
+  await openSection(canvasElement, '서약')
+  await pick(canvasElement, '서약 본체', '세계를 태우는 용투 서약')
 }
 
 async function changeOathUpgrade({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '묵언의 진의')
-  await press(canvasElement, '여섯 번째 진의')
+  await openSection(canvasElement, '아바타, 스위칭')
+  await press(canvasElement, '진의 5단계')
 }
 
 async function changeSwitching({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '스위칭')
-  await pick(canvasElement, '스위칭 레벨', '20레벨')
+  await openSection(canvasElement, '아바타, 스위칭')
+  await press(canvasElement, '스위칭 레벨 최대')
   await press(canvasElement, '짙편린 부위 수 올리기', 3)
 }
 
 async function chooseBestAvatar({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '아바타')
+  await openSection(canvasElement, '아바타, 스위칭')
   await toggle(canvasElement, '아바타', '종결 아바타와 엠블렘')
 }
 
 async function changeInBulk({ canvasElement }: { canvasElement: HTMLElement }) {
+  await press(canvasElement, '장비 전체 선택')
   const button = await waitForElement(() =>
     [...canvasElement.querySelectorAll<HTMLElement>('button')].find(
       ({ textContent }) => textContent === '일괄 변경'
@@ -252,7 +247,6 @@ async function changeInBulk({ canvasElement }: { canvasElement: HTMLElement }) {
 }
 
 async function changeWeaponTune({ canvasElement }: { canvasElement: HTMLElement }) {
-  await choose(canvasElement, '무기')
   await toggle(canvasElement, '무기 조율', 'II')
 }
 
@@ -272,11 +266,25 @@ function withPendingRelease(detail: Detail): Detail {
 
 export const 딜러: Story = screenStory('dealer', simulatorStoryHandlers.calculated)
 
+export const 프리셋: Story = {
+  ...딜러,
+  play: async ({ canvasElement }) => {
+    const button = await waitForElement(() =>
+      [...canvasElement.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find(
+        (candidate) => candidate.textContent.startsWith('프리셋')
+      )
+    )
+    button.click()
+  }
+}
+
 export const 상단점수: Story = {
   ...딜러,
   tags: ['ui-example-simulation-summary'],
-  play: async ({ canvas, canvasElement }) => {
-    await canvas.findByText('차이', { exact: true })
+  play: async ({ canvasElement }) => {
+    await waitForElement(
+      () => canvasElement.querySelector('[aria-label="장비 점수"] .stat-value') ?? undefined
+    )
     const page = canvasElement.ownerDocument
     page.defaultView?.scrollTo({ top: page.documentElement.scrollHeight, behavior: 'instant' })
     await waitForElement(() => canvasElement.querySelector('.site-simulator-summary') ?? undefined)
@@ -392,6 +400,11 @@ export const 마법부여실패: Story = {
 export const 휴대폰: Story = {
   ...screenStory('dealer', simulatorStoryHandlers.calculated),
   globals: { viewport: { value: 'phone', isRotated: false } }
+}
+
+export const 서약휴대폰: Story = {
+  ...휴대폰,
+  play: changeOathSet
 }
 
 export const 버퍼: Story = screenStory('buffer', simulatorStoryHandlers.calculated)
