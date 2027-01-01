@@ -148,6 +148,7 @@ function ItemWithTooltip({
   return (
     <ItemDetailTooltip
       item={toTooltipDetail(item)}
+      className={item.typeDetail === '코인' ? 'pkg27-coin-tooltip' : undefined}
       side={label ? 'top' : 'right'}
       footer={detail && <div className="mt-2 border-t border-line pt-2 text-xs">{detail}</div>}
     >
@@ -1088,9 +1089,6 @@ export function PackageCalculator({
       <div className="pkg27-route-bar">
         <div className="pkg27-item-title-row">
           <span className="pkg27-route-label">계정 유형</span>
-          {accountMode === 'naver' && (
-            <TraitBadge badge={{ label: '넥슨 ID 네이버 간편 로그인 제외', tone: 'neutral' }} />
-          )}
           {accountMode === 'naver' && spec.id === '656' && (
             <TraitBadge badge={{ label: '가상 비교', tone: 'warning' }} />
           )}

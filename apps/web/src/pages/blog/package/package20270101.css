@@ -842,3 +842,21 @@
     width: 100%;
   }
 }
+
+.tooltip-item.pkg27-coin-tooltip:has(.item-card-status) {
+  width: 20rem;
+}
+
+.pkg27-coin-tooltip .tooltip-card-row {
+  align-items: baseline;
+}
+
+.pkg27-coin-tooltip .tooltip-card-row > :first-child {
+  flex-shrink: 0;
+}
+
+.pkg27-coin-tooltip .tooltip-card-row > :last-child {
+  flex-shrink: 1;
+  text-align: right;
+  word-break: keep-all;
+}
