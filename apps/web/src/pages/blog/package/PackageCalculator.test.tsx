@@ -5,10 +5,12 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import { PackageCalculator } from './PackageCalculator'
 import { AWAKENING_2027_PACKAGE } from './packages-data'
 
-it.each([
+const viewports = [
   { viewport: '데스크톱', mobile: false },
   { viewport: '모바일', mobile: true }
-])('각성의 서 $viewport 계산기는 단일 네이버 계정의 쿠폰만 적용한다', async ({ mobile }) => {
+]
+
+async function renderCalculator(mobile: boolean) {
   const matchMedia = window.matchMedia.bind(window)
   const media = vi
     .spyOn(window, 'matchMedia')
@@ -37,6 +39,86 @@ it.each([
   }
 
   const settings = mobile ? document.querySelector('[role="dialog"]')! : container
+
+  return { container, settings }
+}
+
+async function clickButton(parent: Element, label: string) {
+  const button = [...parent.querySelectorAll('button')].find((item) => item.textContent === label)
+  if (!button) {
+    throw new Error(`${label} 버튼이 없습니다.`)
+  }
+
+  await act(async () => button.click())
+}
+
+async function enterAmount(field: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  if (!setter) {
+    throw new Error('입력값을 설정할 수 없습니다.')
+  }
+
+  await act(async () => {
+    setter.call(field, value)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+it.each(viewports)(
+  '$viewport 충전 설정에서 추가 적립의 결제 한도와 할인액을 반영하고 삭제, 초기화한다',
+  async ({ mobile }) => {
+    const { container, settings } = await renderCalculator(mobile)
+    if (mobile) {
+      await clickButton(settings, '결제')
+    }
+
+    const summary = container.querySelector('.pkg27-kpi-grid')!
+    const editor = settings.querySelector('.pkg27-std-tiers')!.closest('.pkg27-std-body')!
+    expect(summary.textContent).toContain('실결제액356,000원')
+    await clickButton(settings, '할인 추가')
+    const tier = settings
+      .querySelector('[aria-label="직접 입력 1 충전 방식"]')!
+      .closest('.pkg27-std-tier')!
+    await clickButton(tier, '추가 적립')
+    expect(tier.textContent).toContain('결제 한도 (원)')
+    const [rate, limit] = tier.querySelectorAll('input')
+    await enterAmount(rate, '7')
+    await enterAmount(limit, '100000')
+    expect(tier.textContent).toContain('충전 금액107,000원')
+    expect(tier.textContent).toContain('실질 할인 6.54%')
+    expect(summary.textContent).toContain('정가 (0%)368,000원')
+    expect(summary.textContent).toContain('실결제액349,000원할인 19,000원 (5.16%)')
+    expect(container.querySelector('.pkg27-basis')?.textContent).toContain(
+      '직접 입력 1 추가 적립 7% (결제 한도 100,000원)'
+    )
+    expect(container.querySelector('[data-layout="rounds"] tbody tr')?.textContent).toContain(
+      '34,393원'
+    )
+    if (mobile) {
+      expect(container.querySelector('[aria-label="주또주 설정"]')?.textContent).toContain(
+        '추가 적립 +7,000원'
+      )
+    } else {
+      expect(
+        editor.closest('.pkg27-std-panel')?.querySelector('.pkg27-std-toggle')?.textContent
+      ).toContain('직접 입력 1 추가 적립 7%, 결제 한도 100,000원')
+    }
+
+    await clickButton(tier, '매입 할인')
+    expect(tier.textContent).toContain('적용 금액100,000원')
+    await clickButton(tier, '삭제')
+    expect(summary.textContent).toContain('실결제액356,000원')
+    const nexon = editor.querySelector('[aria-label="넥슨캐시 충전 방식"]')!
+    await clickButton(nexon, '추가 적립')
+    expect(editor.textContent).toContain('충전 금액212,000원')
+    await clickButton(editor, '초기화')
+    expect(editor.textContent).not.toContain('결제 한도 (원)')
+    expect(summary.textContent).toContain('실결제액356,000원')
+  }
+)
+
+it.each(viewports)('각성의 서 $viewport에서 네이버 본계정 쿠폰만 적용한다', async ({ mobile }) => {
+  const { container, settings } = await renderCalculator(mobile)
   const accountButtons = settings.querySelectorAll<HTMLButtonElement>(
     '[aria-label="계정 유형"] button'
   )

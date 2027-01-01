@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { FOREST_BAND } from '@dfragon/lib/package-analysis'
 import { expect, test } from 'vitest'
+import { allocateCharge } from './allocate-charge'
 import { computePackage } from './calculate-package'
 import { defaultNaverOptions } from './naver-charge'
 import { AWAKENING_2027_PACKAGE, FOREST_BAND_PACKAGE } from './packages-data'
@@ -94,4 +95,41 @@ test('네이버 계정으로 전환하면 일반 계정 할인은 계산에 포�
   const result = computePackage(AWAKENING_2027_PACKAGE, defaultNaverOptions, tiers)
   expect(result.standard).toBeUndefined()
   expect(result.payment).toBe(368_000)
+})
+
+test('7% 추가 적립은 결제 한도 10만 원으로 10만 7천 원까지 충전한다', () => {
+  const bonus = { label: '직접 입력', bonus: 7, limit: 100_000 }
+  const result = allocateCharge(110_000, [bonus])
+  expect(result.plan).toEqual({
+    rows: [{ ...bonus, applied: 107_000, saved: 7_000 }],
+    remainder: 3_000
+  })
+  expect(result.payment).toBe(103_000)
+  expect(allocateCharge(100_000, [{ ...bonus, limit: null }]).payment).toBe(93_458)
+  expect(allocateCharge(100_000, [{ ...bonus, limit: 0 }]).plan.remainder).toBe(100_000)
+})
+
+test('추가 적립은 원 미만을 버리고 필요한 캐시를 채울 수 있는 최소 금액을 결제한다', () => {
+  const tier = { label: '직접 입력', bonus: 7.25, limit: 109 }
+  expect(allocateCharge(117, [tier])).toMatchObject({ payment: 110, plan: { remainder: 1 } })
+  expect(allocateCharge(114, [tier]).payment).toBe(107)
+})
+
+test('7% 추가 적립을 6.55% 할인 다음, 6.54% 할인 전에 적용해 회차별 순부담을 계산한다', () => {
+  const result = computePackage(FOREST_BAND_PACKAGE, undefined, [
+    { label: '넥슨캐시', discount: 6.54, limit: null },
+    { label: '직접 입력', bonus: 7, limit: 100_000 },
+    { label: '지류 상품권', discount: 6.55, limit: 100_000 }
+  ])
+  expect(result.standard?.rows.map((row) => row.applied)).toEqual([185_000, 107_000, 100_000])
+  expect(result).toMatchObject({
+    listPrice: 392_000,
+    payment: 366_351,
+    saved: 25_649,
+    effectiveDiscount: 6.54
+  })
+  expect(result.active.rounds[0].payment).toBe(36_632)
+  expect(result.active.rounds[2].paidTotal).toBe(109_899)
+  expect(result.active.cost).toBe(-11_561)
+  expect(result.active.rounds.at(-1)?.cumulativeCost).toBe(result.active.cost)
 })
