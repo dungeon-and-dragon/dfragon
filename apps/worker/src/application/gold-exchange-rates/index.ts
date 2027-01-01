@@ -13,7 +13,7 @@ const SCHEDULE_WINDOW_MS = 60_000
 
 type GoldExchangeRateDependencies = {
   readListings: () => Promise<unknown>
-  reserve: (slug: string, scheduledAt: Date) => Promise<boolean>
+  reserve: (slug: string, scheduledAt: Date, trigger: 'schedule' | 'manual') => Promise<boolean>
   save: (slug: string, scheduledAt: Date, rate: GoldExchangeRate) => Promise<number>
 }
 
@@ -37,19 +37,20 @@ export function createGoldExchangeRateJob(
     delayMinutes: 1,
     neopleApi: null,
     async run(_args, { trigger }): Promise<JobRunSummary> {
-      if (trigger !== 'schedule') {
-        throw new Error('골드 환산 시세는 정기 실행에서만 확인합니다.')
+      if (trigger !== 'schedule' && trigger !== 'manual') {
+        throw new Error('골드 환산 시세는 보충 실행을 지원하지 않습니다.')
       }
 
       const began = now()
       const slot = goldRateSlot(began)
-      const cutoff = Math.min(slot + SCHEDULE_WINDOW_MS, SALE_END)
+      const windowMs = trigger === 'manual' ? SCHEDULE_INTERVAL_MS : SCHEDULE_WINDOW_MS
+      const cutoff = Math.min(slot + windowMs, SALE_END)
       if (began < SALE_START || began >= cutoff) {
         return { updated: 0 }
       }
 
       const scheduledAt = new Date(slot)
-      if (!(await reserve(AWAKENING.slug, scheduledAt))) {
+      if (!(await reserve(AWAKENING.slug, scheduledAt, trigger))) {
         return { updated: 0 }
       }
 
