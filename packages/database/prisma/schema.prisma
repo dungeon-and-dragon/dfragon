@@ -1079,3 +1079,14 @@ model PackageMarketQuote {
   @@id([slug, revision, marketId, kind])
   @@map("package_market_quotes")
 }
+
+model GoldExchangeRate {
+  slug              String
+  scheduledAt       DateTime  @map("scheduled_at") @db.Timestamptz(3)
+  wonPerMillionGold Int?      @map("won_per_million_gold")
+  sampleCount       Int?      @map("sample_count")
+  checkedAt         DateTime? @map("checked_at") @db.Timestamptz(3)
+
+  @@id([slug, scheduledAt])
+  @@map("gold_exchange_rates")
+}
