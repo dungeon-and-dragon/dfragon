@@ -76,7 +76,8 @@ export function createWorkerJobs(
     ),
     createGoldExchangeRateJob({
       readListings: readGoldSaleListings,
-      reserve: (slug, scheduledAt) => reserveGoldExchangeRate(client, slug, scheduledAt),
+      reserve: (slug, scheduledAt, trigger) =>
+        reserveGoldExchangeRate(client, slug, scheduledAt, trigger),
       save: (slug, scheduledAt, rate) => saveGoldExchangeRate(client, slug, scheduledAt, rate)
     }),
     createJobRunCleanupJob(cleanupService),

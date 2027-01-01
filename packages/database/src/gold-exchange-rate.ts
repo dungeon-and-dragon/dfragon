@@ -9,11 +9,14 @@ export type GoldExchangeRate = {
 export async function reserveGoldExchangeRate(
   client: DatabaseClient,
   slug: string,
-  scheduledAt: Date
+  scheduledAt: Date,
+  trigger: 'schedule' | 'manual'
 ): Promise<boolean> {
   const count = await client.$executeRaw`
     INSERT INTO gold_exchange_rates (slug, scheduled_at)
-    VALUES (${slug}, ${scheduledAt.toISOString()}::timestamptz)
+    SELECT ${slug}, ${scheduledAt.toISOString()}::timestamptz
+    WHERE ${trigger} = 'schedule'
+       OR NOT EXISTS (SELECT 1 FROM gold_exchange_rates WHERE slug = ${slug})
     ON CONFLICT (slug, scheduled_at) DO NOTHING`
 
   return count === 1
