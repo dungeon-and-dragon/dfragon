@@ -38,7 +38,7 @@ export function ProfessionToolbar({ profession }: { profession: ProfessionKind }
   return (
     <nav
       aria-label="전문직업"
-      className="flex flex-wrap items-center justify-between gap-3 border-0 border-b border-solid border-line px-4 py-3 md:px-6"
+      className="box-border flex min-h-[calc(var(--height-row)+1px)] flex-wrap items-center justify-between gap-3 border-0 border-b border-solid border-line px-4 py-2 md:px-3 md:py-1"
     >
       <Link
         to={PROFESSIONS_HOME}

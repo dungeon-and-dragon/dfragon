@@ -148,7 +148,7 @@ export function MultisearchBoard({
   return (
     <div
       onKeyDown={keepSeatMoveKeys}
-      className="section has-[.multisearch-empty-stage]:grid has-[.multisearch-empty-stage]:min-w-0 has-[.multisearch-empty-stage]:flex-1 has-[.multisearch-empty-stage]:pb-0"
+      className="section py-0 has-[.multisearch-empty-stage]:grid has-[.multisearch-empty-stage]:min-w-0 has-[.multisearch-empty-stage]:flex-1"
     >
       <PastedFrameRounds host={host} />
       <AutoRounds host={host} />
