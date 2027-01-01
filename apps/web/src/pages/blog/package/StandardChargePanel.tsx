@@ -1,6 +1,7 @@
 import { formatNumber } from '@dfragon/lib/number-format'
 import {
   Button,
+  ChipGroup,
   Collapsible,
   MotionChevron,
   TextField,
@@ -8,6 +9,7 @@ import {
   TextFieldNumericInput
 } from '@dfragon/ui'
 import { type ReactNode, useState } from 'react'
+import { effectiveDiscount } from './allocate-charge'
 import type { ChargeTierSpec, StandardPlan } from './package-types'
 import './standard-charge.css'
 
@@ -15,14 +17,30 @@ function formatWon(amount: number) {
   return `${formatNumber(amount)}원`
 }
 
-function formatTierSummary(tier: ChargeTierSpec) {
-  const rate = `${formatNumber(tier.discount, { maximumFractionDigits: 2 })}%`
+const CHARGE_MODES = [
+  { value: 'discount', label: '매입 할인' },
+  { value: 'bonus', label: '추가 적립' }
+] as const
 
-  if (tier.limit === null) {
-    return `${tier.label} ${rate}, 제한 없음`
+function chargeRate(tier: ChargeTierSpec) {
+  if ('bonus' in tier) {
+    return tier.bonus
   }
 
-  return `${tier.label} ${rate}, ${formatWon(tier.limit)}`
+  return tier.discount
+}
+
+function formatTierSummary(tier: ChargeTierSpec) {
+  const rate = formatNumber(chargeRate(tier), { maximumFractionDigits: 2 })
+  if ('bonus' in tier) {
+    const limit = tier.limit !== null ? `결제 한도 ${formatWon(tier.limit)}` : '제한 없음'
+
+    return `${tier.label} 추가 적립 ${rate}%, ${limit}`
+  }
+
+  const limit = tier.limit !== null ? formatWon(tier.limit) : '제한 없음'
+
+  return `${tier.label} ${rate}%, ${limit}`
 }
 
 function ChargeField({
@@ -31,17 +49,20 @@ function ChargeField({
   onUpdate
 }: {
   row: ChargeTierSpec
-  field: 'discount' | 'limit'
+  field: 'rate' | 'limit'
   onUpdate: (patch: TierPatch) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
-  const discount = field === 'discount'
-  const invalid = draft !== null && draft !== '' && Number(draft) !== row[field]
+  const percent = field === 'rate'
+  const value = percent ? chargeRate(row) : row.limit
+  const rateLabel = 'bonus' in row ? '추가 적립률 (%)' : '매입 할인율 (%)'
+  const limitLabel = 'bonus' in row ? '결제 한도 (원)' : '할인 한도 (원)'
+  const invalid = draft !== null && draft !== '' && Number(draft) !== value
 
   function handleChange(raw: string, valid: boolean) {
     setDraft(raw)
     if (raw === '') {
-      onUpdate(discount ? { discount: 0 } : { limit: null })
+      onUpdate(percent ? { rate: 0 } : { limit: null })
 
       return
     }
@@ -60,15 +81,15 @@ function ChargeField({
       <TextField size="sm" invalid={invalid}>
         <TextFieldLabel>
           <span className="sr-only">{row.label} </span>
-          {discount ? '매입 할인율 (%)' : '할인 한도 (원)'}
+          {percent ? rateLabel : limitLabel}
         </TextFieldLabel>
         <TextFieldNumericInput
-          decimal={discount}
+          decimal={percent}
           min={0}
-          max={discount ? 100 : Number.MAX_SAFE_INTEGER}
-          step={discount ? 0.01 : 1}
-          placeholder={discount ? '0' : '제한 없음'}
-          value={draft ?? row[field] ?? ''}
+          max={percent ? 100 : Number.MAX_SAFE_INTEGER}
+          step={percent ? 0.01 : 1}
+          placeholder={percent ? '0' : '제한 없음'}
+          value={draft ?? value ?? ''}
           onValueChange={handleChange}
           onBlur={handleBlur}
         />
@@ -77,7 +98,12 @@ function ChargeField({
   )
 }
 
-type TierPatch = Partial<Pick<ChargeTierSpec, 'discount' | 'limit'>>
+type ChargeMode = (typeof CHARGE_MODES)[number]['value']
+type TierPatch = {
+  mode?: ChargeMode
+  rate?: number
+  limit?: number | null
+}
 type StandardRow = StandardPlan['rows'][number]
 
 function StandardTierRow({
@@ -89,24 +115,40 @@ function StandardTierRow({
   onUpdate: (patch: TierPatch) => void
   onRemove?: () => void
 }) {
+  const bonus = 'bonus' in row
+
+  function changeMode(mode: ChargeMode) {
+    onUpdate({ mode })
+  }
+
   return (
     <div className="pkg27-std-tier">
       <div className="pkg27-std-tier-heading">
         <span className="pkg27-std-tier-label">{row.label}</span>
+        <ChipGroup
+          items={CHARGE_MODES}
+          value={bonus ? 'bonus' : 'discount'}
+          aria-label={`${row.label} 충전 방식`}
+          onValueChange={changeMode}
+        />
         {onRemove && (
           <Button size="sm" variant="ghost" aria-label={`${row.label} 삭제`} onClick={onRemove}>
             삭제
           </Button>
         )}
       </div>
-      <ChargeField row={row} field="discount" onUpdate={onUpdate} />
+      <ChargeField row={row} field="rate" onUpdate={onUpdate} />
       <ChargeField row={row} field="limit" onUpdate={onUpdate} />
       <div className="pkg27-std-stat">
-        <span className="pkg27-std-stat-label">적용 금액</span>
+        <span className="pkg27-std-stat-label">{bonus ? '충전 금액' : '적용 금액'}</span>
         <span className="pkg27-std-stat-value">{formatWon(row.applied)}</span>
       </div>
       <div className="pkg27-std-stat">
-        <span className="pkg27-std-stat-label">할인 금액</span>
+        <span className="pkg27-std-stat-label">
+          {bonus
+            ? `실질 할인 ${formatNumber(effectiveDiscount(row) * 100, { maximumFractionDigits: 2 })}%`
+            : '할인 금액'}
+        </span>
         <span
           className="pkg27-std-stat-value"
           data-emphasis={row.saved > 0 ? 'success' : undefined}
@@ -129,15 +171,15 @@ export function StandardChargeEditor({
   onChange: (tiers: readonly ChargeTierSpec[]) => void
   onReset: () => void
 }) {
-  const tiers = plan.rows.map(({ customId, label, discount, limit }) => ({
-    customId,
-    label,
-    discount,
-    limit
-  }))
+  const tiers = plan.rows.map(({ applied, saved, ...tier }) => tier)
 
   function updateTier(index: number, patch: TierPatch) {
-    onChange(tiers.map((tier, current) => (current === index ? { ...tier, ...patch } : tier)))
+    const tier = tiers[index]
+    const mode = patch.mode ?? ('bonus' in tier ? 'bonus' : 'discount')
+    const rate = patch.rate ?? chargeRate(tier)
+    const limit = patch.limit !== undefined ? patch.limit : tier.limit
+    const benefit = mode === 'bonus' ? { bonus: rate } : { discount: rate }
+    onChange(tiers.with(index, { customId: tier.customId, label: tier.label, limit, ...benefit }))
   }
 
   function addTier() {

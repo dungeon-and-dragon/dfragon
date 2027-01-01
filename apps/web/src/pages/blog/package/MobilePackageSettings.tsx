@@ -6,7 +6,7 @@ import { type PackageSettingsProps, usePackageSettingsTabs } from './usePackageS
 const TITLE = '주또주 설정'
 
 export function MobilePackageSettings(props: PackageSettingsProps) {
-  const { payment, accountLabel } = props
+  const { payment, bonus, accountLabel } = props
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const summaryId = useId()
@@ -38,6 +38,11 @@ export function MobilePackageSettings(props: PackageSettingsProps) {
             실결제 {formatNumber(payment)}원
           </strong>
           <span className="text-xs whitespace-nowrap text-fg-muted">{accountLabel}</span>
+          {bonus > 0 && (
+            <span className="text-xs whitespace-nowrap text-fg-muted">
+              추가 적립 +{formatNumber(bonus)}원
+            </span>
+          )}
         </span>
         <span className="btn btn-primary btn-sm shrink-0">
           <SlidersIcon className="size-icon-md" aria-hidden="true" />

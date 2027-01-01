@@ -77,7 +77,7 @@ const renderCloseButton: ComponentProps<typeof Popover.Close>['render'] = (props
 export function DesktopSettingsBar(
   props: PackageSettingsProps & { routeLabel: string; rate: number }
 ) {
-  const { payment, accountLabel, routeLabel, rate } = props
+  const { payment, bonus, accountLabel, routeLabel, rate } = props
   const [open, setOpen] = useState(false)
   const { body, activeTab, changeTab, tabList, panels } = usePackageSettingsTabs(props)
 
@@ -85,6 +85,9 @@ export function DesktopSettingsBar(
     <div className="pkg27-desktop-bar" role="region" aria-label="주또주 현재 설정">
       <div className="pkg27-desktop-bar-summary">
         <strong className="pkg27-desktop-bar-payment">실결제 {formatNumber(payment)}원</strong>
+        {bonus > 0 && (
+          <span className="pkg27-desktop-bar-meta">추가 적립 +{formatNumber(bonus)}원</span>
+        )}
         <span aria-hidden="true" className="pkg27-desktop-bar-sep" />
         <span className="pkg27-desktop-bar-meta">{accountLabel}</span>
         <span aria-hidden="true" className="pkg27-desktop-bar-sep" />
