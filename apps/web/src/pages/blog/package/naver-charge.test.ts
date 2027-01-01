@@ -72,7 +72,7 @@ test('보유 쿠폰과 선물 한도를 ID별로 적용하고 전환 단위 잔�
 
 test('네이버 결제는 일반 충전 할인과 중복하지 않고 예상 적립을 따로 계산한다', () => {
   const spec = AWAKENING_2027_PACKAGE
-  const regular = computePackage(spec, new Set())
+  const regular = computePackage(spec)
   expect(regular.payment).toBe(356_000)
   const options: NaverOptions = {
     ...defaultNaverOptions,
@@ -81,7 +81,7 @@ test('네이버 결제는 일반 충전 할인과 중복하지 않고 예상 적
     pointsReward: 1,
     purchaseDiscount: 8
   }
-  const result = computePackage(spec, new Set(), options)
+  const result = computePackage(spec, options)
   expect(result.naver?.methods).toEqual({
     money: { payment: 368_000, reward: 9_200 },
     points: { payment: 368_000, reward: 3_680 },
@@ -90,17 +90,17 @@ test('네이버 결제는 일반 충전 할인과 중복하지 않고 예상 적
   expect(result.payment).toBe(360_170)
   expect(result.active.cost).toBeNull()
   expect(result.active.rounds[0].cumulativeCost).toBeNull()
-  expect(result.active.savingsWon).toBeNull()
+  expect(result.active.rounds.at(-1)?.paidTotal).toBe(360_170)
 })
 
-test('판매 경로와 회차의 부담액, 실사용 절약액은 같은 결제액 기준으로 바뀐다', () => {
+test('네이버 쿠폰을 적용해도 각 판매 경로의 10회 누적 부담액은 요약과 일치한다', () => {
   const spec = FOREST_BAND_PACKAGE
-  const regular = computePackage(spec, new Set())
-  const result = computePackage(spec, new Set(), allCoupons(1))
+  const regular = computePackage(spec)
+  const result = computePackage(spec, allCoupons(1))
   expect(result.payment).toBe(353_400)
   expect(result.active.rounds[0].payment).toBe(33_800)
   expect(result.active.cost).toBe(-24_512)
-  expect(result.active.savingsWon).toBe(Number(regular.active.savingsWon) + 26_600)
+  expect(Number(regular.active.cost) - Number(result.active.cost)).toBe(26_600)
   for (const route of result.routes) {
     expect(route.payment).toBe(result.payment)
     expect(route.rounds.reduce((sum, round) => sum + round.payment, 0)).toBe(result.payment)
