@@ -47,7 +47,7 @@ export type EquipmentSimulationChange = Readonly<{
   release: number | null
 }>
 
-function characterSimulationQuery<Schema extends z.ZodType>(
+export function characterSimulationQuery<Schema extends z.ZodType>(
   identity: CharacterIdentity | null,
   body: object | null,
   path: string,

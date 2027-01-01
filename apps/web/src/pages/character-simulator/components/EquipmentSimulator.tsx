@@ -13,6 +13,7 @@ import {
   blackFangConversionOf,
   draftOf,
   type SlotDraft,
+  type SimulatorChanges,
   type SimulatorRow
 } from '#pages/character-simulator/model/simulator-draft'
 import type {
@@ -34,6 +35,7 @@ import { useEquipmentSelection } from '#pages/character-simulator/model/useEquip
 import { InlineEquipment } from './InlineEquipment'
 import { SimulationResults } from './SimulationResults'
 import { SimulatorActions } from './SimulatorActions'
+import { SimulatorPresets } from './SimulatorPresets'
 import { EnchantControl } from './SlotControls'
 import { SlotEditor, type SlotEditorActions } from './SlotEditor'
 
@@ -96,6 +98,15 @@ export function EquipmentSimulator({
   )
   const undo = previous.length ? () => edit({ type: 'undo' }) : undefined
   const reset = () => edit({ type: 'reset' })
+  const { buff } = detail
+  const wornLevel =
+    context.switching?.level ??
+    [buff.equipment, buff.avatar, buff.creature].find(
+      (section) => section?.skillInfo?.option?.level != null
+    )?.skillInfo?.option?.level ??
+    null
+  const loadPreset = (saved: SimulatorChanges) =>
+    edit({ type: 'loadPreset', changes: saved, context })
   const toolbar = (
     <SimulatorActions
       context={context}
@@ -104,15 +115,19 @@ export function EquipmentSimulator({
       narrow={narrow}
       onUndo={undo}
       onReset={reset}
+      presets={
+        <SimulatorPresets
+          detail={detail}
+          context={context}
+          changes={changes}
+          narrow={narrow}
+          simulation={simulation}
+          wornLevel={wornLevel}
+          onLoad={loadPreset}
+        />
+      }
     />
   )
-  const { buff } = detail
-  const wornLevel =
-    context.switching?.level ??
-    [buff.equipment, buff.avatar, buff.creature].find(
-      (section) => section?.skillInfo?.option?.level != null
-    )?.skillInfo?.option?.level ??
-    null
   const results = (
     <SimulationResults
       detail={detail}
