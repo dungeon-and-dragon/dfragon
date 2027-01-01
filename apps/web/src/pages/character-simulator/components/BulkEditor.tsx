@@ -15,7 +15,7 @@ import { Field, Fields } from './EditorFields'
 
 const SIGNED: Intl.NumberFormatOptions = { signDisplay: 'always' }
 
-type BulkActions = Readonly<{
+export type BulkActions = Readonly<{
   statusOf: (bulk: BulkChange) => BulkStatus
   onChange: (bulk: BulkChange) => void
 }>
@@ -63,16 +63,28 @@ function BulkChips({
   )
 }
 
+export function OathBulkControl({ actions }: { actions: BulkActions }) {
+  return (
+    <BulkChips label="서약 일괄 변경">
+      <BulkChip bulk={{ kind: 'bestOath' }} actions={actions}>
+        종결
+      </BulkChip>
+    </BulkChips>
+  )
+}
+
 export function BulkEditor({
+  selectedOnly = false,
   rows,
   changes,
   actions
 }: {
+  selectedOnly?: boolean
   rows: readonly SimulatorRow[]
   changes: SimulatorChanges
   actions: BulkActions
 }): React.JSX.Element {
-  const [reinforce, setReinforce] = useState(() => highestReinforceOf(rows, changes))
+  const [reinforce, setReinforce] = useState(() => highestReinforceOf(rows, changes, selectedOnly))
 
   return (
     <Fields>
@@ -119,13 +131,11 @@ export function BulkEditor({
           </BulkChip>
         </BulkChips>
       </Field>
-      <Field label="서약">
-        <BulkChips label="서약 일괄 변경">
-          <BulkChip bulk={{ kind: 'bestOath' }} actions={actions}>
-            종결
-          </BulkChip>
-        </BulkChips>
-      </Field>
+      {!selectedOnly && (
+        <Field label="서약">
+          <OathBulkControl actions={actions} />
+        </Field>
+      )}
     </Fields>
   )
 }

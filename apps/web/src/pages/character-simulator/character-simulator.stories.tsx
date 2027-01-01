@@ -91,12 +91,19 @@ async function press(canvas: HTMLElement, label: string, times = 1): Promise<voi
 }
 
 async function choose(canvas: HTMLElement, slotName: string): Promise<void> {
-  const row = await waitForElement(() =>
-    [...canvas.querySelectorAll<HTMLElement>('tbody tr')].find(
-      (candidate) => candidate.querySelector('td')?.textContent === slotName
-    )
+  const label = slotName === '세트' ? '장비 세트 선택' : `${slotName} 장비 선택`
+  const row = await waitForElement(
+    () =>
+      canvas.querySelector<HTMLElement>(`[aria-label="${label}"]`) ??
+      [...canvas.querySelectorAll<HTMLElement>('tbody tr')].find(
+        (candidate) => candidate.querySelector('td')?.textContent === slotName
+      )
   )
-  row.querySelector<HTMLElement>('button')?.click()
+  if (row.matches('button')) {
+    row.click()
+  } else {
+    row.querySelector<HTMLElement>('button')?.click()
+  }
   await pause(STEP_SETTLE_MS)
 }
 
@@ -135,7 +142,7 @@ function screenStory(role: Role, handlers: Handlers, edit = (detail: Detail) => 
 async function changeDealerEquipment({ canvasElement }: { canvasElement: HTMLElement }) {
   await press(canvasElement, '무기 수치 올리기', 2)
   await choose(canvasElement, '상의')
-  await press(canvasElement, '상의 증폭')
+  await pick(canvasElement, '상의 강화 방식', '증폭')
   await press(canvasElement, '상의 수치 올리기', 10)
   await choose(canvasElement, '하의')
   await toggle(canvasElement, '하의 마법부여', '최종 데미지 증가 +3%')
@@ -238,6 +245,7 @@ async function chooseBestAvatar({ canvasElement }: { canvasElement: HTMLElement 
 }
 
 async function changeInBulk({ canvasElement }: { canvasElement: HTMLElement }) {
+  await press(canvasElement, '장비 전체 선택')
   const button = await waitForElement(() =>
     [...canvasElement.querySelectorAll<HTMLElement>('button')].find(
       ({ textContent }) => textContent === '일괄 변경'
@@ -275,8 +283,10 @@ export const 딜러: Story = screenStory('dealer', simulatorStoryHandlers.calcul
 export const 상단점수: Story = {
   ...딜러,
   tags: ['ui-example-simulation-summary'],
-  play: async ({ canvas, canvasElement }) => {
-    await canvas.findByText('차이', { exact: true })
+  play: async ({ canvasElement }) => {
+    await waitForElement(
+      () => canvasElement.querySelector('[aria-label="장비 점수"] .stat-value') ?? undefined
+    )
     const page = canvasElement.ownerDocument
     page.defaultView?.scrollTo({ top: page.documentElement.scrollHeight, behavior: 'instant' })
     await waitForElement(() => canvasElement.querySelector('.site-simulator-summary') ?? undefined)

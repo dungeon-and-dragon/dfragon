@@ -1,12 +1,6 @@
 import { hashKey } from '@tanstack/react-query'
-import { type BulkChange, changeInBulk } from './simulator-bulk'
-import {
-  type SimulatorAction,
-  type SimulatorChanges,
-  type SimulatorRow,
-  simulatorReducer
-} from './simulator-draft'
-import type { SimulatorOath } from './simulator-oath'
+import { type BulkChange, type BulkTarget, changeInBulk } from './simulator-bulk'
+import { type SimulatorAction, type SimulatorChanges, simulatorReducer } from './simulator-draft'
 import { type RestoreContext, revalidateChanges } from './simulator-share'
 
 export type SimulatorHistory = Readonly<{
@@ -16,7 +10,7 @@ export type SimulatorHistory = Readonly<{
 
 export type SimulatorHistoryAction =
   | SimulatorAction
-  | Readonly<{ type: 'bulk'; bulk: BulkChange; rows: readonly SimulatorRow[]; oath: SimulatorOath }>
+  | (Readonly<{ type: 'bulk'; bulk: BulkChange }> & BulkTarget)
   | Readonly<{ type: 'loadPreset'; changes: SimulatorChanges; context: RestoreContext }>
   | Readonly<{ type: 'refresh'; context: RestoreContext }>
   | Readonly<{ type: 'undo' }>

@@ -26,6 +26,6 @@ async function requestConversionPrices(): Promise<readonly ConversionPrice[]> {
   return conversions
 }
 
-export function useConversionPrices(): LoadedResult<readonly ConversionPrice[]> {
-  return useLoadedResult(['conversion-prices'], requestConversionPrices)
+export function useConversionPrices(enabled = true): LoadedResult<readonly ConversionPrice[]> {
+  return useLoadedResult(['conversion-prices'], requestConversionPrices, { enabled })
 }

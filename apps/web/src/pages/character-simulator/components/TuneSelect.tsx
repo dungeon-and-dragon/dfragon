@@ -5,17 +5,23 @@ const NO_TUNE = 0
 
 // 켜진 단계를 다시 누르면 조율하지 않은 0단계로 돌아가므로, 빈 선택을 막는 ChipGroup 대신 Chip을 직접 묶는다.
 export function TuneSelect({
+  includeZero = false,
   label,
   tune,
   maxTune,
   onChange
 }: {
+  includeZero?: boolean
   label: string
   tune: number
   maxTune: number
   onChange: (tune: number) => void
 }): React.JSX.Element {
   const levels = Array.from({ length: maxTune }, (_, index) => index + 1)
+
+  if (includeZero) {
+    levels.unshift(NO_TUNE)
+  }
 
   return (
     <div className="chip-group" role="group" aria-label={label}>
@@ -27,7 +33,7 @@ export function TuneSelect({
 
         return (
           <Chip key={level} pressed={tune === level} onPressedChange={changePressed}>
-            {tuneNumeral(level)}
+            {tuneNumeral(level) ?? '0'}
           </Chip>
         )
       })}

@@ -54,7 +54,7 @@ export function CharacterDetailPage(): React.JSX.Element {
       serverId={serverId}
       characterId={characterId}
       tab={simulator ? 'simulator' : tab}
-      simulator={<Outlet />}
+      simulator={simulator && <Outlet />}
       onTabChange={changeTab}
     />
   )

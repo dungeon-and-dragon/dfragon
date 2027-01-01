@@ -88,6 +88,7 @@ export type SlotEditorActions = Readonly<{
 
 export function SlotEditor({
   target,
+  inline = false,
   oath,
   oathOption,
   platinums,
@@ -96,6 +97,7 @@ export function SlotEditor({
   actions
 }: {
   target: SimulatorTarget
+  inline?: boolean
   oath: SimulatorOath
   oathOption: SimulatorOathOption | null
   platinums: SimulatorPlatinums
@@ -114,10 +116,14 @@ export function SlotEditor({
       )
     case 'equipment':
       if (target.slot.weaponTypes.length > 0) {
-        return <WeaponEditor slot={target.slot} changes={changes} actions={actions} />
+        return (
+          <WeaponEditor inline={inline} slot={target.slot} changes={changes} actions={actions} />
+        )
       }
 
-      return <EquipmentEditor slot={target.slot} changes={changes} actions={actions} />
+      return (
+        <EquipmentEditor inline={inline} slot={target.slot} changes={changes} actions={actions} />
+      )
     case 'slotItem':
       return (
         <SlotItemEditor
@@ -191,10 +197,12 @@ function EquipmentSetEditor({
 }
 
 function EquipmentEditor({
+  inline,
   slot,
   changes,
   actions
 }: {
+  inline: boolean
   slot: SimulatorSlot
   changes: SimulatorChanges
   actions: SlotEditorActions
@@ -213,7 +221,7 @@ function EquipmentEditor({
       <Field label="장비">
         <ItemControl slot={slot} slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
       </Field>
-      {tuneLimit > 0 && (
+      {!inline && tuneLimit > 0 && (
         <Field label="조율">
           <EquipmentTuneControl
             slotLabel={slotLabel}
@@ -234,18 +242,26 @@ function EquipmentEditor({
         </Field>
       )}
       {(!slot.empty || choice !== undefined) && (
-        <ReinforceFields slot={slot} slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
+        <ReinforceFields
+          inline={inline}
+          slot={slot}
+          slotLabel={slotLabel}
+          draft={draft}
+          onChange={changeSlot}
+        />
       )}
     </Fields>
   )
 }
 
 function ReinforceFields({
+  inline,
   slot,
   slotLabel,
   draft,
   onChange
 }: {
+  inline: boolean
   slot: SimulatorSlot
   slotLabel: string
   draft: SlotDraft
@@ -253,9 +269,11 @@ function ReinforceFields({
 }): React.JSX.Element {
   return (
     <>
-      <Field label="강화, 증폭">
-        <ReinforceControl slot={slot} slotLabel={slotLabel} draft={draft} onChange={onChange} />
-      </Field>
+      {!inline && (
+        <Field label="강화, 증폭">
+          <ReinforceControl slot={slot} slotLabel={slotLabel} draft={draft} onChange={onChange} />
+        </Field>
+      )}
       <Field label="마법부여">
         <EnchantControl slot={slot} slotLabel={slotLabel} draft={draft} onChange={onChange} />
       </Field>
@@ -271,10 +289,12 @@ function weaponTypeOf(
 }
 
 function WeaponEditor({
+  inline,
   slot,
   changes,
   actions
 }: {
+  inline: boolean
   slot: SimulatorSlot
   changes: SimulatorChanges
   actions: SlotEditorActions
@@ -357,7 +377,7 @@ function WeaponEditor({
           onChange={changeSlot}
         />
       </Field>
-      {tuneLimit > 0 && (
+      {!inline && tuneLimit > 0 && (
         <Field label="조율">
           <EquipmentTuneControl
             slotLabel={slotLabel}
@@ -373,7 +393,13 @@ function WeaponEditor({
         </Field>
       )}
       {(!slot.empty || choice !== undefined) && (
-        <ReinforceFields slot={slot} slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
+        <ReinforceFields
+          inline={inline}
+          slot={slot}
+          slotLabel={slotLabel}
+          draft={draft}
+          onChange={changeSlot}
+        />
       )}
     </Fields>
   )
