@@ -813,7 +813,30 @@ it('캐릭터 불러오기 팝업을 열 때 자동 포커스하지 않고, 입�
   expect(popup.textContent).not.toContain('즐겨찾기한 캐릭터가 없습니다.')
 })
 
-it('캐릭터를 고르면 세 등급을 모두 계산하고 부위 변경과 초기화에 같은 결과를 재사용한다', async () => {
+it('부위를 바꾼 견적이 화면 위로 사라지면 같은 계산 결과를 상단에 고정한다', async () => {
+  type QuoteIntersection = { isIntersecting: boolean; boundingClientRect: { bottom: number } }
+  let reportQuoteIntersection: ((entries: QuoteIntersection[]) => void) | undefined
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private readonly callback: (entries: QuoteIntersection[]) => void) {}
+
+      observe(element: Element): void {
+        if (element.classList.contains('lab-enchants-overview')) {
+          reportQuoteIntersection = this.callback
+        }
+      }
+
+      disconnect(): void {}
+    }
+  )
+  async function reportQuotePosition(isIntersecting: boolean, bottom: number) {
+    await act(async () =>
+      reportQuoteIntersection!([{ isIntersecting, boundingClientRect: { bottom } }])
+    )
+  }
+
+  const bar = () => container.querySelector('.site-simulator-summary')
   const requested: string[] = []
   server.use(...comparisonHandlers((id) => requested.push(id)))
   await render()
@@ -830,7 +853,15 @@ it('캐릭터를 고르면 세 등급을 모두 계산하고 부위 변경과 �
   await vi.waitFor(() => expect(summary()).toContain('변경 후 점수124,300(+4,300)'))
   expect(summary()).toContain('추가 예상 비용1부위200만')
   expect(summary()).not.toContain('-100만')
+  await reportQuotePosition(false, 1_200)
+  expect(bar()).toBeNull()
+  await reportQuotePosition(false, -1)
+  expect(bar()?.textContent).toContain('카인캐릭터1장비 점수현재120,000변경 후124,300차이+4,300')
+  await reportQuotePosition(true, 200)
+  expect(bar()).toBeNull()
+  await reportQuotePosition(false, -1)
   await click(button('초기화'))
+  expect(bar()).toBeNull()
   expect(summary()).not.toContain('변경 후 점수')
   expect(requested.toSorted()).toEqual(['jacket-0', 'jacket-1', 'jacket-2'])
   await click(roleChip('버퍼'))

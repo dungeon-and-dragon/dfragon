@@ -1513,7 +1513,15 @@ it('캐릭터 띠가 보이는 동안에는 요약 줄이 없고, 띠가 화면 
     class {
       constructor(notify: IntersectionObserverCallback) {
         reportHeader = (inView) =>
-          notify([{ isIntersecting: inView } as IntersectionObserverEntry], this as never)
+          notify(
+            [
+              {
+                isIntersecting: inView,
+                boundingClientRect: { bottom: -1 }
+              } as IntersectionObserverEntry
+            ],
+            this as never
+          )
       }
 
       observe(): void {}
