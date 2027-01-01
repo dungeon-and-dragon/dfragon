@@ -161,10 +161,13 @@ it('직접 입력은 한 부위만 계산하며 교환 단가의 역전, 동률,
   expect(field('조화의 결정체 단가').value).toBe('24,000')
   const comparison = container.querySelector('[aria-live="polite"].grid')!
   await fill('무색 큐브 조각 단가', '80')
-  expect(comparison.textContent).toContain('무색 큐브 조각 1,000개추천')
+  expect([...comparison.children].map((row) => row.textContent)).toEqual([
+    '모순의 결정체 1개82,000 골드',
+    '무색 큐브 조각 1,000개80,000 골드'
+  ])
   expect(cost('일반')).toBe('33만 8,720 골드')
   await fill('모순의 결정체 단가', '80000')
-  expect(comparison.textContent).not.toContain('추천')
+  expect(cost('일반')).toBe('33만 8,720 골드')
   await fill('모순의 결정체 단가', '0')
   expect(cost('일반')).toBe('25만 8,720 골드')
   await fill('모순의 결정체 단가', '')
@@ -287,7 +290,8 @@ it('보호권 매물이 없어도 +11 거지증폭은 평균 파괴 횟수 1.5�
   expect(field('증폭 보호권 단가').placeholder).toBe('매물 없음')
   expect(cost('일반')).toBe('미확인')
   expect(expectedCost()).toBe('8,329만 1,287 골드')
-  expect(container.querySelector('h3')?.textContent).toBe('거지증폭추천')
+  expect(container.querySelector('h3')?.textContent).toBe('거지증폭')
+  expect(control('거지증폭').closest('td')?.textContent).toBe('거지증폭')
   await fill('이계 기운의 정화서 단가', '2850000')
   expect(expectedCost()).toBe('8,479만 1,287 골드')
   expect(cost('일반')).toBe('미확인')
@@ -316,7 +320,7 @@ it('기대 비용 제목을 터치하면 평균 비용과 운 분포 50%의 차�
   })
 })
 
-it('비교표에서 최적 루트를 터치하면 해당 루트를 선택하고 추천 기준을 보여 준다', async () => {
+it('비교표에서 최적 루트를 터치하면 해당 루트를 선택하고 비용 기준을 보여 준다', async () => {
   await render('/amplify?slot=other:0:8')
   await ready()
   await click('일반')
@@ -581,12 +585,12 @@ it('단가를 입력하다 다른 계산기 주소로 이동하면 이전 입력
   expect(container.textContent).toContain('방어구 +6 → +8')
 })
 
-it('선택한 방법과 구간을 함께 표시하고 추천 행을 선택했을 때만 제목에 추천을 붙인다', async () => {
+it('선택한 방법과 구간을 표시하고 최적 루트에는 추천 배지를 붙이지 않는다', async () => {
   await render('/amplify?preset=normal')
   await ready()
   await fill('조화의 결정체 단가', '6500')
   const route = '+1~4 안전+5~9 일반+10 안전+11 일반'
-  expect(container.querySelector('h3')?.textContent).toBe('최적 루트추천')
+  expect(container.querySelector('h3')?.textContent).toBe('최적 루트')
   expect(routeLines()).toEqual([route])
   expect(container.querySelector('ol button')).toBeNull()
   const steps = [...container.querySelectorAll('ol li')]
@@ -604,6 +608,7 @@ it('선택한 방법과 구간을 함께 표시하고 추천 행을 선택했을
   ])
   const table = control('거지증폭').closest('table')!
   expect(table.tBodies).toHaveLength(2)
+  expect(control('최적 루트', table).closest('td')?.textContent).toBe('최적 루트')
   expect(table.tBodies[0].rows[2].cells[0].textContent).toContain('거지증폭')
   expect(table.tBodies[1].rows[0].cells[0].textContent).toBe('안전 증폭+10까지의 비용')
   expect(table.tBodies[1].querySelector('button')).toBeNull()
@@ -619,8 +624,8 @@ it('선택한 방법과 구간을 함께 표시하고 추천 행을 선택했을
   await click('거지증폭')
   expect(container.querySelector('h3')?.textContent).toBe('거지증폭')
   expect(routeLines()).toEqual([route])
-  await click('최적 루트')
-  expect(container.querySelector('h3')?.textContent).toBe('최적 루트추천')
+  await click('최적 루트', table)
+  expect(container.querySelector('h3')?.textContent).toBe('최적 루트')
 })
 
 it('무기와 방어구의 같은 경로는 한 번만 표시하고 다른 목표는 부위별로 구분한다', async () => {
