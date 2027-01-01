@@ -1,8 +1,11 @@
 import { PRODUCT_NAME } from '@dfragon/lib'
 import { createFileRoute, redirect } from '@tanstack/react-router'
+import { isPackageOnSale, listSitePosts, sitePostsQuery } from '#entities/blog'
 import { CharacterSearchPage, parseCharacterSearchEntry } from '#pages/character-search'
 import { isDevelopmentSite } from '#shared/config/development-site'
 import { pageHead, siteUrl } from '#shared/lib/page-head'
+
+const MENU_TIMEOUT_MS = 1_000
 
 export const Route = createFileRoute('/')({
   ssr: ({ search }) =>
@@ -17,6 +20,14 @@ export const Route = createFileRoute('/')({
       Object.hasOwn(location.search, 'category')
     ) {
       throw redirect({ to: '/notices', search: true, hash: true, replace: true, statusCode: 301 })
+    }
+  },
+  loader: async ({ context }) => {
+    if (typeof window === 'undefined' && isPackageOnSale(Date.now())) {
+      await context.queryClient.prefetchQuery({
+        ...sitePostsQuery,
+        queryFn: () => listSitePosts(AbortSignal.timeout(MENU_TIMEOUT_MS))
+      })
     }
   },
   head: ({ match }) => {

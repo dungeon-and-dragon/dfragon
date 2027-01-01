@@ -3535,22 +3535,30 @@ it('검색 대상에는 전체 서버, 각 서버와 모험단이 있고 서버�
 it.each([
   ['캐릭터', 'characterName'],
   ['모험단', 'adventureName']
-])('첫 화면에서 %s 검색으로 쿼리가 바뀌어도 소식 목록을 조회하지 않는다', async (scope, key) => {
-  server.use(...publicAdventureHandlers)
-  serveCharacterSearch([])
-  window.history.replaceState(null, '', '/')
-  await act(async () => root.render(<WebApp host={host} />))
+])(
+  '첫 화면에서 %s 검색으로 쿼리가 바뀌어도 판매 중인 계산기 링크를 다시 조회하지 않는다',
+  async (scope, key) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-10T12:00:00+09:00'))
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    server.use(...publicAdventureHandlers)
+    serveCharacterSearch([])
+    window.history.replaceState(null, '', '/')
+    await act(async () => root.render(<WebApp host={host} />))
 
-  if (scope === '모험단') {
-    await chooseScope(scope)
+    if (scope === '모험단') {
+      await chooseScope(scope)
+    }
+
+    await searchName('없는이름')
+
+    expect(window.location.pathname).toBe('/')
+    expect(new URLSearchParams(window.location.search).get(key)).toBe('없는이름')
+    expect(requestedPaths('/site-posts')).toHaveLength(1)
   }
-
-  await searchName('없는이름')
-
-  expect(window.location.pathname).toBe('/')
-  expect(new URLSearchParams(window.location.search).get(key)).toBe('없는이름')
-  expect(requestedPaths('/site-posts')).toEqual([])
-})
+)
 
 it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를 보여 준 뒤 정확히 일치하면 공개 목록을 연다', async () => {
   const adventureName = '합성 모험단 가나다라 ABC'
@@ -3997,7 +4005,12 @@ it('계산기 기본 주소로 이동한 뒤 뒤로, 앞으로 가면 같은 경
   )
 })
 
-it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소를 갱신하며 소식 목록은 조회하지 않는다', async () => {
+it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소를 갱신하며 판매 중인 계산기 링크는 다시 조회하지 않는다', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2027-01-10T12:00:00+09:00'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
   server.use(amplifyHandlers.prices)
   window.history.replaceState(null, '', '/amplify?slot=other:0:1')
   await act(async () => root.render(<WebApp host={host} />))
@@ -4018,7 +4031,7 @@ it('연속 단가 입력은 즉시 계산하고 마지막 값으로 주소를 �
   }
   expect(container.querySelector('main')?.textContent).toContain('27만 1,065 골드')
   await vi.waitFor(() => expect(window.location.search).toContain('12345'))
-  expect(requestedPaths('/site-posts')).toEqual([])
+  expect(requestedPaths('/site-posts')).toHaveLength(1)
   expect(requestedPaths('/items/amplify-prices')).toHaveLength(1)
 })
 
