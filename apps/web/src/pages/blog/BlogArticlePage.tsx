@@ -1,3 +1,5 @@
+import { usePackageMarket } from './package/usePackageMarket'
+import { PackageCalculator } from './package/PackageCalculator'
 import { Collapsible, MotionChevron } from '@dfragon/ui'
 import { Link } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -44,6 +46,18 @@ function BlogDisclosure({
   )
 }
 
+function PackageArticleView({ post, posts, ended }: ArticleProps & { ended: boolean }) {
+  const spec = usePackageMarket(post.analysisKey ?? post.slug, ended)
+
+  return (
+    <PackageCalculator initialSpec={spec}>
+      {(sections) => (
+        <Article post={{ ...post, sections: [...post.sections, ...sections] }} posts={posts} />
+      )}
+    </PackageCalculator>
+  )
+}
+
 type ArticleProps = {
   post: BlogPost
   posts: readonly BlogPostSummary[]
@@ -54,6 +68,10 @@ export function BlogArticlePage({
   posts,
   ended = false
 }: ArticleProps & { ended?: boolean }): React.JSX.Element {
+  if (post.analysisKey) {
+    return <PackageArticleView key={post.analysisKey} post={post} posts={posts} ended={ended} />
+  }
+
   if (post.analysis) {
     return (
       <PackageBlog

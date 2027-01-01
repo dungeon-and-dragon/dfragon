@@ -168,7 +168,10 @@ it('분석 키를 바꾸면 본문 뒤의 분석 목차를 추가하고 제거�
   const preview = container.querySelector('article')!
   expect(preview.textContent).toContain('첫 내용숲속의 유랑악단 패키지 분석')
   expect(preview.querySelector('li')?.textContent).toBe('10개 구매 요약')
-  expect(preview.querySelector('li:last-child')?.textContent).toBe('지금 시세로 다시 계산하면')
+  expect(preview.querySelector('li:last-child')?.textContent).toBe('출처와 계산 기준')
+  choose('2027-awakening')
+  expect(preview.textContent).toContain('2027 각성의 서 패키지 분석')
+  expect(preview.textContent).not.toContain('숲속의 유랑악단')
   choose('')
   expect(preview.textContent).not.toContain('패키지 분석')
   expect(preview.textContent).toContain('첫 내용')

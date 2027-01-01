@@ -92,6 +92,7 @@ export async function createWorkerNeople(
 
   return {
     ...requests,
+    marketClient: requests.neople,
     neople,
     priorityNeople,
     maintenance,

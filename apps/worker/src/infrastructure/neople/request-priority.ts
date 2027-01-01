@@ -34,11 +34,11 @@ function interrupted(error: NeopleRequestFailure) {
 }
 
 // 타임라인 동기화는 priorityNeople로 부르고, 기다리는 수집과 배치 job의 호출보다 먼저 나간다(ADR 0091).
-export function pacePrioritizedNeopleRequests(
+export function pacePrioritizedNeopleRequests<Client extends WorkerNeople>(
   createClient: (
     schedule: ScheduleNeopleRequest,
     feature: 'collection' | 'batch' | 'timeline'
-  ) => WorkerNeople,
+  ) => Client,
   { concurrency, requestsPerSecond }: { concurrency: number; requestsPerSecond: number }
 ) {
   const queue = new PQueue({ concurrency })

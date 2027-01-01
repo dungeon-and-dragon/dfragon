@@ -1,3 +1,4 @@
+import type { SitePostDetail } from '@dfragon/lib/site-posts'
 import type { LinkProps } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { isDevelopmentSite } from '#shared/config/development-site'
@@ -16,7 +17,7 @@ export type BlogPost = BlogPostSummary &
   Readonly<{
     published: true
     lead: string
-    analysisKey?: 'forest-band' | null
+    analysisKey?: SitePostDetail['analysisKey']
     analysis?: PackageArticle
     tool?: Readonly<{ label: string; to: NonNullable<LinkProps['to']> }>
     sections: readonly Readonly<{ id: string; title: string; body: ReactNode }>[]

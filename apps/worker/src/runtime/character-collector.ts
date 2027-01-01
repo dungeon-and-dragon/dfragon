@@ -3,7 +3,10 @@ import { createDatabaseClient, recordWorkerEvents } from '@dfragon/database'
 import { writeAccessLogToStdout } from '@dfragon/http-server'
 import type { createWorkerNeople } from './worker-neople.js'
 import { createNeopleCharacterBasic } from '#infrastructure/neople/index.js'
-import { createNeopleItemDetails } from '@dfragon/server-core/infrastructure/neople/index.js'
+import {
+  createNeopleAuctionMarketPrices,
+  createNeopleItemDetails
+} from '@dfragon/server-core/infrastructure/neople/index.js'
 import type { readCollectorConfiguration } from './collector-configuration.js'
 import { CharacterCollectionService } from '#application/character-collection/index.js'
 import {
@@ -60,6 +63,23 @@ export async function startCharacterCollector(
   const fetchBasic = createNeopleCharacterBasic(neople)
   const jobs = createWorkerJobs(client, {
     waitUntilAvailable: maintenance.waitUntilAvailable,
+    market: {
+      async findId(itemName) {
+        const { rows } = await requests.marketClient.searchItems({
+          itemName,
+          wordType: 'match',
+          limit: 100
+        })
+        const matches = rows.filter((row) => row.itemName === itemName)
+
+        if (matches.length !== 1) {
+          return null
+        }
+
+        return matches[0].itemId
+      },
+      fetchPrices: createNeopleAuctionMarketPrices(requests.marketClient)
+    },
     fetchItemDetails: createNeopleItemDetails(neople)
   })
   const scheduler = new JobSchedulerService(new DatabaseJobRepository(client), {
