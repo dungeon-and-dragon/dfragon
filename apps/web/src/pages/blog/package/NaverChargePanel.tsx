@@ -426,7 +426,15 @@ type AccountPlanRow = Readonly<{
   plan: AccountPlan
 }>
 
-function AccountAllocationTable({ options, plan }: { options: NaverOptions; plan: NaverPlan }) {
+function AccountAllocationTable({
+  options,
+  plan,
+  showGiftAllocation
+}: {
+  options: NaverOptions
+  plan: NaverPlan
+  showGiftAllocation: boolean
+}) {
   const received = plan.accounts.slice(1).reduce((sum, account) => sum + account.sera, 0)
   const rows = useMemo<readonly AccountPlanRow[]>(
     () =>
@@ -528,13 +536,17 @@ function AccountAllocationTable({ options, plan }: { options: NaverOptions; plan
   const table = useDataTable({
     data: rows,
     getRowId: (row) => String(row.index),
-    columns
+    columns: showGiftAllocation ? columns : columns.filter((column) => column.id !== 'gifts')
   })
 
   return (
     <div className="pkg27-table" data-layout="naver-accounts">
       <TableScroll>
-        <DataTable table={table} wrap aria-label="계정별 전환과 선물 배분" />
+        <DataTable
+          table={table}
+          wrap
+          aria-label={showGiftAllocation ? '계정별 전환과 선물 배분' : '전환 조건'}
+        />
       </TableScroll>
     </div>
   )
@@ -700,8 +712,9 @@ export function NaverChargePanel({
   options,
   plan,
   onChange,
-  mobile
-}: ChargeProps & { mobile: boolean }) {
+  mobile,
+  showGiftAllocation
+}: ChargeProps & { mobile: boolean; showGiftAllocation: boolean }) {
   const [detailsOpen, setDetailsOpen] = useState(!mobile)
   const activeAccounts = options.accounts.slice(0, options.count)
   const totalSelectedCoupons = activeAccounts.reduce(
@@ -709,6 +722,8 @@ export function NaverChargePanel({
     0
   )
   const activeMethod = plan.methods[options.method]
+  const singleAccountTitle = mobile ? '건별 전환액 (쿠폰 할인)' : '네이버 계정 충전 조건'
+  const multipleAccountsTitle = mobile ? '계정별 전환과 선물' : '쿠폰 선택과 계정별 배분'
 
   return (
     <div className="pkg27-naver-panel" aria-label="네이버 계정 충전 조건">
@@ -751,15 +766,17 @@ export function NaverChargePanel({
       <Collapsible.Root open={detailsOpen} onOpenChange={setDetailsOpen}>
         <Collapsible.Trigger className="pkg27-naver-toggle focus-ring-inset">
           <span className="pkg27-naver-toggle-title">
-            {mobile ? '계정별 전환과 선물' : '쿠폰 선택과 계정별 배분'}
+            {showGiftAllocation ? multipleAccountsTitle : singleAccountTitle}
           </span>
           <span className="pkg27-naver-toggle-meta">
             <span className="badge pkg27-badge-neutral num">
               쿠폰 {formatNumber(totalSelectedCoupons)}장
             </span>
-            <span className="badge pkg27-badge-neutral num">
-              ID {formatNumber(options.count)}개
-            </span>
+            {showGiftAllocation && (
+              <span className="badge pkg27-badge-neutral num">
+                ID {formatNumber(options.count)}개
+              </span>
+            )}
             <MotionChevron variant="flip" className="size-icon-sm" aria-hidden="true" />
           </span>
         </Collapsible.Trigger>
@@ -772,12 +789,19 @@ export function NaverChargePanel({
 
             <div className="pkg27-naver-subsection">
               <div className="pkg27-toolbar">
-                <span className="font-semibold text-fg">계정별 전환, 선물 배분</span>
+                <span className="font-semibold text-fg">
+                  {showGiftAllocation ? '계정별 전환, 선물 배분' : '전환 조건'}
+                </span>
                 <span className="num text-xs text-fg-muted">
-                  1회 최대 100,000원, 세라상품권 50,000 / 30,000 / 10,000 / 5,000원권
+                  1회 최대 100,000원
+                  {showGiftAllocation && ', 세라상품권 50,000 / 30,000 / 10,000 / 5,000원권'}
                 </span>
               </div>
-              <AccountAllocationTable options={options} plan={plan} />
+              <AccountAllocationTable
+                options={options}
+                plan={plan}
+                showGiftAllocation={showGiftAllocation}
+              />
             </div>
           </div>
         </Collapsible.Panel>

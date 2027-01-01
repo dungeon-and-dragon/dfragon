@@ -775,8 +775,8 @@ function BasisValue({ entry }: { entry: PackageBlogSpec['basis'][number] }) {
 
 function buildBasisEntries(
   spec: PackageBlogSpec,
-  naverOptions: NaverOptions,
-  computed: ComputedPackage
+  computed: ComputedPackage,
+  naverAccountCount: number | undefined
 ): PackageBlogSpec['basis'] {
   const basis = [
     ...spec.basis,
@@ -800,6 +800,8 @@ function buildBasisEntries(
     return basis
   }
 
+  const accountScope = naverAccountCount !== undefined ? `, ID ${naverAccountCount}개` : ''
+  const couponScope = naverAccountCount !== undefined ? 'ID별 보유분만 ' : ''
   const naverEntries: PackageBlogSpec['basis'] = [
     {
       label: '세라 전환 쿠폰',
@@ -807,20 +809,24 @@ function buildBasisEntries(
     },
     {
       label: '쿠폰 적용',
-      value: '행사 기준 1인당 각 1장, ID별 보유분만 전환 건당 1장씩 사용'
+      value: `행사 기준 1인당 각 1장, ${couponScope}전환 건당 1장씩 사용`
     },
     {
       label: '전환 조건',
-      value: `네이버 게임캐쉬 → 세라, 1회 최대 100,000원, 1,000세라 단위 가정, ID ${naverOptions.count}개`
+      value: `네이버 게임캐쉬 → 세라, 1회 최대 100,000원, 1,000세라 단위 가정${accountScope}`
     },
     {
       label: '회차 결제',
       value: '시작 잔액 0세라, 구매 수량별 최소 결제액의 차이'
     },
-    {
-      label: '선물 단위',
-      value: '세라상품권 50,000 / 30,000 / 10,000 / 5,000원권 (네이버 계정 간)'
-    },
+    ...(naverAccountCount !== undefined
+      ? [
+          {
+            label: '선물 단위',
+            value: '세라상품권 50,000 / 30,000 / 10,000 / 5,000원권 (네이버 계정 간)'
+          }
+        ]
+      : []),
     {
       label: '게임캐쉬 충전',
       value: '동일 명의 ID 합산 한도'
@@ -848,14 +854,14 @@ function buildBasisEntries(
 
 function BasisSection({
   spec,
-  naverOptions,
-  computed
+  computed,
+  naverAccountCount
 }: {
   spec: PackageBlogSpec
-  naverOptions: NaverOptions
   computed: ComputedPackage
+  naverAccountCount: number | undefined
 }) {
-  const entries = buildBasisEntries(spec, naverOptions, computed)
+  const entries = buildBasisEntries(spec, computed, naverAccountCount)
 
   return (
     <dl className="pkg27-basis">
@@ -958,9 +964,16 @@ export function PackageCalculator({
 
   const [accountMode, setAccountMode] = useState<AccountMode>('standard')
   const [tiers, setTiers] = useState<readonly ChargeTierSpec[]>(spec.tiers)
-  const [naverOptions, setNaverOptions] = useState<NaverOptions>(() => defaultNaverOptions)
+  const [configuredNaverOptions, setNaverOptions] = useState<NaverOptions>(
+    () => defaultNaverOptions
+  )
   const isNaver = accountMode === 'naver'
   const isAwakening = spec.id === '677'
+  const naverOptions = useMemo(
+    () => (isAwakening ? { ...configuredNaverOptions, count: 1 } : configuredNaverOptions),
+    [configuredNaverOptions, isAwakening]
+  )
+  const naverAccountCount = isAwakening ? undefined : naverOptions.count
 
   const computed = useMemo(
     () =>
@@ -1020,7 +1033,9 @@ export function PackageCalculator({
         />
       </div>
 
-      {isNaver && <NaverAccountCount options={naverOptions} onChange={setNaverOptions} />}
+      {isNaver && naverAccountCount !== undefined && (
+        <NaverAccountCount options={naverOptions} onChange={setNaverOptions} />
+      )}
       <GoldRateField
         rate={rate}
         onChange={setManualRate}
@@ -1028,7 +1043,9 @@ export function PackageCalculator({
       />
     </div>
   )
-  const accountLabel = isNaver ? `네이버 계정 ID ${naverOptions.count}개` : '일반 계정'
+  const naverAccountLabel =
+    naverAccountCount !== undefined ? `네이버 계정 ID ${naverAccountCount}개` : '네이버 계정'
+  const accountLabel = isNaver ? naverAccountLabel : '일반 계정'
   const tabSettings = {
     payment: computed.payment,
     accountLabel,
@@ -1047,6 +1064,7 @@ export function PackageCalculator({
   const naverPanel = computed.naver && (
     <NaverChargePanel
       mobile={mobile}
+      showGiftAllocation={naverAccountCount !== undefined}
       options={naverOptions}
       plan={computed.naver}
       onChange={setNaverOptions}
@@ -1121,7 +1139,7 @@ export function PackageCalculator({
     {
       id: 'basis',
       title: PACKAGE_SECTIONS.basis,
-      body: <BasisSection spec={spec} naverOptions={naverOptions} computed={computed} />
+      body: <BasisSection spec={spec} computed={computed} naverAccountCount={naverAccountCount} />
     }
   ]
 
