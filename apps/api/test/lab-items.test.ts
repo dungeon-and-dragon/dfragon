@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import type {
   DatabaseClient,
   LabItemPriceCandidate,
@@ -1743,6 +1744,7 @@ async function startPriceApi(t: test.TestContext, now = () => new Date(CHECKED_A
 }
 
 test('매물이 없는 실험실 아이템은 해당 경매 ID의 최신 거래 단가와 한국 날짜를 내고 다른 가격 경로에는 쓰지 않는다', async (t) => {
+  const clock = t.mock.method(performance, 'now', () => 1)
   const title: LabItemPriceRow = {
     ...row('TITLE', 'all', '종결', '합성 칭호', null),
     itemId: 'title-auction',
@@ -1828,6 +1830,9 @@ test('매물이 없는 실험실 아이템은 해당 경매 ID의 최신 거래 
   }
 
   title.unitPrice = 80
+  clock.mock.mockImplementation(() => 31_000)
+  const previous = await request('/lab/items')
+  assert.equal(previous.status, 200)
   const response = await request('/lab/items')
   assert.equal(response.status, 200)
   const { groups } = (await response.json()) as LabItemsResponse
@@ -1944,6 +1949,7 @@ test('오라와 크리쳐의 본체에 매물이 없으면 상자와 알의 거�
 })
 
 test('늦은 거래 조회를 기다리지 않고 먼저 완료한 결과를 내며 다음 요청은 남은 조회를 공유한다', async (t) => {
+  const clock = t.mock.method(performance, 'now', () => 1)
   let finishSale!: (sale: AuctionSale) => void
   const delayed = new Promise<AuctionSale>((resolve) => {
     finishSale = resolve
@@ -1990,11 +1996,47 @@ test('늦은 거래 조회를 기다리지 않고 먼저 완료한 결과를 내
     finishSale({ unitPrice: 50, soldAt: '2026-12-09 00:00' })
   }
 
+  clock.mock.mockImplementation(() => 31_000)
+  assert.equal((await sales(await request('/lab/items')))['합성 나중'], undefined)
   assert.deepEqual(await sales(await request('/lab/items')), {
     '합성 먼저': { unitPrice: 30, soldDate: '2026-12-08' },
     '합성 나중': { unitPrice: 50, soldDate: '2026-12-09' }
   })
   assert.deepEqual(calls.sort(), ['delayed', 'ready'])
+})
+
+test('목록이 만료되면 갱신 한 건을 공유하고 실패해도 이전 목록으로 응답한다', async (t) => {
+  let now = 1
+  t.mock.method(performance, 'now', () => now)
+  let failRead!: (error: Error) => void
+  const pending = new Promise<LabItemPriceRow[]>((_, reject) => {
+    failRead = reject
+  })
+  const read = t.mock.fn(async () => [row('WEAPON', 'dealer', '종결', '합성 카드', 100)])
+  const service = new LabItemService(
+    { ...emptyLabItemRepository, readLabItemPrices: read },
+    async () => new Map(),
+    async () => null
+  )
+  const signal = t.signal
+  const first = await service.get(signal)
+  assert.equal(first.groups[0]?.items[0]?.unitPrice, 100)
+  assert.deepEqual(await service.get(signal), first)
+  assert.equal(read.mock.callCount(), 1)
+
+  now += 31_000
+  read.mock.mockImplementationOnce(() => pending)
+  assert.deepEqual(await service.get(signal), first)
+  assert.deepEqual(await service.get(signal), first)
+  assert.equal(read.mock.callCount(), 2)
+  failRead(new Error('목록 조회 실패'))
+  await setImmediate()
+
+  read.mock.mockImplementation(async () => [])
+  assert.deepEqual(await service.get(signal), first)
+  await setImmediate()
+  assert.deepEqual(await service.get(signal), { groups: [] })
+  assert.equal(read.mock.callCount(), 3)
 })
 
 test('실험실 목록을 처음 열면 미조회 가격을 갱신하고 확인 시각과 함께 응답한다', async (t) => {
@@ -2016,16 +2058,23 @@ test('실험실 목록을 처음 열면 미조회 가격을 갱신하고 확인 
 
 test('실험실 목록은 확인한 가격을 1시간 동안 재사용하고 만료 시점에 다시 조회한다', async (t) => {
   let now = Date.parse(CHECKED_AT)
+  t.mock.method(performance, 'now', () => now)
   const { origin, requests, card, title } = await startPriceApi(t, () => new Date(now))
   const url = new URL('/lab/items', origin)
   assert.equal((await fetch(url)).status, 200)
   assert.deepEqual(requests, [card.itemName, title.itemName])
 
-  now += 3_599_999
+  now += 3_540_000
   assert.equal((await fetch(url)).status, 200)
   assert.deepEqual(requests, [card.itemName, title.itemName])
 
-  now += 1
+  now += 60_000
+  const stale = await fetch(url)
+  const previous = (await stale.json()) as LabItemsResponse
+  assert.deepEqual(
+    previous.groups.flatMap(({ items }) => items.map(({ checkedAt }) => checkedAt)),
+    [CHECKED_AT, CHECKED_AT]
+  )
   const response = await fetch(url)
   assert.equal(response.status, 200)
   const { groups } = (await response.json()) as LabItemsResponse
