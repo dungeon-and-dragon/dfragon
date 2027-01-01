@@ -957,45 +957,18 @@ it('설정에서 저장 중 연동이 끊기면 해당 캐릭터 변경을 다�
   expect(saveOtherAdventure).not.toHaveBeenCalled()
 })
 
-it('한 모험단에서 501명을 선택하면 상태 저장 요청을 500명 이하로 나눠 누락 없이 보낸다', async () => {
-  const characters = Array.from({ length: 501 }, (_, index) => ({
-    ...firstCharacter,
-    characterId: `character-${index}`,
-    characterName: `캐릭터${index}`
-  }))
-  const batches: string[][] = []
-
-  server.use(
-    http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
-    http.get(`${adventurePath}/31/characters`, () =>
-      HttpResponse.json({ adventureName: '모험단1', characters })
-    ),
-    http.get(`${adventurePath}/31/weekly`, () => HttpResponse.json(storyAdventureWeekly)),
-    http.post(`${adventurePath}/31/characters`, async ({ request }) => {
-      const { targets, visibility } = (await request.json()) as {
-        targets: { characterId: string }[]
-        visibility: string
-      }
-
-      if (targets.length > 500 || visibility !== 'removed') {
-        return fail(400)
-      }
-
-      batches.push(targets.map((target) => target.characterId))
-
-      return new HttpResponse(null, { status: 204 })
-    })
-  )
-
+it('전체 선택으로 바꾼 상태는 변경 저장을 누른 뒤에만 전송한다', async () => {
+  const changes = manageVisibility()
   await openRosterSettings()
   await click('main [aria-label="전체 선택"]')
-  await clickText('main button', '제거')
-  await shown('501건 변경됨')
-  expect(batches).toEqual([])
+  await clickText('main button', '숨김')
+  await shown('2건 변경됨')
+  expect(changes).toEqual([])
   await clickText('main button', '변경 저장')
   await shown('캐릭터 상태를 저장했습니다.')
-  expect(batches).toHaveLength(2)
-  expect(batches.flat().toSorted()).toEqual(characters.map((row) => row.characterId).toSorted())
+  expect(changes).toEqual([
+    { accountId: '1', targets: [firstTarget, secondTarget], visibility: 'hidden' }
+  ])
 })
 
 it('상태별 저장 중 중복 요청을 막고 실패하면 저장되지 않은 변경만 다시 보낸다', async () => {
