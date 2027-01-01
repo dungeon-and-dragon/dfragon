@@ -5,6 +5,7 @@ export {
   equipmentSimulationSchema,
   type SimulationQueryResult,
   type EquipmentSimulation,
+  type EquipmentSimulationResult,
   type EquipmentSimulationChange
 } from './api/simulation-query'
 export {

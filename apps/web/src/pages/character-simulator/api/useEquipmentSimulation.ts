@@ -3,7 +3,8 @@ import {
   EQUIPMENT_SIMULATION_PATH,
   equipmentSimulationSchema,
   useSimulationQuery,
-  type EquipmentSimulation
+  type EquipmentSimulation,
+  type EquipmentSimulationResult
 } from '#entities/character-detail'
 import {
   isWornEquipment,
@@ -11,11 +12,6 @@ import {
 } from '#pages/character-simulator/model/simulator-draft'
 
 export type { EquipmentSimulation } from '#entities/character-detail'
-
-export type EquipmentSimulationResult =
-  | Readonly<{ status: 'loading' }>
-  | Readonly<{ status: 'success'; simulation: EquipmentSimulation; calculating: boolean }>
-  | Readonly<{ status: 'error' }>
 
 function wornSimulation({ baseline, fame, solo }: EquipmentSimulation): EquipmentSimulation {
   const wornFame = fame && { baseline: fame.baseline, simulated: fame.baseline }

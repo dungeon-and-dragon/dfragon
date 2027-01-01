@@ -7,7 +7,7 @@ import { valueDelta } from '#shared/ui/value-delta'
 import type { QuoteSection } from './enchant-quote'
 import { enchantStats } from './enchant-stats'
 import type { CharacterComparison } from './equipped-slot'
-import { useEnchantScore } from './useEnchantScore'
+import { type EnchantScoreResult, useEnchantScore } from './useEnchantScore'
 
 const APPROXIMATE = 'border-0 border-b border-dotted border-fg-subtle'
 const decimal = numberFormatter({ maximumFractionDigits: 2 })
@@ -64,14 +64,24 @@ export function EnchantComparisonSkeleton({ role }: { role: EnchantRole }) {
 }
 
 type ScoreProps = {
-  debounceInitial?: boolean
   comparison: CharacterComparison
   role: EnchantRole
   sections: readonly QuoteSection[]
 }
 
-export function EnchantScore({ comparison, role, sections, debounceInitial }: ScoreProps) {
-  const score = useEnchantScore(comparison, role, sections, debounceInitial)
+export function EnchantScore({ comparison, role, sections }: ScoreProps) {
+  const { score } = useEnchantScore(comparison, role, sections)
+
+  return <EnchantScoreValue score={score} role={role} />
+}
+
+export function EnchantScoreValue({
+  score,
+  role
+}: {
+  score: EnchantScoreResult
+  role: EnchantRole
+}) {
   if (score.status === 'loading') {
     return <span aria-busy="true" className="skeleton inline-block h-4 w-12" />
   }

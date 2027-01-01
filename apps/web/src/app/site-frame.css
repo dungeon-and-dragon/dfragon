@@ -592,6 +592,9 @@ body:has(dialog.site-drawer[open]) {
     position: sticky;
     inset-inline: auto;
     height: 0;
+  }
+
+  .site-workspace .site-panels > .site-simulator-summary {
     margin-block-end: calc(-1 * var(--site-panel-gap));
   }
 }

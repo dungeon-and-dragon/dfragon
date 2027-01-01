@@ -1,9 +1,8 @@
 import { Button } from '@dfragon/ui'
 import type { CharacterDetailView } from '#entities/character'
-import { CharacterPageHeader } from '#widgets/character-page-header'
+import { CharacterPageHeader, ScorePanel } from '#widgets/character-page-header'
 import { ValueWithDelta } from '#shared/ui/ValueWithDelta'
-import type { EquipmentSimulationResult } from '#pages/character-simulator/api/useEquipmentSimulation'
-import { ScorePanel } from './ScorePanel'
+import type { EquipmentSimulationResult } from '#entities/character-detail'
 
 export function SimulatorHeader({
   title,

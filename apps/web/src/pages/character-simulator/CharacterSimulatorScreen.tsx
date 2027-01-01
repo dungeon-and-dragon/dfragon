@@ -1,6 +1,6 @@
 import { StateMessage } from '#shared/ui/StateMessage'
 import { BottomSheet, Button } from '@dfragon/ui'
-import { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   type SkillLevelAction,
   type SkillLevels,
@@ -12,6 +12,7 @@ import type { CharacterDetailView } from '#entities/character'
 import { useCharacterDetail } from '#entities/character-detail'
 import { LoadingLine } from '#shared/ui/LoadingLine'
 import { useTopLoading } from '#shared/ui/use-top-loading'
+import { SimulatorSummaryBar, useScrolledPast } from '#widgets/character-page-header'
 import { ItemTooltipRoleProvider } from '#widgets/item-tooltip'
 import { useEnchantOptions } from '#entities/item'
 import { useEquipmentSimulation } from './api/useEquipmentSimulation'
@@ -21,7 +22,6 @@ import { BulkEditor } from './components/BulkEditor'
 import { EquipmentList, EtcList, OathList } from './components/EquipmentList'
 import { SimulatorHeader } from './components/SimulatorHeader'
 import { type SimulatorView, SimulatorViewBar } from './components/SimulatorViewBar'
-import { SimulatorSummaryBar } from './components/SimulatorSummaryBar'
 import { SkillLevelEditor } from './components/SkillLevelEditor'
 import { SkillLevelingSection } from './components/SkillLevelingSection'
 import { SkillRatesPanel } from './components/SkillRatesPanel'
@@ -166,28 +166,6 @@ function SimulatorScreen({
         />
       )
   }
-}
-
-// 요소가 창 안에 조금이라도 보이는지 알려 준다. 스크롤마다 위치를 재지 않고 경계를 넘을 때만 알림을 받는다.
-function useInView(): [(node: HTMLElement | null) => (() => void) | undefined, boolean] {
-  const [inView, setInView] = useState(true)
-  const watch = useCallback((node: HTMLElement | null) => {
-    if (node === null) {
-      return undefined
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        setInView(entry.isIntersecting)
-      }
-    })
-
-    observer.observe(node)
-
-    return () => observer.disconnect()
-  }, [])
-
-  return [watch, inView]
 }
 
 function Simulator({
@@ -375,7 +353,7 @@ function Simulator({
   const oathHeadingId = useId()
   const etcHeadingId = useId()
   const selected = selectedTargetOf(targets, selectedKey)
-  const [watchHeader, headerInView] = useInView()
+  const [watchHeader, scrolledPastHeader] = useScrolledPast()
   const actions: SlotEditorActions = {
     onEquipmentSetChange: (set, setItemId) =>
       dispatch({ type: 'equipmentSet', rows: wornRows, equipmentSet: set, setItemId }),
@@ -577,7 +555,7 @@ function Simulator({
       </div>
       <SimulatorSummaryBar
         skillRates={skillRates}
-        shown={!headerInView}
+        shown={scrolledPastHeader}
         detail={detail}
         simulation={simulation}
       />
