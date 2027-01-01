@@ -2,7 +2,7 @@ import { testNeopleBudget } from './fixtures/neople-budget.js'
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
-import { FOREST_BAND, PACKAGE_MARKET } from '@dfragon/lib/package-analysis'
+import { AWAKENING, FOREST_BAND, PACKAGE_MARKET } from '@dfragon/lib/package-analysis'
 import type { PublicSitePosts } from '../src/application/site-posts/index.js'
 import { PackagePricesService } from '../src/application/package-prices/index.js'
 import type { PackagePriceDependencies } from '../src/application/package-prices/ports.js'
@@ -652,4 +652,40 @@ test('점검 중에는 매물 없음과 거래 없음 기록의 확인 시각을
   const { prices } = await recovered.json()
   assert.equal(prices[firstId].listing.status, 'ok')
   assert.equal(prices[secondId].sales.status, 'ok')
+})
+
+test('각성의 서는 공개된 분석에서만 판매 종료 후에도 저장한 시세를 읽는다', async (t) => {
+  let shown = false
+  const quotes = [
+    {
+      marketId: 'awakening-bundle',
+      kind: 'listing' as const,
+      gold: 30_000_000,
+      checkedAt: '2027-01-27T20:50:03.000Z'
+    }
+  ]
+  const readQuotes = t.mock.fn(async () => quotes)
+  const { get } = await startApi(
+    t,
+    {
+      now: () => Date.parse(AWAKENING.saleEndsAt),
+      fetchManifest: () => assert.fail(),
+      fetchPrices: () => assert.fail(),
+      readQuotes
+    },
+    { ...sitePosts, hasPublishedAnalysis: async (key) => shown && key === AWAKENING.slug }
+  )
+  const url = '/blog/packages/' + AWAKENING.slug + '/snapshot?revision=' + AWAKENING.revision
+  assert.equal((await get(url)).status, 404)
+  shown = true
+  assert.equal((await get(url + 'x')).status, 404)
+  assert.equal(readQuotes.mock.callCount(), 0)
+  const response = await get(url)
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), {
+    slug: AWAKENING.slug,
+    revision: AWAKENING.revision,
+    quotes
+  })
+  assert.equal(readQuotes.mock.callCount(), 1)
 })

@@ -1,5 +1,6 @@
 import {
   type DatabaseConfiguration,
+  readPackageQuotes,
   createPublicSitePostReader,
   createDatabaseClient,
   createDatabaseAccountStore,
@@ -142,6 +143,7 @@ function createDatabaseSubscribers(
     ApiHttpAppOptions['search'],
     'candidateStore' | 'readAdventureNames' | 'readCharacterScores' | 'searchStoredCharacters'
   > & {
+    readQuotes?: NonNullable<ApiHttpAppOptions['packagePrices']>['readQuotes']
     catalogStore?: CatalogDetailCache
   } {
   if (database === undefined) {
@@ -236,6 +238,7 @@ function createDatabaseSubscribers(
     searchStoredCharacters: (input) => characterSearch.searchCharacters(input),
     adventureGuild: new DatabaseAdventureGuildRepository(client),
     adventureSettings: createAdventureSettingsRepository(client, development),
+    readQuotes: (slug, revision) => readPackageQuotes(client, slug, revision),
     sitePosts: createPublicSitePostReader(client),
     rankingStats: new DatabaseRankingStatsRepository(client),
     worldBossRankings: new DatabaseWorldBossRankingsRepository(client),
@@ -395,6 +398,7 @@ export function createApiRuntimeOptions(
       await Promise.all([maintenanceClient?.$disconnect(), database.closeDatabase?.()])
     },
     packagePrices: {
+      readQuotes: database.readQuotes,
       fetchManifest: () => fetchPackageMarketManifest(configuration.packageMarketUrl),
       fetchPrices: fetchPackagePrices,
       isMaintenance

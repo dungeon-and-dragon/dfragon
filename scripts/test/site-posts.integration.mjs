@@ -14,7 +14,7 @@ import { createDatabaseClient } from '../../packages/database/dist/index.js'
 
 const host = '127.0.0.1'
 const address = /http:\/\/127\.0\.0\.1:\d+/
-const menu = /<nav[^>]*aria-label="사이트 메뉴"[^>]*>[\s\S]*?<\/nav>/
+const footer = /<nav[^>]*aria-label="사이트 하단 메뉴"[^>]*>[\s\S]*?<\/nav>/
 const migration = new URL(
   '../../packages/database/prisma/migrations/20261227220000_add_site_posts/migration.sql',
   import.meta.url
@@ -161,8 +161,9 @@ test('운영에서 글을 숨기면 같은 서버의 본문, 메뉴, 검색용 �
     data: { slug: 'forest-band', analysisKey: 'forest-band' }
   })
   const index = await page('/blog')
-  assert.ok(index.match(menu)?.[0].includes('/blog/forest-band'))
-  assert.ok((await page('/blog/forest-band')).includes('class="package-summary"'))
+  assert.ok(index.match(footer)?.[0].includes('href="/blog"'))
+  assert.ok(index.includes('href="/blog/forest-band"'))
+  assert.ok((await page('/blog/forest-band')).includes('class="pkg27-kpi-grid"'))
   assert.ok((await page('/notices/patch')).includes('점검 내용'))
   const paths = ['/notices', '/sitemap.xml', '/llms.txt']
 

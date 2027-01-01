@@ -1,3 +1,4 @@
+import { AWAKENING } from '@dfragon/lib/package-analysis'
 import type { MarketSnapshot } from '@dfragon/lib/package-analysis'
 import { z } from 'zod'
 import type { PackageArticle } from '#entities/blog'
@@ -76,4 +77,27 @@ export async function fetchPackagePrices(slug: string, { revision, market }: Pac
   const fetchedAt = new Date(Math.min(...times)).toISOString()
 
   return { snapshot: { prices, fetchedAt }, listings, complete }
+}
+
+const snapshotSchema = z.object({
+  slug: z.literal(AWAKENING.slug),
+  revision: z.literal(AWAKENING.revision),
+  quotes: z.array(
+    z.object({
+      marketId: z.string(),
+      checkedAt,
+      kind: z.enum(['listing', 'sales']),
+      gold: z.number().positive().multipleOf(0.5).nullable()
+    })
+  )
+})
+
+export async function fetchPackageSnapshot() {
+  const { quotes } = await request(
+    '/blog/packages/' + AWAKENING.slug + '/snapshot',
+    snapshotSchema,
+    { searchParams: { revision: AWAKENING.revision } }
+  )
+
+  return quotes
 }

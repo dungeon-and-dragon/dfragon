@@ -1,4 +1,5 @@
-import type { DatabaseClient } from '@dfragon/database'
+import { createPackagePriceJob, type PackageMarket } from '#application/package-prices/index.js'
+import { savePackageQuotes, type DatabaseClient } from '@dfragon/database'
 import { DatabaseItemDictionaryRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { ItemDictionaryService } from '@dfragon/server-core/application/item-dictionary/index.js'
 import type { FetchItemDetails } from '@dfragon/server-core/application/item-dictionary/ports.js'
@@ -39,12 +40,13 @@ import {
 
 export type WorkerJobDependencies = {
   waitUntilAvailable: () => Promise<void>
+  market: PackageMarket
   fetchItemDetails: FetchItemDetails
 }
 
 export function createWorkerJobs(
   client: DatabaseClient,
-  { waitUntilAvailable, fetchItemDetails }: WorkerJobDependencies
+  { waitUntilAvailable, fetchItemDetails, market }: WorkerJobDependencies
 ): JobDefinition[] {
   const cleanupService = new JobRunCleanupService(new DatabaseJobRunCleanupRepository(client))
   const statsService = new StatsJobService(new DatabaseStatsJobRepository(client))
@@ -62,6 +64,9 @@ export function createWorkerJobs(
   const notifications = new NotificationService(new DatabaseNotificationRepository(client), sender)
 
   const jobs: JobDefinition[] = [
+    createPackagePriceJob(market, (slug, revision, quotes) =>
+      savePackageQuotes(client, slug, revision, quotes)
+    ),
     createJobRunCleanupJob(cleanupService),
     createMaintenanceJob(maintenanceService),
     createNewsJob(newsService),

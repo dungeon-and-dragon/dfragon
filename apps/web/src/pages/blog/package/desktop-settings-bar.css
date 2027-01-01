@@ -1,0 +1,84 @@
+.pkg27-desktop-bar {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  padding: var(--spacing-2) var(--spacing-3);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-tooltip);
+  color: var(--color-fg);
+}
+
+.pkg27-desktop-bar-summary {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--spacing-2);
+  overflow: hidden;
+}
+
+.pkg27-desktop-bar-payment {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fg);
+  white-space: nowrap;
+}
+
+.pkg27-desktop-bar-meta {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+}
+
+.pkg27-desktop-bar-route {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--color-fg);
+  white-space: nowrap;
+}
+
+.pkg27-desktop-bar-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: var(--spacing-3);
+  background: var(--color-line-strong);
+}
+
+.pkg27-desktop-bar-popup {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, var(--available-width, calc(100vw - var(--spacing-8))));
+  min-width: min(640px, var(--available-width, 100vw));
+  max-height: min(680px, calc(var(--available-height, 80dvh) - var(--spacing-4)));
+  overflow: hidden;
+}
+
+.pkg27-desktop-bar-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-4) var(--spacing-2);
+}
+
+.pkg27-desktop-bar-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

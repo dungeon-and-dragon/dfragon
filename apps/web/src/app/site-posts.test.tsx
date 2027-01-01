@@ -54,10 +54,10 @@ it('운영에서 공개한 글을 목록과 상세에 표시하고 다시 숨기
   expect(index).not.toContain('name="robots" content="noindex"')
   const article = await (await renderPage('/blog/forest-band')).text()
   expect(article).toContain('카드와 칭호')
-  expect(article).toContain('class="package-summary"')
+  expect(article).toContain('class="pkg27-kpi-grid"')
   const main = article.match(MAIN)?.[0] ?? ''
   expect(main.indexOf('카드와 칭호')).toBeGreaterThan(0)
-  expect(main.indexOf('class="package-summary"')).toBeGreaterThan(main.indexOf('카드와 칭호'))
+  expect(main.indexOf('class="pkg27-kpi-grid"')).toBeGreaterThan(main.indexOf('카드와 칭호'))
 
   async function indexes() {
     const xml = await indexResponse('xml')
