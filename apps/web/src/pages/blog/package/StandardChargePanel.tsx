@@ -82,14 +82,23 @@ type StandardRow = StandardPlan['rows'][number]
 
 function StandardTierRow({
   row,
-  onUpdate
+  onUpdate,
+  onRemove
 }: {
   row: StandardRow
   onUpdate: (patch: TierPatch) => void
+  onRemove?: () => void
 }) {
   return (
     <div className="pkg27-std-tier">
-      <span className="pkg27-std-tier-label">{row.label}</span>
+      <div className="pkg27-std-tier-heading">
+        <span className="pkg27-std-tier-label">{row.label}</span>
+        {onRemove && (
+          <Button size="sm" variant="ghost" aria-label={`${row.label} 삭제`} onClick={onRemove}>
+            삭제
+          </Button>
+        )}
+      </div>
       <ChargeField row={row} field="discount" onUpdate={onUpdate} />
       <ChargeField row={row} field="limit" onUpdate={onUpdate} />
       <div className="pkg27-std-stat">
@@ -111,34 +120,41 @@ function StandardTierRow({
 
 export function StandardChargeEditor({
   plan,
+  showRemainder,
   onChange,
   onReset
 }: {
   plan: StandardPlan
+  showRemainder: boolean
   onChange: (tiers: readonly ChargeTierSpec[]) => void
   onReset: () => void
 }) {
+  const tiers = plan.rows.map(({ customId, label, discount, limit }) => ({
+    customId,
+    label,
+    discount,
+    limit
+  }))
+
   function updateTier(index: number, patch: TierPatch) {
-    const tiers = plan.rows.map(({ label, discount, limit }, current) => {
-      const tier = { label, discount, limit }
+    onChange(tiers.map((tier, current) => (current === index ? { ...tier, ...patch } : tier)))
+  }
 
-      if (current === index) {
-        return { ...tier, ...patch }
-      }
+  function addTier() {
+    const customId = (tiers.at(-1)?.customId ?? 0) + 1
 
-      return tier
-    })
-
-    onChange(tiers)
+    onChange([...tiers, { customId, label: `직접 입력 ${customId}`, discount: 0, limit: null }])
   }
 
   return (
     <div className="pkg27-std-body">
       <div className="pkg27-std-head">
         <span className="text-xs text-fg-subtle">높은 할인율 우선</span>
-        <Button size="sm" variant="ghost" onClick={onReset}>
-          초기화
-        </Button>
+        {tiers.length > 0 && (
+          <Button size="sm" variant="ghost" onClick={onReset}>
+            초기화
+          </Button>
+        )}
       </div>
 
       <div className="pkg27-std-tiers">
@@ -147,14 +163,31 @@ export function StandardChargeEditor({
             updateTier(index, patch)
           }
 
-          return <StandardTierRow key={row.label} row={row} onUpdate={handleUpdate} />
-        })}
-      </div>
+          function handleRemove() {
+            onChange(tiers.filter((_, current) => current !== index))
+          }
 
-      <div className="pkg27-std-remainder">
-        <span className="text-fg-muted">정가 충전 (0%)</span>
-        <strong className="font-semibold text-fg">{formatWon(plan.remainder)}</strong>
+          return (
+            <StandardTierRow
+              key={row.label}
+              row={row}
+              onUpdate={handleUpdate}
+              onRemove={row.customId !== undefined ? handleRemove : undefined}
+            />
+          )
+        })}
+        <div>
+          <Button size="sm" onClick={addTier}>
+            할인 추가
+          </Button>
+        </div>
       </div>
+      {showRemainder && (
+        <div className="pkg27-std-remainder">
+          <span className="text-fg-muted">정가 충전 (0%)</span>
+          <strong className="font-semibold text-fg">{formatWon(plan.remainder)}</strong>
+        </div>
+      )}
     </div>
   )
 }

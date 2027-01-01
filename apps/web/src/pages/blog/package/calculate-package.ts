@@ -3,6 +3,7 @@ import {
   type MarketSnapshot,
   type PurchaseAnalysis
 } from '@dfragon/lib/package-analysis'
+import { allocateCharge } from './allocate-charge'
 import { type NaverOptions, planNaverCharge } from './naver-charge'
 import type {
   ChargeTierSpec,
@@ -14,27 +15,11 @@ import type {
 
 const BASIS_POINTS = 10_000
 
-function allocateCharge(amount: number, tiers: readonly ChargeTierSpec[]) {
-  const rows = tiers.map((tier) => ({ ...tier, applied: 0, saved: 0 }))
-  let remainder = amount
-  let discounted = 0
-
-  for (const row of rows.toSorted((a, b) => b.discount - a.discount)) {
-    const applied = row.discount > 0 ? Math.min(remainder, row.limit ?? remainder) : 0
-    const discountBps = Math.round(row.discount * 100)
-    const paid = Math.round((applied * (BASIS_POINTS - discountBps)) / BASIS_POINTS)
-    row.applied = applied
-    row.saved = applied - paid
-    remainder -= applied
-    discounted += paid
-  }
-
-  return { payment: discounted + remainder, standard: { rows, remainder } }
-}
-
 function calculateCharge(amount: number, tiers: readonly ChargeTierSpec[], options?: NaverOptions) {
   if (!options) {
-    return allocateCharge(amount, tiers)
+    const { payment, plan: standard } = allocateCharge(amount, tiers)
+
+    return { payment, standard }
   }
 
   const naver = planNaverCharge(amount, options)

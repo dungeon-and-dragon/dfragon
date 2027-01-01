@@ -23,6 +23,8 @@ import {
   naverCoupons,
   type PaymentMethod
 } from './naver-charge'
+import type { ChargeTierSpec } from './package-types'
+import { StandardChargeEditor } from './StandardChargePanel'
 
 const ACCOUNT_COUNT_ITEMS = [
   { value: '1', label: '1개 (단독)' },
@@ -219,35 +221,17 @@ function CouponAccountCard({
 }) {
   const selected = new Set(account.coupons)
 
-  function handleSelectAll() {
-    onChangeAccount(index, { ...account, coupons: [...ALL_COUPON_MINIMUMS] })
-  }
-
-  function handleClearAll() {
-    onChangeAccount(index, { ...account, coupons: [] })
-  }
-
   function handleGiftLimitChange(giftLimit: number | null) {
     onChangeAccount(index, { ...account, giftLimit })
   }
 
   return (
     <div className="pkg27-account-card">
-      <div className="pkg27-account-head">
-        <div className="pkg27-item-title-row">
-          <span className="font-semibold text-fg">{accountLabel(index)}</span>
-          <span className="badge pkg27-badge-neutral num">
-            {formatNumber(account.coupons.length)}/{formatNumber(naverCoupons.length)}장
-          </span>
-        </div>
-        <div className="pkg27-account-actions">
-          <Button size="sm" variant="ghost" onClick={handleSelectAll}>
-            전체
-          </Button>
-          <Button size="sm" variant="ghost" onClick={handleClearAll}>
-            해제
-          </Button>
-        </div>
+      <div className="pkg27-item-title-row">
+        <span className="font-semibold text-fg">{accountLabel(index)}</span>
+        <span className="badge pkg27-badge-neutral num">
+          {formatNumber(account.coupons.length)}/{formatNumber(naverCoupons.length)}장
+        </span>
       </div>
 
       {index > 0 && (
@@ -642,6 +626,14 @@ export function NaverCoupons({ options, onChange }: NaverControls) {
 }
 
 export function NaverPaymentOptions({ options, plan, onChange }: ChargeProps) {
+  function handleTiersChange(tiers: readonly ChargeTierSpec[]) {
+    onChange({ ...options, tiers })
+  }
+
+  function resetTiers() {
+    handleTiersChange([])
+  }
+
   function handleMethodChange(method: PaymentMethod) {
     onChange({ ...options, method })
   }
@@ -663,6 +655,12 @@ export function NaverPaymentOptions({ options, plan, onChange }: ChargeProps) {
 
   return (
     <div className="pkg27-naver-subsection">
+      <StandardChargeEditor
+        plan={plan.charge}
+        showRemainder={false}
+        onChange={handleTiersChange}
+        onReset={resetTiers}
+      />
       <div className="pkg27-toolbar">
         <span className="font-semibold text-fg">결제 수단, 적립률 비교</span>
         <span className="text-xs text-fg-subtle">예상 적립 제외 금액 기준</span>
