@@ -112,9 +112,8 @@ test('골드 환산 시세는 서울 시각 0시, 6시, 12시, 18시에만 보�
     assert.ok(next)
     previous = next
   }
-  const scheduledOnly = /정기 실행/u
-  await assert.rejects(job.run({}, { ...context, trigger: 'manual' }), scheduledOnly)
-  await assert.rejects(job.run({}, { ...context, trigger: 'catchup' }), scheduledOnly)
+  const unsupportedCatchup = /보충 실행/u
+  await assert.rejects(job.run({}, { ...context, trigger: 'catchup' }), unsupportedCatchup)
   for (const time of [
     slot - 1,
     slot + 60_000,
@@ -126,6 +125,38 @@ test('골드 환산 시세는 서울 시각 0시, 6시, 12시, 18시에만 보�
   }
 })
 
+test('첫 수동 요청은 현재 회차를 사용하고 이미 선점했다면 다시 조회하지 않는다', async (t) => {
+  const at = slot + 4 * 60 * 60 * 1000
+  const readListings = t.mock.fn(async () => listing(validSales))
+  const save = t.mock.fn(async () => 1)
+  let available = true
+  const job = createGoldExchangeRateJob(
+    {
+      readListings,
+      reserve: async (slug, scheduledAt, trigger) => {
+        assert.equal(slug, AWAKENING.slug)
+        assert.deepEqual(scheduledAt, new Date(slot))
+        assert.equal(trigger, 'manual')
+
+        return available
+      },
+      save
+    },
+    () => at
+  )
+  const manual = { ...context, trigger: 'manual' as const }
+  assert.deepEqual(await job.run({}, manual), { updated: 1, sampleCount: 5 })
+  assert.deepEqual(save.mock.calls[0].arguments, [
+    AWAKENING.slug,
+    new Date(slot),
+    { wonPerMillionGold: 600, sampleCount: 5, checkedAt: new Date(at).toISOString() }
+  ])
+  available = false
+  assert.deepEqual(await job.run({}, manual), { updated: 0 })
+  assert.equal(readListings.mock.callCount(), 1)
+  assert.equal(save.mock.callCount(), 1)
+})
+
 test('동시에 실행하거나 조회에 실패해도 같은 시각에는 요청을 한 번만 보낸다', async (t) => {
   const reserved = new Set<number>()
   let payload: unknown = { invalid: 'synthetic' }
@@ -135,7 +166,8 @@ test('동시에 실행하거나 조회에 실패해도 같은 시각에는 요�
   const job = createGoldExchangeRateJob(
     {
       readListings,
-      reserve: async (slug, scheduledAt) => {
+      reserve: async (slug, scheduledAt, trigger) => {
+        assert.equal(trigger, 'schedule')
         assert.equal(slug, AWAKENING.slug)
         const timestamp = scheduledAt.getTime()
         if (reserved.has(timestamp)) {

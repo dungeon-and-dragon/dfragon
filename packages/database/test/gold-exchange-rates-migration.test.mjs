@@ -70,7 +70,7 @@ test('같은 회차를 한 번만 선점하고 판매 기간의 마지막 성공
   const first = startsAt
   const later = new Date('2027-01-24T21:00:00Z')
   const failed = new Date('2027-01-25T03:00:00Z')
-  const reserve = (scheduledAt) => reserveGoldExchangeRate(client, slug, scheduledAt)
+  const reserve = (scheduledAt) => reserveGoldExchangeRate(client, slug, scheduledAt, 'schedule')
   const save = (scheduledAt, rate) => saveGoldExchangeRate(client, slug, scheduledAt, rate)
   const read = () => readGoldExchangeRate(client, slug, startsAt, endsAt)
 
@@ -90,4 +90,18 @@ test('같은 회차를 한 번만 선점하고 판매 기간의 마지막 성공
   assert.equal(await save(endsAt, { ...latest, checkedAt: endsAt.toISOString() }), 1)
   assert.deepEqual(await read(), latest)
   assert.equal(await readGoldExchangeRate(client, 'other', startsAt, endsAt), null)
+})
+
+test('수동 조회는 최초 한 번만 허용하고 실패해도 다음 정기 조회까지 기다린다', {
+  skip: port === undefined
+}, async (t) => {
+  const client = await createRateTable(t)
+  const first = new Date('2027-01-01T03:00:00Z')
+  const next = new Date('2027-01-01T09:00:00Z')
+  const reserve = (at, trigger) => reserveGoldExchangeRate(client, 'example', at, trigger)
+  const attempts = await Promise.all([reserve(first, 'manual'), reserve(first, 'manual')])
+  assert.deepEqual(attempts.toSorted(), [false, true])
+  assert.equal(await reserve(first, 'schedule'), false)
+  assert.equal(await reserve(next, 'manual'), false)
+  assert.equal(await reserve(next, 'schedule'), true)
 })
