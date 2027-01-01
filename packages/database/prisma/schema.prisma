@@ -1067,3 +1067,15 @@ model SitePost {
   @@index([shown, sortOrder, publishedAt(sort: Desc), id(sort: Desc)])
   @@map("site_posts")
 }
+
+model PackageMarketQuote {
+  slug      String
+  revision  String
+  marketId  String   @map("market_id")
+  kind      String
+  gold      Float?
+  checkedAt DateTime @map("checked_at") @db.Timestamptz(3)
+
+  @@id([slug, revision, marketId, kind])
+  @@map("package_market_quotes")
+}
