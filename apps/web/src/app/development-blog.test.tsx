@@ -5,7 +5,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { http, HttpResponse } from 'msw'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { packageSnapshotQuery } from '#pages/blog'
 import { packagePricesUrl } from '#pages/blog/api/package-prices.handlers'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
@@ -16,6 +16,8 @@ import { getRouter } from './router'
 vi.mock('#app/RootDocument', () => ({
   RootDocument: ({ children }: { children: React.ReactNode }) => children
 }))
+
+beforeEach(() => localStorage.clear())
 
 it.each(['공지사항', '블로그'])(
   '개발 사이트 푸터의 %s에서 숲속의 유랑악단 글을 열고 골드 기준 원화를 바꾼다',
@@ -50,6 +52,7 @@ it.each(['공지사항', '블로그'])(
 
       return article!
     })
+    expect(link.target).toBe('')
     await act(async () => link.click())
     expect(window.location.pathname).toBe('/blog/forest-band')
     expect(container.querySelector('aside nav a[aria-current="page"]')).toBeNull()
@@ -138,7 +141,14 @@ async function renderAwakening(now: string, getRate?: () => number, getListing =
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(now))
   server.use(
-    http.get('*/site-posts', () => HttpResponse.json({ posts: [{ ...article, hasBody: true }] })),
+    http.get('*/site-posts', () =>
+      HttpResponse.json({
+        posts: [
+          { ...article, hasBody: true },
+          { ...forestBand, hasBody: true }
+        ]
+      })
+    ),
     http.get('*/site-posts/blog/' + slug, () =>
       HttpResponse.json({ ...article, bodyMarkdown: '판매 경로별 비교' })
     ),
@@ -195,6 +205,14 @@ it('판매 종료 후 글 주소가 바뀌어도 각성의 서 분석 키로 마
   )
   expect(requests).toEqual(['?revision=2027-01-01.1'])
   expect(container.querySelector('.pkg27-status-bar')?.textContent).toContain('판매 종료')
+  const otherArticle = container.querySelector<HTMLAnchorElement>(
+    '.blog-rail a[href="/blog/forest-band"]'
+  )
+  expect(otherArticle?.target).toBe('_blank')
+  expect(otherArticle?.relList.contains('noopener')).toBe(true)
+  expect(container.querySelector<HTMLAnchorElement>('.blog-rail a[href="#summary"]')?.target).toBe(
+    ''
+  )
   expect(container.textContent).not.toContain('실사용 가치')
   expect(container.textContent).not.toContain('대체 시세')
   expect(container.querySelectorAll('[data-layout="rounds"] tbody tr')).toHaveLength(11)

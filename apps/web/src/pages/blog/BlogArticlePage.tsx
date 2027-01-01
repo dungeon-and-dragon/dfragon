@@ -134,7 +134,7 @@ function Article({ post, posts }: ArticleProps): React.JSX.Element {
           </ul>
         </BlogDisclosure>
         <BlogDisclosure label="다른 글">
-          <BlogPostList posts={posts} currentSlug={slug} />
+          <BlogPostList posts={posts} currentSlug={slug} openInNewTab />
         </BlogDisclosure>
       </aside>
       <div className="blog-body">
