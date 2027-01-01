@@ -1,3 +1,4 @@
+import { AWAKENING } from '@dfragon/lib/package-analysis'
 import { postSections } from '@dfragon/ui'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import {
@@ -81,7 +82,9 @@ export const Route = createFileRoute('/blog/$slug')({
       if (!post && !example) {
         throw notFound()
       }
-      const analysis = post?.analysisKey === 'forest-band' ? forestBandAnalysis : example?.analysis
+      const analysis = post?.analysisKey
+        ? { 'forest-band': forestBandAnalysis, [AWAKENING.slug]: AWAKENING }[post.analysisKey]
+        : example?.analysis
       const ended = analysis !== undefined && Date.parse(analysis.saleEndsAt) <= Date.now()
 
       return { post, ended }
@@ -132,8 +135,7 @@ function BlogArticleRoute(): React.JSX.Element | null {
         ...post,
         published: true,
         lead: post.summary,
-        sections,
-        analysis: post.analysisKey === 'forest-band' ? forestBandAnalysis : undefined
+        sections
       }
     : publishedBlogPosts.find((item) => item.slug === slug)
   if (!article) {

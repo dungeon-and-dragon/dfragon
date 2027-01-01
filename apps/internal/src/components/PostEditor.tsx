@@ -1,7 +1,7 @@
 import { seoulDateTime } from '#ops-app/format'
 import {
   sitePostDetail,
-  FOREST_BAND_SECTIONS,
+  PACKAGE_SECTIONS,
   SITE_ANALYSIS_KEYS,
   SITE_TOOL_PATHS,
   SITE_POST_SLUG,
@@ -275,11 +275,14 @@ export function PostEditor({ post, kind, save, close }: EditorProps) {
               <h1 className="text-xl">{title}</h1>
               <p className="text-fg-muted">{summary}</p>
               <PostMarkdown source={body} />
-              {analysisKey === 'forest-band' && (
+              {analysisKey && (
                 <section className="section p-3" aria-label="패키지 분석">
-                  <h2 className="font-semibold">숲속의 유랑악단 패키지 분석</h2>
+                  <h2 className="font-semibold">
+                    {analysisKey === 'forest-band' ? '숲속의 유랑악단' : '2027 각성의 서'} 패키지
+                    분석
+                  </h2>
                   <ol className="list-decimal pl-4">
-                    {Object.values(FOREST_BAND_SECTIONS).map((label) => (
+                    {Object.values(PACKAGE_SECTIONS).map((label) => (
                       <li key={label}>{label}</li>
                     ))}
                   </ol>

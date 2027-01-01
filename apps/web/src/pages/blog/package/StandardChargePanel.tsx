@@ -1,0 +1,211 @@
+import { formatNumber } from '@dfragon/lib/number-format'
+import {
+  Button,
+  Collapsible,
+  MotionChevron,
+  TextField,
+  TextFieldLabel,
+  TextFieldNumericInput
+} from '@dfragon/ui'
+import { type ReactNode, useState } from 'react'
+import type { ChargeTierSpec, StandardPlan } from './package-types'
+import './standard-charge.css'
+
+function formatWon(amount: number) {
+  return `${formatNumber(amount)}원`
+}
+
+function formatTierSummary(tier: ChargeTierSpec) {
+  const rate = `${formatNumber(tier.discount, { maximumFractionDigits: 2 })}%`
+
+  if (tier.limit === null) {
+    return `${tier.label} ${rate}, 제한 없음`
+  }
+
+  return `${tier.label} ${rate}, ${formatWon(tier.limit)}`
+}
+
+function ChargeField({
+  row,
+  field,
+  onUpdate
+}: {
+  row: ChargeTierSpec
+  field: 'discount' | 'limit'
+  onUpdate: (patch: TierPatch) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const discount = field === 'discount'
+  const invalid = draft !== null && draft !== '' && Number(draft) !== row[field]
+
+  function handleChange(raw: string, valid: boolean) {
+    setDraft(raw)
+    if (raw === '') {
+      onUpdate(discount ? { discount: 0 } : { limit: null })
+
+      return
+    }
+
+    if (valid && Number.isFinite(Number(raw))) {
+      onUpdate({ [field]: Number(raw) })
+    }
+  }
+
+  function handleBlur() {
+    setDraft(null)
+  }
+
+  return (
+    <div className="pkg27-std-field">
+      <TextField size="sm" invalid={invalid}>
+        <TextFieldLabel>
+          <span className="sr-only">{row.label} </span>
+          {discount ? '매입 할인율 (%)' : '할인 한도 (원)'}
+        </TextFieldLabel>
+        <TextFieldNumericInput
+          decimal={discount}
+          min={0}
+          max={discount ? 100 : Number.MAX_SAFE_INTEGER}
+          step={discount ? 0.01 : 1}
+          placeholder={discount ? '0' : '제한 없음'}
+          value={draft ?? row[field] ?? ''}
+          onValueChange={handleChange}
+          onBlur={handleBlur}
+        />
+      </TextField>
+    </div>
+  )
+}
+
+type TierPatch = Partial<Pick<ChargeTierSpec, 'discount' | 'limit'>>
+type StandardRow = StandardPlan['rows'][number]
+
+function StandardTierRow({
+  row,
+  onUpdate
+}: {
+  row: StandardRow
+  onUpdate: (patch: TierPatch) => void
+}) {
+  return (
+    <div className="pkg27-std-tier">
+      <span className="pkg27-std-tier-label">{row.label}</span>
+      <ChargeField row={row} field="discount" onUpdate={onUpdate} />
+      <ChargeField row={row} field="limit" onUpdate={onUpdate} />
+      <div className="pkg27-std-stat">
+        <span className="pkg27-std-stat-label">적용 금액</span>
+        <span className="pkg27-std-stat-value">{formatWon(row.applied)}</span>
+      </div>
+      <div className="pkg27-std-stat">
+        <span className="pkg27-std-stat-label">할인 금액</span>
+        <span
+          className="pkg27-std-stat-value"
+          data-emphasis={row.saved > 0 ? 'success' : undefined}
+        >
+          {row.saved > 0 ? `−${formatWon(row.saved)}` : '0원'}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+export function StandardChargeEditor({
+  plan,
+  onChange,
+  onReset
+}: {
+  plan: StandardPlan
+  onChange: (tiers: readonly ChargeTierSpec[]) => void
+  onReset: () => void
+}) {
+  function updateTier(index: number, patch: TierPatch) {
+    const tiers = plan.rows.map(({ label, discount, limit }, current) => {
+      const tier = { label, discount, limit }
+
+      if (current === index) {
+        return { ...tier, ...patch }
+      }
+
+      return tier
+    })
+
+    onChange(tiers)
+  }
+
+  return (
+    <div className="pkg27-std-body">
+      <div className="pkg27-std-head">
+        <span className="text-xs text-fg-subtle">높은 할인율 우선</span>
+        <Button size="sm" variant="ghost" onClick={onReset}>
+          초기화
+        </Button>
+      </div>
+
+      <div className="pkg27-std-tiers">
+        {plan.rows.map((row, index) => {
+          function handleUpdate(patch: TierPatch) {
+            updateTier(index, patch)
+          }
+
+          return <StandardTierRow key={row.label} row={row} onUpdate={handleUpdate} />
+        })}
+      </div>
+
+      <div className="pkg27-std-remainder">
+        <span className="text-fg-muted">정가 충전 (0%)</span>
+        <strong className="font-semibold text-fg">{formatWon(plan.remainder)}</strong>
+      </div>
+    </div>
+  )
+}
+
+export function SettingsAccordion({
+  title,
+  summary,
+  children
+}: {
+  title: string
+  summary: ReactNode
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(true)
+
+  return (
+    <div className="pkg27-std-panel">
+      <Collapsible.Root open={open} onOpenChange={setOpen}>
+        <Collapsible.Trigger className="pkg27-std-toggle focus-ring-inset">
+          <span className="pkg27-std-toggle-title">{title}</span>
+          <span className="pkg27-std-toggle-meta">
+            {summary}
+            <MotionChevron variant="flip" className="size-icon-sm" aria-hidden="true" />
+          </span>
+        </Collapsible.Trigger>
+
+        <Collapsible.Panel keepMounted inert={!open}>
+          {children}
+        </Collapsible.Panel>
+      </Collapsible.Root>
+    </div>
+  )
+}
+
+export function StandardChargePanel({
+  plan,
+  children
+}: {
+  plan: StandardPlan
+  children: ReactNode
+}) {
+  return (
+    <SettingsAccordion
+      title="충전 할인 설정"
+      summary={plan.rows.map((row) => (
+        <span key={row.label} className="badge pkg27-badge-neutral num">
+          {formatTierSummary(row)}
+        </span>
+      ))}
+    >
+      {children}
+    </SettingsAccordion>
+  )
+}
