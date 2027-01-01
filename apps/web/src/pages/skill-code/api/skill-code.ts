@@ -16,7 +16,6 @@ import type { CharacterFilter } from '#pages/skill-code/model/character-filter'
 
 const MIN_CODE_LENGTH = 20
 const MAX_CODE_LENGTH = 800
-const INVALID_CODE = '잘못된 스킬 트리 코드'
 const LOAD_ERROR = '스킬 창을 받지 못했습니다.'
 
 export type SkillCharacter = Pick<SearchedCharacter, 'serverId' | 'characterId' | 'characterName'>
@@ -40,8 +39,8 @@ type LoadedCode = {
 
 export type SearchResults = { status: 'results'; text: string; matches: SearchedCharacter[] }
 type InputError = { status: 'error'; text: string; message: string }
-type LoadResult = LoadedCode | InputError
-export type CodeInput = { status: 'draft' | 'loading'; text: string } | LoadResult
+type LoadResult = LoadedCode | InputError | { status: 'invalid-code' }
+export type CodeInput = { status: 'draft' | 'loading'; text: string } | LoadedCode | InputError
 
 async function decode(
   code: string,
@@ -50,13 +49,13 @@ async function decode(
 ): Promise<LoadResult> {
   const text = character?.characterName ?? code
   if (code.length < MIN_CODE_LENGTH || code.length > MAX_CODE_LENGTH) {
-    return { status: 'error', text, message: INVALID_CODE }
+    return { status: 'invalid-code' }
   }
 
   const request = dfragonHttp.post(`${API_BASE_URL}/skill-codes/decode`, { json: { code }, signal })
   const response = await request
   if (response.status === 400) {
-    return { status: 'error', text, message: INVALID_CODE }
+    return { status: 'invalid-code' }
   }
 
   if (response.status !== 200) {
@@ -66,6 +65,10 @@ async function decode(
   const parsed = decodedSkillCodeSchema.safeParse(await request.json())
   if (!parsed.success || !parsed.data.jobId || parsed.data.jobId.includes(code)) {
     return { status: 'error', text, message: LOAD_ERROR }
+  }
+
+  if (parsed.data.skills.length === 0) {
+    return { status: 'invalid-code' }
   }
 
   return { status: 'loaded', text, code, decoded: parsed.data, character }

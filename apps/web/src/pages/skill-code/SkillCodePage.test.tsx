@@ -253,13 +253,21 @@ it('파랑부터 불러오고 비교, 단일 전환과 개별 지우기에서 �
   expect(copy).toHaveBeenLastCalledWith(RED)
 })
 
-it('잘린 코드와 상한을 넘은 입력은 검색이나 디코드로 보내지 않는다', async () => {
-  for (const length of [13, 19, 801]) {
-    const text = 's'.repeat(length)
-    await submit(0, text)
-    await waitForText('잘못된 스킬 트리 코드')
-    expect(field(0).value).toBe(text)
-  }
+async function expectInvalidCodeDialog(side: number, code: string): Promise<void> {
+  await vi.waitFor(() => {
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('잘못된 스킬 코드에요.')
+    expect(dialog?.textContent).not.toContain(code)
+  })
+  expect(field(side).value).toBe('')
+  expect(field(side).getAttribute('aria-invalid')).toBe('false')
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+}
+
+it.each([13, 19, 801])('%i자 코드는 요청 없이 팝업을 띄우고 입력칸을 비운다', async (length) => {
+  const text = 's'.repeat(length)
+  await submit(0, text)
+  await expectInvalidCodeDialog(0, text)
   expect(requests).toEqual([])
 })
 
@@ -320,7 +328,54 @@ it('다른 전직은 거절하고 구버전에 빠진 개화만 비교에서 제
   expect(cell(2)?.hasAttribute('data-muted')).toBe(true)
 })
 
-it.each([{ level: 105 }, { awakening: 2 }, { skills: [] }, { isArena: true }])(
+it('스킬이 없는 캐릭터는 원문을 표시하지 않고 확인 후 같은 칸을 다시 쓴다', async () => {
+  await submit(0, RED)
+  await waitForJobName('웨펀마스터')
+  const match = candidate('one', '검신')
+  server.use(
+    http.get(CHARACTER_SEARCH, () => HttpResponse.json({ rows: [match] })),
+    http.get(OTHER_CHARACTER_DETAIL, () =>
+      HttpResponse.json({ character: match, skillStyle: { hash: BLUE } })
+    ),
+    http.post(DECODE, () => HttpResponse.json(decoded(7, { skills: [] })), { once: true })
+  )
+  await submit(1, sharedName)
+  const dialog = await vi.waitFor(() => {
+    const popup = document.querySelector('[role="dialog"]')
+    expect(popup?.textContent).toContain('잘못된 스킬 코드에요.')
+
+    return popup
+  })
+  expect(dialog?.textContent).toContain('게임 안에서 스킬 코드를 복사해서 붙여넣어 주세요.')
+  expect(dialog?.textContent).not.toContain(BLUE)
+  expect(dialog?.textContent).not.toContain('네오플 API')
+  expect(field(1).value).toBe('')
+  expect(cell(1)?.textContent).toBe('10')
+  const buttons = dialog?.querySelectorAll('button')
+  expect(buttons).toHaveLength(1)
+  expect(buttons?.[0]?.textContent).toBe('확인')
+  await act(async () => buttons?.[0]?.click())
+  await vi.waitFor(() => expect(document.body.contains(dialog)).toBe(false))
+  expect(document.activeElement).toBe(field(1))
+  expectNoCodeExposure()
+  await submit(1, BLUE)
+  await waitForText('비교 PNG 다운로드')
+})
+
+it('직접 입력한 코드에도 스킬이 없으면 원문 없이 게임 내 코드 복사를 안내한다', async () => {
+  server.use(http.post(DECODE, () => HttpResponse.json(decoded(7, { skills: [] }))))
+  await submit(0, RED)
+  const dialog = () => document.querySelector('[role="dialog"]')
+  await vi.waitFor(() =>
+    expect(dialog()?.textContent).toContain('게임 안에서 스킬 코드를 복사해서 붙여넣어 주세요.')
+  )
+  expect(dialog()?.textContent).not.toContain('네오플 API')
+  expect(dialog()?.textContent).not.toContain(RED)
+  expect(field(0).value).toBe('')
+  expect(cell(1)).toBeNull()
+})
+
+it.each([{ level: 105 }, { awakening: 2 }, { isArena: true }])(
   '제한된 코드 %j는 비교 없이 단일 보기만 전환한다',
   async (changes) => {
     await submit(0, RED)
@@ -1118,9 +1173,17 @@ it('디코드 오류 본문을 표시하거나 원문으로 캐릭터를 검색�
     http.post(DECODE, () => HttpResponse.json({ error: { message: RED } }, { status: 400 }))
   )
   await submit(0, RED)
-  await waitForText('잘못된 스킬 트리 코드')
+  await expectInvalidCodeDialog(0, RED)
   expect(container.textContent).not.toContain(RED)
   expect(requests.map((url) => new URL(url).pathname)).toEqual(['/api/skill-codes/decode'])
+})
+
+it('디코드 서버 오류는 잘못된 코드로 처리하지 않고 다시 시도할 입력을 유지한다', async () => {
+  server.use(http.post(DECODE, () => new HttpResponse(null, { status: 503 })))
+  await submit(0, RED)
+  await waitForText('스킬 창을 받지 못했습니다.')
+  expect(field(0).value).toBe(RED)
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
 })
 
 function mockCapture(): void {
