@@ -1,6 +1,6 @@
 import { createRequestHandler, defaultRenderHandler } from '@tanstack/react-router/ssr/server'
 import { http, HttpResponse } from 'msw'
-import { afterAll, expect, it, vi } from 'vitest'
+import { afterAll, expect, it, onTestFinished, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
 import { forestBand, publishedForestBand } from '#testing/test-support/site-posts'
 import { getRouter } from './router'
@@ -21,6 +21,47 @@ function renderPage(path: string) {
 
   return createRequestHandler({ request, createRouter: getRouter })(defaultRenderHandler)
 }
+
+it('홈 도구 메뉴는 판매 기간에 공개된 주또주 계산기의 실제 주소만 연결한다', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const post = {
+    ...forestBand,
+    slug: 'awakening-cost',
+    analysisKey: '2027-awakening',
+    hasBody: true
+  }
+  const posts = [{ ...forestBand, hasBody: true }, post]
+  const list = vi.fn(() => HttpResponse.json({ posts }))
+  server.use(http.get('*/site-posts', list))
+
+  async function menu() {
+    const response = await renderPage('/')
+    expect(response.status).toBe(200)
+
+    return (await response.text()).match(MENU)?.[0]
+  }
+
+  vi.setSystemTime(new Date('2026-12-31T23:59:59+09:00'))
+  expect(await menu()).not.toContain('주또주 계산기')
+  expect(list).not.toHaveBeenCalled()
+
+  vi.setSystemTime(new Date('2027-01-01T00:00:00+09:00'))
+  const active = await menu()
+  expect(active).toContain('주또주 계산기')
+  expect(active).toContain('href="/blog/awakening-cost"')
+  expect(active).not.toContain('forest-band')
+
+  vi.setSystemTime(new Date('2027-01-28T06:00:00+09:00'))
+  expect(await menu()).not.toContain('주또주 계산기')
+  expect(list).toHaveBeenCalledTimes(1)
+
+  vi.setSystemTime(new Date('2027-01-20T12:00:00+09:00'))
+  posts.pop()
+  expect(await menu()).not.toContain('주또주 계산기')
+})
 
 it('운영에서 공개한 글을 목록과 상세에 표시하고 다시 숨기면 다음 요청부터 주소와 색인을 닫는다', async () => {
   server.use(...publishedForestBand)

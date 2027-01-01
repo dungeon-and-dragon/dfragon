@@ -7,11 +7,13 @@ import {
   RouterContextProvider,
   RouterProvider
 } from '@tanstack/react-router'
+import { http, HttpResponse } from 'msw'
 import { act, useRef } from 'react'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
+import { forestBand } from '#testing/test-support/site-posts'
 import { TestQueryClient } from '#testing/test-support/test-query-client'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { SiteNavigation } from './SiteNavigation'
@@ -181,6 +183,33 @@ it.each(['/notices', '/blog'])(
     }
   }
 )
+
+it('PC와 모바일 도구 메뉴에서 판매가 끝나는 순간 주또주 계산기를 숨긴다', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  vi.setSystemTime(new Date('2027-01-28T05:59:50+09:00'))
+  const post = { ...forestBand, slug: 'awakening', analysisKey: '2027-awakening', hasBody: true }
+  server.use(http.get('*/site-posts', () => HttpResponse.json({ posts: [post] })))
+  try {
+    await render('/blog/awakening')
+    await openDrawer()
+    const menus = [desktopMenu(), drawer().querySelector('nav')!]
+    await vi.waitFor(() => {
+      for (const menu of menus) {
+        const link = menu.querySelector('a[href="/blog/awakening"]')
+        expect(link?.textContent).toBe('주또주 계산기')
+        expect(link?.getAttribute('aria-current')).toBe('page')
+        expect(link?.closest('.site-nav-group')?.querySelector('h2')?.textContent).toBe('도구')
+      }
+    })
+
+    await act(async () => vi.advanceTimersByTimeAsync(10_000))
+    for (const menu of menus) {
+      expect(menu.textContent).not.toContain('주또주 계산기')
+    }
+  } finally {
+    vi.useRealTimers()
+  }
+})
 
 it('모바일 메뉴에서 강화, 증폭 기댓값 계산기를 열면 드로어가 닫힌다', async () => {
   const router = await render('/')
