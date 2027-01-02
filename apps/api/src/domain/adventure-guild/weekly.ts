@@ -11,19 +11,15 @@ import type { TimelineClear } from '@dfragon/server-core/domain/character-timeli
 type WeeklyClearRecord = { serverId: string; characterId: string; clears: TimelineClear[] }
 
 // 열 이름은 Neople 타임라인의 raidName, regionName과 글자까지 같아야 클리어로 센다.
-const PUBLIC_WEEKLY_CLEAR_NAMES: readonly ClearName[] = [
+const WEEKLY_CLEAR_NAMES: readonly ClearName[] = [
   { kind: 'raid', name: '디레지에 레이드' },
   { kind: 'raid', name: '무너진 성자 미카엘라' },
-  { kind: 'legion', name: '아포칼립스' }
-]
-const OWNED_WEEKLY_CLEAR_NAMES: readonly ClearName[] = [
-  ...PUBLIC_WEEKLY_CLEAR_NAMES,
+  { kind: 'legion', name: '아포칼립스' },
   { kind: 'raid', name: '만들어진 신 나벨' },
   { kind: 'legion', name: '베누스' }
 ]
 
 export type ClearName = Pick<TimelineClear, 'kind' | 'name'>
-export type WeeklyClearScope = 'owned' | 'public'
 
 export type WeeklyCharacter = CharacterRow & {
   equipmentSet: CharacterEquipmentSet | null
@@ -44,10 +40,9 @@ function characterKey({ serverId, characterId }: TimelineCharacter): string {
 export function toAdventureWeeklyClears(
   characters: readonly StoredWeeklyCharacter[],
   events: readonly WeeklyClearRecord[],
-  weekStart: Date,
-  scope: WeeklyClearScope
+  weekStart: Date
 ): AdventureWeeklyClears {
-  const clearNames = [...(scope === 'owned' ? OWNED_WEEKLY_CLEAR_NAMES : PUBLIC_WEEKLY_CLEAR_NAMES)]
+  const clearNames = [...WEEKLY_CLEAR_NAMES]
   const weeklyClears = new Map<string, TimelineClear[]>()
   for (const event of events) {
     const character = characterKey(event)
