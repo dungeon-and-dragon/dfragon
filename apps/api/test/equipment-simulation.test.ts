@@ -1,5 +1,6 @@
 import {
   type SimulatorCatalogItemInput,
+  simulatorArtifactDefaults,
   simulatorCatalogItemSchema,
   simulatorCatalogSeed
 } from '@dfragon/lib/simulator-catalog'
@@ -6377,7 +6378,11 @@ test('카탈로그 응답에 공개한 항목만 보이고 운영 목록의 모�
     scopes: [{ slotColor: 'BLUE' }]
   })
   const disabled = { ...ready, id: 'disabled', enabled: false }
-  const hiddenSeed = simulatorCatalogSeed().map((entry) => ({ ...entry, enabled: false }))
+  const unique = simulatorArtifactDefaults().filter(({ itemRarity }) => itemRarity === '유니크')
+  const hiddenSeed = [...simulatorCatalogSeed(), ...unique].map((entry) => ({
+    ...entry,
+    enabled: false
+  }))
   const entries = [ready, pending, disabled, ...hiddenSeed]
   const origin = await listen(t, { labItems: managedCatalog(...entries) })
   const options = await fetch(new URL('/lab/enchant-options', origin))
