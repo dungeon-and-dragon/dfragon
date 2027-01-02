@@ -516,18 +516,23 @@ test('주간 클리어는 고정한 레이드, 레기온 열에 목요일 06:00�
       legion('a', '2026-11-05T06:00:00+09:00', '아포칼립스'),
       raid('a', '2026-11-05T07:00:00+09:00', '디레지에 레이드'),
       raid('a', '2026-11-05T08:00:00+09:00', '디레지에 레이드'),
-      raid('b', '2026-11-06T12:00:00+09:00', '나벨 레이드'),
+      raid('none', '2026-11-06T12:00:00+09:00', '나벨 레이드'),
       legion('b', '2026-11-06T12:30:00+09:00', '베누스'),
       raid('b', '2026-11-06T13:00:00+09:00', '무너진 성자 미카엘라'),
+      raid('none', '2026-11-05T05:59:00+09:00', '만들어진 신 나벨'),
+      raid('b', '2026-11-06T13:30:00+09:00', '만들어진 신 나벨'),
       clearEvent('b', '2026-11-06T14:00:00+09:00', { code: 209, raidName: null, data: {} })
     ],
-    weekStart
+    weekStart,
+    'owned'
   )
 
   assert.deepEqual(weekly.clearNames, [
     { kind: 'raid', name: '디레지에 레이드' },
     { kind: 'raid', name: '무너진 성자 미카엘라' },
-    { kind: 'legion', name: '아포칼립스' }
+    { kind: 'legion', name: '아포칼립스' },
+    { kind: 'raid', name: '만들어진 신 나벨' },
+    { kind: 'legion', name: '베누스' }
   ])
   assert.deepEqual(
     weekly.characters.map(({ characterId, weeklyClears }) => [characterId, weeklyClears]),
@@ -539,7 +544,14 @@ test('주간 클리어는 고정한 레이드, 레기온 열에 목요일 06:00�
           { kind: 'legion', name: '아포칼립스' }
         ]
       ],
-      ['b', [{ kind: 'raid', name: '무너진 성자 미카엘라' }]],
+      [
+        'b',
+        [
+          { kind: 'raid', name: '무너진 성자 미카엘라' },
+          { kind: 'raid', name: '만들어진 신 나벨' },
+          { kind: 'legion', name: '베누스' }
+        ]
+      ],
       ['none', []]
     ]
   )
@@ -564,6 +576,26 @@ test('주간 클리어는 고정한 레이드, 레기온 열에 목요일 06:00�
   })
 })
 
+test('공개 주간 표는 나벨과 베누스 클리어를 응답에서 제외한다', () => {
+  const weekly = toAdventureWeeklyClears(
+    [{ ...member('a', 70000), equipmentSet: null, oathSet: null, setupWarnings: null }],
+    [
+      raid('a', '2026-11-05T07:00:00+09:00', '디레지에 레이드'),
+      raid('a', '2026-11-05T08:00:00+09:00', '만들어진 신 나벨'),
+      legion('a', '2026-11-05T09:00:00+09:00', '베누스')
+    ],
+    weekStart,
+    'public'
+  )
+
+  assert.deepEqual(weekly.clearNames, [
+    { kind: 'raid', name: '디레지에 레이드' },
+    { kind: 'raid', name: '무너진 성자 미카엘라' },
+    { kind: 'legion', name: '아포칼립스' }
+  ])
+  assert.deepEqual(weekly.characters[0]?.weeklyClears, [{ kind: 'raid', name: '디레지에 레이드' }])
+})
+
 test('주간 표의 남성 크루세이더가 딜러이거나 역할을 모르면 저장된 버퍼 경고만 제외한다', () => {
   const crusader = {
     ...member('a', 70000),
@@ -580,7 +612,8 @@ test('주간 표의 남성 크루세이더가 딜러이거나 역할을 모르�
       { ...crusader, characterId: 'c', dealerSkillLearned: false }
     ],
     [],
-    weekStart
+    weekStart,
+    'owned'
   )
 
   assert.deepEqual(
@@ -751,7 +784,8 @@ test('주간 표는 버퍼 남크루에게 저장된 체력과 정신력 간 증
       { ...row, characterId: 'c', jobName: '아처', jobGrowName: '眞 뮤즈' }
     ],
     [],
-    weekStart
+    weekStart,
+    'owned'
   )
 
   assert.deepEqual(

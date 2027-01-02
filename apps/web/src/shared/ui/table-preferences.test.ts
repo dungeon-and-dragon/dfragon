@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   resetRosterPreferences,
+  updateRosterFilters,
   updateRosterPreferences,
   useRankingPreferences,
   useRosterPreferences
@@ -46,7 +47,7 @@ afterEach(async () => {
   root = undefined
   vi.restoreAllMocks()
   localStorage.clear()
-  resetRosterPreferences()
+  resetRosterPreferences({ filters: true })
 })
 
 const DEFAULT_VIEW = {
@@ -285,8 +286,10 @@ it.each(['getItem', 'setItem', 'removeItem'] as const)(
     })
     await act(async () => updateRosterPreferences({ pinned: false }))
     await act(async () => updateRosterPreferences({ pageSize: 8 }))
-    expect(displayed().roster).toEqual({ pinned: false, pageSize: 8, groupPageSize: 2 })
-    await act(async () => resetRosterPreferences())
+    const filters = { role: 'buffer', minFame: 50_000, clearStatus: 'pending' }
+    await act(async () => updateRosterFilters(filters))
+    expect(displayed().roster).toEqual({ pinned: false, pageSize: 8, groupPageSize: 2, filters })
+    await act(async () => resetRosterPreferences({ filters: true }))
     expect(displayed().roster).toEqual({ pinned: true, pageSize: 8, groupPageSize: 2 })
     await act(async () => updateRosterPreferences({ pageSize: 16 }))
     expect(displayed()).toEqual(DEFAULT_VIEW)
