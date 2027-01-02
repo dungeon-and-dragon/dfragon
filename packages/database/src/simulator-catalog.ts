@@ -37,21 +37,13 @@ export async function listSimulatorCatalogItems(
 export async function saveSimulatorCatalogItem(
   client: DatabaseClient,
   { id, scopes, ...item }: SimulatorCatalogItemInput
-): Promise<string | null> {
+): Promise<string> {
   return client.$transaction(async (transaction) => {
-    const added = await transaction.simulatorCatalogItem.createMany({
-      data: [{ id, ...item }],
-      skipDuplicates: true
+    await transaction.simulatorCatalogItem.upsert({
+      where: { id },
+      create: { id, ...item },
+      update: item
     })
-    if (added.count === 0) {
-      const updated = await transaction.simulatorCatalogItem.updateMany({
-        where: { id, NOT: { kind: 'artifact', itemRarity: '레어' } },
-        data: item
-      })
-      if (updated.count === 0) {
-        return null
-      }
-    }
     await transaction.simulatorCatalogScope.deleteMany({ where: { catalogId: id } })
     await transaction.simulatorCatalogScope.createMany({
       data: scopes.map((scope) => ({ ...scope, catalogId: id }))

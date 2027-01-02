@@ -317,7 +317,10 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
       await expectNoContent(await http.patch(path, { json: change }))
     },
     readSimulatorCatalog: async () =>
-      readBody(await http.get('simulator-catalog'), simulatorCatalogSchema),
+      readBody(
+        await http.get('simulator-catalog', { searchParams: { includeRareArtifacts: 'true' } }),
+        simulatorCatalogSchema
+      ),
     saveSimulatorCatalogItem: async (json) =>
       readBody(await http.post('simulator-catalog', { json }), savedSimulatorCatalogItemSchema),
     seedSimulatorCatalog: async () =>

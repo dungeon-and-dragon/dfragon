@@ -37,10 +37,6 @@ async function start(t: test.TestContext) {
     simulatorCatalog: {
       list: async () => [...items.values()],
       save: async (item) => {
-        const saved = items.get(item.id)
-        if (saved?.kind === 'artifact' && saved.itemRarity === '레어') {
-          return null
-        }
         items.set(item.id, item)
 
         return item.id
@@ -66,34 +62,80 @@ async function start(t: test.TestContext) {
       body: JSON.stringify(body)
     })
 
-  return { url, post, items }
+  async function list(query = '?includeRareArtifacts=true') {
+    const response = await fetch(url + query)
+    assert.equal(response.status, 200)
+    const body = (await response.json()) as { items: SimulatorCatalogItemInput[] }
+
+    return body.items
+  }
+
+  return { list, post }
 }
 
-test('레어 아티팩트는 운영 목록에서 제외하고 추가, 수정과 다른 등급으로 덮어쓰기를 거부한다', async (t) => {
-  const { url, post, items } = await start(t)
-  const rare = simulatorArtifactDefaults().find((item) => item.itemRarity === '레어')
+test('이전 운영 화면에는 기본 레어 아티팩트와 저장한 레어 아티팩트를 빼고 레어 엠블렘은 보낸다', async (t) => {
+  const { list, post } = await start(t)
+  const initial = await list()
+  const rare = initial.find((item) => item.itemRarity === '레어')
   assert.ok(rare)
-  items.set(rare.id, rare)
-  const emblem = { ...simulatorCatalogSeed()[0]!, itemRarity: '레어' }
-  assert.equal((await post(emblem)).status, 200)
-  assert.deepEqual(await (await fetch(url)).json(), { items: [emblem] })
+  const hidden = { ...rare, enabled: false }
+  const added = { ...rare, id: 'added', itemId: 'b'.repeat(32), itemName: '합성 아티팩트' }
+  const emblem = { ...rare, id: 'emblem', kind: 'emblem', scopes: [{ slotColor: '다색' }] }
+  for (const item of [hidden, added, emblem]) {
+    assert.equal((await post(item)).status, 200)
+  }
+  const current = await list()
+  assert.deepEqual(
+    current.find(({ id }) => id === hidden.id),
+    hidden
+  )
+  assert.deepEqual(
+    current.find(({ id }) => id === added.id),
+    added
+  )
+  const legacy = await list('')
+  assert.deepEqual(await list('?includeRareArtifacts=false'), legacy)
+  assert.ok(legacy.some((item) => item.id === emblem.id))
+  assert.deepEqual(
+    legacy.filter(({ kind }) => kind === 'artifact'),
+    initial.filter(({ itemRarity }) => itemRarity === '유니크')
+  )
+})
 
-  assert.equal((await post({ ...artifact, itemRarity: '레어' })).status, 400)
-  assert.equal((await post({ ...rare, enabled: false })).status, 400)
-  assert.equal((await post({ ...rare, itemRarity: '유니크' })).status, 400)
-  assert.deepEqual([...items.values()], [rare, emblem])
+test('기본 아티팩트 54개를 처음부터 표시하고 색상별로 레어와 유니크 한 개씩 숨겼다가 다시 표시한다', async (t) => {
+  const { list, post } = await start(t)
+  const initial = await list()
+  assert.equal(initial.length, 54)
+  assert.equal(new Set(initial.map(({ id }) => id)).size, 54)
+  assert.ok(initial.every((item) => item.enabled && item.kind === 'artifact'))
+  for (const color of ['RED', 'BLUE', 'GREEN']) {
+    for (const rarity of ['레어', '유니크']) {
+      const target = initial.find(
+        (item) => item.itemRarity === rarity && item.scopes[0]?.slotColor === color
+      )
+      assert.ok(target)
+      const hidden = { ...target, enabled: false }
+      assert.equal((await post(hidden)).status, 200)
+      assert.deepEqual(
+        await list(),
+        initial.map((item) => (item === target ? hidden : item))
+      )
+      assert.equal((await post(target)).status, 200)
+      assert.deepEqual(await list(), initial)
+    }
+  }
 })
 
 test('수치 미정 아티팩트를 추가하고 상세를 채우면서 색상과 공개 상태를 바꾼다', async (t) => {
-  const { url, post } = await start(t)
+  const { list, post } = await start(t)
   const response = await post(artifact)
   assert.equal(response.status, 200)
   const { id } = (await response.json()) as { id: string }
   assert.ok(id)
 
-  const initial = (await (await fetch(url)).json()) as { items: SimulatorCatalogItemInput[] }
-  assert.equal(initial.items[0]?.status, 'pending')
-  assert.equal(initial.items[0]?.itemId, null)
+  const initial = (await list()).find((item) => item.id === id)
+  assert.equal(initial?.status, 'pending')
+  assert.equal(initial?.itemId, null)
 
   const updated = {
     ...artifact,
@@ -104,27 +146,26 @@ test('수치 미정 아티팩트를 추가하고 상세를 채우면서 색상�
     scopes: [{ slotColor: 'BLUE' }]
   }
   assert.equal((await post(updated)).status, 200)
-  assert.deepEqual(await (await fetch(url)).json(), {
-    items: [
-      {
-        ...updated,
-        scopes: [
-          {
-            ...updated.scopes[0],
-            usage: null,
-            jobId: null,
-            jobGrowId: null,
-            role: null,
-            mainStat: null
-          }
-        ]
-      }
-    ]
-  })
+  assert.deepEqual(await list(), [
+    {
+      ...updated,
+      scopes: [
+        {
+          ...updated.scopes[0],
+          usage: null,
+          jobId: null,
+          jobGrowId: null,
+          role: null,
+          mainStat: null
+        }
+      ]
+    },
+    ...simulatorArtifactDefaults()
+  ])
 })
 
 test('운영 카탈로그가 잘못된 항목, 범위, 중복 범위를 저장하지 않는다', async (t) => {
-  const { url, post } = await start(t)
+  const { list, post } = await start(t)
   for (const patch of [
     { kind: 'other' },
     { status: 'unknown' },
@@ -140,11 +181,11 @@ test('운영 카탈로그가 잘못된 항목, 범위, 중복 범위를 저장�
   ]) {
     assert.equal((await post({ ...artifact, ...patch })).status, 400, JSON.stringify(patch))
   }
-  assert.deepEqual(await (await fetch(url)).json(), { items: [] })
+  assert.deepEqual(await list(), simulatorArtifactDefaults())
 })
 
 test('16KiB가 넘는 JSON으로 카탈로그 범위 120개를 저장한다', async (t) => {
-  const { url, post } = await start(t)
+  const { list, post } = await start(t)
   const item = {
     id: 'many-scopes',
     kind: 'platinum',
@@ -167,11 +208,12 @@ test('16KiB가 넘는 JSON으로 카탈로그 범위 120개를 저장한다', as
   const response = await post(item)
 
   assert.equal(response.status, 200)
-  assert.deepEqual(await (await fetch(url)).json(), { items: [item] })
+  const saved = (await list()).find(({ id }) => id === item.id)
+  assert.deepEqual(saved, item)
 })
 
 test('초기 시드를 다시 적재해도 운영자가 숨기거나 수정한 항목은 유지된다', async (t) => {
-  const { url, post } = await start(t)
+  const { list, post } = await start(t)
   const [first, ...rest] = simulatorCatalogSeed()
   assert.ok(first)
   const edited = { ...first, enabled: false, itemName: '운영자가 지정한 엠블렘' }
@@ -180,10 +222,10 @@ test('초기 시드를 다시 적재해도 운영자가 숨기거나 수정한 �
   assert.equal(seeded.status, 200)
   assert.deepEqual(await seeded.json(), { added: rest.length })
   assert.deepEqual(await (await post({}, '/seed')).json(), { added: 0 })
-  const catalog = (await (await fetch(url)).json()) as { items: SimulatorCatalogItemInput[] }
-  assert.equal(catalog.items.length, rest.length + 1)
+  const items = await list()
+  assert.equal(items.length, rest.length + 1 + simulatorArtifactDefaults().length)
   assert.deepEqual(
-    catalog.items.find(({ id }) => id === edited.id),
+    items.find(({ id }) => id === edited.id),
     edited
   )
 })
