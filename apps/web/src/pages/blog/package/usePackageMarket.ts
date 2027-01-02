@@ -7,6 +7,7 @@ import {
   packageHistoryQuery,
   packageSnapshotQuery
 } from '#pages/blog/api/package-prices'
+import { resolveCurrentObservation } from './market-history'
 import { AWAKENING_2027_PACKAGE, FOREST_BAND_PACKAGE } from './packages-data'
 import type { PackageBlogSpec } from './package-types'
 
@@ -66,6 +67,49 @@ export function applyPackageQuotes(
     times.push(Date.parse(checkedAt))
   }
 
+  const market = spec.market.map((item) => {
+    const listingEntry = listings.get(item.marketId)
+    const salesEntry = sales.get(item.marketId)
+    const historyItem = history?.items[item.marketId]
+    const resolvedListing = resolveCurrentObservation(historyItem?.listing, history?.scheduledAt, {
+      value: listingEntry?.gold ?? null,
+      observed: listingEntry !== undefined,
+      checkedAt: listingEntry?.checkedAt
+    })
+    const resolvedSales = resolveCurrentObservation(historyItem?.sales, history?.scheduledAt, {
+      value: salesEntry?.gold ?? null,
+      observed: salesEntry !== undefined,
+      checkedAt: salesEntry?.checkedAt
+    })
+
+    if (resolvedListing.checkedAtMs !== null) {
+      times.push(resolvedListing.checkedAtMs)
+    }
+
+    if (resolvedSales.checkedAtMs !== null) {
+      times.push(resolvedSales.checkedAtMs)
+    }
+
+    const lowestCheckedAt =
+      resolvedListing.checkedAtMs !== null
+        ? new Date(resolvedListing.checkedAtMs).toISOString()
+        : undefined
+    const soldCheckedAt =
+      resolvedSales.checkedAtMs !== null
+        ? new Date(resolvedSales.checkedAtMs).toISOString()
+        : undefined
+
+    return {
+      ...item,
+      lowest: resolvedListing.value,
+      lowestObserved: resolvedListing.observed,
+      lowestCheckedAt,
+      sold: resolvedSales.value,
+      soldObserved: resolvedSales.observed,
+      soldCheckedAt
+    }
+  })
+
   const first = Math.min(...times)
   const last = Math.max(...times)
   const fetchedAt = times.length ? new Date(first).toISOString() : undefined
@@ -78,22 +122,6 @@ export function applyPackageQuotes(
   const statusTone = ended ? 'neutral' : spec.statusTone
 
   const marketReference = '시세 기준 ' + reference
-  const market = spec.market.map((item) => {
-    const listingEntry = listings.get(item.marketId)
-    const salesEntry = sales.get(item.marketId)
-    const lowest = listingEntry?.gold ?? null
-    const sold = salesEntry?.gold ?? null
-
-    return {
-      ...item,
-      lowest,
-      lowestObserved: listingEntry !== undefined,
-      lowestCheckedAt: listingEntry?.checkedAt,
-      sold,
-      soldObserved: salesEntry !== undefined,
-      soldCheckedAt: salesEntry?.checkedAt
-    }
-  })
 
   const basis = spec.basis.map((item) => {
     if (item.label !== '시세 기준') {

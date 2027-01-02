@@ -1,4 +1,8 @@
-import { analyzePackage, type MarketSnapshot } from '@dfragon/lib/package-analysis'
+import {
+  analyzePackage,
+  type MarketSnapshot,
+  PACKAGE_INTERVAL_MS
+} from '@dfragon/lib/package-analysis'
 import { formatSeoulMonthDay, formatSeoulTime } from '#shared/lib/time-format'
 import type {
   LineAxisTick,
@@ -92,10 +96,11 @@ export type SnapshotObservation = Readonly<{
   checkedAt?: string
 }>
 
-type ResolvedObservation = Readonly<{
+export type ResolvedObservation = Readonly<{
   value: number | null
   observed: boolean
-  anchorIndex: number
+  checkedAtMs: number | null
+  anchorSlotMs: number | null
 }>
 
 function parseTimestamp(iso: string | undefined): number | null {
@@ -112,14 +117,17 @@ function parseTimestamp(iso: string | undefined): number | null {
   return null
 }
 
-function resolveCurrentObservation(
+function floorToSlotMs(ms: number): number {
+  return ms - (ms % PACKAGE_INTERVAL_MS)
+}
+
+export function resolveCurrentObservation(
   raw: readonly PackageHistoryValue[] | undefined,
   scheduledAt: readonly string[] | undefined,
   snapshot: SnapshotObservation
 ): ResolvedObservation {
   let historyValue: number | null = null
   let historyObserved = false
-  let historyIndex = -1
   let historySlotMs: number | null = null
 
   if (raw && raw.length > 0) {
@@ -133,7 +141,6 @@ function resolveCurrentObservation(
       if (entry === null) {
         historyValue = null
         historyObserved = true
-        historyIndex = index
         historySlotMs = parseTimestamp(scheduledAt?.[index])
         break
       }
@@ -141,7 +148,6 @@ function resolveCurrentObservation(
       if (Number.isFinite(entry)) {
         historyValue = entry
         historyObserved = true
-        historyIndex = index
         historySlotMs = parseTimestamp(scheduledAt?.[index])
         break
       }
@@ -155,13 +161,14 @@ function resolveCurrentObservation(
       historyObserved && historySlotMs !== null && snapshotMs !== null && historySlotMs > snapshotMs
 
     if (!historyIsNewer) {
-      const fallbackAnchor = raw && raw.length > 0 ? raw.length - 1 : -1
-      const anchorIndex = historyIndex >= 0 ? historyIndex : fallbackAnchor
+      const anchorSlotMs = snapshotMs !== null ? floorToSlotMs(snapshotMs) : historySlotMs
+      const checkedAtMs = snapshotMs ?? historySlotMs
 
       return {
         value: snapshot.value,
         observed: true,
-        anchorIndex
+        checkedAtMs,
+        anchorSlotMs
       }
     }
   }
@@ -170,26 +177,51 @@ function resolveCurrentObservation(
     return {
       value: historyValue,
       observed: true,
-      anchorIndex: historyIndex
+      checkedAtMs: historySlotMs,
+      anchorSlotMs: historySlotMs
     }
   }
 
   return {
     value: null,
     observed: false,
-    anchorIndex: -1
+    checkedAtMs: null,
+    anchorSlotMs: null
   }
 }
 
-function deltaAtOffset(
+function buildSlotIndexMap(scheduledAt: readonly string[] | undefined): Map<number, number> {
+  const map = new Map<number, number>()
+
+  if (!scheduledAt) {
+    return map
+  }
+
+  for (let index = 0; index < scheduledAt.length; index++) {
+    const ms = parseTimestamp(scheduledAt[index])
+
+    if (ms !== null) {
+      map.set(ms, index)
+    }
+  }
+
+  return map
+}
+
+function deltaAtHoursAgo(
+  slotIndexMap: ReadonlyMap<number, number>,
   values: readonly (number | null)[],
   hoursAgo: number,
   current: number | null,
-  fromIndex = values.length - 1
+  anchorSlotMs: number | null
 ): PriceDelta | null {
-  const targetIndex = fromIndex - hoursAgo
+  if (anchorSlotMs === null || current === null) {
+    return null
+  }
 
-  if (fromIndex < 0 || targetIndex < 0) {
+  const targetIndex = slotIndexMap.get(anchorSlotMs - hoursAgo * PACKAGE_INTERVAL_MS)
+
+  if (targetIndex === undefined) {
     return null
   }
 
@@ -338,14 +370,34 @@ export function buildItemMarketMetrics(
     }
   ]
 
+  const slotIndexMap = buildSlotIndexMap(history?.scheduledAt)
+
   return {
     currentListing,
     listingObserved: resolvedListing.observed,
     currentSales,
     salesObserved: resolvedSales.observed,
-    delta1h: deltaAtOffset(allListings, 1, currentListing, resolvedListing.anchorIndex),
-    delta24h: deltaAtOffset(allListings, 24, currentListing, resolvedListing.anchorIndex),
-    delta7d: deltaAtOffset(allListings, 168, currentListing, resolvedListing.anchorIndex),
+    delta1h: deltaAtHoursAgo(
+      slotIndexMap,
+      allListings,
+      1,
+      currentListing,
+      resolvedListing.anchorSlotMs
+    ),
+    delta24h: deltaAtHoursAgo(
+      slotIndexMap,
+      allListings,
+      24,
+      currentListing,
+      resolvedListing.anchorSlotMs
+    ),
+    delta7d: deltaAtHoursAgo(
+      slotIndexMap,
+      allListings,
+      168,
+      currentListing,
+      resolvedListing.anchorSlotMs
+    ),
     vsSales: computeDelta(currentListing, currentSales),
     range: computeRange(periodListings, currentListing),
     sparkline: periodListings,
@@ -440,12 +492,15 @@ export function buildRouteRecoveryMetrics(
     values: (routeValues.get(route.value) ?? []).slice(start)
   }))
 
+  const slotIndexMap = buildSlotIndexMap(slots)
+  const latestSlotMs = parseTimestamp(slots.at(-1))
+
   return {
     bestLabel,
     bestNetGold,
-    delta1h: deltaAtOffset(bestAll, 1, bestNetGold),
-    delta24h: deltaAtOffset(bestAll, 24, bestNetGold),
-    delta7d: deltaAtOffset(bestAll, 168, bestNetGold),
+    delta1h: deltaAtHoursAgo(slotIndexMap, bestAll, 1, bestNetGold, latestSlotMs),
+    delta24h: deltaAtHoursAgo(slotIndexMap, bestAll, 24, bestNetGold, latestSlotMs),
+    delta7d: deltaAtHoursAgo(slotIndexMap, bestAll, 168, bestNetGold, latestSlotMs),
     range: computeRange(bestPeriod, bestNetGold),
     sparkline: bestPeriod,
     series

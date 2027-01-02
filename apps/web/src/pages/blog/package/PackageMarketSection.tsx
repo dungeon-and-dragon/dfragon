@@ -40,8 +40,8 @@ const MOBILE_SHORT_LABELS: Readonly<Record<string, string>> = {
   'awakening-title': '칭호 상자',
   'awakening-aura': '오라 상자',
   'awakening-creature': '크리쳐 상자',
-  'awakening-bonus': '세라 상자',
-  'awakening-amp': '증폭권 상자'
+  'awakening-sera': '세라 상자',
+  'awakening-amplify-box': '증폭권 상자'
 }
 
 function compactGoldTick(value: number): string {
@@ -320,6 +320,7 @@ function MarketChartBody({
 
       {x.length > 0 && timeAxis && hasAnyPoint ? (
         <LineChart
+          key={selectedKey}
           label={chartLabel}
           x={x}
           timeAxis={timeAxis}
@@ -596,9 +597,11 @@ export function PackageMarketSection({
   const rows = useMemo<readonly ComparisonRow[]>(() => {
     const itemRows: ComparisonRow[] = spec.market.map((entry) => {
       const metrics = itemMetricsMap.get(entry.marketId)
-      const current = metrics?.currentListing ?? null
-      const listingObserved = metrics?.listingObserved ?? false
-      const sold = metrics?.currentSales ?? entry.sold
+      const current = metrics ? metrics.currentListing : entry.lowest
+      const listingObserved = metrics
+        ? metrics.listingObserved
+        : (entry.lowestObserved ?? entry.lowest !== null)
+      const sold = metrics ? metrics.currentSales : entry.sold
       const delta24h = metrics?.delta24h ?? null
       const delta7d = metrics?.delta7d ?? null
       const sparkline = metrics?.sparkline ?? []
