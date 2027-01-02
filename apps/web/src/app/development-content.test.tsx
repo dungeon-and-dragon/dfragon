@@ -40,6 +40,18 @@ it('개발 사이트 첫 화면에는 네이버 소유 확인 태그를 넣지 �
   expect(head).not.toContain('naver-site-verification')
 })
 
+it.each(['/simulator', '/skill-code'])(
+  '개발 사이트의 %s 입력 화면은 색인을 막는다',
+  async (path) => {
+    const response = await renderPath(path)
+    const [head] = (await response.text()).split('</head>')
+
+    expect(response.status).toBe(200)
+    expect(head).toContain('name="robots" content="noindex"')
+    expect(head).not.toContain('rel="canonical"')
+  }
+)
+
 it('개발 공지사항에 세 분류의 예시 소식과 도구, 예시 글의 링크를 그린다', async () => {
   const response = await renderPath('/notices')
   const html = await response.text()

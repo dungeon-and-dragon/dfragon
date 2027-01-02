@@ -53,6 +53,8 @@ it('sitemap의 주소는 모두 있는 route이고, 그 화면이 같은 주소�
 })
 
 it.each([
+  '/simulator',
+  '/skill-code',
   '/amplify',
   '/professions',
   '/professions/alchemist',
@@ -69,6 +71,19 @@ it('robots.txt는 운영 사이트의 sitemap 주소를 알린다', () => {
   const robots = readFileSync(new URL('../../public/robots.txt', import.meta.url), 'utf8')
 
   expect(robots.split('\n')).toContain(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`)
+})
+
+it('robots.txt에서 Googlebot-Image는 Googlebot과 같은 공개 경로에 접근할 수 있다', () => {
+  const robots = readFileSync(new URL('../../public/robots.txt', import.meta.url), 'utf8')
+  const search = robots
+    .split('\n\n')
+    .find((block) => block.split('\n').includes('User-agent: Googlebot'))
+
+  expect(search).toContain('User-agent: Googlebot-Image')
+  expect(search).toContain('Allow: /')
+  expect(search).toContain('Disallow: /api/')
+  expect(search).toContain('Disallow: /c/*/*/')
+  expect(search).toContain('Disallow: /c/*?')
 })
 
 it('robots.txt는 /api/ 경로를 막는다', () => {
@@ -126,6 +141,9 @@ it('llms.txt는 계산기 설명과 블로그 글 요약을 포함하고 sitemap
 
 it('llms.txt가 링크로 알리는 주소는 sitemap의 주소와 같다', () => {
   const llms = renderLlms([])
+  expect(llms).toContain(
+    '> 던전앤파이터 캐릭터와 모험단을 검색하고, 장비 시뮬레이터, 파티 멀티서치'
+  )
   const linked = [...llms.matchAll(LLMS_LINK_PATTERN)].map(([, url]) => url ?? '')
 
   expect(linked.toSorted()).toEqual(sitemapUrls().toSorted())

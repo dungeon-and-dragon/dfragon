@@ -5,6 +5,7 @@ Disallow: /api/
 Disallow: /c/
 
 User-agent: Googlebot
+User-agent: Googlebot-Image
 User-agent: Google-InspectionTool
 User-agent: Yeti
 User-agent: Bingbot

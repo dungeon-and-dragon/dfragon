@@ -4,6 +4,9 @@ import { PRODUCT_NAME } from '@dfragon/lib'
 const SITE_ORIGIN = 'https://dfragon.com'
 const SITE_TITLE = `${PRODUCT_NAME} 디프래곤`
 
+export const SITE_DESCRIPTION =
+  '던전앤파이터 캐릭터와 모험단을 검색하고, 장비 시뮬레이터, 파티 멀티서치, 강화와 증폭 계산기, 마법부여 시세까지 한곳에서 확인해 보세요.'
+
 export const MAX_PREVIEW_ROBOTS =
   'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
 

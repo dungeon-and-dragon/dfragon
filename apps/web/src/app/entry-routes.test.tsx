@@ -1,6 +1,8 @@
 import { createRequestHandler, defaultRenderHandler } from '@tanstack/react-router/ssr/server'
 import { http, HttpResponse } from 'msw'
 import { fameRankingFixture } from '#entities/ranking/api/fame-ranking.fixture'
+import { soulPricesHandlers } from '#pages/home/api/soul-prices.handlers'
+import { labItemsHandlers } from '#pages/lab/api/lab-items.handlers'
 import { forestBand } from '#testing/test-support/site-posts'
 import { afterAll, expect, it, vi } from 'vitest'
 import { server } from '#testing/test-support/msw-server'
@@ -67,13 +69,69 @@ it.each([
 })
 
 it.each([
+  ['/simulator', '장비 시뮬레이터', 'role="search"'],
+  ['/skill-code', '스킬 비교', 'placeholder="캐릭터명 또는 스킬 트리 코드"']
+])('%s의 공개 입력 화면은 API 조회 없이 SSR하고 색인을 허용한다', async (path, title, input) => {
+  const requested = vi.fn()
+  server.events.on('request:start', requested)
+
+  try {
+    const response = await renderPath(path)
+    const [head, body] = (await response.text()).split('</head>')
+
+    expect(response.status).toBe(200)
+    expect(head).toContain(`<title>${title} - DFragon 디프래곤</title>`)
+    expect(head).toContain(`property="og:title" content="${title} - DFragon 디프래곤"`)
+    expect(head).toContain(`<link rel="canonical" href="https://dfragon.com${path}"/>`)
+    expect(head).not.toContain('noindex')
+    expect(body).toContain(input)
+    expect(requested).not.toHaveBeenCalled()
+  } finally {
+    server.events.removeListener('request:start', requested)
+  }
+})
+
+it.each([
+  ['/find', '직업, 세트, 무기'],
+  ['/simulator', '장비 점수'],
+  ['/skill-code', '스킬 트리 코드'],
+  ['/lab/multisearch', '스크린샷'],
+  ['/lab/enchants', '마법부여 카드'],
+  ['/soul-prices', '계시 하나당'],
+  ['/professions', '연금술사, 인형사, 마법부여가'],
+  ['/professions/alchemist', '연금술사 제작법'],
+  ['/professions/doll-controller', '인형사 제작법'],
+  ['/professions/enchanter', '보주'],
+  ['/dungeon-life', 'NPC 상점'],
+  ['/lab/activity', '클리어 기록'],
+  ['/lab/auction-orbs', '경매 보주'],
+  ['/lab/epic-souls', '에픽 소울'],
+  ['/notices', '업데이트 소식'],
+  ['/blog', '패키지']
+])('%s의 검색 설명과 공유 설명은 해당 화면의 기능을 안내한다', async (path, topic) => {
+  server.use(soulPricesHandlers.prices, labItemsHandlers.items)
+  const response = await renderPath(path)
+  const [head] = (await response.text()).split('</head>')
+  const description = head.split('name="description" content="')[1]?.split('"')[0]
+
+  expect(response.status).toBe(200)
+  expect(description).toContain(topic)
+  expect(head.split('name="description"')).toHaveLength(2)
+  expect(head.split('property="og:description"')).toHaveLength(2)
+  expect(head).toContain(`property="og:description" content="${description}"`)
+  expect(head).toContain(`name="twitter:description" content="${description}"`)
+})
+
+it.each([
   ['/?characterName=합성&serverId=all', '검색'],
   ['/?adventureName=합성', '검색'],
   ['/c/prey/sample/simulator', '장비 시뮬레이터'],
   ['/adventures/owned/sample', '모험단 활동'],
   ['/adventures/owned/sample/equipment', '모험단 장비'],
   ['/adventures/owned/sample/timeline', '모험단 타임라인'],
-  ['/skill-code', '스킬 비교']
+  ['/simulator?characterName=합성&serverId=all', '장비 시뮬레이터'],
+  ['/simulator?characterName=&serverId=cain', '장비 시뮬레이터'],
+  ['/skill-code?from=share', '스킬 비교']
 ])('%s는 서버에서 API 조회 없이 제목과 noindex를 낸다', async (path, title) => {
   const requested = vi.fn()
   server.events.on('request:start', requested)
@@ -318,8 +376,14 @@ it('첫 화면은 한글 읽기가 포함된 제목, 검색창, 대표 주소, W
 
   expect(response.status).toBe(200)
   expect(head.match(NAVER_VERIFICATION)).toHaveLength(1)
-  expect(head).toContain('<title>검색 - DFragon 디프래곤</title>')
-  expect(head).toContain('property="og:title" content="검색 - DFragon 디프래곤"')
+  expect(head).toContain('<title>던파 캐릭터 검색, 장비 시뮬레이터 - DFragon 디프래곤</title>')
+  expect(head).toContain(
+    'property="og:title" content="던파 캐릭터 검색, 장비 시뮬레이터 - DFragon 디프래곤"'
+  )
+  const description =
+    '던전앤파이터 캐릭터와 모험단을 검색하고, 장비 시뮬레이터, 파티 멀티서치, 강화와 증폭 계산기, 마법부여 시세까지 한곳에서 확인해 보세요.'
+  expect(head).toContain(`name="description" content="${description}"`)
+  expect(head).toContain(`property="og:description" content="${description}"`)
   expect(head).toContain('<link rel="canonical" href="https://dfragon.com/"/>')
   expect(head).toContain('"@type":"WebSite"')
   expect(head).toContain('"name":"DFragon"')
