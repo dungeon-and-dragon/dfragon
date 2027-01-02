@@ -1938,10 +1938,82 @@ function editorTitle(): string | null | undefined {
   return container.querySelector('aside h3')?.textContent
 }
 
-it('딜러가 버프 강화 장비에 등록한 짙편린 수를 보인다', async () => {
+it('짙편린 수를 바꿔도 등록 부위와 선택한 장비는 유지하고 합계만 비교한다', async () => {
   await render(withSwitchingEquipment(characterDetailFixture('dealer'), 9))
   await waitForScores(UNCHANGED_SCORES)
+  const switching = windowSection('버프 강화, 스위칭')!
+  const fragments = switching.querySelector('section[aria-label="짙편린"]')!
+  const quantities = fragments.querySelectorAll('input[aria-label$=" 짙편린 부위 수"]')
+  const slots = fragments.querySelectorAll('button[data-grade]')
+  const total = () => fragments.querySelector('output')?.textContent
+  expect(switching.textContent?.split('짙편린')).toHaveLength(2)
+  expect(quantities).toHaveLength(2)
+  expect(slots).toHaveLength(12)
+  for (const input of quantities) {
+    expect(input.compareDocumentPosition(slots[0]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  }
+  expect(total()).toBe('9 / 12부위')
   expect(numberValue('유니크 짙편린 부위 수')).toBe('9')
+  await act(async () => control('반지 유니크').click())
+  await act(async () => control('유니크 짙편린 부위 수 최대').click())
+  expect(total()).toBe('9에서 12 / 12부위')
+  expect(fragments.querySelectorAll('button[aria-label$=" 유니크"]')).toHaveLength(9)
+  expect(fragments.textContent).toContain('짙은 심연의 편린 반지 : 광적인 믿음반지, 유니크')
+
+  await step('레전더리 짙편린 부위 수 올리기', 1)
+  expect(numberValue('유니크 짙편린 부위 수')).toBe('11')
+  expect(numberValue('레전더리 짙편린 부위 수')).toBe('1')
+  expect(total()).toBe('9에서 12 / 12부위')
+  await step('유니크 짙편린 부위 수 내리기', 3)
+  expect(total()).toBe('9 / 12부위')
+  await act(async () => control('귀걸이 미장착').click())
+  expect(fragments.textContent).toContain('귀걸이, 미장착')
+})
+
+function withMixedSwitchingEquipment() {
+  const detail = withSwitchingEquipment(characterDetailFixture('dealer'), 9)
+  const ring = detail.buff.equipment!.equipment.find(({ slotId }) => slotId === 'RING')!
+  ring.itemRarity = '레전더리'
+  ring.itemName = '극한의 심연의 편린 반지 : 광적인 믿음'
+
+  return detail
+}
+
+it('짙편린 수량을 바꾸기 전과 초기화 후에는 레전더리를 포함한 등록 합계만 표시한다', async () => {
+  await render(withMixedSwitchingEquipment())
+  await waitForScores(UNCHANGED_SCORES)
+  const total = () => panel('짙편린').querySelector('output')?.textContent
+  expect(total()).toBe('9 / 12부위')
+  expect(bodies).toEqual([{ equipment: [] }])
+
+  await step('유니크 짙편린 부위 수 내리기', 1)
+  await waitForScores(ONE_CHOICE_SCORES)
+  expect(total()).toBe('9에서 7 / 12부위')
+  expect(bodies.at(-1)).toEqual({ equipment: [], switchingEquipment: 7 })
+
+  await act(async () => resetButton().click())
+  await waitForScores(UNCHANGED_SCORES)
+  expect(total()).toBe('9 / 12부위')
+
+  await step('레전더리 짙편린 부위 수 올리기', 2)
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], legendarySwitching: 2 }))
+  expect(total()).toBe('9에서 10 / 12부위')
+})
+
+it('등록 합계에는 유니크와 레전더리를 모두 세고 최대 수량은 마지막으로 올린 등급에 맞춘다', async () => {
+  await render(withMixedSwitchingEquipment())
+  await waitForScores(UNCHANGED_SCORES)
+
+  await act(async () => control('레전더리 짙편린 부위 수 최대').click())
+  expect(numberValue('유니크 짙편린 부위 수')).toBe('0')
+  expect(numberValue('레전더리 짙편린 부위 수')).toBe('12')
+  await step('유니크 짙편린 부위 수 올리기', 1)
+  expect(numberValue('레전더리 짙편린 부위 수')).toBe('11')
+  expect(panel('짙편린').querySelector('output')?.textContent).toBe('9에서 12 / 12부위')
+  await act(async () => control('반지 레전더리').focus())
+  expect(panel('짙편린').textContent).toContain(
+    '극한의 심연의 편린 반지 : 광적인 믿음반지, 레전더리'
+  )
 })
 
 it('버퍼는 주 버프 스킬의 지금 레벨만 보이고 짙편린 칸이 없다', async () => {
