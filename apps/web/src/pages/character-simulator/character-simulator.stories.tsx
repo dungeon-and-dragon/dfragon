@@ -121,9 +121,10 @@ async function openSection(canvas: HTMLElement, name: string) {
   }
 }
 
-async function chooseCrystal(canvas: HTMLElement, slotNo: number): Promise<void> {
+async function chooseCrystal(canvas: HTMLElement, displayNo: number): Promise<void> {
   const tile = await waitForElement(
-    () => canvas.querySelectorAll<HTMLButtonElement>('[aria-label="광휘 결정"] button')[slotNo]
+    () =>
+      canvas.querySelectorAll<HTMLButtonElement>('[aria-label="광휘 결정"] button')[displayNo - 1]
   )
   tile.click()
   await pause(STEP_SETTLE_MS)
@@ -206,10 +207,10 @@ async function chooseExalted({ canvasElement }: { canvasElement: HTMLElement }) 
 
 async function changeOathTune({ canvasElement }: { canvasElement: HTMLElement }) {
   await openSection(canvasElement, '서약')
-  await chooseCrystal(canvasElement, 6)
-  await toggle(canvasElement, '결정 7 조율', 'III')
-  await chooseCrystal(canvasElement, 7)
-  await toggle(canvasElement, '결정 8 조율', 'II')
+  await chooseCrystal(canvasElement, 10)
+  await toggle(canvasElement, '결정 10 조율', 'III')
+  await chooseCrystal(canvasElement, 11)
+  await toggle(canvasElement, '결정 11 조율', 'II')
 }
 
 async function changeEquipmentSet({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -224,14 +225,14 @@ async function changeOathSet({ canvasElement }: { canvasElement: HTMLElement }) 
 async function changeOathGrades({ canvasElement }: { canvasElement: HTMLElement }) {
   await openSection(canvasElement, '서약')
   await pick(canvasElement, '서약 본체', '전장을 태우는 용투 서약')
-  await chooseCrystal(canvasElement, 7)
+  await chooseCrystal(canvasElement, 11)
   const swap = await waitForElement(() =>
     [...canvasElement.querySelectorAll('button')].find(
       (button) => button.textContent === '태초 교환'
     )
   )
   swap.click()
-  await press(canvasElement, '결정 9 태초 교환')
+  await press(canvasElement, '결정 1 태초 교환')
 }
 
 async function changeMistOath({ canvasElement }: { canvasElement: HTMLElement }) {

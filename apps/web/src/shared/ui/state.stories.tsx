@@ -2,6 +2,7 @@ import { StateMessage } from './StateMessage'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ClipboardCopyButton } from './ClipboardCopyButton'
 import { ListBox } from './ListBox'
+import { Toast } from './Toast'
 import { TopLoadingProvider } from './TopLoadingBar'
 import { useTopLoading } from './use-top-loading'
 
@@ -106,6 +107,10 @@ function clickAll(canvasElement: HTMLElement): void {
   for (const button of canvasElement.querySelectorAll('button')) {
     button.click()
   }
+}
+
+export const 토스트: Story = {
+  render: () => <Toast message="링크가 복사되었어요" />
 }
 
 export const 복사: Story = {

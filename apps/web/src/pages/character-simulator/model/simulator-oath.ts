@@ -543,6 +543,31 @@ function isEmptyCrystal(crystal: SimulatorOathCrystal, changes: OathChanges): bo
   return crystal.empty && crystalDraftOf(crystal, changes).variantId === null
 }
 
+const CRYSTAL_RARITY_ORDER: readonly ItemView['rarity'][] = [
+  'primordial',
+  'epic',
+  'legendary',
+  'unique',
+  'rare'
+]
+
+export function crystalsInDisplayOrder(oath: SimulatorOath, changes: OathChanges) {
+  function rank(crystal: SimulatorOathCrystal) {
+    if (isEmptyCrystal(crystal, changes)) {
+      return CRYSTAL_RARITY_ORDER.length + 1
+    }
+
+    const index = CRYSTAL_RARITY_ORDER.indexOf(crystalItemOf(crystal, changes).rarity)
+    if (index === -1) {
+      return CRYSTAL_RARITY_ORDER.length
+    }
+
+    return index
+  }
+
+  return oath.crystals.toSorted((left, right) => rank(left) - rank(right))
+}
+
 function crystalEdit(crystal: SimulatorOathCrystal, choice: OathChoice, tune: number): CrystalEdit {
   return { crystal, draft: { variantId: choice.id, tune } }
 }

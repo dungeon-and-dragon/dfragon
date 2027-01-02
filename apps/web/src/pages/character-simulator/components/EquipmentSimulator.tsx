@@ -314,9 +314,20 @@ export function EquipmentEditor({
     }
   }
 
+  const closeButton = (
+    <IconButton aria-label="닫기" size="sm" icon={<CloseIcon />} onClick={close} />
+  )
+  const closeInBulkRow = redesigned && bulkOpen && !narrow
+
   function panelControls() {
     if (bulkOpen) {
-      return <BulkEditor actions={bulkActions} redesigned={redesigned} />
+      return (
+        <BulkEditor
+          actions={bulkActions}
+          redesigned={redesigned}
+          closeButton={closeInBulkRow && closeButton}
+        />
+      )
     }
 
     if (!selected) {
@@ -367,16 +378,18 @@ export function EquipmentEditor({
           : 'max-h-[55dvh] overflow-auto border-b border-line bg-inset'
       }
     >
-      <div
-        className={
-          redesigned
-            ? 'section-title justify-between bg-inset'
-            : 'section-title sticky top-0 z-10 justify-between bg-inset'
-        }
-      >
-        <h3>{panelTitle}</h3>
-        <IconButton aria-label="닫기" size="sm" icon={<CloseIcon />} onClick={close} />
-      </div>
+      {!closeInBulkRow && (
+        <div
+          className={
+            redesigned
+              ? 'section-title justify-between bg-inset'
+              : 'section-title sticky top-0 z-10 justify-between bg-inset'
+          }
+        >
+          <h3>{panelTitle}</h3>
+          {closeButton}
+        </div>
+      )}
       {controls}
     </aside>
   )

@@ -82,11 +82,17 @@ const GRADE_BG = {
   unique: 'bg-rarity-unique',
   empty: 'bg-control'
 }
-const TILE_CLASS = {
-  unknown: 'border-line bg-surface',
-  ok: 'border-line bg-surface',
-  warn: 'bg-warning-weak border-fg-warning/30',
-  danger: 'bg-danger-weak border-fg-danger/30'
+const TILE_BORDER = {
+  unknown: 'border-line',
+  ok: 'border-line',
+  warn: 'border-fg-warning/30',
+  danger: 'border-fg-danger/30'
+}
+const TILE_BACKGROUND = {
+  unknown: 'bg-surface',
+  ok: 'bg-surface',
+  warn: 'bg-warning-weak',
+  danger: 'bg-danger-weak'
 }
 
 export function BuffStrip({
@@ -201,7 +207,20 @@ export function BuffButton({
               }
             />
           </div>
-          {switching !== null && <SwitchingBars switching={switching} counts={counts} />}
+          {switching !== null && (
+            <section aria-label="짙편린" className="flex flex-col gap-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-semibold text-fg">짙편린</span>
+                <span className="num text-xs text-fg-muted">
+                  <strong className="font-semibold text-signal">
+                    {formatNumber(counts.legendary + counts.unique)}
+                  </strong>{' '}
+                  / 12부위
+                </span>
+              </div>
+              <SwitchingBars switching={switching} counts={counts} />
+            </section>
+          )}
           <BuffSkillLevels leveling={leveling} bordered={switching !== null} />
         </div>
       </Popover.Popup>
@@ -249,6 +268,7 @@ export function BuffSkillLevels({
           {leveling.map((item) => {
             const state = levelingStateOf(item.gain, item.target)
             const gainColor = LEVELING_GAIN_CLASS[state]
+            const background = inline ? 'bg-surface' : TILE_BACKGROUND[state]
             const spanClass =
               !inline && hasThreeLevelingSlots && item.slot === '칭호' ? 'max-sm:col-span-full' : ''
 
@@ -258,7 +278,7 @@ export function BuffSkillLevels({
                   render={
                     <button
                       type="button"
-                      className={`focus-ring flex flex-col justify-between gap-1 rounded-control border px-3 py-2 text-left cursor-pointer transition-colors hover:border-signal ${TILE_CLASS[state]} ${spanClass}`}
+                      className={`focus-ring flex flex-col justify-between gap-1 rounded-control border px-3 py-2 text-left cursor-pointer transition-colors hover:border-signal ${TILE_BORDER[state]} ${background} ${spanClass}`}
                       data-state={state}
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -308,17 +328,17 @@ export function BuffSkillLevels({
 export function SwitchingBars({
   switching,
   counts,
-  inline = false
+  inline
 }: {
-  inline?: boolean
   switching: NonNullable<BuffView['switching']>
-  counts: Record<SwitchingGrade, number>
-}): React.JSX.Element {
+} & (
+  | { inline: true; counts?: never }
+  | { inline?: false; counts: Record<SwitchingGrade, number> }
+)): React.JSX.Element {
   const [selectedSlot, setSelectedSlot] = useState('무기')
-  const filledCount = counts.legendary + counts.unique
-  const visibleGrades = (['legendary', 'unique', 'empty'] as const).filter(
-    (grade) => counts[grade] > 0
-  )
+  const visibleGrades = inline
+    ? []
+    : (['legendary', 'unique', 'empty'] as const).filter((grade) => counts[grade] > 0)
 
   const activeItem = switching.find((item) => item.slot === selectedSlot) ?? switching[0]
 
@@ -327,15 +347,7 @@ export function SwitchingBars({
   }
 
   return (
-    <section aria-label="짙편린" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-semibold text-fg">짙편린</span>
-        <span className="num text-xs text-fg-muted">
-          <strong className="font-semibold text-signal">{formatNumber(filledCount)}</strong> /
-          12부위
-        </span>
-      </div>
-
+    <>
       <div
         className={
           inline
@@ -398,7 +410,9 @@ export function SwitchingBars({
       )}
 
       {activeItem !== undefined ? (
-        <div className="flex items-baseline justify-between gap-2 rounded-badge border border-line bg-surface px-3 py-2 text-xs">
+        <div
+          className={`flex items-baseline justify-between gap-2 rounded-badge border border-line px-3 py-2 text-xs ${inline ? 'bg-canvas' : 'bg-surface'}`}
+        >
           <span className={`min-w-0 truncate font-semibold ${GRADE_TEXT_CLASS[activeItem.grade]}`}>
             {activeItem.itemName}
           </span>
@@ -407,6 +421,6 @@ export function SwitchingBars({
           </span>
         </div>
       ) : null}
-    </section>
+    </>
   )
 }

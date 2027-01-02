@@ -16,7 +16,7 @@ import {
 } from '#features/adventure-search'
 import { SearchPanel } from '#shared/ui/SearchPanel'
 import { StateMessage } from '#shared/ui/StateMessage'
-import { AdventureNotice } from './AdventureNotice'
+import { Toast } from '#shared/ui/Toast'
 import { AdventureRosterLabel, AdventureRosterTable } from './AdventureRosterTable'
 import { AdventureRefreshButton } from './AdventureTabsForm'
 import { rosterClearColumns } from './roster-filter'
@@ -186,7 +186,7 @@ function GuestAdventureRoster({
           onRefreshComplete={showRefreshNotice}
         />
       </header>
-      <AdventureNotice message={notice?.message} />
+      <Toast message={notice?.message} />
       <AdventureRosterTable
         rows={rows}
         columns={rosterClearColumns(clearNames)}

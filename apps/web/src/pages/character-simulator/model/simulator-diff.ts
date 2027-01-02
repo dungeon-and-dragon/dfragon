@@ -27,6 +27,7 @@ import {
 import {
   crystalDraftOf,
   crystalItemOf,
+  crystalsInDisplayOrder,
   oathBodyItemOf,
   oathInSet,
   type OathChanges
@@ -42,7 +43,7 @@ type EquipmentChange = Readonly<{ slotId: EnchantGradeSlot }> &
     | ({ kind: 'tune' } & Difference<WeaponTuneStage>)
     | ({ kind: 'potency' | 'release' } & Difference<number | null>)
   )
-type CrystalChange = Readonly<{ slotNo: number }> &
+type CrystalChange = Readonly<{ displayNo: number }> &
   (({ kind: 'crystal' } & Difference<ItemView>) | ({ kind: 'crystalTune' } & Difference<number>))
 type Price = Pick<LabEnchantCard, 'unitPrice' | 'cost'>
 type Currency = NonNullable<Price['cost']>
@@ -301,14 +302,14 @@ function oathDifferences(
       }
     }
   }
-  for (const crystal of oath.crystals) {
-    const { slotNo } = crystal
-    const worn = wornOath.crystals[slotNo]
+  for (const [index, crystal] of crystalsInDisplayOrder(oath, changes).entries()) {
+    const displayNo = index + 1
+    const worn = wornOath.crystals[crystal.slotNo]
     const before = crystalItemOf(worn, NO_CHANGES.oath)
     const after = crystalItemOf(crystal, changes)
     const draft = crystalDraftOf(crystal, changes)
     if (before.itemId !== after.itemId) {
-      const entry = { kind: 'crystal', slotNo, before, after } as const
+      const entry = { kind: 'crystal', displayNo, before, after } as const
       if (draft.variantId === crystal.wornVariantId) {
         automatic.push({ ...entry, reason: 'set' })
       } else {
@@ -319,7 +320,7 @@ function oathDifferences(
     if (worn.wornTune !== draft.tune) {
       const entry = {
         kind: 'crystalTune',
-        slotNo,
+        displayNo,
         before: worn.wornTune,
         after: draft.tune
       } as const
