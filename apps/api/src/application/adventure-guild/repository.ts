@@ -91,6 +91,17 @@ export interface AdventureSettingsRepository {
   publicWeekly(
     adventureId: bigint
   ): Promise<(AdventureWeeklyClears & { adventureId: bigint; adventureName: string }) | null>
+  readPublicRefreshStatus(adventureId: bigint): Promise<{
+    characters: TimelineCharacter[]
+    timelinePending: boolean
+  }>
+  requestPublicRefresh(
+    adventureId: bigint,
+    requestTimeline: (
+      characters: readonly TimelineCharacter[],
+      repository: TimelineSyncRequestRepository
+    ) => Promise<void>
+  ): Promise<readonly TimelineCharacter[]>
   publicActivity(
     adventureId: bigint,
     seasonId: number | undefined
