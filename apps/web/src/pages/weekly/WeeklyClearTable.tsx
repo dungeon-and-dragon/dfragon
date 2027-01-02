@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from 'react'
 import { useTableScroll } from '#shared/ui/useTableScroll'
 import { SortableHeading } from '#shared/ui/SortableHeading'
+import { useRosterPreferences } from '#shared/ui/table-preferences'
 import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import type { OathCatalog } from '#entities/catalog'
 import {
@@ -24,14 +25,9 @@ import {
 } from '#widgets/character-table'
 import { RankingSetLines } from '#widgets/ranking-filter'
 import { characterKey } from './api/owned-management'
+import { clearKey, rosterClearColumns, visibleRosterColumns } from './roster-filter'
 import { SetupWarnings } from './SetupWarnings'
 import { WIDE_STICKY_HEAD, WIDE_STICKY_HEAD_CELL } from './sticky-head'
-
-// 열이 좁아 레이드 이름을 줄여 쓴다. 클리어 판정은 API가 보낸 원래 이름으로 한다.
-const SHORT_CLEAR_NAMES: Readonly<Record<string, string | undefined>> = {
-  '디레지에 레이드': '디레지에',
-  '무너진 성자 미카엘라': '미카엘라'
-}
 
 // 본문이 좁으면 보조 열을 줄여 초상화, 이름과 세팅 경고에 필요한 폭을 남긴다.
 const SET_COLUMN = 'w-[160px] max-sm:hidden @max-[1000px]/weekly-clear:w-[96px]'
@@ -42,15 +38,6 @@ const CHARACTER_CELL =
 const CLEAR_COLUMN = 'w-[96px] @max-[1000px]/weekly-clear:w-[64px]'
 const CLEAR_HEADING =
   'text-center @max-[1000px]/weekly-clear:px-1 @max-[1000px]/weekly-clear:whitespace-normal'
-
-function clearLabel(name: string): string {
-  const shortName = SHORT_CLEAR_NAMES[name]
-  if (shortName !== undefined) {
-    return shortName
-  }
-
-  return name
-}
 
 function isCleared(character: WeeklyCharacter, clearName: ClearName): boolean {
   return character.weeklyClears.some(
@@ -72,6 +59,11 @@ export function WeeklyClearTable({
   const { onMeasure, scrollable } = useTableScroll(true)
   const stickyHead = scrollable ? undefined : WIDE_STICKY_HEAD
   const stickyCell = scrollable ? '' : WIDE_STICKY_HEAD_CELL
+  const { columns } = useRosterPreferences()
+  const clearColumns = visibleRosterColumns(
+    rosterClearColumns(clearNames),
+    columns?.columnVisibility
+  )
 
   function toggleCharacterPin(pinned: boolean): void {
     if (pinned) {
@@ -186,25 +178,21 @@ export function WeeklyClearTable({
           </td>
         )
       },
-      ...clearNames.map((clearName) => {
-        const id = `${clearName.kind}/${clearName.name}`
-
-        return {
-          id,
-          enablePinning: false,
-          col: <col className={CLEAR_COLUMN} />,
-          header: (
-            <th scope="col" className={`${CLEAR_HEADING} ${stickyCell}`}>
-              {clearLabel(clearName.name)}
-            </th>
-          ),
-          cell: (row: WeeklyCharacter) => (
-            <td className="text-center">
-              <ClearMark cleared={isCleared(row, clearName)} />
-            </td>
-          )
-        }
-      })
+      ...clearColumns.map(({ clear, label }) => ({
+        id: clearKey(clear),
+        enablePinning: false,
+        col: <col className={CLEAR_COLUMN} />,
+        header: (
+          <th scope="col" className={`${CLEAR_HEADING} ${stickyCell}`}>
+            {label}
+          </th>
+        ),
+        cell: (row: WeeklyCharacter) => (
+          <td className="text-center">
+            <ClearMark cleared={isCleared(row, clear)} />
+          </td>
+        )
+      }))
     ]
   })
 

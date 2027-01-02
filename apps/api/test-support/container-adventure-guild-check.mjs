@@ -279,7 +279,9 @@ try {
   const fixedClearNames = [
     { kind: 'raid', name: '디레지에 레이드' },
     { kind: 'raid', name: '무너진 성자 미카엘라' },
-    { kind: 'legion', name: '아포칼립스' }
+    { kind: 'legion', name: '아포칼립스' },
+    { kind: 'raid', name: '만들어진 신 나벨' },
+    { kind: 'legion', name: '베누스' }
   ]
   assert.deepEqual(weekly.clearNames, fixedClearNames)
   assert.deepEqual(

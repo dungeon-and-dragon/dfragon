@@ -906,7 +906,8 @@ test('내 모험단 갱신은 장비 조회를 공유하고 세팅 경고와 최
               setupWarnings: saved.get(row.characterId)?.warnings ?? [awakening]
             })),
             [],
-            new Date()
+            new Date(),
+            'owned'
           )
       },
       timeline.repository

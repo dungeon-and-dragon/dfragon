@@ -20,6 +20,7 @@ import {
   DEFAULT_ROSTER_PREFERENCES,
   ROSTER_PAGE_SIZES,
   resetRosterPreferences,
+  updateRosterFilters,
   updateRosterPreferences,
   useRosterPreferences
 } from '#shared/ui/table-preferences'
@@ -95,6 +96,7 @@ export function AdventureRosterTable({
   showAdventure = false,
   checkingVisibility = false,
   filter,
+  persistFilters = false,
   renderLayout,
   sorting,
   onSortingChange,
@@ -108,6 +110,7 @@ export function AdventureRosterTable({
   showAdventure?: boolean
   checkingVisibility?: boolean
   filter?: RosterFilterState
+  persistFilters?: boolean
   renderLayout?: RosterLayout
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
@@ -122,7 +125,8 @@ export function AdventureRosterTable({
     pageIndex: pageIndex ?? localPageIndex,
     pageSize: preferences.pageSize
   }
-  const activeFilter = filter ?? localFilter
+  const activeFilter =
+    filter ?? (persistFilters ? { ...localFilter, ...preferences.filters } : localFilter)
   const { frameWidth, onMeasure } = useTableScroll()
   const { viewportRef, getHeader } = useTableColumnSettingsViewport()
   const touchPointer = useTouchPointer()
@@ -359,7 +363,16 @@ export function AdventureRosterTable({
     setLocalFilter(EMPTY_ROSTER_FILTER)
     resetToFirstPage()
     table.reset()
-    resetRosterPreferences()
+    resetRosterPreferences({ filters: persistFilters })
+  }
+
+  function handleFilterChange(next: RosterFilterState): void {
+    if (persistFilters) {
+      updateRosterFilters(next)
+      setLocalFilter({ ...EMPTY_ROSTER_FILTER, search: next.search })
+    } else {
+      setLocalFilter(next)
+    }
   }
 
   function handlePageChange(page: number): void {
@@ -472,7 +485,7 @@ export function AdventureRosterTable({
       <RosterFilterBar
         rows={rows}
         filter={activeFilter}
-        onChange={setLocalFilter}
+        onChange={handleFilterChange}
         totalCount={table.totalRowCount}
         filteredCount={table.filteredRowCount}
         columnSettings={columnSettings}

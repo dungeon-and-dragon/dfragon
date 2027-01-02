@@ -8,6 +8,7 @@ import {
 } from '@dfragon/database'
 import {
   type AdventureWeeklyClears,
+  type WeeklyClearScope,
   toAdventureWeeklyClears
 } from '#domain/adventure-guild/index.js'
 import { CLEAR_CODES } from '@dfragon/server-core/domain/character-timeline/index.js'
@@ -17,7 +18,8 @@ import { parseTimelineClearRow } from './timeline-rows.js'
 export function parseAdventureWeeklyClears(
   characters: readonly StoredWeeklyCharacter[],
   events: readonly CharacterTimelineEventRow[],
-  weekStart: Date
+  weekStart: Date,
+  scope: WeeklyClearScope
 ): AdventureWeeklyClears {
   const records = events.map((event) => {
     const clears = parseTimelineClearRow(event)
@@ -25,7 +27,7 @@ export function parseAdventureWeeklyClears(
     return { ...event, clears }
   })
 
-  return toAdventureWeeklyClears(characters, records, weekStart)
+  return toAdventureWeeklyClears(characters, records, weekStart, scope)
 }
 
 export async function readAdventureWeeklyClears(
@@ -36,7 +38,7 @@ export async function readAdventureWeeklyClears(
   const weekStart = startOfResetWeek(now)
   const characters = await readAdventureWeeklyCharacters(client, adventureId)
 
-  return readWeeklyClearsForCharacters(client, characters, weekStart)
+  return readWeeklyClearsForCharacters(client, characters, weekStart, 'owned')
 }
 
 export async function readPublicAdventureWeeklyClears(
@@ -51,7 +53,7 @@ export async function readPublicAdventureWeeklyClears(
   }
 
   const { adventureName, characters } = roster
-  const weekly = await readWeeklyClearsForCharacters(client, characters, weekStart)
+  const weekly = await readWeeklyClearsForCharacters(client, characters, weekStart, 'public')
 
   return { adventureId, adventureName, ...weekly }
 }
@@ -59,12 +61,13 @@ export async function readPublicAdventureWeeklyClears(
 async function readWeeklyClearsForCharacters(
   client: DatabaseTransaction,
   characters: readonly StoredWeeklyCharacter[],
-  weekStart: Date
+  weekStart: Date,
+  scope: WeeklyClearScope
 ): Promise<AdventureWeeklyClears> {
   const events =
     characters.length > 0
       ? await readCharactersTimelineEvents(client, characters, CLEAR_CODES, weekStart)
       : []
 
-  return parseAdventureWeeklyClears(characters, events, weekStart)
+  return parseAdventureWeeklyClears(characters, events, weekStart, scope)
 }

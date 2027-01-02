@@ -17,6 +17,7 @@ import { AccountRequestError, type OwnedAdventure, accountErrorMessage } from '#
 import {
   DEFAULT_ROSTER_PREFERENCES,
   resetRosterPreferences,
+  updateRosterFilters,
   updateRosterPreferences,
   useRosterPreferences
 } from '#shared/ui/table-preferences'
@@ -292,11 +293,12 @@ function AllAdventuresView({
   onChangeView: (view: OwnedPreferences['view']) => void
   onNavigate: (selection: ManagementSelection) => void
 }): React.JSX.Element {
-  const [filter, setFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
+  const [search, setSearch] = useState('')
   const mobile = useMediaQuery('(width < 768px)', {})
   const [groupSorting, setGroupSorting] = useState<TableSort[]>([])
   const [combinedSorting, setCombinedSorting] = useState<TableSort[]>([])
   const preferences = useRosterPreferences()
+  const filter = { ...EMPTY_ROSTER_FILTER, ...preferences.filters, search }
   const { pageSize, groupPageSize } = preferences
   const [combinedPageIndex, setCombinedPageIndex] = useState(0)
   const [groupPage, setGroupPage] = useState(1)
@@ -327,15 +329,13 @@ function AllAdventuresView({
   }
   const combinedPageCount = Math.ceil(filteredCount / pageSize)
   const combinedMaxIndex = Math.max(0, combinedPageCount - 1)
-  const hiddenClearColumnsKey = hiddenRosterClearColumnsKey(
-    filter.clearStatus,
-    rosterColumns(groups),
-    columnVisibility
-  )
-  const [previousHiddenClearColumnsKey, setPreviousHiddenClearColumnsKey] =
-    useState(hiddenClearColumnsKey)
-  if (previousHiddenClearColumnsKey !== hiddenClearColumnsKey) {
-    setPreviousHiddenClearColumnsKey(hiddenClearColumnsKey)
+  const filterKey = JSON.stringify([
+    filter,
+    hiddenRosterClearColumnsKey(filter.clearStatus, rosterColumns(groups), columnVisibility)
+  ])
+  const [previousFilterKey, setPreviousFilterKey] = useState(filterKey)
+  if (previousFilterKey !== filterKey) {
+    setPreviousFilterKey(filterKey)
     setCombinedPageIndex(0)
   } else if (combinedPageIndex > combinedMaxIndex) {
     setCombinedPageIndex(combinedMaxIndex)
@@ -355,7 +355,8 @@ function AllAdventuresView({
     view === 'grouped' && (groupPageCount > 1 || groupPageSize !== DEFAULT_GROUP_PAGE_SIZE)
 
   function handleFilterChange(next: RosterFilterState): void {
-    setFilter(next)
+    setSearch(next.search)
+    updateRosterFilters(next)
     setGroupPage(1)
     setCombinedPageIndex(0)
   }
@@ -390,12 +391,12 @@ function AllAdventuresView({
   }
 
   function handleReset(): void {
-    setFilter(EMPTY_ROSTER_FILTER)
+    setSearch('')
     setCombinedSorting([])
     setGroupSorting([])
     setCombinedPageIndex(0)
     setGroupPage(1)
-    resetRosterPreferences()
+    resetRosterPreferences({ filters: true })
     setResetVersion((current) => current + 1)
   }
 
@@ -558,6 +559,7 @@ function Roster({
       visibleColumnsByAdventure={visibleColumnsByAdventure}
       showAdventure={showAdventure}
       filter={filter}
+      persistFilters
       renderLayout={renderLayout}
       sorting={sorting}
       onSortingChange={onSortingChange}

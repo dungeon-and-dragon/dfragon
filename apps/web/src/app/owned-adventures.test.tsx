@@ -1985,7 +1985,9 @@ async function openWeeklyRoster(): Promise<void> {
   const clearNames = [
     { kind: 'raid', name: '디레지에 레이드' },
     { kind: 'raid', name: '무너진 성자 미카엘라' },
-    { kind: 'legion', name: '아포칼립스' }
+    { kind: 'legion', name: '아포칼립스' },
+    { kind: 'raid', name: '만들어진 신 나벨' },
+    { kind: 'legion', name: '베누스' }
   ]
   server.use(
     http.get(adventurePath, () => HttpResponse.json({ adventures: [initialAdventure] })),
@@ -1996,7 +1998,9 @@ async function openWeeklyRoster(): Promise<void> {
       HttpResponse.json({
         adventureName: initialAdventure.adventureName,
         clearNames,
-        characters: [{ ...firstCharacter, weeklyClears: [clearNames[0], clearNames[2]] }]
+        characters: [
+          { ...firstCharacter, weeklyClears: [clearNames[0], clearNames[2], clearNames[3]] }
+        ]
       })
     )
   )
@@ -2100,7 +2104,11 @@ it('주간 현황의 열 설정에서 콘텐츠 열을 숨기거나 옮기면 �
   expect(popup.getAttribute('aria-label')).toBe('열 설정')
   expect(popup.textContent).not.toContain('열 설정')
   const checkboxes = [...popup.querySelectorAll('label')]
-  expect(checkboxes.map((label) => label.textContent)).toEqual(initial.slice(1))
+  expect(checkboxes.map((label) => label.textContent)).toEqual([
+    ...initial.slice(1),
+    '나벨',
+    '베누스'
+  ])
   const visibility = checkboxes
     .find((label) => label.textContent === '디레지에')!
     .querySelector<HTMLElement>('[role="checkbox"]')!
@@ -2119,6 +2127,70 @@ it('주간 현황의 열 설정에서 콘텐츠 열을 숨기거나 옮기면 �
   await resetRoster()
   expect(rosterHeadings()).toEqual(initial)
   expect(clearStatuses(row)).toEqual(['완료', '미완료', '완료'])
+  expect(localStorage.getItem(tableKey)).toBeNull()
+})
+
+it('나벨과 베누스는 기존 저장 설정에서도 기본으로 숨기고 표시를 선택하면 다시 방문해도 유지한다', async () => {
+  localStorage.setItem(tableKey, JSON.stringify({ version: 1, ownedRoster: { pageSize: 8 } }))
+  await openWeeklyRoster()
+  const initial = rosterHeadings()
+  expect(initial).not.toContain('나벨')
+  expect(initial).not.toContain('베누스')
+  await clickText('main button', '열 설정')
+  const checkboxes = [...document.querySelectorAll('[role="dialog"] label')]
+  for (const label of ['나벨', '베누스']) {
+    const checkbox = checkboxes
+      .find((entry) => entry.textContent === label)!
+      .querySelector<HTMLElement>('[role="checkbox"]')!
+    expect(checkbox.getAttribute('aria-checked')).toBe('false')
+    await act(async () => checkbox.click())
+  }
+  expect(rosterHeadings()).toEqual([...initial, '나벨', '베누스'])
+  expect(clearStatuses(main().querySelector<HTMLTableRowElement>('tbody tr')!)).toEqual([
+    '완료',
+    '미완료',
+    '완료',
+    '완료',
+    '미완료'
+  ])
+  await act(async () => root.render(null))
+  await openWeeklyRoster()
+  expect(rosterHeadings()).toEqual([...initial, '나벨', '베누스'])
+  await resetRoster()
+  expect(rosterHeadings()).toEqual(initial)
+  expect(main().querySelector('[aria-label="페이지당 행 수"]')?.textContent).toContain('8개씩')
+})
+
+it('역할, 최소 명성, 클리어 여부를 다시 방문해도 적용하고 캐릭터 검색어는 비운다', async () => {
+  const searchInput = () =>
+    main().querySelector<HTMLInputElement>('input[aria-label="캐릭터 검색"]')!
+  const minFameInput = () =>
+    document.querySelector<HTMLInputElement>('[role="dialog"] [role="spinbutton"]')!
+  const names = () => [...main().querySelectorAll('tbody tr a')].map((link) => link.textContent)
+
+  await openWeeklyRoster()
+  await clickText('main button', '필터')
+  await chooseSelectOption('역할', '딜러')
+  await setInputValue(minFameInput(), '135000')
+  await chooseSelectOption('클리어 여부', '미완료 있음')
+  expect(names()).toEqual([firstCharacter.characterName])
+  await setInputValue(searchInput(), excludedCharacter.characterName)
+  expect(names()).toEqual([])
+
+  await act(async () => root.render(null))
+  await openWeeklyRoster()
+  expect(searchInput().value).toBe('')
+  expect(names()).toEqual([firstCharacter.characterName])
+  await clickText('main button', '필터3')
+  expect(document.querySelector('[role="dialog"] button[aria-label="역할"]')?.textContent).toBe(
+    '딜러'
+  )
+  expect(minFameInput().value).toBe('135,000')
+  expect(
+    document.querySelector('[role="dialog"] button[aria-label="클리어 여부"]')?.textContent
+  ).toBe('미완료 있음')
+  await resetRoster()
+  expect(names()).toEqual([firstCharacter.characterName, excludedCharacter.characterName])
   expect(localStorage.getItem(tableKey)).toBeNull()
 })
 
@@ -2911,6 +2983,8 @@ it('숨긴 던전을 모두 완료 필터에서 빼고 개별, 통합, 그룹 �
   const mikaela = { kind: 'raid', name: '무너진 성자 미카엘라' }
   const apocalypse = { kind: 'legion', name: '아포칼립스' }
   const clearNames = [diregie, mikaela, apocalypse]
+  const nabel = { kind: 'raid', name: '만들어진 신 나벨' }
+  const venus = { kind: 'legion', name: '베누스' }
   const partial = {
     ...firstCharacter,
     characterId: 'partial',
@@ -2944,7 +3018,7 @@ it('숨긴 던전을 모두 완료 필터에서 빼고 개별, 통합, 그룹 �
     http.get(`${adventurePath}/31/weekly`, () =>
       HttpResponse.json({
         adventureName: initialAdventure.adventureName,
-        clearNames,
+        clearNames: [...clearNames, nabel, venus],
         characters: [
           { ...partial, weeklyClears: [mikaela, apocalypse] },
           ...completed.map((character) => ({ ...character, weeklyClears: clearNames }))
@@ -2954,7 +3028,7 @@ it('숨긴 던전을 모두 완료 필터에서 빼고 개별, 통합, 그룹 �
     http.get(`${adventurePath}/32/weekly`, () =>
       HttpResponse.json({
         adventureName: second.adventureName,
-        clearNames: [diregie, mikaela],
+        clearNames: [diregie, mikaela, nabel, venus],
         characters: [{ ...secondCharacter, weeklyClears: [mikaela] }]
       })
     )
@@ -2978,6 +3052,10 @@ it('숨긴 던전을 모두 완료 필터에서 빼고 개별, 통합, 그룹 �
   expect(main().textContent).toContain('9 / 11명')
   expect(main().querySelector('tbody')?.textContent).not.toContain(partial.characterName)
   await clickText('main button', '필터1')
+  await toggleColumn('나벨')
+  expect(main().textContent).toContain('0 / 11명')
+  await toggleColumn('나벨')
+  expect(main().textContent).toContain('9 / 11명')
   await clickText('main nav[aria-label="페이지"] button', '2')
   expect(main().querySelector('tbody')?.textContent).toContain('완료캐릭터8')
 
@@ -3005,11 +3083,13 @@ it('숨긴 던전을 모두 완료 필터에서 빼고 개별, 통합, 그룹 �
   await clickText('[role="tab"]', initialAdventure.adventureName)
   await shown(partial.characterName)
   expect(rosterHeadings()).not.toContain('디레지에')
-  await clickText('main button', '필터')
-  await chooseSelectOption('클리어 여부', '모두 완료')
   expect(main().textContent).toContain('10 / 10명')
   expect(main().querySelector('tbody')?.textContent).toContain(partial.characterName)
-  await clickText('main button', '필터1')
+
+  await toggleColumn('베누스')
+  expect(rosterHeadings()).toContain('베누스')
+  expect(main().textContent).toContain('0 / 10명')
+  await toggleColumn('베누스')
 
   await toggleColumn('디레지에')
   expect(rosterHeadings()).toContain('디레지에')

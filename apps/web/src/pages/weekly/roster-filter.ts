@@ -52,8 +52,10 @@ export type FilterOption = Readonly<{ value: string; label: string }>
 const SHORT_CLEAR_NAMES: Readonly<Record<string, string | undefined>> = {
   '무너진 성자 미카엘라': '미카엘라',
   '디레지에 레이드': '디레지에',
+  '만들어진 신 나벨': '나벨',
   '미의 여신 베누스': '베누스'
 }
+const DEFAULT_HIDDEN_CLEAR_KEYS = new Set(['raid/만들어진 신 나벨', 'legion/베누스'])
 
 export function clearKey(clear: RosterColumn['clear']): string {
   return `${clear.kind}/${clear.name}`
@@ -68,15 +70,23 @@ export function rosterClearColumns(clearNames: readonly ClearName[]): RosterColu
   }))
 }
 
+export function isRosterColumnVisible(
+  id: string,
+  visibility?: Readonly<Record<string, boolean>>
+): boolean {
+  const saved = visibility?.[id]
+  if (saved !== undefined) {
+    return saved
+  }
+
+  return !DEFAULT_HIDDEN_CLEAR_KEYS.has(id)
+}
+
 export function visibleRosterColumns(
   columns: readonly RosterColumn[],
   visibility: Readonly<Record<string, boolean>> | undefined
 ): readonly RosterColumn[] {
-  if (visibility === undefined) {
-    return columns
-  }
-
-  return columns.filter(({ clear }) => visibility[clearKey(clear)] !== false)
+  return columns.filter(({ clear }) => isRosterColumnVisible(clearKey(clear), visibility))
 }
 
 export function hiddenRosterClearColumnsKey(
@@ -84,13 +94,13 @@ export function hiddenRosterClearColumnsKey(
   columns: readonly RosterColumn[],
   visibility: Readonly<Record<string, boolean>> | undefined
 ): string {
-  if (status === '' || status === 'unknown' || visibility === undefined) {
+  if (status === '' || status === 'unknown') {
     return ''
   }
 
   const hiddenKeys = columns
     .map(({ clear }) => clearKey(clear))
-    .filter((id) => visibility[id] === false)
+    .filter((id) => !isRosterColumnVisible(id, visibility))
 
   if (hiddenKeys.length === 0) {
     return ''

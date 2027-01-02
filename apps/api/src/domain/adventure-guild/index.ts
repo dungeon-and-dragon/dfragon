@@ -30,7 +30,7 @@ export type {
   EquipmentQuery,
   SelectedAdventureEquipment
 } from './equipment.js'
-export { toAdventureWeeklyClears } from './weekly.js'
+export { toAdventureWeeklyClears, type WeeklyClearScope } from './weekly.js'
 export type { AdventureWeeklyClears } from './weekly.js'
 export {
   ADVENTURE_TIMELINE_KINDS,

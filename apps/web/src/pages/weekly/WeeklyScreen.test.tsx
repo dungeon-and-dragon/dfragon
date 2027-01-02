@@ -47,6 +47,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  localStorage.clear()
   container.remove()
 })
 
@@ -82,14 +83,17 @@ const weekly: AdventureWeekly = {
   clearNames: [
     { kind: 'raid', name: '디레지에 레이드' },
     { kind: 'raid', name: '무너진 성자 미카엘라' },
-    { kind: 'legion', name: '다 레기온' }
+    { kind: 'legion', name: '다 레기온' },
+    { kind: 'raid', name: '만들어진 신 나벨' },
+    { kind: 'legion', name: '베누스' }
   ],
   characters: [
     weeklyCharacter(
       1,
       [
         { kind: 'raid', name: '무너진 성자 미카엘라' },
-        { kind: 'legion', name: '다 레기온' }
+        { kind: 'legion', name: '다 레기온' },
+        { kind: 'raid', name: '만들어진 신 나벨' }
       ],
       { calculator: 'buff', value: 4_120_000, approximate: null },
       {
@@ -220,6 +224,22 @@ it('표 위에 제목 없이 한 줄 헤더에 세트 열과 줄인 레이드 �
   const link = container.querySelector<HTMLAnchorElement>('tbody a')!
   expect(link.textContent).toBe('합성1')
   expect(link.getAttribute('href')).toBe('/c/cain/character-1')
+})
+
+it('이번 주 클리어 표에 저장한 나벨과 베누스 열을 표시한다', async () => {
+  localStorage.setItem(
+    'dfragon:table-preferences',
+    JSON.stringify({
+      version: 1,
+      ownedRoster: {
+        columns: { columnVisibility: { 'raid/만들어진 신 나벨': true, 'legion/베누스': true } }
+      }
+    })
+  )
+  await renderWeekly('합성 모험단', [respondWeekly(weekly)])
+  await vi.waitFor(() => expect(characterLinks()).toBe(2))
+  expect(headerRows()[0]?.slice(-2)).toEqual(['나벨', '베누스'])
+  expect(clearMarks()[0]?.slice(-2)).toEqual([true, false])
 })
 
 it('최고 명성과 최고 점수로 다중 정렬하고 동점, 결측값, 정렬 해제와 캐릭터 열 고정을 처리한다', async () => {

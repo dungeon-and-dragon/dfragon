@@ -33,8 +33,21 @@ function normalizeRosterColumns(columns: RosterColumns): RosterColumns | undefin
 
 export const ROSTER_PAGE_SIZES = [8, 16, 24] as const
 
+const rosterFiltersSchema = z
+  .object({
+    role: z.enum(['', 'dealer', 'buffer', 'synergy']).catch(''),
+    minFame: z.number().positive().nullable().catch(null),
+    clearStatus: z.enum(['', 'all', 'pending', 'none', 'unknown']).catch('')
+  })
+  .transform((filters) =>
+    filters.role === '' && filters.minFame === null && filters.clearStatus === ''
+      ? undefined
+      : filters
+  )
+
 const rosterSchema = z.object({
   columns: rosterColumnsSchema.transform(normalizeRosterColumns).optional().catch(undefined),
+  filters: rosterFiltersSchema.optional().catch(undefined),
   pinned: z.boolean().catch(true),
   pageSize: z.literal(ROSTER_PAGE_SIZES).catch(16),
   groupPageSize: z.literal([1, 2, 3]).catch(2)
@@ -77,6 +90,7 @@ function normalizePreferences(preferences: Preferences): Preferences {
   if (
     roster?.pinned &&
     roster.columns === undefined &&
+    roster.filters === undefined &&
     roster.pageSize === DEFAULT_ROSTER_PREFERENCES.pageSize &&
     roster.groupPageSize === DEFAULT_ROSTER_PREFERENCES.groupPageSize
   ) {
@@ -222,6 +236,7 @@ function savePreferences<K extends TableKey>(key: K, value: Preferences[K]): voi
 export function updateRosterPreferences(
   patch: Partial<{
     columns: RosterColumns | undefined
+    filters: z.output<typeof rosterFiltersSchema>
     pinned: boolean
     pageSize: number
     groupPageSize: number
@@ -232,9 +247,28 @@ export function updateRosterPreferences(
   savePreferences('ownedRoster', next)
 }
 
-export function resetRosterPreferences(): void {
+export function updateRosterFilters(filters: {
+  role: string
+  minFame: number | null
+  clearStatus: string
+}): void {
+  const current = getSnapshot().ownedRoster?.filters
+  const next = rosterFiltersSchema.parse(filters)
+  if (
+    current?.role === next?.role &&
+    current?.minFame === next?.minFame &&
+    current?.clearStatus === next?.clearStatus
+  ) {
+    return
+  }
+
+  updateRosterPreferences({ filters: next })
+}
+
+export function resetRosterPreferences({ filters = false }: { filters?: boolean } = {}): void {
   updateRosterPreferences({
     columns: undefined,
+    ...(filters ? { filters: undefined } : {}),
     pinned: DEFAULT_ROSTER_PREFERENCES.pinned,
     groupPageSize: DEFAULT_ROSTER_PREFERENCES.groupPageSize
   })
