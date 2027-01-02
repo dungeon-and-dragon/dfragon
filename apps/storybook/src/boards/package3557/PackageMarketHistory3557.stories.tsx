@@ -51,13 +51,13 @@ const desktop = boardViewport(1440)
 const mobile = boardViewport(375)
 
 export const DesktopDefault1440: Story = {
-  name: 'PC 1440 기본',
+  name: 'PC 1440 기본 확정',
   globals: { ...desktop, colorMode: 'light' },
   args: {
     scenario: 'default',
-    initialChartOpen: true,
+    initialChartOpen: false,
     initialRange: '24h',
-    initialMode: 'market'
+    initialMode: 'manual'
   }
 }
 
@@ -80,7 +80,7 @@ export const MobileTable375: Story = {
     scenario: 'default',
     initialSheetOpen: false,
     initialRange: '24h',
-    initialMode: 'market'
+    initialMode: 'manual'
   }
 }
 
