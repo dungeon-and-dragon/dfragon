@@ -237,6 +237,57 @@ it('일반과 버프 강화 플래티넘 네 곳, 아티팩트의 선택과 명�
   })
 })
 
+it('수치 미정 아티팩트를 숨기면 아이템 ID가 같은 착용 항목만 선택지에서 제외한다', () => {
+  const worn = detail.creature.artifact[0]!
+  const hidden = { ...pending, id: 'hidden-red', itemId: worn.itemId }
+  const visible = { ...option('pending-red'), status: 'pending' as const, itemName: worn.itemName }
+  const updated = {
+    ...simulatorCatalog,
+    artifacts: { ...simulatorCatalog.artifacts, RED: [visible], GREEN: [] },
+    hiddenArtifacts: { RED: [hidden], BLUE: [], GREEN: [pending] }
+  }
+  const { artifacts } = simulatorCatalogView({ ...source, catalog: updated }, null)
+  expect(artifacts.RED.wornHidden).toBe(true)
+  expect(artifacts.GREEN.wornHidden).toBe(false)
+  expect(artifacts.RED.options).toEqual([visible])
+})
+
+it('숨긴 아티팩트는 링크와 프리셋에서 복원하고 다른 항목으로 교체한 뒤에는 다시 선택할 수 없다', () => {
+  const hidden = { ...option('hidden'), itemId: 'e'.repeat(32), itemName: '[이벤트] 합성 발톱' }
+  const { simulatorCatalog: updated } = enchantOptionsSchema.parse({
+    slots: [],
+    slotItems: [],
+    simulatorCatalog: {
+      ...simulatorCatalog,
+      artifacts: { ...simulatorCatalog.artifacts, GREEN: [] },
+      hiddenArtifacts: { RED: [], BLUE: [hidden], GREEN: [pending] }
+    }
+  })
+  const current = { ...context, catalog: { ...source, catalog: updated } }
+  const view = simulatorCatalogView(current.catalog, null)
+  expect(view.artifacts.BLUE.options).toEqual([option('blue-unique')])
+  expect(view.artifacts.GREEN.options).toEqual([])
+  const artifacts = { RED: hidden.id, BLUE: hidden.id, GREEN: pending.id }
+  const changes = { ...NO_CHANGES, artifacts }
+  const preset = simulatorHistoryReducer(
+    { changes: NO_CHANGES, previous: [] },
+    { type: 'loadPreset', context: current, changes }
+  )
+  for (const restored of [restoreChanges(current, encodeChanges(changes)), preset.changes]) {
+    const request = simulatorCatalogRequest(current, restored)
+    expect(request).toEqual({ artifacts: { BLUE: hidden.id, GREEN: pending.id } })
+    expect(hasChanges(restored, request)).toBe(true)
+    expect(simulatorDiffOf(current, restored).direct).toMatchObject([
+      { kind: 'artifact', color: 'BLUE', after: '합성 발톱', pending: false },
+      { kind: 'artifact', color: 'GREEN', after: '레전더리', pending: true }
+    ])
+  }
+  const edit = { type: 'artifact', catalog: view, color: 'BLUE' } as const
+  const changed = simulatorReducer(preset.changes, { ...edit, optionId: 'blue-unique' })
+  expect(changed.artifacts).toEqual({ BLUE: 'blue-unique', GREEN: pending.id })
+  expect(simulatorReducer(changed, { ...edit, optionId: hidden.id })).toEqual(changed)
+})
+
 it('프리셋의 삭제된 옵션, 다른 직업 옵션과 빈 소켓 해제는 요청, 변경 내역, dirty 판정에서 제외한다', () => {
   const saved = {
     ...NO_CHANGES,

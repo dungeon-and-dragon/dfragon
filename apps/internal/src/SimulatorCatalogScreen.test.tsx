@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { simulatorArtifactDefaults } from '@dfragon/lib/simulator-catalog'
 import { QueryClient } from '@tanstack/react-query'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -10,6 +11,8 @@ import { pageOf } from './pages'
 
 it('운영 화면에서 아티팩트 상태와 색상을 바꾸고 초기 항목을 여러 번 적재해도 기존 항목을 유지한다', async () => {
   const api = new FakeOpsApi()
+  const rare = simulatorArtifactDefaults().find((item) => item.itemRarity === '레어')!
+  api.simulatorCatalog = [rare]
   const client = createOpsClient('http://ops.test/api/', api.fetch)
   const cache = new QueryClient()
   const container = document.createElement('div')
@@ -53,14 +56,21 @@ it('운영 화면에서 아티팩트 상태와 색상을 바꾸고 초기 항목
     act(() => root.render(<OpsApp page={page} queryClient={cache} client={client} />))
     await visible('등록된 항목이 없습니다.')
     click('크리쳐 아티팩트')
+    expect(container.textContent).toContain('등록된 항목이 없습니다.')
     click('항목 추가')
+    expect(
+      [...control<HTMLSelectElement>('select[name=itemRarity]').options].map(
+        (option) => option.value
+      )
+    ).toEqual(['유니크', '레전더리'])
     control<HTMLInputElement>('input[name=itemName]').value = '합성 아티팩트'
     choose('itemRarity', '레전더리')
     choose('status', 'pending')
     choose('slotColor-0', 'GREEN')
     click('저장')
     await visible('저장했습니다.')
-    expect(api.simulatorCatalog[0]).toMatchObject({
+    const created = api.simulatorCatalog.find((item) => item.itemName === '합성 아티팩트')
+    expect(created).toMatchObject({
       itemId: null,
       itemName: '합성 아티팩트',
       itemRarity: '레전더리',
@@ -76,7 +86,7 @@ it('운영 화면에서 아티팩트 상태와 색상을 바꾸고 초기 항목
     choose('slotColor-0', 'RED')
     click('저장')
     await visible('준비 완료, 숨김')
-    expect(api.simulatorCatalog[0]).toMatchObject({
+    expect(api.simulatorCatalog.find((item) => item.id === created?.id)).toMatchObject({
       itemId: 'a'.repeat(32),
       status: 'ready',
       enabled: false,
@@ -89,7 +99,8 @@ it('운영 화면에서 아티팩트 상태와 색상을 바꾸고 초기 항목
     await visible('추가할 초기 항목이 없습니다.')
     click('플래티넘')
     await visible('플래티넘 엠블렘[')
-    expect(api.simulatorCatalog.filter(({ kind }) => kind === 'artifact')).toHaveLength(1)
+    expect(api.simulatorCatalog.filter(({ kind }) => kind === 'artifact')).toHaveLength(2)
+    expect(api.simulatorCatalog.find((item) => item.id === rare.id)).toEqual(rare)
   } finally {
     act(() => root.unmount())
     cache.clear()

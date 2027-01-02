@@ -7,6 +7,7 @@ export type LoadedResult<Value> =
 
 type LoadedResultOptions = Readonly<{
   keepPreviousWhile?: (previousKey: QueryKey) => boolean
+  freshOnMount?: boolean
   // false인 동안은 받지 않고 받는 중으로 둔다.
   enabled?: boolean
 }>
@@ -20,12 +21,13 @@ const LOADING = { status: 'loading' } as const
 export function useLoadedResult<Value>(
   queryKey: QueryKey,
   load: (context: { signal: AbortSignal }) => Promise<Value>,
-  { keepPreviousWhile, enabled = true }: LoadedResultOptions = {}
+  { keepPreviousWhile, enabled = true, freshOnMount = false }: LoadedResultOptions = {}
 ): LoadedResult<Value> {
-  const { data, error } = useQuery({
+  const { data, error, isFetchedAfterMount } = useQuery({
     queryKey,
     queryFn: load,
     enabled,
+    ...(freshOnMount && { refetchOnMount: 'always' as const }),
     placeholderData: (previous, previousQuery) => {
       if (previousQuery === undefined || keepPreviousWhile?.(previousQuery.queryKey) !== true) {
         return undefined
@@ -35,8 +37,12 @@ export function useLoadedResult<Value>(
     }
   })
 
-  // 캐시가 만료된 뒤 다시 받다가 실패해도 받아 둔 값을 계속 보인다.
-  if (data !== undefined) {
+  if (freshOnMount && !isFetchedAfterMount) {
+    return LOADING
+  }
+
+  // 최신 값이 필요하지 않으면 갱신에 실패해도 받아 둔 값을 계속 보인다.
+  if (data !== undefined && (!freshOnMount || error === null)) {
     return { status: 'success', value: data }
   }
 

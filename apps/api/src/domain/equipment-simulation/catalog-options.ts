@@ -19,7 +19,7 @@ export function catalogOption(
     (item) =>
       item.id === id &&
       item.kind === kind &&
-      item.enabled &&
+      (kind === 'artifact' || item.enabled) &&
       item.scopes.some(
         (scope) =>
           matchesScope(scope) && (job === undefined || matchesSimulatorCatalogJob(scope, job))

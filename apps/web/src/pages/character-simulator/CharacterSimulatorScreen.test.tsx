@@ -2444,6 +2444,56 @@ it('아티팩트는 접두사와 중복 착용 항목 없이 등급 색으로 �
   expect(control(label).textContent).toBe('타오르는 황혼의 공명')
 })
 
+it('시뮬레이터를 다시 열면 숨긴 착용 아티팩트와 링크에서 복원한 아티팩트를 현재 값에만 표시한다', async () => {
+  const label = '아티팩트 레드 선택'
+  const worn = {
+    id: 'hidden-worn',
+    itemId: 'a'.repeat(32),
+    itemName: '타오르는 황혼의 공명',
+    itemRarity: '유니크',
+    status: 'ready'
+  }
+  const restored = {
+    ...worn,
+    id: 'hidden',
+    itemId: 'b'.repeat(32),
+    itemName: '[이벤트] 합성 발톱',
+    itemRarity: '레어'
+  }
+  let hidden = false
+  server.use(
+    http.get(ENCHANT_OPTIONS_URL, () =>
+      HttpResponse.json({
+        ...enchantOptionsFixture,
+        simulatorCatalog: {
+          emblems: { 붉은빛: [], 노란빛: [], 녹색빛: [], 푸른빛: [], 다색: [] },
+          platinum: { normal: [], buff: [] },
+          artifacts: { RED: hidden ? [] : [worn, restored], BLUE: [], GREEN: [] },
+          hiddenArtifacts: { RED: hidden ? [worn, restored] : [], BLUE: [], GREEN: [] }
+        }
+      })
+    )
+  )
+  await render(characterDetailFixture('buffer'))
+  await vi.waitFor(() =>
+    expect(control(label).matches(':disabled, [aria-disabled="true"]')).toBe(false)
+  )
+  expect((await openSelect(label)).map((option) => option.textContent)).toContain('합성 발톱')
+
+  hidden = true
+  const savedChanges = encodeChanges({ ...NO_CHANGES, artifacts: { RED: restored.id } })
+  await render(characterDetailFixture('dealer'), scoresFor, undefined, { savedChanges })
+  await vi.waitFor(() => expect(bodies.at(-1)?.artifacts).toEqual({ RED: restored.id }))
+  expect(control(label).textContent).toBe('합성 발톱')
+  const options = await openSelect(label)
+  expect(options.map((option) => option.textContent)).toEqual(['미착용'])
+  await act(async () => options[0]!.click())
+  await vi.waitFor(() => expect(bodies.at(-1)?.artifacts).toEqual({ RED: null }))
+  await act(async () => resetButton().click())
+  expect(control(label).textContent).toBe('타오르는 황혼의 공명')
+  expect((await openSelect(label)).map((option) => option.textContent)).toEqual(['미착용'])
+})
+
 it('노란빛 일괄 적용 후 목가슴 한 칸만 비우면 나머지 소켓은 그대로 요청한다', async () => {
   const detail = characterDetailFixture('dealer')
   const option = {

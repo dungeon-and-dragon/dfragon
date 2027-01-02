@@ -83,13 +83,15 @@ const scopedCatalogOptionSchema = catalogOptionSchema.extend(
   simulatorCatalogScopeSchema.pick({ jobId: true, jobGrowId: true, role: true, mainStat: true })
     .shape
 )
+const artifactOptionsSchema = z.record(
+  z.enum(ARTIFACT_SLOT_COLORS),
+  z.array(catalogOptionSchema.extend({ itemRarity: z.enum(ARTIFACT_RARITIES) }))
+)
 const simulatorCatalogSchema = z.object({
   emblems: z.record(z.enum(AVATAR_EMBLEM_COLORS), z.array(scopedCatalogOptionSchema)),
   platinum: z.record(z.enum(PLATINUM_USAGES), z.array(scopedCatalogOptionSchema)),
-  artifacts: z.record(
-    z.enum(ARTIFACT_SLOT_COLORS),
-    z.array(catalogOptionSchema.extend({ itemRarity: z.enum([...ARTIFACT_RARITIES, '레어']) }))
-  )
+  artifacts: artifactOptionsSchema,
+  hiddenArtifacts: artifactOptionsSchema.optional()
 })
 
 export const enchantOptionsSchema = z.object({
@@ -153,6 +155,8 @@ export const enchantOptionsQuery = {
   queryFn: requestEnchantOptions
 } as const
 
-export function useEnchantOptions(): LoadedResult<EnchantOptions> {
-  return useLoadedResult(enchantOptionsQuery.queryKey, enchantOptionsQuery.queryFn)
+export function useEnchantOptions({ freshOnMount = false } = {}): LoadedResult<EnchantOptions> {
+  return useLoadedResult(enchantOptionsQuery.queryKey, enchantOptionsQuery.queryFn, {
+    freshOnMount
+  })
 }

@@ -21,9 +21,10 @@ import {
 } from '#entities/character'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { BEST_AVATAR_PRESET } from '#pages/character-simulator/model/simulator-avatar'
-import type {
-  CatalogChoice,
-  SimulatorCatalogView
+import {
+  type CatalogChoice,
+  findCatalogOption,
+  type SimulatorCatalogView
 } from '#pages/character-simulator/model/simulator-catalog'
 import type {
   EnchantChoicesStatus,
@@ -67,13 +68,15 @@ function effectiveChoice(choice: CatalogChoice, value: ChoiceId): ChoiceId {
     return null
   }
 
-  return choice.options.find(({ id, itemId }) =>
-    value !== undefined ? id === value : itemId !== null && itemId === choice.wornItemId
-  )?.id
+  if (value !== undefined) {
+    return findCatalogOption(choice, value)?.id
+  }
+
+  return choice.options.find(({ itemId }) => itemId !== null && itemId === choice.wornItemId)?.id
 }
 
 function choiceName(choice: CatalogChoice, value: ChoiceId, emptyLabel: string): string {
-  const option = choice.options.find(({ id }) => id === value)
+  const option = findCatalogOption(choice, value)
 
   if (option?.itemName) {
     return option.itemName
@@ -129,10 +132,10 @@ function CatalogSelect({
   const equippedRarity = equipped?.itemId === choice.wornItemId ? equipped?.itemRarity : null
   const selected = loaded && effectiveChoice(loaded, value)
   const emptyLabel = artifact ? '미착용' : '빈칸'
-  const active = choice.options.find(({ id }) => id === selected)
+  const active = findCatalogOption(choice, selected)
   const shown = mixed ? '혼합' : choiceName(choice, selected, emptyLabel)
   const hasWorn = choice.wornItemId !== null || choice.wornItemName !== null
-  const showWorn = hasWorn && effectiveChoice(choice, undefined) === undefined
+  const showWorn = hasWorn && !choice.wornHidden && effectiveChoice(choice, undefined) === undefined
   let selectedValue: string | null = null
   if (!mixed) {
     if (active) {
@@ -178,7 +181,7 @@ function CatalogSelect({
     <Select.Root
       value={selectedValue}
       onValueChange={choose}
-      disabled={!loaded || (!mixed && !hasWorn && !choice.options.length)}
+      disabled={!loaded || (!mixed && !active && !hasWorn && !choice.options.length)}
     >
       <Select.Trigger aria-label={label} size={artifact ? 'sm' : 'xs'}>
         <span className="flex min-w-0 items-center gap-2">

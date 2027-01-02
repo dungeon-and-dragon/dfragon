@@ -5,13 +5,12 @@ import {
   ARTIFACT_SLOT_COLORS,
   PLATINUM_AVATAR_SLOTS,
   type ArtifactSlotColor,
-  type CatalogOption,
   type PlatinumAvatarSlot
 } from '@dfragon/lib/simulator-catalog'
 import type { EnchantOption, ItemView } from '#entities/character'
 import type { LabEnchantCard } from '#entities/item'
 import type { ConversionPrice } from '#pages/character-simulator/api/useConversionPrices'
-import { catalogRequestOf } from './simulator-catalog'
+import { type CatalogChoice, catalogRequestOf, findCatalogOption } from './simulator-catalog'
 import {
   blackFangConversionOf,
   draftOf,
@@ -223,11 +222,8 @@ function equipmentDifferences(
   }
 }
 
-function catalogSelection(
-  choice: { wornItemName: string | null; options: readonly CatalogOption[] } | undefined,
-  optionId: string | null
-) {
-  const option = choice?.options.find(({ id }) => id === optionId)
+function catalogSelection(choice: CatalogChoice | undefined, optionId: string | null) {
+  const option = findCatalogOption(choice, optionId)
   const before = choice?.wornItemName ?? null
   const after = option?.itemName ?? option?.itemRarity ?? optionId
 

@@ -1,8 +1,8 @@
 import {
   type SimulatorCatalog,
-  simulatorArtifactDefaults,
   simulatorCatalogOf,
-  simulatorCatalogSeed
+  simulatorCatalogSeed,
+  withSimulatorArtifactDefaults
 } from '@dfragon/lib/simulator-catalog'
 import { platinumSlotItemsOf } from '@dfragon/lib/platinum-items'
 import { createHash } from 'node:crypto'
@@ -884,9 +884,9 @@ export class LabItemService {
     const entries = (await this.repository.readSimulatorCatalogItems?.()) ?? []
     const ids = new Set(entries.map(({ id }) => id))
 
-    const defaults = [...simulatorCatalogSeed(), ...simulatorArtifactDefaults()]
+    const defaults = simulatorCatalogSeed().filter(({ id }) => !ids.has(id))
 
-    return [...entries, ...defaults.filter(({ id }) => !ids.has(id))]
+    return withSimulatorArtifactDefaults([...entries, ...defaults])
   }
 
   // 오라 상자, 크리쳐 알로 가격을 받은 행은 itemId가 상자, 알이라, 아이템 정보 tooltip이 게임 아이템을 보이도록 게임 아이템 id로 바꾼다.

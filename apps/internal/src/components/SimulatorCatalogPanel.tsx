@@ -2,8 +2,9 @@ import { AVATAR_EMBLEM_COLORS } from '@dfragon/lib/avatar-presets'
 import { ENCHANT_MAIN_STATS } from '@dfragon/lib/enchant-grades'
 import { formatNumber } from '@dfragon/lib/number-format'
 import {
-  ARTIFACT_RARITIES,
+  EDITABLE_ARTIFACT_RARITIES,
   ARTIFACT_SLOT_COLORS,
+  isRareArtifact,
   PLATINUM_USAGES,
   SIMULATOR_CATALOG_KINDS,
   SIMULATOR_CATALOG_STATUSES,
@@ -256,9 +257,9 @@ function CatalogEditor({
                 <select
                   name="itemRarity"
                   className={FIELD}
-                  defaultValue={item?.itemRarity ?? ARTIFACT_RARITIES[0]}
+                  defaultValue={item?.itemRarity ?? EDITABLE_ARTIFACT_RARITIES[0]}
                 >
-                  {ARTIFACT_RARITIES.map((rarity) => (
+                  {EDITABLE_ARTIFACT_RARITIES.map((rarity) => (
                     <option key={rarity} value={rarity}>
                       {rarity}
                     </option>
@@ -325,7 +326,8 @@ export function SimulatorCatalogPanel() {
   const [selection, setSelection] = useState<string | null>()
   const [notice, setNotice] = useState('')
   const busy = save.isPending || seed.isPending
-  const items = catalog.data?.items.filter((item) => item.kind === kind) ?? []
+  const items =
+    catalog.data?.items.filter((item) => item.kind === kind && !isRareArtifact(item)) ?? []
   const selected = items.find(({ id }) => id === selection)
 
   function select(id?: string | null) {

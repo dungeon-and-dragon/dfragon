@@ -6,7 +6,8 @@ import observedPresets from './avatar-presets.json' with { type: 'json' }
 
 export const SIMULATOR_CATALOG_KINDS = ['emblem', 'platinum', 'artifact'] as const
 export const ARTIFACT_SLOT_COLORS = ['RED', 'BLUE', 'GREEN'] as const
-export const ARTIFACT_RARITIES = ['유니크', '레전더리'] as const
+export const EDITABLE_ARTIFACT_RARITIES = ['유니크', '레전더리'] as const
+export const ARTIFACT_RARITIES = [...EDITABLE_ARTIFACT_RARITIES, '레어'] as const
 export const PLATINUM_USAGES = ['normal', 'buff'] as const
 export const SIMULATOR_CATALOG_STATUSES = ['ready', 'pending'] as const
 export const PLATINUM_AVATAR_SLOTS = ['JACKET', 'PANTS'] as const
@@ -82,6 +83,10 @@ export const simulatorCatalogItemSchema = z
 
 export type SimulatorCatalogItemInput = z.output<typeof simulatorCatalogItemSchema>
 
+export function isRareArtifact(item: SimulatorCatalogItemInput) {
+  return item.kind === 'artifact' && item.itemRarity === '레어'
+}
+
 export type CatalogOption = Pick<
   SimulatorCatalogItemInput,
   'id' | 'itemId' | 'itemName' | 'itemRarity' | 'status'
@@ -93,6 +98,7 @@ export interface SimulatorCatalog {
   emblems: Record<AvatarEmblemColor, JobCatalogOption[]>
   platinum: Record<PlatinumUsage, JobCatalogOption[]>
   artifacts: Record<ArtifactSlotColor, CatalogOption[]>
+  hiddenArtifacts?: Record<ArtifactSlotColor, CatalogOption[]>
 }
 
 export function isAvatarEmblemColor(color: unknown): color is AvatarEmblemColor {
@@ -142,9 +148,10 @@ export function simulatorCatalogOf(
   }
   const platinum: SimulatorCatalog['platinum'] = { normal: [], buff: [] }
   const artifacts: SimulatorCatalog['artifacts'] = { RED: [], BLUE: [], GREEN: [] }
+  const hiddenArtifacts: SimulatorCatalog['artifacts'] = { RED: [], BLUE: [], GREEN: [] }
 
   for (const { id, kind, itemId, itemName, itemRarity, enabled, status, scopes } of entries) {
-    if (!enabled || (status === 'pending' && kind !== 'artifact')) {
+    if (kind !== 'artifact' && (!enabled || status === 'pending')) {
       continue
     }
 
@@ -156,12 +163,13 @@ export function simulatorCatalogOf(
       } else if (kind === 'platinum' && usage !== null) {
         platinum[usage].push(jobOption)
       } else if (kind === 'artifact' && isArtifactSlotColor(slotColor)) {
-        artifacts[slotColor].push(option)
+        const target = enabled ? artifacts : hiddenArtifacts
+        target[slotColor].push(option)
       }
     }
   }
 
-  return { emblems, platinum, artifacts }
+  return { emblems, platinum, artifacts, hiddenArtifacts }
 }
 
 const unrestricted = {
@@ -241,4 +249,19 @@ export function simulatorArtifactDefaults(): SimulatorCatalogItemInput[] {
     status: 'ready',
     scopes: [{ ...unrestricted, slotColor }]
   }))
+}
+
+export function withSimulatorArtifactDefaults(entries: readonly SimulatorCatalogItemInput[]) {
+  const saved = new Map(entries.map((item) => [item.id, item]))
+  const artifacts = simulatorArtifactDefaults().map((item) => {
+    const override = saved.get(item.id)
+    if (override === undefined) {
+      return item
+    }
+    saved.delete(item.id)
+
+    return override
+  })
+
+  return [...saved.values(), ...artifacts]
 }

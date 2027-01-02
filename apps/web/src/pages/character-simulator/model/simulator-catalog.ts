@@ -34,7 +34,21 @@ export type CatalogChoice = Readonly<{
   wornItemId: string | null
   wornItemName: string | null
   options: readonly CatalogOption[]
+  hiddenOptions?: readonly CatalogOption[]
+  wornHidden?: boolean
 }>
+
+export function findCatalogOption(
+  choice: CatalogChoice | undefined,
+  id: string | null | undefined
+) {
+  const visible = choice?.options.find((option) => option.id === id)
+  if (visible !== undefined) {
+    return visible
+  }
+
+  return choice?.hiddenOptions?.find((option) => option.id === id)
+}
 
 type AvatarSocket = SocketKey & CatalogChoice & { color: AvatarEmblemColor | '플래티넘' }
 
@@ -164,18 +178,33 @@ export function simulatorCatalogView(
     const worn = detail.creature?.artifact.find(({ slotColor }) => slotColor === color)
     const wornItemId = worn?.itemId ?? null
     const wornItemName = artifactDisplayName(worn?.itemName ?? null)
-    const options = catalog.artifacts[color]
-      .filter(({ status }) => detail.creature !== null || addsCreature || status === 'pending')
-      .map((option) => ({ ...option, itemName: artifactDisplayName(option.itemName) }))
-      .filter(
-        (option) =>
-          option.status === 'pending' ||
-          option.itemId === wornItemId ||
-          option.itemRarity !== worn?.itemRarity ||
-          option.itemName !== wornItemName
-      )
+    function available(items: CatalogOption[]) {
+      return items
+        .filter(({ status }) => detail.creature !== null || addsCreature || status === 'pending')
+        .map((option) => ({ ...option, itemName: artifactDisplayName(option.itemName) }))
+    }
 
-    return { wornItemId, wornItemName, options }
+    function matchesWorn(option: CatalogOption) {
+      return (
+        (option.itemId !== null && option.itemId === wornItemId) ||
+        (option.status === 'ready' &&
+          option.itemRarity === worn?.itemRarity &&
+          option.itemName === wornItemName)
+      )
+    }
+
+    const options = available(catalog.artifacts[color]).filter(
+      (option) => option.itemId === wornItemId || !matchesWorn(option)
+    )
+    const hiddenOptions = available(catalog.hiddenArtifacts?.[color] ?? [])
+
+    return {
+      wornItemId,
+      wornItemName,
+      options,
+      hiddenOptions,
+      wornHidden: hiddenOptions.some(matchesWorn)
+    }
   }
 
   return {
@@ -207,9 +236,10 @@ function changesChoice(choice: CatalogChoice | undefined, optionId: string | nul
     return choice.wornItemId !== null || choice.wornItemName !== null
   }
 
-  return choice.options.some(
-    (option) =>
-      option.id === optionId && (option.status === 'pending' || option.itemId !== choice.wornItemId)
+  const option = findCatalogOption(choice, optionId)
+
+  return (
+    option !== undefined && (option.status === 'pending' || option.itemId !== choice.wornItemId)
   )
 }
 

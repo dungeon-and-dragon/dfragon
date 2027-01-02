@@ -5871,6 +5871,48 @@ function managedCatalog(...entries: SimulatorCatalogItemInput[]) {
   }
 }
 
+test('기본 레어 아티팩트를 숨겨도 같은 색으로 저장한 변경은 계산하고 다시 표시하면 목록에 한 번만 나온다', async (t) => {
+  const entry = simulatorArtifactDefaults().find(({ itemName }) => itemName === '가고일의 눈')
+  assert.ok(entry?.itemId)
+  const { id, itemId, itemName, itemRarity, status } = entry
+  const option = { id, itemId, itemName, itemRarity, status }
+  const item = { itemId, itemName, itemRarity }
+  const { details, path, original } = fixture('dealer-blade', undefined, {
+    [itemId]: { ...item, fame: 40 }
+  })
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+  const saved = { ...entry, enabled: false }
+  const origin = await listen(t, { details, labItems: managedCatalog(saved), ...engine.options })
+  async function readCatalog() {
+    const response = await fetch(new URL('/lab/enchant-options?includeRareArtifacts=true', origin))
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+
+    return (await response.json()).simulatorCatalog
+  }
+
+  const hidden = await readCatalog()
+  assert.ok(!hidden.artifacts.RED.some((item: Item) => item.id === id))
+  assert.deepEqual(hidden.hiddenArtifacts, { RED: [option], BLUE: [], GREEN: [] })
+  const result = await simulate(origin, path, { equipment: [], artifacts: { RED: id } })
+  assert.equal(result.status, 200)
+  assert.equal(result.body.simulated.value, 1802)
+  const worn = original.creature.creature as Item
+  assert.deepEqual(engine.requests[0]!.input.simulation?.creature, {
+    ...worn,
+    artifact: [{ slotColor: 'RED', ...item }, ...(worn.artifact as Item[]).slice(1)]
+  })
+  const wrong = await simulate(origin, path, { equipment: [], artifacts: { GREEN: id } })
+  assert.equal(wrong.status, 400)
+
+  saved.enabled = true
+  const shown = await readCatalog()
+  assert.deepEqual(
+    shown.artifacts.RED.filter((item: Item) => item.id === id),
+    [option]
+  )
+  assert.deepEqual(shown.hiddenArtifacts.RED, [])
+})
+
 test('카탈로그의 아티팩트로 바꾸고 다른 색을 해제하면 전체 배열, 아이템 상세와 명성이 함께 바뀐다', async (t) => {
   const item = { itemId: 'b'.repeat(32), itemName: '합성 붉은 아티팩트', itemRarity: '레전더리' }
   const entry = simulatorCatalogItemSchema.parse({
@@ -6417,6 +6459,7 @@ test('카탈로그 응답에 공개한 항목만 보이고 운영 목록의 모�
   const hidden = await fetch(new URL('/lab/enchant-options', hiddenOrigin))
   const body = await hidden.json()
   assert.deepEqual(body.simulatorCatalog.artifacts, { RED: [], BLUE: [], GREEN: [] })
+  assert.equal('hiddenArtifacts' in body.simulatorCatalog, false)
   assert.deepEqual(body.simulatorCatalog.platinum, { normal: [], buff: [] })
   assert.ok(
     Object.values(body.simulatorCatalog.emblems).every(

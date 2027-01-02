@@ -8,6 +8,7 @@ import type { EquipmentSimulationResult } from '#entities/character-detail'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { valueDelta } from '#shared/ui/value-delta'
 import { CharacterMetric } from '#widgets/character-table'
+import { findCatalogOption } from '#pages/character-simulator/model/simulator-catalog'
 import {
   draftOf,
   equipmentSetNameOf,
@@ -104,7 +105,7 @@ function summary(context: RestoreContext, changes: SimulatorChanges, detail: Cha
   const artifacts = ARTIFACT_SLOT_COLORS.map((color) => {
     const choice = catalog?.artifacts[color]
     const optionId = choice ? changes.artifacts?.[color] : undefined
-    const selected = choice?.options.find((option) => option.id === optionId)
+    const selected = findCatalogOption(choice, optionId)
     const worn = detail.creature?.artifact.find((item) => item.slotColor === color)
     const grade = optionId === null ? null : (selected?.itemRarity ?? worn?.itemRarity)
     const label = { RED: '레드', BLUE: '블루', GREEN: '그린' }[color]
