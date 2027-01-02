@@ -143,7 +143,9 @@ export type LabSlotItemCard = LabSlotItemOption['cards'][number]
 const requestJson = createJsonRequest(dfragonHttp, API_BASE_URL)
 
 function requestEnchantOptions(): Promise<EnchantOptions> {
-  return requestJson(ENCHANT_OPTIONS_PATH, enchantOptionsSchema)
+  return requestJson(ENCHANT_OPTIONS_PATH, enchantOptionsSchema, {
+    searchParams: { includeRareArtifacts: 'true' }
+  })
 }
 
 export const enchantOptionsQuery = {

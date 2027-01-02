@@ -1,3 +1,4 @@
+import { artifactDisplayName } from '#shared/lib/artifact-name'
 import { AVATAR_SLOT_LABELS } from '@dfragon/lib/avatar-look'
 import {
   AVATAR_EMBLEM_COLORS,
@@ -120,7 +121,9 @@ function CatalogSelect({
 }) {
   const choice = loaded ?? {
     wornItemId: equipped?.itemId ?? null,
-    wornItemName: equipped?.itemName ?? null,
+    wornItemName: artifact
+      ? artifactDisplayName(equipped?.itemName ?? null)
+      : (equipped?.itemName ?? null),
     options: []
   }
   const equippedRarity = equipped?.itemId === choice.wornItemId ? equipped?.itemRarity : null
@@ -145,21 +148,21 @@ function CatalogSelect({
   const rarity = itemRarityOfGrade(active?.itemRarity ?? wornRarity ?? null)
   const options = choice.options.map((option) => ({
     id: OPTION_PREFIX + option.id,
-    name: artifact
-      ? [option.itemRarity, option.itemName].filter(Boolean).join(' ')
-      : (option.itemName ?? option.itemRarity),
+    name: option.itemName ?? option.itemRarity,
+    itemId: option.itemId,
+    grade: artifact ? option.itemRarity : null,
     pending: option.status === 'pending'
   }))
   if (showWorn) {
     options.unshift({
       id: WORN,
-      name: artifact
-        ? [equippedRarity, choice.wornItemName].filter(Boolean).join(' ')
-        : (choice.wornItemName ?? '현재 착용'),
+      name: choice.wornItemName ?? '현재 착용',
+      itemId: choice.wornItemId,
+      grade: artifact ? (equippedRarity ?? null) : null,
       pending: false
     })
   }
-  options.unshift({ id: EMPTY, name: emptyLabel, pending: false })
+  options.unshift({ id: EMPTY, name: emptyLabel, itemId: null, grade: null, pending: false })
 
   function choose(next: string | null) {
     if (next === WORN) {
@@ -196,14 +199,21 @@ function CatalogSelect({
         </span>
       </Select.Trigger>
       <Select.Popup>
-        {options.map(({ id, name, pending }) => (
-          <Select.Item key={id} value={id}>
-            <Select.ItemText>
-              {name}
-              {pending ? ' (수치 미정)' : ''}
-            </Select.ItemText>
-          </Select.Item>
-        ))}
+        {options.map(({ id, name, itemId, grade, pending }) => {
+          const optionRarity = itemRarityOfGrade(grade)
+          const status = pending ? ', 수치 미정' : ''
+          const accessibleName = grade ? `${name}, ${grade}${status}` : undefined
+
+          return (
+            <Select.Item key={id} value={id} aria-label={accessibleName}>
+              {artifact && <ItemIcon size="sm" itemId={itemId} rarity={optionRarity} />}
+              <Select.ItemText>
+                {grade ? <ItemName name={name} rarity={optionRarity} weight="normal" /> : name}
+                {pending ? ' (수치 미정)' : ''}
+              </Select.ItemText>
+            </Select.Item>
+          )
+        })}
       </Select.Popup>
     </Select.Root>
   )

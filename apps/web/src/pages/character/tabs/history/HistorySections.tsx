@@ -1,3 +1,4 @@
+import { artifactDisplayName } from '#shared/lib/artifact-name'
 import { formatNumber } from '@dfragon/lib/number-format'
 import { ArrowRightIcon, DataTable, TableScroll, useDataTable } from '@dfragon/ui'
 import { oathItemIconOf, useOathCatalog } from '#entities/catalog'
@@ -101,10 +102,20 @@ function ItemChange({ item }: { item: HistoryChangeItem }): React.JSX.Element {
     )
   }
 
+  function viewOf(entry: Parameters<typeof toItemView>[0]) {
+    const view = toItemView(entry)
+
+    if (item.kind === 'artifact') {
+      return { ...view, itemName: artifactDisplayName(view.itemName) }
+    }
+
+    return view
+  }
+
   return (
     <Replacement
-      before={item.replaced && toItemView(item.replaced)}
-      after={item.itemId !== null ? toItemView(item) : null}
+      before={item.replaced && viewOf(item.replaced)}
+      after={item.itemId !== null ? viewOf(item) : null}
     />
   )
 }
