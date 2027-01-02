@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { type SkillIconImage, SkillSprite } from '#entities/catalog'
 import type {
   SkillRateBreakdown,
@@ -59,7 +60,7 @@ export function SkillRateReceipt({
     <div className="tooltip-card tooltip-receipt">
       <header className="tooltip-card-head">
         <span>{row.name}</span>
-        <span className="tooltip-card-head-value">{`Lv ${row.level}`}</span>
+        <span className="tooltip-card-head-value">{`Lv ${formatNumber(row.level)}`}</span>
       </header>
       <div className="flex">
         <div className="flex min-h-[80px] w-[80px] shrink-0 items-center justify-center [border-right:var(--tooltip-card-rule)] bg-surface">
@@ -77,7 +78,12 @@ export function SkillRateReceipt({
             main={row.perCooldown === null}
           />
           {cooldown !== null && <Field name="최종 쿨타임" value={shortCooldownOf(cooldown)} />}
-          {bonus > 0 && <Field name="스킬 레벨" value={`${row.learnedLevel} + (추가 ${bonus})`} />}
+          {bonus > 0 && (
+            <Field
+              name="스킬 레벨"
+              value={`${formatNumber(row.learnedLevel)} + (추가 ${formatNumber(bonus)})`}
+            />
+          )}
         </dl>
       </div>
       <Section title="계수">
@@ -85,12 +91,12 @@ export function SkillRateReceipt({
           attacks.map(({ coefficient, hits }, index) => (
             <Line
               key={index}
-              name={`타격 ${index + 1}`}
-              change={`${percentOf(coefficient)} ×${hits}`}
+              name={`타격 ${formatNumber(index + 1)}`}
+              change={`${percentOf(coefficient)} ×${formatNumber(hits)}`}
               value={percentOf(coefficient * hits)}
             />
           ))}
-        <Line name={`스킬 공격력 Lv ${row.level}`} value={percentOf(attack)} />
+        <Line name={`스킬 공격력 Lv ${formatNumber(row.level)}`} value={percentOf(attack)} />
         {passivesLast.map(({ name, rate }, index) => {
           const value = passivesLast
             .slice(0, index + 1)

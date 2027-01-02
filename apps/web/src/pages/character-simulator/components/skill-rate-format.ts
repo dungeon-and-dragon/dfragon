@@ -1,21 +1,22 @@
-export const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
+import { numberFormatter } from '@dfragon/lib/number-format'
+export const integer = numberFormatter({ maximumFractionDigits: 0 })
 
-export const oneDecimal = new Intl.NumberFormat('ko-KR', {
+export const oneDecimal = numberFormatter({
   minimumFractionDigits: 1,
   maximumFractionDigits: 1
 })
 
-export const threeDecimals = new Intl.NumberFormat('ko-KR', {
+export const threeDecimals = numberFormatter({
   minimumFractionDigits: 3,
   maximumFractionDigits: 3
 })
 
-export const multiplier = new Intl.NumberFormat('ko-KR', {
+export const multiplier = numberFormatter({
   minimumFractionDigits: 2,
   maximumFractionDigits: 3
 })
 
-export const signedPercent = new Intl.NumberFormat('ko-KR', {
+export const signedPercent = numberFormatter({
   style: 'percent',
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
@@ -34,15 +35,15 @@ export function changeTone(change: number): string {
   return 'text-fg-muted'
 }
 
-export const seconds = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
+export const seconds = numberFormatter({ maximumFractionDigits: 1 })
 
-const percent = new Intl.NumberFormat('ko-KR', {
+const percent = numberFormatter({
   style: 'percent',
   maximumFractionDigits: 1,
   signDisplay: 'exceptZero'
 })
-const hpPercent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 3 })
-const compact = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumSignificantDigits: 5 })
+const hpPercent = numberFormatter({ style: 'percent', maximumFractionDigits: 3 })
+const compact = numberFormatter({ notation: 'compact', maximumSignificantDigits: 5 })
 
 export function changeText(change: number | null): string {
   if (change === null) {

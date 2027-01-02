@@ -1,5 +1,5 @@
 import { STORY_CARD_ITEM_ID } from '#widgets/item-tooltip/api/item-detail.fixture'
-import { type EnchantOptionsResponse, enchantOptionsSchema } from './useEnchantOptions'
+import { type EnchantOptionsResponse, enchantOptionsSchema } from '#entities/item'
 
 type Slot = EnchantOptionsResponse['slots'][number]
 type Card = Slot['tiers'][number]['options'][number]['cards'][number]

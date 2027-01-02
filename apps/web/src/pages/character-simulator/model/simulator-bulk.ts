@@ -7,7 +7,8 @@ import {
 import {
   draftOf,
   enchantLabelsOf,
-  REINFORCE_LIMIT,
+  hasEquipmentItem,
+  legacyTuneChoices,
   sameEnchantLabels,
   type SimulatorAction,
   type SimulatorChanges,
@@ -16,14 +17,13 @@ import {
   type SlotDraft,
   simulatorReducer,
   tuneLimitOf,
+  tuneStagePatch,
   type VariantChoice,
-  variantChoiceOf,
   WEAPON_SLOT_ID
 } from './simulator-draft'
 import {
   crystalDraftOf,
   crystalItemOf,
-  crystalTuneLimitOf,
   oathBodyChoiceIdOf,
   type SimulatorOath,
   type SimulatorOathCrystal
@@ -31,6 +31,8 @@ import {
 
 export const BULK_ITEM_GRADES = ['에픽', '잠식', '축성', '흑아'] as const
 export type BulkItemGrade = (typeof BULK_ITEM_GRADES)[number]
+export const BULK_ENCHANT_TIERS = ['종결', '준종결'] as const
+export type BulkEnchantTier = (typeof BULK_ENCHANT_TIERS)[number]
 
 const ARMOR_SLOTS: readonly EnchantGradeSlot[] = ['JACKET', 'SHOULDER', 'PANTS', 'SHOES', 'WAIST']
 const ACCESSORY_SLOTS: readonly EnchantGradeSlot[] = ['AMULET', 'WRIST', 'RING']
@@ -45,7 +47,7 @@ export type BulkChange =
   | Readonly<{ kind: 'item'; grade: BulkItemGrade }>
   | Readonly<{ kind: 'fullTune' }>
   | Readonly<{ kind: 'reinforce'; reinforce: number; amplified: boolean }>
-  | Readonly<{ kind: 'bestEnchant' }>
+  | Readonly<{ kind: 'enchant'; tier: BulkEnchantTier }>
   | Readonly<{ kind: 'bestOath' }>
 
 export type BulkStatus = 'unavailable' | 'available' | 'applied'
@@ -56,7 +58,10 @@ const EPIC_GRADE = '에픽'
 const NORMAL_KIND = '일반'
 
 /** rows와 oath는 고른 장비 세트와 서약 세트로 옮긴 것이다. */
-type BulkTarget = Readonly<{ rows: readonly SimulatorRow[]; oath: SimulatorOath }>
+export type BulkTarget = Readonly<{
+  rows: readonly SimulatorRow[]
+  oath: SimulatorOath
+}>
 
 type BulkStep = Readonly<{ action: SimulatorAction; applied: boolean }>
 
@@ -74,11 +79,6 @@ function isItemGrade({ variant }: VariantChoice, grade: BulkItemGrade): boolean 
   }
 
   return variant.kind === grade
-}
-
-// 비어 있는 부위는 아이템을 고른 뒤에만 강화, 증폭, 마법부여를 실을 수 있다.
-function hasItem(slot: SimulatorSlot, draft: SlotDraft): boolean {
-  return !slot.empty || variantChoiceOf(slot, draft.variantId) !== undefined
 }
 
 function slotStep(slot: SimulatorSlot, current: SlotDraft, draft: Partial<SlotDraft>): BulkStep {
@@ -109,9 +109,12 @@ function itemSteps(
   })
 }
 
-function tuneSteps({ rows, oath }: BulkTarget, changes: SimulatorChanges): BulkStep[] {
-  const slotSteps = slotsOf(rows).flatMap((slot) => {
+function tuneSteps({ rows }: BulkTarget, changes: SimulatorChanges): BulkStep[] {
+  return slotsOf(rows).flatMap((slot) => {
     const current = draftOf(slot, changes)
+    if (legacyTuneChoices(slot, current.variantId)) {
+      return [slotStep(slot, current, tuneStagePatch(slot, current, 'complete'))]
+    }
     const tune = tuneLimitOf(slot, current.variantId)
 
     if (tune === 0) {
@@ -120,24 +123,9 @@ function tuneSteps({ rows, oath }: BulkTarget, changes: SimulatorChanges): BulkS
 
     return [slotStep(slot, current, { tune })]
   })
-
-  const crystalTuneSteps = oath.crystals.flatMap((crystal): BulkStep[] => {
-    const current = crystalDraftOf(crystal, changes.oath)
-    const tune = crystalTuneLimitOf(crystal, current.variantId)
-
-    if (tune === 0) {
-      return []
-    }
-
-    const action: SimulatorAction = { type: 'crystal', oath, crystal, draft: { tune } }
-
-    return [{ action, applied: current.tune === tune }]
-  })
-
-  return [...slotSteps, ...crystalTuneSteps]
 }
 
-function reinforceSlotsOf(
+export function reinforceSlotsOf(
   rows: readonly SimulatorRow[],
   changes: SimulatorChanges
 ): SimulatorSlot[] {
@@ -145,17 +133,24 @@ function reinforceSlotsOf(
     (slot) =>
       slot.slotId !== WEAPON_SLOT_ID &&
       slot.reinforceEditable &&
-      hasItem(slot, draftOf(slot, changes))
+      hasEquipmentItem(slot, draftOf(slot, changes))
   )
 }
 
-function enchantSteps({ rows }: BulkTarget, changes: SimulatorChanges): BulkStep[] {
+function enchantSteps(
+  tier: BulkEnchantTier,
+  { rows }: BulkTarget,
+  changes: SimulatorChanges
+): BulkStep[] {
   return slotsOf(rows).flatMap((slot) => {
     const current = draftOf(slot, changes)
-    const choices = slot.enchantChoices.filter(({ tier }) => tier === BEST_TIER)
+    const preferred = slot.enchantChoices.filter((choice) => choice.tier === tier)
+    const choices = preferred.length
+      ? preferred
+      : slot.enchantChoices.filter((choice) => choice.tier === BEST_TIER)
     const [first] = choices
 
-    if (first === undefined || !hasItem(slot, current)) {
+    if (first === undefined || !hasEquipmentItem(slot, current)) {
       return []
     }
 
@@ -241,8 +236,8 @@ function stepsOf(bulk: BulkChange, target: BulkTarget, changes: SimulatorChanges
         slotStep(slot, draftOf(slot, changes), { reinforce, amplified })
       )
     }
-    case 'bestEnchant':
-      return enchantSteps(target, changes)
+    case 'enchant':
+      return enchantSteps(bulk.tier, target, changes)
     case 'bestOath':
       return oathSteps(target, changes)
   }
@@ -259,10 +254,14 @@ export function bulkStatusOf(
     return 'unavailable'
   }
 
-  // 그 등급이 없는 세트의 장비를 낀 부위가 남으면 모두 바뀐 것으로 보이지 않는다.
-  const covered = bulk.kind !== 'item' || steps.length === ITEM_SLOTS[bulk.grade].length
+  if (bulk.kind === 'item') {
+    const expected = ITEM_SLOTS[bulk.grade].length
+    if (steps.length !== expected) {
+      return 'available'
+    }
+  }
 
-  if (covered && steps.every(({ applied }) => applied)) {
+  if (steps.every(({ applied }) => applied)) {
     return 'applied'
   }
 
@@ -278,13 +277,4 @@ export function changeInBulk(
     .filter(({ applied }) => !applied)
     .map(({ action }) => action)
     .reduce(simulatorReducer, changes)
-}
-
-export function highestReinforceOf(
-  rows: readonly SimulatorRow[],
-  changes: SimulatorChanges
-): number {
-  const values = reinforceSlotsOf(rows, changes).map((slot) => draftOf(slot, changes).reinforce)
-
-  return Math.min(REINFORCE_LIMIT, Math.max(0, ...values))
 }

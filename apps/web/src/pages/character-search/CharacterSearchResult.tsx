@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, Navigate } from '@tanstack/react-router'
 import {
   CHARACTER_PAGE_PATHS,
   type CharacterPage,
@@ -7,6 +7,7 @@ import {
   isSearchableCharacterName,
   type SearchedCharacter
 } from '#entities/character'
+import { characterNameMatches } from '#features/character-search'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import { ListBox } from '#shared/ui/ListBox'
 import { StateMessage } from '#shared/ui/StateMessage'
@@ -45,6 +46,16 @@ function SearchedCharacterList({
   characterPage: CharacterPage
 }): React.JSX.Element {
   const result = useSearchedCharacters(query)
+  if (characterPage === 'simulator' && result.status === 'success') {
+    const matches = characterNameMatches(result.value, query.characterName)
+    if (matches.status === 'single') {
+      const { serverId, characterId } = matches.character
+
+      return (
+        <Navigate to={CHARACTER_PAGE_PATHS.simulator} params={{ serverId, characterId }} replace />
+      )
+    }
+  }
 
   return <CharacterSearchCards result={result} characterPage={characterPage} />
 }

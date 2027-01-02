@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import { cardOptionRows, type EnchantRole } from '@dfragon/lib/enchant-options'
 import {
   ItemDetailCard,
@@ -5,11 +6,25 @@ import {
   Tooltip,
   type TooltipPopupProps
 } from '@dfragon/ui'
-import { type ReactElement, type ReactNode, useId, useState } from 'react'
+import { createContext, type ReactElement, type ReactNode, use, useId, useState } from 'react'
+import type { CharacterCard } from '#entities/character'
 import { useItemDetail } from '#widgets/item-tooltip/api/useItemDetail'
 import type { ItemCard, ItemTooltipDetail } from '#widgets/item-tooltip/model/item-detail'
 
 const FAILED = '아이템 정보를 받지 못했습니다.'
+const ItemTooltipRole = createContext<EnchantRole | undefined>(undefined)
+
+export function ItemTooltipRoleProvider({
+  role,
+  children
+}: {
+  role: CharacterCard['role'] | undefined
+  children: ReactNode
+}): React.JSX.Element {
+  const itemRole = role === 'dealer' || role === 'buffer' ? role : undefined
+
+  return <ItemTooltipRole value={itemRole}>{children}</ItemTooltipRole>
+}
 
 function cardOptions(
   card: ItemCard | null,
@@ -24,6 +39,11 @@ function cardOptions(
   return { slots: card.slots, rows }
 }
 
+const HIDDEN_STATUS_NAMES_BY_ROLE: Readonly<Record<EnchantRole, ReadonlySet<string>>> = {
+  dealer: new Set(['버프력']),
+  buffer: new Set(['공격력 증가', '최종 데미지 증가'])
+}
+
 function TooltipCard({
   item,
   role
@@ -31,9 +51,19 @@ function TooltipCard({
   item: ItemTooltipDetail
   role: EnchantRole | undefined
 }): React.JSX.Element {
+  const contextRole = use(ItemTooltipRole)
   const card = cardOptions(item.card, role)
 
-  return <ItemDetailCard item={item} card={card} />
+  if (contextRole === undefined) {
+    return <ItemDetailCard item={item} card={card} />
+  }
+
+  const hidden = HIDDEN_STATUS_NAMES_BY_ROLE[role ?? contextRole]
+  const status = item.status
+    .filter(({ name }) => !hidden.has(name))
+    .map(({ name, value }) => ({ name, value: formatNumber(value) }))
+
+  return <ItemDetailCard item={{ ...item, status }} card={card} />
 }
 
 function ItemTooltipBody({

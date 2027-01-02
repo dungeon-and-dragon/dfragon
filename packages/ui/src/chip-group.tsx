@@ -1,7 +1,11 @@
 import { ToggleGroup } from '@base-ui/react/toggle-group'
 import { ChipImpl } from './chip'
 
-export type ChipGroupItem<Value extends string> = Readonly<{ value: Value; label: string }>
+export type ChipGroupItem<Value extends string> = Readonly<{
+  value: Value
+  label: string
+  disabled?: boolean
+}>
 
 export type ChipGroupProps<Value extends string> = {
   items: readonly ChipGroupItem<Value>[]
@@ -32,6 +36,7 @@ export function ChipGroup<Value extends string>({
         <ChipImpl
           key={item.value}
           value={item.value}
+          disabled={item.disabled}
           className={size === 'md' ? 'chip-md' : undefined}
         >
           {item.label}

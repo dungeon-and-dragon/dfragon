@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
+import { SimulatorSlotsContext, useScrolledPast } from '#widgets/character-page-header'
 import type { CharacterIdentity } from '#entities/character'
 import { StateMessage } from '#shared/ui/StateMessage'
 import { useCharacterDetail } from '#entities/character-detail'
@@ -25,6 +26,10 @@ export function CharacterDetailScreen({
 }): React.JSX.Element {
   const result = useCharacterDetail(serverId, characterId)
   const navigate = useNavigate()
+  const [stats, setStats] = useState<HTMLElement | null>(null)
+  const [actions, setActions] = useState<HTMLElement | null>(null)
+  const [watchSummary, scrolled] = useScrolledPast()
+  const simulating = tab === 'simulator'
   useViewedCharacter(result.status === 'success' ? result.detail : null)
 
   async function navigateToCharacter(character: CharacterIdentity): Promise<void> {
@@ -54,13 +59,22 @@ export function CharacterDetailScreen({
         <div className="site-panels">
           <CharacterSummary
             detail={result.detail}
+            watch={simulating ? watchSummary : undefined}
+            simulatorStats={simulating ? <div className="contents" ref={setStats} /> : null}
             onCharacterChange={onCharacterChange ?? navigateToCharacter}
           />
           <CharacterTabs
             tab={tab}
             detail={result.detail}
             onTabChange={onTabChange}
-            simulator={simulator}
+            simulatorActions={simulating ? <div ref={setActions} className="shrink-0" /> : null}
+            simulator={
+              simulating && (
+                <SimulatorSlotsContext value={{ stats, actions, scrolled }}>
+                  {simulator}
+                </SimulatorSlotsContext>
+              )
+            }
           />
         </div>
       )

@@ -1,5 +1,14 @@
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { LAB_ITEM_TIERS, SLOT_ITEM_CATEGORIES } from '@dfragon/lib/lab-items'
+import { AVATAR_EMBLEM_COLORS } from '@dfragon/lib/avatar-presets'
+import {
+  ARTIFACT_RARITIES,
+  ARTIFACT_SLOT_COLORS,
+  PLATINUM_USAGES,
+  SIMULATOR_CATALOG_STATUSES,
+  simulatorCatalogOptionId,
+  simulatorCatalogScopeSchema
+} from '@dfragon/lib/simulator-catalog'
 import { z } from 'zod'
 import { createJsonRequest } from '#shared/api/json-request'
 import { API_BASE_URL, BROWSER_API_PATH, dfragonHttp } from '#shared/api/dfragon-api'
@@ -60,6 +69,26 @@ const slotItemCardSchema = z
     return { ...card, iconUrl }
   })
 
+const catalogOptionSchema = z.object({
+  id: simulatorCatalogOptionId,
+  itemId: simulatorCatalogScopeSchema.shape.jobId.removeDefault(),
+  itemName: z.string().nullable(),
+  itemRarity: z.string(),
+  status: z.enum(SIMULATOR_CATALOG_STATUSES)
+})
+const scopedCatalogOptionSchema = catalogOptionSchema.extend(
+  simulatorCatalogScopeSchema.pick({ jobId: true, jobGrowId: true, role: true, mainStat: true })
+    .shape
+)
+const simulatorCatalogSchema = z.object({
+  emblems: z.record(z.enum(AVATAR_EMBLEM_COLORS), z.array(scopedCatalogOptionSchema)),
+  platinum: z.record(z.enum(PLATINUM_USAGES), z.array(scopedCatalogOptionSchema)),
+  artifacts: z.record(
+    z.enum(ARTIFACT_SLOT_COLORS),
+    z.array(catalogOptionSchema.extend({ itemRarity: z.enum(ARTIFACT_RARITIES) }))
+  )
+})
+
 export const enchantOptionsSchema = z.object({
   slots: z.array(
     z.object({
@@ -92,7 +121,12 @@ export const enchantOptionsSchema = z.object({
         })
       )
     })
-  )
+  ),
+  simulatorCatalog: simulatorCatalogSchema.default(() => ({
+    emblems: { 붉은빛: [], 노란빛: [], 녹색빛: [], 푸른빛: [], 다색: [] },
+    platinum: { normal: [], buff: [] },
+    artifacts: { RED: [], BLUE: [], GREEN: [] }
+  }))
 })
 
 export type EnchantOptionsResponse = z.input<typeof enchantOptionsSchema>
@@ -109,8 +143,11 @@ function requestEnchantOptions(): Promise<EnchantOptions> {
   return requestJson(ENCHANT_OPTIONS_PATH, enchantOptionsSchema)
 }
 
-const enchantOptionsKey = ['lab-enchant-options'] as const
+export const enchantOptionsQuery = {
+  queryKey: ['lab-enchant-options'],
+  queryFn: requestEnchantOptions
+} as const
 
 export function useEnchantOptions(): LoadedResult<EnchantOptions> {
-  return useLoadedResult(enchantOptionsKey, requestEnchantOptions)
+  return useLoadedResult(enchantOptionsQuery.queryKey, enchantOptionsQuery.queryFn)
 }

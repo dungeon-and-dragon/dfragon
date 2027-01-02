@@ -1,0 +1,26 @@
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-popover);
+  background-color: var(--color-overlay);
+  transition: opacity var(--duration-state) var(--ease-standard);
+}
+
+.drawer-backdrop:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+.drawer-panel {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: var(--z-index-popover);
+  max-width: 100%;
+  overflow: auto;
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+  transition: transform var(--duration-state) var(--ease-standard);
+}
+
+.drawer-panel:is([data-starting-style], [data-ending-style]) {
+  transform: translateX(-100%);
+}
