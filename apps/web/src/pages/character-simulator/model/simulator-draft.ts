@@ -36,7 +36,10 @@ import {
   itemRarityOfGrade,
   toItemView
 } from '#entities/character'
-import type { EquipmentSimulationChange } from '#entities/character-detail'
+import type {
+  EquipmentSimulationChange,
+  SimulationCatalogChanges
+} from '#entities/character-detail'
 import type { LoadedResult } from '#shared/lib/useLoadedResult'
 import type {
   EnchantOptions,
@@ -47,6 +50,11 @@ import type {
 import { EMPTY_SLOT_NAME } from './empty-slot'
 import { equippedEnchantLabels, optionEnchantLabels } from './enchant-label'
 import type { AvatarPresetChange } from './simulator-avatar'
+import {
+  catalogRequestOf,
+  editSimulatorCatalog,
+  type SimulatorCatalogAction
+} from './simulator-catalog'
 import {
   changeUpgradeOption,
   changeUpgradeUnlock,
@@ -74,7 +82,7 @@ import {
 import {
   type BuffLevelChange,
   changeBuffLevel,
-  changeSwitchingEquipment,
+  switchingChangesAfter,
   type SwitchingEquipmentChange
 } from './simulator-switching'
 
@@ -246,6 +254,8 @@ export type SlotDraft = Readonly<{
   release: number | null
 }>
 
+export type WeaponTuneStage = number | 'complete'
+
 /** 0은 캐릭터가 고른 갈래를 지운 것이다. */
 export type SavedSkillUpgrades = Readonly<Record<string, UpgradeType | 0>>
 
@@ -284,7 +294,8 @@ export type SimulatorChanges = Readonly<{
   platinumLevels: PlatinumLevelChanges
   skillLevels: Readonly<Record<string, number>>
   skillUpgrades: SkillUpgradeChanges
-}>
+}> &
+  SimulationCatalogChanges
 
 export const NO_CHANGES: SimulatorChanges = {
   equipmentSet: null,
@@ -324,11 +335,13 @@ export type SimulationBody = Readonly<
     skillLevels?: readonly SkillLevelChange[]
     skillEvolutions?: readonly SkillUpgradeChange[]
     skillEnhancements?: readonly SkillUpgradeChange[]
-  } & Partial<Record<SlotItemCategory, string>>
+  } & Partial<Record<SlotItemCategory, string>> &
+    SimulationCatalogChanges
 >
 
 /** rows와 oath는 세트를 옮기기 전의 줄과 서약이고, slot, body, crystal은 지금 기준으로 옮긴 것이다. */
 export type SimulatorAction =
+  | SimulatorCatalogAction
   | Readonly<{
       type: 'equipmentSet'
       rows: readonly SimulatorRow[]
@@ -339,7 +352,11 @@ export type SimulatorAction =
   | Readonly<{ type: 'slotItem'; slotItem: SimulatorSlotItem; id: string | null }>
   | Readonly<{ type: 'avatarPreset'; preset: AvatarPresetChange }>
   | Readonly<{ type: 'buffLevel'; switching: BuffSwitching; level: number }>
-  | Readonly<{ type: 'switchingEquipment'; switching: BuffSwitching; count: number }>
+  | Readonly<{
+      type: 'switchingEquipment' | 'legendarySwitching'
+      switching: BuffSwitching
+      count: number
+    }>
   | Readonly<{ type: 'oathSet'; oath: SimulatorOath; setId: number }>
   | Readonly<{ type: 'oathBody'; body: SimulatorOathBody; id: string }>
   | Readonly<{
@@ -1060,6 +1077,10 @@ export function variantChoiceOf(
   return slot.variants.find(({ id }) => id === variantId)
 }
 
+export function hasEquipmentItem(slot: SimulatorSlot, draft: SlotDraft): boolean {
+  return !slot.empty || variantChoiceOf(slot, draft.variantId) !== undefined
+}
+
 /** 다른 무기 종류에서 고른 무기와 등급, 계열, 조율 완료 여부가 가장 많이 같은 선택지다. 등급이 같은 선택지가 없으면 없다. */
 export function closestWeaponOf(
   slot: SimulatorSlot,
@@ -1136,8 +1157,50 @@ export function tuneLimitOf(slot: SimulatorSlot, variantId: string | null): numb
   return choice.maxTune
 }
 
+export function legacyTuneChoices(slot: SimulatorSlot, variantId: string | null) {
+  const type = slot.weaponTypes.find(({ variants }) => variants.some(({ id }) => id === variantId))
+  const current = type?.variants.find(({ id }) => id === variantId)
+  if (current?.weapon?.line !== '기본' || current.rarity !== 'primordial') {
+    return null
+  }
+
+  const legacy = type?.variants.find(
+    ({ weapon, rarity }) => weapon?.line === '기본' && rarity === 'primordial' && !weapon.tuned
+  )
+  const completed = type?.variants.find(({ weapon }) => weapon?.line === '기본' && weapon.tuned)
+  if (legacy === undefined || completed === undefined) {
+    return null
+  }
+
+  return { legacy, completed }
+}
+
+export function tuneStagePatch(
+  slot: SimulatorSlot,
+  draft: SlotDraft,
+  stage: WeaponTuneStage
+): Partial<SlotDraft> {
+  const choices = legacyTuneChoices(slot, draft.variantId)
+  if (choices === null) {
+    if (stage === 'complete') {
+      return {}
+    }
+
+    return { tune: stage }
+  }
+
+  if (stage === 'complete') {
+    return { variantId: choices.completed.id, tune: 0, release: null }
+  }
+
+  return { variantId: choices.legacy.id, tune: stage }
+}
+
 function isTuneAllowed(slot: SimulatorSlot, draft: SlotDraft): boolean {
-  return draft.tune === slot.wornTune || isInRange(draft.tune, tuneLimitOf(slot, draft.variantId))
+  return (
+    (draft.variantId === slot.wornVariantId && draft.tune === slot.wornTune) ||
+    isInRange(draft.tune, tuneLimitOf(slot, draft.variantId))
+  )
 }
 
 function isPotencyAllowed(slot: SimulatorSlot, draft: SlotDraft): boolean {
@@ -1422,14 +1485,26 @@ export function simulatorReducer(
 
       return { ...changes, buffLevel }
     }
-    case 'switchingEquipment': {
-      const switchingEquipment = changeSwitchingEquipment(
+    case 'avatarEmblem':
+    case 'emblemColor':
+    case 'buffPlatinum':
+    case 'artifact': {
+      const { avatarEmblems, buffPlatinum, artifacts, ...rest } = changes
+      const next = editSimulatorCatalog({ avatarEmblems, buffPlatinum, artifacts }, action)
+
+      return { ...rest, ...catalogRequestOf({ avatarEmblems, buffPlatinum, artifacts, ...next }) }
+    }
+    case 'switchingEquipment':
+    case 'legendarySwitching': {
+      const { switchingEquipment, legendarySwitching } = switchingChangesAfter(
         action.switching,
-        changes.switchingEquipment,
+        changes,
+        action.type === 'switchingEquipment' ? 'unique' : 'legendary',
         action.count
       )
+      const { legendarySwitching: _previous, ...rest } = changes
 
-      return { ...changes, switchingEquipment }
+      return { ...rest, switchingEquipment, ...catalogRequestOf({ legendarySwitching }) }
     }
     case 'oathSet': {
       const oath = changeOathSet(changes.oath, action.oath, action.setId)
@@ -1583,7 +1658,8 @@ function toSimulationChange(slot: SimulatorSlot, draft: SlotDraft): SimulationCh
 export function simulationBody(
   rows: readonly SimulatorRow[],
   oath: SimulatorOath | null,
-  changes: SimulatorChanges
+  changes: SimulatorChanges,
+  catalogChanges = catalogRequestOf(changes)
 ): SimulationBody {
   const equipment = rows.flatMap((row) => {
     if (row.kind !== 'equipment') {
@@ -1632,6 +1708,7 @@ export function simulationBody(
     ...avatarPreset,
     ...buffLevel,
     ...switchingEquipment,
+    ...catalogChanges,
     ...oathSet,
     ...oathBody,
     ...oathUpgrade,
@@ -1643,7 +1720,10 @@ export function isWornEquipment(body: SimulationBody): boolean {
   return body.equipment.length === 0 && Object.keys(body).length === 1
 }
 
-export function hasChanges(changes: SimulatorChanges): boolean {
+export function hasChanges(
+  changes: SimulatorChanges,
+  catalogChanges = catalogRequestOf(changes)
+): boolean {
   const changedEquipment = Object.keys(changes.equipment).length > 0
   const changedSlotItems = Object.keys(changes.slotItems).length > 0
   const changedSet = changes.equipmentSet !== null
@@ -1664,6 +1744,7 @@ export function hasChanges(changes: SimulatorChanges): boolean {
     changedAvatar ||
     changedBuffLevel ||
     changedSwitchingEquipment ||
+    Object.keys(catalogChanges).length > 0 ||
     hasOathChanges(changes.oath) ||
     changedOathSetOption ||
     changedPlatinumLevels ||

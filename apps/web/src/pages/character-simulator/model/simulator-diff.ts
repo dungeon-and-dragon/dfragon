@@ -1,8 +1,17 @@
+import type { AVATAR_LOOK_SLOTS } from '@dfragon/lib/avatar-look'
 import type { EnchantGradeSlot } from '@dfragon/lib/enchant-grades'
 import type { SlotItemCategory } from '@dfragon/lib/lab-items'
+import {
+  ARTIFACT_SLOT_COLORS,
+  PLATINUM_AVATAR_SLOTS,
+  type ArtifactSlotColor,
+  type CatalogOption,
+  type PlatinumAvatarSlot
+} from '@dfragon/lib/simulator-catalog'
 import type { EnchantOption, ItemView } from '#entities/character'
 import type { LabEnchantCard } from '#entities/item'
 import type { ConversionPrice } from '#pages/character-simulator/api/useConversionPrices'
+import { catalogRequestOf } from './simulator-catalog'
 import {
   blackFangConversionOf,
   draftOf,
@@ -12,7 +21,9 @@ import {
   sameEnchantLabels,
   type SimulatorChanges,
   type SimulatorSlot,
-  slotItemChoiceOf
+  slotItemChoiceOf,
+  variantChoiceOf,
+  type WeaponTuneStage
 } from './simulator-draft'
 import {
   crystalDraftOf,
@@ -21,7 +32,7 @@ import {
   oathInSet,
   type OathChanges
 } from './simulator-oath'
-import type { RestoreContext } from './simulator-share'
+import { type RestoreContext, simulatorCatalogFor } from './simulator-share'
 
 type Difference<T> = Readonly<{ before: T; after: T }>
 type EquipmentChange = Readonly<{ slotId: EnchantGradeSlot }> &
@@ -29,12 +40,24 @@ type EquipmentChange = Readonly<{ slotId: EnchantGradeSlot }> &
     | ({ kind: 'item' } & Difference<ItemView>)
     | ({ kind: 'reinforce' } & Difference<{ reinforce: number; amplified: boolean }>)
     | ({ kind: 'enchant' } & Difference<readonly EnchantOption[]>)
-    | ({ kind: 'tune' | 'potency' | 'release' } & Difference<number | null>)
+    | ({ kind: 'tune' } & Difference<WeaponTuneStage>)
+    | ({ kind: 'potency' | 'release' } & Difference<number | null>)
   )
 type CrystalChange = Readonly<{ slotNo: number }> &
   (({ kind: 'crystal' } & Difference<ItemView>) | ({ kind: 'crystalTune' } & Difference<number>))
 type Price = Pick<LabEnchantCard, 'unitPrice' | 'cost'>
 type Currency = NonNullable<Price['cost']>
+type CatalogChange = (
+  | {
+      kind: 'avatarEmblem'
+      avatarSlotId: (typeof AVATAR_LOOK_SLOTS)[number]
+      socketNo: number
+      platinum: boolean
+    }
+  | { kind: 'buffPlatinum'; avatarSlotId: PlatinumAvatarSlot }
+  | { kind: 'artifact'; color: ArtifactSlotColor }
+) &
+  Difference<string | null> & { pending: boolean }
 
 export type SimulatorDifference = (
   | EquipmentChange
@@ -44,6 +67,8 @@ export type SimulatorDifference = (
   | ({ kind: 'oathUpgrade' } & Difference<OathChanges['upgrade']>)
   | ({ kind: 'equipmentSet' | 'avatarPreset' | 'oathSetOption' } & Difference<string | null>)
   | ({ kind: 'oathSet' | 'buffLevel' | 'switchingEquipment' } & Difference<number | null>)
+  | ({ kind: 'legendarySwitching'; pending: true } & Difference<number>)
+  | CatalogChange
 ) & { price?: Price }
 
 function costOf(entries: readonly SimulatorDifference[]) {
@@ -157,7 +182,23 @@ function equipmentDifferences(
         after: { reinforce: draft.reinforce, amplified: draft.amplified }
       })
     }
-    for (const kind of ['tune', 'potency', 'release'] as const) {
+    const wornTune = variantChoiceOf(worn.slot, original.variantId)?.weapon?.tuned
+      ? 'complete'
+      : original.tune
+    const nextTune = variantChoiceOf(slot, draft.variantId)?.weapon?.tuned ? 'complete' : draft.tune
+    if (wornTune !== nextTune) {
+      const entry = { kind: 'tune', slotId, before: wornTune, after: nextTune } as const
+      const projectedTune = variantChoiceOf(slot, projected.variantId)?.weapon?.tuned
+        ? 'complete'
+        : projected.tune
+      if (nextTune === projectedTune) {
+        automatic.push({ ...entry, reason: 'set' })
+      } else {
+        direct.push(entry)
+      }
+    }
+
+    for (const kind of ['potency', 'release'] as const) {
       if (original[kind] === draft[kind]) {
         continue
       }
@@ -180,6 +221,62 @@ function equipmentDifferences(
       })
     }
   }
+}
+
+function catalogSelection(
+  choice: { wornItemName: string | null; options: readonly CatalogOption[] } | undefined,
+  optionId: string | null
+) {
+  const option = choice?.options.find(({ id }) => id === optionId)
+  const before = choice?.wornItemName ?? null
+  const after = option?.itemName ?? option?.itemRarity ?? optionId
+
+  return { before, after, pending: option?.status === 'pending' }
+}
+
+function catalogDifferences(context: RestoreContext, changes: SimulatorChanges): CatalogChange[] {
+  const view = simulatorCatalogFor(context, changes)
+  const catalog = catalogRequestOf(changes, view ?? null)
+
+  return [
+    ...(catalog.avatarEmblems ?? []).map(({ slotId, slotNo, optionId }) => {
+      const socket = view?.sockets.find(
+        (entry) => entry.slotId === slotId && entry.slotNo === slotNo
+      )
+
+      return {
+        kind: 'avatarEmblem' as const,
+        avatarSlotId: slotId,
+        socketNo: slotNo,
+        platinum: socket?.color === '플래티넘',
+        ...catalogSelection(socket, optionId)
+      }
+    }),
+    ...PLATINUM_AVATAR_SLOTS.flatMap((slotId) => {
+      const id = catalog.buffPlatinum?.[slotId]
+
+      if (id === undefined) {
+        return []
+      }
+
+      return [
+        {
+          kind: 'buffPlatinum' as const,
+          avatarSlotId: slotId,
+          ...catalogSelection(view?.buffPlatinum[slotId], id)
+        }
+      ]
+    }),
+    ...ARTIFACT_SLOT_COLORS.flatMap((color) => {
+      const id = catalog.artifacts?.[color]
+
+      if (id === undefined) {
+        return []
+      }
+
+      return [{ kind: 'artifact' as const, color, ...catalogSelection(view?.artifacts[color], id) }]
+    })
+  ]
 }
 
 function oathDifferences(
@@ -263,6 +360,7 @@ export function simulatorDiffOf(
   if (changes.avatarPreset !== null) {
     direct.push({ kind: 'avatarPreset', before: null, after: changes.avatarPreset })
   }
+  direct.push(...catalogDifferences(context, changes))
 
   if (changes.buffLevel !== null && context.switching !== null) {
     direct.push({ kind: 'buffLevel', before: context.switching.level, after: changes.buffLevel })
@@ -273,6 +371,15 @@ export function simulatorDiffOf(
       kind: 'switchingEquipment',
       before: context.switching.equipment.count,
       after: changes.switchingEquipment
+    })
+  }
+
+  if (changes.legendarySwitching !== undefined && context.switching?.equipment != null) {
+    direct.push({
+      kind: 'legendarySwitching',
+      before: 0,
+      after: changes.legendarySwitching,
+      pending: true
     })
   }
 

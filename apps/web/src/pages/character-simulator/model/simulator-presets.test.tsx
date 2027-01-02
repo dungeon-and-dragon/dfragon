@@ -9,7 +9,12 @@ import { useRefreshCharacterDetail } from '#entities/character-detail'
 import { characterUrl } from '#entities/character-detail/api/character-detail.handlers'
 import { loadedEnchantOptions } from '#pages/character-simulator/api/enchant-options.fixture'
 import { server } from '#testing/test-support/msw-server'
-import { NO_CHANGES, toEquipmentSet, toSimulatorRows } from './simulator-draft'
+import {
+  NO_CHANGES,
+  type SimulatorChanges,
+  toEquipmentSet,
+  toSimulatorRows
+} from './simulator-draft'
 import { toSimulatorOath } from './simulator-oath'
 import { simulatorPresetStore } from './simulator-presets'
 
@@ -163,6 +168,41 @@ it('계정 목록 조회와 저장 오류를 전달하고 로컬로 대체하지
   await expect(store.save(1, changes)).rejects.toMatchObject({ status: 500 })
   expect(await client.fetchQuery(local.listQuery)).toMatchObject([
     { name: '기존', changes: NO_CHANGES }
+  ])
+})
+
+it('계정 프리셋의 카탈로그 옵션, 해제 값과 레전더리 수를 저장하고 다시 읽는다', async () => {
+  const changes: SimulatorChanges = {
+    ...NO_CHANGES,
+    avatarEmblems: [{ slotId: 'JACKET', slotNo: 1, optionId: 'normal-platinum' }],
+    buffPlatinum: { JACKET: null },
+    artifacts: { BLUE: null, GREEN: 'pending-artifact' },
+    legendarySwitching: 4
+  }
+  const client = queryClient()
+  const account = session('11')
+  const store = simulatorPresetStore(account, identity, client)!
+  let stored: unknown
+  server.use(
+    http.post(`${base}/1`, async ({ request }) => {
+      stored = await request.json()
+
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.get(base, () =>
+      HttpResponse.json({ presets: [{ ...saved, changes: { ...changes, version: 1 } }] })
+    )
+  )
+
+  await store.save(1, changes)
+  expect(stored).toEqual({ accountId: '11', changes: { ...changes, version: 1 } })
+  expect(await client.fetchQuery(store.listQuery)).toEqual([
+    {
+      slotNo: 1,
+      name: null,
+      updatedAt: saved.updatedAt,
+      changes
+    }
   ])
 })
 

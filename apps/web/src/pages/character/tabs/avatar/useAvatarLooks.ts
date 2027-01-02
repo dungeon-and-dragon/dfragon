@@ -1,4 +1,4 @@
-import { AVATAR_LOOK_SLOTS, avatarLookOf } from '@dfragon/lib/avatar-look'
+import { AVATAR_LOOK_SLOTS, AVATAR_SLOT_LABELS, avatarLookOf } from '@dfragon/lib/avatar-look'
 import { useQueries } from '@tanstack/react-query'
 import { type CharacterDetailView, itemRarityOfGrade } from '#entities/character'
 import { itemDetailQuery } from '#widgets/item-tooltip'
@@ -6,20 +6,6 @@ import { itemDetailQuery } from '#widgets/item-tooltip'
 export type EquippedAvatar = CharacterDetailView['avatar'][number]
 
 export type AvatarSlotId = (typeof AVATAR_LOOK_SLOTS)[number]
-
-const SLOT_LABELS = {
-  HEADGEAR: '모자',
-  HAIR: '머리',
-  FACE: '얼굴',
-  JACKET: '상의',
-  PANTS: '하의',
-  SHOES: '신발',
-  BREAST: '목가슴',
-  WAIST: '허리',
-  SKIN: '피부',
-  AURORA: '오라',
-  WEAPON: '무기'
-} satisfies Record<AvatarSlotId, string>
 
 type LookItem = Readonly<{ itemId: string; itemName: string | null }>
 
@@ -71,6 +57,6 @@ export function useAvatarLooks(avatars: readonly EquippedAvatar[]) {
       }
     }
 
-    return { id, label: SLOT_LABELS[id], equipped, look }
+    return { id, label: AVATAR_SLOT_LABELS[id], equipped, look }
   })
 }

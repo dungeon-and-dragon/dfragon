@@ -180,6 +180,10 @@ function row(label: string) {
 }
 
 it('프리셋 창을 닫고 시작해 1~3번 저장, 별명 수정, 새로고침, 불러오기와 되돌리기, 덮어쓰기, 삭제를 지원한다', async () => {
+  vi.stubGlobal(
+    'confirm',
+    vi.fn(() => true)
+  )
   await render()
   expect(dialog()).toBeNull()
   expect(container.querySelector('[aria-label="무기 장비 선택"]')).not.toBeNull()
@@ -222,6 +226,27 @@ it('프리셋 창을 닫고 시작해 1~3번 저장, 별명 수정, 새로고침
   expect(slot(3).textContent).not.toContain('불러오기')
   await click(slot(2), '불러오기')
   expect(level()).toBe('15')
+})
+
+it('프리셋 불러오기를 취소하면 편집 상태와 저장 목록이 남고 확인하면 저장한 레벨이 적용된다', async () => {
+  localStorage.setItem(storageKey, JSON.stringify([saved(1, 19)]))
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+  vi.stubGlobal('confirm', confirm)
+  await render()
+  const level = () => container.querySelector<HTMLInputElement>('[aria-label="스위칭 레벨"]')?.value
+  await click(container, '스위칭 레벨 올리기')
+  expect(level()).toBe('17')
+
+  await open(1)
+  await click(slot(1), '불러오기')
+  expect(confirm).toHaveBeenCalledOnce()
+  expect(level()).toBe('17')
+  expect(dialog()).not.toBeNull()
+
+  await click(slot(1), '불러오기')
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(level()).toBe('19')
+  expect(dialog()).toBeNull()
 })
 
 it('비교를 열 때 같은 계산을 공유하고 기준 열에 맞춰 증감을 바꾸며 캐릭터 갱신 후 다시 비교할 때 계산한다', async () => {
@@ -275,6 +300,37 @@ it('모바일 시트에서 착용 중과 선택한 슬롯만 비교한다', asyn
   await expect.poll(() => row('명성')).toEqual(['50,000', '50,030+30'])
   expect(dialog().querySelector('thead')?.textContent).toContain('프리셋 3')
   expect(dialog().querySelector('thead')?.textContent).not.toContain('프리셋 1')
+})
+
+it('프리셋 비교의 풀조율 부위 수는 조율 완료 태초 레거시 무기를 포함한다', async () => {
+  const preset = saved(1, 16)
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify([
+      {
+        ...preset,
+        changes: {
+          ...preset.changes,
+          equipment: {
+            WEAPON: {
+              variantId: '4594a10b84a066d7a78477f9ddd4f142',
+              reinforce: 10,
+              amplified: false,
+              enchantId: null,
+              tune: 0,
+              potency: null,
+              release: null
+            }
+          }
+        }
+      }
+    ])
+  )
+  await render()
+  await open(1)
+  await click(dialog(), '비교')
+  const [worn, completed] = row('풀조율')
+  expect(Number.parseInt(completed, 10)).toBe(Number.parseInt(worn, 10) + 1)
 })
 
 it('로그인 저장과 별명 수정을 계정에 반영하고 새로고침 뒤 같은 슬롯의 편집값을 불러온다', async () => {

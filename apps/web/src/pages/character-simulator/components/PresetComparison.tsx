@@ -13,6 +13,7 @@ import {
   rowsInEquipmentSet,
   type SimulatorChanges,
   tuneLimitOf,
+  variantChoiceOf,
   WEAPON_SLOT_ID
 } from '#pages/character-simulator/model/simulator-draft'
 import { crystalCountsOf, oathInSet } from '#pages/character-simulator/model/simulator-oath'
@@ -60,7 +61,10 @@ function summary(context: RestoreContext, changes: SimulatorChanges) {
       amplified++
     }
 
-    if (draft.tune > 0 && draft.tune === tuneLimitOf(slot, draft.variantId)) {
+    if (
+      variantChoiceOf(slot, draft.variantId)?.weapon?.tuned ||
+      (draft.tune > 0 && draft.tune === tuneLimitOf(slot, draft.variantId))
+    ) {
       tuned++
     }
   }

@@ -8,6 +8,14 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { EnchantGradeSlot } from '@dfragon/lib/enchant-grades'
+import { AVATAR_LOOK_SLOTS } from '@dfragon/lib/avatar-look'
+import { SWITCHING_EQUIPMENT_MAX } from '@dfragon/lib/buff-switching'
+import {
+  ARTIFACT_SLOT_COLORS,
+  isPlatinumAvatarSlot,
+  PLATINUM_AVATAR_SLOTS,
+  simulatorCatalogOptionId
+} from '@dfragon/lib/simulator-catalog'
 import { z } from 'zod'
 import { apiCardScoreSchema, type CharacterIdentity } from '#entities/character/@x/character-detail'
 import { requestCharacterJson } from './character-api'
@@ -20,12 +28,41 @@ const scorePairSchema = z.object({
   simulated: z.number().nullable()
 })
 
+const optionId = simulatorCatalogOptionId.nullable()
+const switchingCount = z.int().min(0).max(SWITCHING_EQUIPMENT_MAX)
+const avatarEmblemChange = z
+  .strictObject({ slotId: z.enum(AVATAR_LOOK_SLOTS), slotNo: z.int().positive(), optionId })
+  .refine(({ slotId, slotNo }) => slotNo <= (isPlatinumAvatarSlot(slotId) ? 3 : 2))
+
+export const simulationCatalogChangesSchema = z.object({
+  avatarEmblems: z
+    .array(avatarEmblemChange)
+    .refine(
+      (changes) =>
+        new Set(changes.map(({ slotId, slotNo }) => `${slotId}:${slotNo}`)).size === changes.length
+    )
+    .optional(),
+  buffPlatinum: z.partialRecord(z.enum(PLATINUM_AVATAR_SLOTS), optionId).optional(),
+  artifacts: z.partialRecord(z.enum(ARTIFACT_SLOT_COLORS), optionId).optional(),
+  legendarySwitching: switchingCount.optional()
+})
+
+export type SimulationCatalogChanges = Readonly<z.output<typeof simulationCatalogChangesSchema>>
+
+export const simulationMetaSchema = z.object({
+  legendarySwitching: z.object({ count: switchingCount, status: z.literal('pending') }).optional(),
+  pendingArtifacts: z.array(z.enum(ARTIFACT_SLOT_COLORS)).optional()
+})
+
+export type SimulationMeta = z.output<typeof simulationMetaSchema>
+
 export const equipmentSimulationSchema = z.object({
   baseline: apiCardScoreSchema.nullable(),
   simulated: apiCardScoreSchema.nullable(),
   // 명성을 내기 전 API가 답해도 점수는 그대로 보인다.
   solo: scorePairSchema.optional(),
-  fame: scorePairSchema.optional()
+  fame: scorePairSchema.optional(),
+  meta: simulationMetaSchema.optional()
 })
 
 export type EquipmentSimulation = z.output<typeof equipmentSimulationSchema>

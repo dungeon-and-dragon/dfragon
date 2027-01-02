@@ -3,7 +3,8 @@ import {
   type BuffSwitchingEquipment,
   buffSwitchingOf,
   isSelectableBuffLevel,
-  isSelectableSwitchingEquipment
+  isSelectableSwitchingEquipment,
+  SWITCHING_EQUIPMENT_MAX
 } from '@dfragon/lib/buff-switching'
 import type { CharacterDetailView, EnchantRole } from '#entities/character'
 
@@ -67,18 +68,29 @@ export function switchingEquipmentOf(
   return change
 }
 
-export function changeSwitchingEquipment(
+export function switchingChangesAfter(
   switching: BuffSwitching,
-  change: SwitchingEquipmentChange,
+  changes: {
+    switchingEquipment: SwitchingEquipmentChange
+    legendarySwitching?: number | undefined
+  },
+  kind: 'unique' | 'legendary',
   count: number
-): SwitchingEquipmentChange {
-  if (!isSelectableSwitchingEquipment(switching, count)) {
-    return change
+) {
+  const { equipment } = switching
+  if (equipment === null || !isSelectableSwitchingEquipment(switching, count)) {
+    return changes
   }
 
-  if (count === switching.equipment?.count) {
-    return null
-  }
+  const remaining = SWITCHING_EQUIPMENT_MAX - count
+  const unique =
+    kind === 'unique'
+      ? count
+      : Math.min(switchingEquipmentOf(equipment, changes.switchingEquipment), remaining)
+  const legendary =
+    kind === 'legendary' ? count : Math.min(changes.legendarySwitching ?? 0, remaining)
+  const switchingEquipment = unique === equipment.count ? null : unique
+  const legendarySwitching = legendary > 0 ? legendary : undefined
 
-  return count
+  return { switchingEquipment, legendarySwitching }
 }

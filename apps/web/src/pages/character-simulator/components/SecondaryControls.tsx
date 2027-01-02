@@ -168,6 +168,8 @@ function Switching({
     }
   }
   const changeCount = (count: number) => actions.onSwitchingEquipmentChange(switching, count)
+  const changeLegendary = (count: number) => actions.onLegendarySwitchingChange(switching, count)
+  const legendary = changes.legendarySwitching ?? 0
 
   return (
     <section className="site-panel" aria-labelledby={heading}>
@@ -185,14 +187,24 @@ function Switching({
           onChange={changeLevel}
         />
         {equipment && (
-          <SwitchingField
-            label={SWITCHING_EQUIPMENT_COPY.label}
-            name={SWITCHING_EQUIPMENT_COPY.inputLabel}
-            min={0}
-            max={equipment.max}
-            value={switchingEquipmentOf(equipment, changes.switchingEquipment)}
-            onChange={changeCount}
-          />
+          <>
+            <SwitchingField
+              label={SWITCHING_EQUIPMENT_COPY.label}
+              name={SWITCHING_EQUIPMENT_COPY.inputLabel}
+              min={0}
+              max={equipment.max}
+              value={switchingEquipmentOf(equipment, changes.switchingEquipment)}
+              onChange={changeCount}
+            />
+            <SwitchingField
+              label={legendary > 0 ? '레전더리 짙편린 (수치 미정)' : '레전더리 짙편린'}
+              name="레전더리 짙편린 부위 수"
+              min={0}
+              max={equipment.max}
+              value={legendary}
+              onChange={changeLegendary}
+            />
+          </>
         )}
       </div>
     </section>

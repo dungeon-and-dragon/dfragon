@@ -552,25 +552,30 @@ const WORN_UPGRADE = [
   '진리 도달'
 ].map((option, index) => ({ step: index + 1, option }))
 
-it('묵언의 진의는 해금한 1~4단계에만 선택지를 보이고, 고른 선택지를 퍼쿨 요청과 주소에 싣는다', async () => {
+it('묵언의 진의는 해금한 1~9단계의 선택지를 보이고, 고른 선택지를 퍼쿨 요청과 주소에 싣는다', async () => {
   await render(skillRatesResponse())
   await vi.waitFor(() => expect(selectOf('첫 번째 진의 선택지')).not.toBeNull())
 
   expect(selectOf('첫 번째 진의 선택지')?.textContent).toBe('쿨타임 감소')
   expect(selectOf('네 번째 진의 선택지')?.textContent).toBe('최종 데미지')
-  expect(selectOf('다섯 번째 진의 선택지')).toBeNull()
+  expect(selectOf('다섯 번째 진의 선택지')?.textContent).toBe('이동속도')
 
   const firstOptions = await openSelect('첫 번째 진의 선택지')
   const firstNames = firstOptions.map(({ textContent }) => textContent)
   expect(firstNames).toEqual(['최종 데미지', '쿨타임 감소', '서약 포인트'])
   await act(async () => firstOptions[0]!.click())
   await pick('두 번째 진의 선택지', '서약 포인트')
+  const lateOptions = await openSelect('다섯 번째 진의 선택지')
+  expect(lateOptions.map(({ textContent }) => textContent)).toEqual(['이동속도', '범위', '방어력'])
+  await act(async () => lateOptions[1]!.click())
 
   expect(selectOf('첫 번째 진의 선택지')?.textContent).toBe('최종 데미지')
   const oathUpgrade = [
     { step: 1, option: '강인한 통찰' },
     { step: 2, option: '자비의 맹세' },
-    ...WORN_UPGRADE.slice(2)
+    ...WORN_UPGRADE.slice(2, 4),
+    { step: 5, option: '숭고한 동행' },
+    ...WORN_UPGRADE.slice(5)
   ]
 
   const changed = { equipment: [], oathUpgrade }

@@ -1,3 +1,4 @@
+import { AVATAR_SLOT_LABELS } from '@dfragon/lib/avatar-look'
 import { formatNumber } from '@dfragon/lib/number-format'
 import { BottomSheet, Button, CloseIcon, Dialog, IconButton } from '@dfragon/ui'
 import { type ReactNode, useState } from 'react'
@@ -15,7 +16,7 @@ import {
   encodeChanges,
   type RestoreContext
 } from '#pages/character-simulator/model/simulator-share'
-import { hasChanges, type SimulatorChanges } from '#pages/character-simulator/model/simulator-draft'
+import type { SimulatorChanges } from '#pages/character-simulator/model/simulator-draft'
 
 type Diff = ReturnType<typeof simulatorDiffOf>
 
@@ -39,8 +40,40 @@ function comparison(entry: SimulatorDifference, context: RestoreContext, side: '
       return context.wornOath.sets.find((set) => set.setId === entry[side])?.name
     case 'avatarPreset':
       return avatarPresetNameOf(entry[side] === BEST_AVATAR_PRESET ? BEST_AVATAR_PRESET : null)
-    case 'oathUpgrade':
-      return formatNumber(entry[side]?.length ?? 0)
+    case 'oathUpgrade': {
+      const selections = entry[side] ?? []
+      if (entry.before?.length !== entry.after?.length) {
+        return formatNumber(selections.length)
+      }
+      const other = side === 'before' ? entry.after : entry.before
+
+      return selections
+        .filter(({ option }, index) => option !== other?.[index]?.option)
+        .map(({ option }) => option)
+        .join(', ')
+    }
+    case 'tune': {
+      const stage = entry[side]
+      if (stage === 'complete') {
+        return '완료'
+      }
+
+      return formatNumber(stage)
+    }
+    case 'legendarySwitching':
+      if (side === 'after') {
+        return `${formatNumber(entry.after)} (수치 미정)`
+      }
+
+      return formatNumber(entry.before)
+    case 'artifact':
+    case 'avatarEmblem':
+    case 'buffPlatinum':
+      if (side === 'after' && entry.pending) {
+        return `${entry.after} (수치 미정)`
+      }
+
+      return entry[side]
     case 'oathSetOption':
       return entry[side]
     default: {
@@ -81,6 +114,23 @@ function changeLabel(entry: SimulatorDifference, context: RestoreContext) {
     return { title: '칭호', creature: '크리쳐', aura: '오라' }[entry.category]
   }
 
+  if (entry.kind === 'avatarEmblem') {
+    const slot = AVATAR_SLOT_LABELS[entry.avatarSlotId]
+    if (entry.platinum) {
+      return `${slot} 플래티넘`
+    }
+
+    return `${slot} 엠블렘 ${formatNumber(entry.socketNo)}`
+  }
+
+  if (entry.kind === 'buffPlatinum') {
+    return { JACKET: '버프강화 상의 플래티넘', PANTS: '버프강화 하의 플래티넘' }[entry.avatarSlotId]
+  }
+
+  if (entry.kind === 'artifact') {
+    return { RED: '레드 아티팩트', BLUE: '블루 아티팩트', GREEN: '그린 아티팩트' }[entry.color]
+  }
+
   return {
     equipmentSet: '장비 세트',
     avatarPreset: '아바타',
@@ -89,7 +139,8 @@ function changeLabel(entry: SimulatorDifference, context: RestoreContext) {
     oathBody: '서약',
     oathUpgrade: context.wornOath.upgrade?.title ?? '진의',
     buffLevel: '버프 강화',
-    switchingEquipment: '짙편린'
+    switchingEquipment: '짙편린',
+    legendarySwitching: '레전더리 짙편린'
   }[entry.kind]
 }
 
@@ -112,10 +163,14 @@ function ChangeSummary({ diff, context }: { diff: Diff; context: RestoreContext 
               </h3>
               {entries.map((entry) => {
                 const label = changeLabel(entry, context)
+                const key =
+                  entry.kind === 'avatarEmblem'
+                    ? `${entry.kind}:${entry.avatarSlotId}:${entry.socketNo}`
+                    : label
 
                 return (
                   <div
-                    key={label}
+                    key={key}
                     className="grid grid-cols-[1fr_1.5fr_1.5fr] gap-2 border-b border-line py-2"
                   >
                     <strong>
@@ -167,6 +222,7 @@ function shareUrl(changes: SimulatorChanges) {
 export function SimulatorActions({
   context,
   changes,
+  dirty,
   diff,
   narrow,
   onUndo,
@@ -175,6 +231,7 @@ export function SimulatorActions({
 }: {
   context: RestoreContext
   changes: SimulatorChanges
+  dirty: boolean
   diff: Diff
   narrow: boolean
   onUndo: (() => void) | undefined
@@ -196,7 +253,7 @@ export function SimulatorActions({
       <Button size="sm" variant="ghost" disabled={!onUndo} onClick={onUndo}>
         되돌리기
       </Button>
-      <Button size="sm" variant="ghost" disabled={!hasChanges(changes)} onClick={onReset}>
+      <Button size="sm" variant="ghost" disabled={!dirty} onClick={onReset}>
         초기화
       </Button>
       <ClipboardCopyButton label="공유" text={shareUrl(changes)} />

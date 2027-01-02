@@ -1,13 +1,14 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { Button, Checkbox, type CheckboxProps, ChevronDownIcon, ChipGroup } from '@dfragon/ui'
+import { Button, ChevronDownIcon, ChipGroup } from '@dfragon/ui'
 import { Fragment, type ReactNode, useId, useState } from 'react'
 import { tuneNumeral } from '#entities/character'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
-import { ACCESSORY_SLOTS, ARMOR_SLOTS } from '#pages/character-simulator/model/simulator-bulk'
 import {
   draftOf,
   EMPTY_SLOT_NAME,
   enchantLabelsOf,
+  hasEquipmentItem,
+  legacyTuneChoices,
   equipmentSetNameOf,
   REINFORCE_LIMIT,
   resolvedItemsOf,
@@ -15,29 +16,22 @@ import {
   type SimulatorRow,
   type SlotDraft,
   slotItemChoiceOf,
-  tuneLimitOf
+  tuneLimitOf,
+  tuneStagePatch,
+  type WeaponTuneStage
 } from '#pages/character-simulator/model/simulator-draft'
-import {
-  availableSlot,
-  type useEquipmentSelection
-} from '#pages/character-simulator/model/useEquipmentSelection'
 import type { BulkActions } from './BulkEditor'
 import type { SetPointView } from '#pages/character-simulator/model/simulator-set-points'
 import type { SimulatorPlatinums } from '#pages/character-simulator/model/simulator-platinum'
 import type { SimulatorTarget } from '#pages/character-simulator/model/simulator-target'
 import { ItemText, SetText } from './EquipmentList'
-import { EnchantText, ReinforceControl } from './SlotControls'
+import { EnchantText, ReinforceControl, ReleaseControl } from './SlotControls'
 import type { SlotEditorActions } from './SlotEditor'
 import { TuneSelect } from './TuneSelect'
 
-const GROUPS = [
-  { label: '방어구', slots: ARMOR_SLOTS },
-  { label: '액세서리', slots: ACCESSORY_SLOTS },
-  { label: '특수장비', slots: ['SUPPORT', 'MAGIC_STON', 'EARRING'] }
-]
 const MODES = ['기본', '강화, 증폭', '조율'].map((value) => ({ label: value, value }))
 const ROW =
-  'grid grid-cols-[24px_64px_minmax(0,1.25fr)_184px_152px_minmax(0,1fr)] items-center gap-3 border-b border-line px-3 py-2'
+  'grid grid-cols-[64px_minmax(0,1.25fr)_184px_184px_minmax(0,1fr)] items-center gap-3 border-b border-line px-3 py-2'
 const PICK =
   'flex w-full min-w-0 items-center gap-2 rounded-control border border-transparent px-1 text-left hover:border-line-strong hover:bg-canvas focus-ring-inset cursor-pointer'
 const CHANGED =
@@ -49,7 +43,6 @@ type Props = {
   rows: readonly SimulatorRow[]
   changes: SimulatorChanges
   changed: ReadonlySet<string>
-  selection: ReturnType<typeof useEquipmentSelection>
   setPoint: SetPointView | null
   narrow: boolean
   selectedKey: string | undefined
@@ -83,7 +76,7 @@ function BulkControls({ bulkActions, narrow }: Pick<Props, 'bulkActions' | 'narr
         disabled={bulkActions.statusOf(reinforce) !== 'available'}
         onClick={applyReinforce}
       >
-        일괄 적용
+        일괄 적용 (무기 제외)
       </Button>
       <Button size="sm" disabled={bulkActions.statusOf(tune) !== 'available'} onClick={applyTune}>
         풀조율
@@ -98,9 +91,7 @@ function EquipmentRow({
   changes,
   narrow,
   mode,
-  checked,
   changed,
-  onCheckedChange,
   onChange,
   onSelect,
   selectedKey
@@ -108,21 +99,21 @@ function EquipmentRow({
   target: Equipment
   item: ReactNode
   mode: string
-  checked: boolean
   changed: boolean
-  onCheckedChange: NonNullable<CheckboxProps['onCheckedChange']>
 }) {
   const { slot, key } = target
   const label = slot.slotName ?? slot.slotId
   const draft = draftOf(slot, changes)
-  const available = availableSlot(slot, changes)
-  const maxTune = tuneLimitOf(slot, draft.variantId)
+  const available = hasEquipmentItem(slot, draft)
+  const legacy = legacyTuneChoices(slot, draft.variantId)
+  const maxTune = legacy?.legacy.maxTune ?? tuneLimitOf(slot, draft.variantId)
+  const stage = legacy?.completed.id === draft.variantId ? 'complete' : draft.tune
   const options = enchantLabelsOf(slot, draft.enchantId)
   const primary = options.filter((option) => option.emphasized)
   const pickEnchant = () => onSelect(key, true)
   const pickItem = () => onSelect(key)
   const changeSlot = (patch: Partial<SlotDraft>) => onChange(slot, patch)
-  const changeTune = (tune: number) => changeSlot({ tune })
+  const changeTune = (tune: WeaponTuneStage) => changeSlot(tuneStagePatch(slot, draft, tune))
   const enchant = <EnchantText options={narrow && primary.length ? primary : options} />
   const enchantButton = (
     <button
@@ -147,14 +138,6 @@ function EquipmentRow({
       <ChevronDownIcon className="ms-auto size-icon-sm shrink-0 text-fg-muted" />
     </button>
   )
-  const checkbox = (
-    <Checkbox
-      aria-label={`${label} 선택`}
-      checked={checked}
-      disabled={!available}
-      onCheckedChange={onCheckedChange}
-    />
-  )
   const reinforce = (
     <ReinforceControl
       selectKind={!narrow}
@@ -164,25 +147,31 @@ function EquipmentRow({
       onChange={changeSlot}
     />
   )
-  const tuning = maxTune > 0 && (
-    <div className="[&_.chip-group]:flex-nowrap [&_.chip-group]:gap-1 [&_.chip]:h-control-xs [&_.chip]:min-w-control-sm [&_.chip]:justify-center [&_.chip]:px-2 [&_.chip]:text-xs">
-      <TuneSelect
-        includeZero
-        label={`${label} 조율`}
-        tune={draft.tune}
-        maxTune={maxTune}
-        onChange={changeTune}
-      />
-    </div>
-  )
+  const tuning =
+    draft.release !== null ? (
+      <ReleaseControl slotLabel={label} draft={draft} onChange={changeSlot} />
+    ) : (
+      maxTune > 0 && (
+        <div className="[&_.chip-group]:flex-nowrap [&_.chip-group]:gap-1 [&_.chip]:h-control-xs [&_.chip]:min-w-control-sm [&_.chip]:justify-center [&_.chip]:px-2 [&_.chip]:text-xs">
+          <TuneSelect
+            includeZero
+            label={`${label} 조율`}
+            tune={draft.tune}
+            maxTune={maxTune}
+            onChange={changeTune}
+            completion={
+              legacy
+                ? { selected: stage === 'complete', select: () => changeTune('complete') }
+                : undefined
+            }
+          />
+        </div>
+      )
+    )
 
   if (narrow) {
     return (
-      <div
-        className={`grid grid-cols-[24px_minmax(0,1fr)] items-center gap-2 border-b border-line px-3 py-2 ${CHANGED} ${checked ? 'bg-inset' : ''}`}
-        data-changed={changed}
-      >
-        {checkbox}
+      <div className={`border-b border-line px-3 py-2 ${CHANGED}`} data-changed={changed}>
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex justify-between text-xs text-fg-muted">
             {label}
@@ -191,7 +180,9 @@ function EquipmentRow({
                 <span>
                   {draft.amplified ? '증폭' : '강화'} +{formatNumber(draft.reinforce)}
                 </span>
-                {maxTune > 0 && <span>조율 {tuneNumeral(draft.tune) ?? '0'}</span>}
+                {maxTune > 0 && (
+                  <span>조율 {stage === 'complete' ? '완료' : (tuneNumeral(stage) ?? '0')}</span>
+                )}
               </span>
             )}
           </div>
@@ -211,11 +202,7 @@ function EquipmentRow({
   }
 
   return (
-    <div
-      className={`${ROW} ${CHANGED} hover:bg-inset ${checked ? 'bg-inset' : ''}`}
-      data-changed={changed}
-    >
-      {checkbox}
+    <div className={`${ROW} ${CHANGED} hover:bg-inset`} data-changed={changed}>
       <span className="text-xs text-fg-muted">{label}</span>
       {picker}
       {available && (
@@ -235,7 +222,6 @@ export function InlineEquipment({
   rows,
   changes,
   changed,
-  selection,
   setPoint,
   narrow,
   selectedKey,
@@ -247,29 +233,16 @@ export function InlineEquipment({
 }: Props) {
   const heading = useId()
   const [mode, setMode] = useState('기본')
-  const { equipment, available, selected, replaceSelection, selectRange } = selection
+  const equipment = targets.filter((target) => target.kind === 'equipment')
   const extras = targets.filter((target) => target.kind === 'slotItem')
   const set = targets.find((target) => target.kind === 'equipmentSet')
   const resolved = resolvedItemsOf(rows, changes)
-  const toggleAll = (on: boolean) => replaceSelection(on ? available : [])
-  const clear = () => replaceSelection([])
-  const toggleArmor = () => replaceSelection(selected.length ? [] : ARMOR_SLOTS)
   const openBulk = () => onSelect('bulk')
   function pickSet() {
     if (set) {
       onSelect(set.key)
     }
   }
-
-  const all = (
-    <Checkbox
-      aria-label="장비 전체 선택"
-      disabled={!available.length}
-      checked={available.length > 0 && selected.length === available.length}
-      indeterminate={selected.length > 0 && selected.length < available.length}
-      onCheckedChange={toggleAll}
-    />
-  )
 
   return (
     <section className="site-panel min-w-0" aria-labelledby={heading}>
@@ -289,57 +262,24 @@ export function InlineEquipment({
             <ChevronDownIcon className="size-icon-sm shrink-0" />
           </button>
         )}
-        {!narrow && (
-          <Button size="sm" disabled={!selected.length} onClick={openBulk}>
-            일괄 변경
-          </Button>
-        )}
-        {narrow && (
-          <Button size="sm" variant="ghost" onClick={toggleArmor}>
-            {selected.length ? '선택 해제' : '방어구 선택'}
-          </Button>
-        )}
+        <Button size="sm" onClick={openBulk}>
+          일괄 변경
+        </Button>
       </header>
       {bulkEditor}
       {selectedKey === set?.key && editor}
       {narrow && (
         <div className="flex items-center justify-between bg-inset px-3 py-2">
-          {all}
           <SegmentedChips>
             <ChipGroup aria-label="빠른 편집" items={MODES} value={mode} onValueChange={setMode} />
           </SegmentedChips>
         </div>
       )}
-      {(!narrow || selected.length > 0) && (
-        <div className="flex flex-wrap items-center gap-2 bg-inset px-3 py-2">
-          <strong className="num">{formatNumber(selected.length)}개 선택</strong>
-          {narrow && (
-            <Button size="sm" onClick={openBulk}>
-              일괄 변경
-            </Button>
-          )}
-          {!narrow && (
-            <>
-              {GROUPS.map(({ label, slots }) => {
-                const pickGroup = () => replaceSelection(slots)
-
-                return (
-                  <Button key={label} size="sm" onClick={pickGroup}>
-                    {label}
-                  </Button>
-                )
-              })}
-              <Button size="sm" variant="ghost" disabled={!selected.length} onClick={clear}>
-                선택 해제
-              </Button>
-            </>
-          )}
-          <BulkControls narrow={narrow} bulkActions={bulkActions} />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 bg-inset px-3 py-2">
+        <BulkControls bulkActions={bulkActions} narrow={narrow} />
+      </div>
       {!narrow && (
         <div className={`${ROW} text-xs font-medium text-fg-subtle`}>
-          {all}
           <span>부위</span>
           <span>장비명</span>
           <span>강화, 증폭</span>
@@ -347,11 +287,9 @@ export function InlineEquipment({
           <span>마법부여</span>
         </div>
       )}
-      {equipment.map((target, index) => {
+      {equipment.map((target) => {
         const { slot, key } = target
         const draft = draftOf(slot, changes)
-        const changeSelection: NonNullable<CheckboxProps['onCheckedChange']> = (on, details) =>
-          selectRange(index, on, 'shiftKey' in details.event && details.event.shiftKey === true)
         const item = <ItemText item={resolved[slot.slotId] ?? slot} potency={draft.potency} />
 
         return (
@@ -363,9 +301,7 @@ export function InlineEquipment({
               narrow={narrow}
               mode={mode}
               selectedKey={selectedKey}
-              checked={selected.includes(slot.slotId)}
               changed={changed.has(slot.slotId)}
-              onCheckedChange={changeSelection}
               onSelect={onSelect}
               onChange={onChange}
             />

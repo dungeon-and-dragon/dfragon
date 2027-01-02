@@ -1,7 +1,13 @@
-import type { BuffSwitching } from '@dfragon/lib/buff-switching'
+import { type BuffSwitching, isSelectableSwitchingEquipment } from '@dfragon/lib/buff-switching'
 import { z } from 'zod'
+import { simulationCatalogChangesSchema } from '#entities/character-detail'
 import { fromBase64Url, toBase64Url } from '#shared/lib/base64url'
 import { BEST_AVATAR_PRESET } from './simulator-avatar'
+import {
+  catalogRequestOf,
+  type SimulatorCatalogSource,
+  simulatorCatalogView
+} from './simulator-catalog'
 import {
   draftOf,
   hasChanges,
@@ -14,6 +20,7 @@ import {
   type SimulatorRow,
   type SimulatorSlot,
   simulatorReducer,
+  slotItemChoiceOf,
   variantChoiceOf
 } from './simulator-draft'
 import {
@@ -70,6 +77,7 @@ const savedSkillUpgradesSchema = z
 
 // SimulatorChanges에 필드가 늘면 z.object가 그 키를 버려 공유한 주소에서 값만 빠지므로, 출력 타입이 맞는지 컴파일 때 확인한다.
 export const savedChangesSchema = z.object({
+  ...simulationCatalogChangesSchema.shape,
   equipmentSet: z.string().nullable(),
   equipment: z.record(z.string(), slotDraftSchema),
   slotItems: z.record(z.string(), z.string()),
@@ -117,6 +125,7 @@ export type RestoreContext = Readonly<{
   wornOath: SimulatorOath
   avatarPresetAvailable: boolean
   switching: BuffSwitching | null
+  catalog?: SimulatorCatalogSource | null
 }>
 
 // 라우터는 상위 route가 받은 원래 search 위에 이 결과를 덮으므로, 문자열이 아닌 값도 undefined로 덮어 버린다.
@@ -299,15 +308,44 @@ function restoreEtc(
       ? simulatorReducer(withAvatar, { type: 'buffLevel', switching, level: saved.buffLevel })
       : withAvatar
 
-  if (saved.switchingEquipment === null) {
-    return withBuffLevel
+  const withUnique =
+    saved.switchingEquipment === null ||
+    !isSelectableSwitchingEquipment(switching, saved.switchingEquipment)
+      ? withBuffLevel
+      : simulatorReducer(withBuffLevel, {
+          type: 'switchingEquipment',
+          switching,
+          count: saved.switchingEquipment
+        })
+
+  if (saved.legendarySwitching === undefined) {
+    return withUnique
   }
 
-  return simulatorReducer(withBuffLevel, {
-    type: 'switchingEquipment',
+  return simulatorReducer(withUnique, {
+    type: 'legendarySwitching',
     switching,
-    count: saved.switchingEquipment
+    count: saved.legendarySwitching
   })
+}
+
+export function simulatorCatalogFor(context: RestoreContext, changes: SimulatorChanges) {
+  if (!context.catalog) {
+    return undefined
+  }
+
+  const addsCreature = context.wornRows.some(
+    (row) =>
+      row.kind === 'slotItem' &&
+      row.slotItem.category === 'creature' &&
+      slotItemChoiceOf(row.slotItem, changes) !== null
+  )
+
+  return simulatorCatalogView(context.catalog, changes.avatarPreset, addsCreature)
+}
+
+export function simulatorCatalogRequest(context: RestoreContext, changes: SimulatorChanges) {
+  return catalogRequestOf(changes, simulatorCatalogFor(context, changes) ?? null)
 }
 
 /**
@@ -351,9 +389,15 @@ export function revalidateChanges(
   const withOption = simulatorReducer(withOath, { type: 'oathSetOption', option })
   const withEtc = restoreEtc(withOption, context, decoded)
 
-  const { platinumLevels, skillLevels, skillUpgrades } = decoded
+  const { platinumLevels, skillLevels, skillUpgrades, avatarEmblems, buffPlatinum, artifacts } =
+    decoded
+  // 목록을 받기 전에 불러온 프리셋은 선택을 보관하고, 요청을 만들 때 목록과 대조한다.
+  const catalog = catalogRequestOf(
+    { avatarEmblems, buffPlatinum, artifacts },
+    simulatorCatalogFor(context, withEtc)
+  )
   // 칭호와 크리쳐 선택지를 아직 받지 못했을 수 있어 고른 레벨을 그대로 두고, 고를 수 없는 레벨은 simulatorPlatinumsOf가 거른다.
-  const withPlatinum = { ...withEtc, platinumLevels }
+  const withPlatinum = { ...withEtc, ...catalog, platinumLevels }
   const withLevels = simulatorReducer(withPlatinum, { type: 'skillLevels', skillLevels })
 
   return simulatorReducer(withLevels, { type: 'skillUpgrades', skillUpgrades })

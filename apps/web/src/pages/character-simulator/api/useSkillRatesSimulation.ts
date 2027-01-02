@@ -4,7 +4,12 @@ import {
   isWornEquipment,
   type SimulationBody
 } from '#pages/character-simulator/model/simulator-draft'
-import { type SimulationQueryResult, useSimulationQuery } from '#entities/character-detail'
+import {
+  simulationMetaSchema,
+  type SimulationMeta,
+  type SimulationQueryResult,
+  useSimulationQuery
+} from '#entities/character-detail'
 
 export const SKILL_RATES_PATH = '/skill-rates'
 
@@ -78,14 +83,15 @@ const skillRatesSchema = z.object({
 const jobSkillSchema = z.object({ skillId: z.string(), name: z.string() })
 
 // skills는 응답에 그 목록이 없던 API에서도 표를 받게 optional로 둔다.
-const skillRatesResponseSchema = z.object({
+export const skillRatesResponseSchema = z.object({
   skillRates: z
     .object({
       baseline: skillRatesSchema.nullable(),
       simulated: skillRatesSchema.nullable(),
       skills: z.array(jobSkillSchema).optional()
     })
-    .nullable()
+    .nullable(),
+  meta: simulationMetaSchema.optional()
 })
 
 export type SkillRateBreakdown = z.output<typeof skillRateBreakdownSchema>
@@ -95,6 +101,9 @@ export type JobSkill = z.output<typeof jobSkillSchema>
 export type SkillRatesSimulation = NonNullable<
   z.output<typeof skillRatesResponseSchema>['skillRates']
 >
+export type SkillRatesSimulationResult = SimulationQueryResult<SkillRatesSimulation | null> & {
+  readonly meta?: SimulationMeta | undefined
+}
 
 /**
  * null이면 퍼쿨 표가 없는 전직이다. baseline이 null이면 착용 무기가 없어 지금 표가 없고, simulated가 null이면 바꾼 장비로 계산하지
@@ -104,7 +113,7 @@ export function useSkillRatesSimulation(
   identity: CharacterIdentity,
   body: SimulationBody,
   enabled: boolean
-): SimulationQueryResult<SkillRatesSimulation | null> {
+): SkillRatesSimulationResult {
   const result = useSimulationQuery(identity, body, SKILL_RATES_PATH, skillRatesResponseSchema, {
     enabled,
     reset: isWornEquipment(body)
@@ -118,5 +127,7 @@ export function useSkillRatesSimulation(
     return result
   }
 
-  return { ...result, data: result.data.skillRates }
+  const { skillRates, meta } = result.data
+
+  return { ...result, data: skillRates, meta }
 }
