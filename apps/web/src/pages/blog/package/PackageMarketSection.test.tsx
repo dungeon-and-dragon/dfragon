@@ -100,35 +100,40 @@ async function clickButton(parent: ParentNode, label: string) {
   await act(async () => button.click())
 }
 
-it('PC에서 품목, 10개 순회수 골드 선택과 기간 전환, 차트 접기를 지원한다', async () => {
+it('PC에서 기본 판매 희망가 모드와 우측 고정 호버 차트, 고정(Pin), 기간 전환과 닫기를 지원한다', async () => {
   const { container } = await renderMarket(false, buildHistory(30))
 
-  expect(container.querySelector('.pkg27-market-card')?.textContent).toContain(
-    '2027 각성의 서 패키지'
-  )
-  expect(container.querySelector('.pkg27-market-facts')?.textContent).toContain('최근 거래가 대비')
+  // 기본 모드는 판매 희망가이며 차트 패널은 초기에는 닫혀 있다.
+  expect(
+    container.querySelector('input[aria-label="2027 각성의 서 패키지 판매 희망가 (골드)"]')
+  ).not.toBeNull()
+  expect(container.querySelector('.pkg27-market-fixed-dock')).toBeNull()
 
+  // 품목 클릭 시 우측 고정 패널이 열리고 고정됨 상태가 표시된다.
+  await clickButton(container, '2027 각성의 서 패키지')
+  const dock = container.querySelector('.pkg27-market-fixed-dock')
+  expect(dock?.textContent).toContain('2027 각성의 서 패키지')
+  expect(dock?.textContent).toContain('고정됨')
+  expect(dock?.textContent).toContain('최근 거래가 대비')
+
+  // 시세 보기로 전환해 10개 순회수 골드 3경로 비교와 기간 전환을 확인한다.
+  await clickButton(container, '시세 보기')
   await clickButton(container, '10개 순회수 골드')
-  expect(container.querySelector('.pkg27-market-card')?.textContent).toContain('10개 순회수 골드')
+  expect(container.querySelector('.pkg27-market-fixed-dock')?.textContent).toContain(
+    '10개 순회수 골드'
+  )
   expect(container.querySelector('.pkg27-market-facts')?.textContent).toContain('최고 회수 경로')
 
   await clickButton(container, '24시간')
   await clickButton(container, '전체')
 
-  const trigger = container.querySelector<HTMLButtonElement>('.pkg27-market-card-trigger')!
-  expect(trigger.textContent).toContain('차트 접기')
-  await act(async () => trigger.click())
-  expect(trigger.getAttribute('aria-expanded')).toBe('false')
-  expect(trigger.textContent).toContain('차트 펼치기')
-
-  await act(async () => trigger.click())
-  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  await clickButton(container, '닫기')
+  expect(container.querySelector('.pkg27-market-fixed-dock')).toBeNull()
 })
 
-it('시세 보기와 판매 희망가 모드 전환 시 입력한 희망가와 계산 결과를 보존한다', async () => {
+it('판매 희망가와 시세 보기 모드 전환 시 입력한 희망가와 계산 결과를 보존한다', async () => {
   const { container } = await renderMarket(false, buildHistory(26))
 
-  await clickButton(container, '판매 희망가')
   const input = container.querySelector<HTMLInputElement>(
     'input[aria-label="2027 각성의 서 패키지 판매 희망가 (골드)"]'
   )!
@@ -159,12 +164,15 @@ it('출시 초반, 매물 없음, 결측, 판매 종료 상태를 일관되게 �
   history.items['awakening-avatar'].listing = [5_100_000, 5_200_000, 'missing']
   const { container } = await renderMarket(false, history, true)
 
-  expect(container.querySelector('.pkg27-market-card')?.textContent).toContain('매물 없음')
   expect(container.querySelector('.pkg27-market-toolbar')?.textContent).toContain('보관 시세')
   const comparison = container.querySelector('[data-layout="market-comparison"]')?.textContent ?? ''
   expect(comparison).toContain(MISSING_VALUE)
+  expect(comparison).toContain('매물 없음')
   // 최신 슬롯이 수집 실패('missing')인 품목은 이전 관측값을 유지하고 매물 없음으로 덮어쓰지 않는다.
   expect(comparison).toContain('520만')
+
+  await clickButton(container, '2027 각성의 서 패키지')
+  expect(container.querySelector('.pkg27-market-fixed-dock')?.textContent).toContain('매물 없음')
 })
 
 it('24시간 기간 전환 시 양 끝점을 포함한 25개 슬롯으로 기간 최저와 최고를 계산한다', async () => {
@@ -173,6 +181,7 @@ it('24시간 기간 전환 시 양 끝점을 포함한 25개 슬롯으로 기간
   history.items['awakening-bundle'].listing[5] = 20_000_000
   const { container } = await renderMarket(false, history)
 
+  await clickButton(container, '2027 각성의 서 패키지')
   await clickButton(container, '24시간')
   expect(container.querySelector('.pkg27-market-facts')?.textContent).toContain('2,000만')
 })
@@ -180,7 +189,7 @@ it('24시간 기간 전환 시 양 끝점을 포함한 25개 슬롯으로 기간
 it('모바일에서 행을 탭하면 공용 BottomSheet로 상세 차트를 열고 닫을 수 있다', async () => {
   const { container } = await renderMarket(true, buildHistory(26))
 
-  expect(container.querySelector('.pkg27-market-card')).toBeNull()
+  expect(container.querySelector('.pkg27-market-fixed-dock')).toBeNull()
   expect(document.querySelector('[role="dialog"]')).toBeNull()
 
   await clickButton(container, '2027 각성의 서 패키지')

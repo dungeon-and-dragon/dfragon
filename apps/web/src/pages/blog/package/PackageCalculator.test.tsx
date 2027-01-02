@@ -174,12 +174,10 @@ it('다시 열면 충전 할인, 골드 환산과 판매 희망가를 복원하�
   await enterAmount(rate, '7')
   await enterAmount(limit, '100000')
   await enterAmount(goldRate(), '700')
-  await clickButton(container, '판매 희망가')
   await enterAmount(salePrice(), '0')
 
   const latestSpec = { ...AWAKENING_2027_PACKAGE, rate: 800 }
   await mount(latestSpec)
-  await clickButton(container, '판매 희망가 (1)')
   expect(chargeEditor().textContent).toContain('결제 한도 (원)')
   expect(addedTier()?.querySelector('input')?.value).toBe('7')
   expect(addedTier()?.querySelectorAll('input')[1]?.value).toBe('100,000')
@@ -193,7 +191,6 @@ it('다시 열면 충전 할인, 골드 환산과 판매 희망가를 복원하�
   await act(async () => goldRate().blur())
   await enterAmount(salePrice(), '')
   await mount(latestSpec)
-  await clickButton(container, '판매 희망가')
   expect(addedTier()).toBeUndefined()
   expect(goldRate().value).toBe('800')
   expect(salePrice().value).toBe('')
@@ -220,7 +217,6 @@ it('브라우저 저장소가 차단돼도 입력한 판매 희망가를 계산�
     write.mockRestore()
   })
   const { container } = await renderCalculator(false)
-  await clickButton(container, '판매 희망가')
   const salePrice = container.querySelector<HTMLInputElement>(
     'input[aria-label$="판매 희망가 (골드)"]'
   )!

@@ -283,15 +283,6 @@ it('판매 희망가를 회차별 부담액에 반영하고 입력란을 비우�
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
   }
-  const manualTab = await vi.waitFor(() => {
-    const button = [...container.querySelectorAll('button')].find(
-      (item) => item.textContent === '판매 희망가'
-    )
-    expect(button).not.toBeUndefined()
-
-    return button!
-  })
-  await act(async () => manualTab.click())
   const bundle = await vi.waitFor(() => {
     const input = container.querySelector<HTMLInputElement>(
       'input[aria-label="2027 각성의 서 패키지 판매 희망가 (골드)"]'
