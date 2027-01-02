@@ -1,3 +1,4 @@
+import { formatShortDate } from '#shared/lib/time-format'
 import { WEAPON_RELEASE_MAX } from '@dfragon/lib/equipment-variants'
 import { LAB_ITEM_TIERS } from '@dfragon/lib/lab-items'
 import { Chip, NumberField, Select, Switch } from '@dfragon/ui'
@@ -24,7 +25,7 @@ import {
   type SlotDraft,
   type SlotItemChoice
 } from '#pages/character-simulator/model/simulator-draft'
-import { ItemPriceRow } from './ItemPriceRow'
+import { ItemPrice, ItemPriceRow } from './ItemPriceRow'
 import { TuneSelect } from './TuneSelect'
 
 // 마법부여 선택지 id는 `lab:부위:역할:hash`, 칭호, 크리쳐, 오라 선택지 id는 `lab:종류:hash`, 장비 선택지 id는 32자리 itemId 모양이라 이 값과 겹치지 않는다.
@@ -310,11 +311,14 @@ export function SlotItemControl({
             <Select.Group key={tier}>
               <Select.GroupLabel>{tier}</Select.GroupLabel>
               {choices.map((choice) => (
-                <Select.Item key={choice.id} value={choice.id} aria-label={choice.name}>
-                  <Select.ItemText>
-                    <span className="flex items-center gap-2">
-                      <SlotItemContent choice={choice} />
-                    </span>
+                <Select.Item
+                  key={choice.id}
+                  value={choice.id}
+                  aria-label={choice.name}
+                  data-multiline=""
+                >
+                  <Select.ItemText className="flex min-w-0 grow items-center gap-2">
+                    <SlotItemContent choice={choice} />
                   </Select.ItemText>
                 </Select.Item>
               ))}
@@ -370,6 +374,8 @@ export function SlotItemControl({
 
 function SlotItemContent({ choice }: { choice: SlotItemChoice }) {
   const { itemId, name, rarity, cards } = choice
+  const single = cards.length === 1 ? cards[0] : undefined
+  const sale = single?.unitPrice === null && single.cost === null ? single.lastSale : undefined
 
   return (
     <>
@@ -379,11 +385,23 @@ function SlotItemContent({ choice }: { choice: SlotItemChoice }) {
         </span>
       </ItemTooltip>
       <span className="flex min-w-0 grow flex-col gap-1 text-xs">
-        <ItemName name={name} rarity={rarity} weight="normal" />
-        {cards.map((card) => (
-          <ItemPriceRow key={card.itemName} name={card.itemName} price={card} />
-        ))}
+        <span className="truncate">
+          <ItemName name={name} rarity={rarity} weight="normal" />
+        </span>
+        {single && single.itemName !== name && (
+          <span className="truncate text-fg-muted">{single.itemName}</span>
+        )}
+        {!single &&
+          cards.map((card) => (
+            <ItemPriceRow key={card.itemName} name={card.itemName} price={card} />
+          ))}
       </span>
+      {single && (
+        <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-fg-muted">
+          {sale && <span>최근 거래 {formatShortDate(sale.soldDate)}</span>}
+          <ItemPrice price={sale ? { unitPrice: sale.unitPrice, cost: null } : single} />
+        </span>
+      )}
     </>
   )
 }

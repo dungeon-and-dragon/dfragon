@@ -270,12 +270,15 @@ const slotItems: SlotItemGroup[] = [
           {
             id: CREATURE_FINAL,
             cards: [
-              slotItemCard(
-                '운명을 담는 재단사 알',
-                'bf04e5b415fea3989e8607efb4987d14',
-                26_699_999,
-                '운명을 담는 재단사'
-              )
+              {
+                ...slotItemCard(
+                  '운명을 담는 재단사 알',
+                  'bf04e5b415fea3989e8607efb4987d14',
+                  null,
+                  '운명을 담는 재단사'
+                ),
+                lastSale: { unitPrice: 26_699_999, soldDate: '2026-12-28' }
+              }
             ]
           }
         ]

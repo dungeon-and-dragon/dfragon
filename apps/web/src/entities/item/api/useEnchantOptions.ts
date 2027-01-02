@@ -57,6 +57,9 @@ const slotItemCardSchema = z
   .object({
     itemName: z.string(),
     gameItemName: z.string(),
+    lastSale: z
+      .object({ unitPrice: z.number().int().positive(), soldDate: z.iso.date() })
+      .optional(),
     itemId: z.string().nullable(),
     itemRarity: z.string().nullable(),
     iconPath: z.string().nullable(),
