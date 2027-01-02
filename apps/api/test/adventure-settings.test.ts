@@ -523,7 +523,9 @@ test('공개 주간 현황은 공개 캐릭터의 클리어와 세팅 경고를 
   const clearNames = [
     { kind: 'raid', name: '디레지에 레이드' },
     { kind: 'raid', name: '무너진 성자 미카엘라' },
-    { kind: 'legion', name: '아포칼립스' }
+    { kind: 'legion', name: '아포칼립스' },
+    { kind: 'raid', name: '만들어진 신 나벨' },
+    { kind: 'legion', name: '베누스' }
   ]
   const raid = {
     code: 201,
@@ -542,6 +544,14 @@ test('공개 주간 현황은 공개 캐릭터의 클리어와 세팅 경고를 
         code: 209,
         raidName: null,
         data: { regionName: '아포칼립스' }
+      },
+      { ...visibleKey, ...raid, raidName: '만들어진 신 나벨' },
+      {
+        ...visibleKey,
+        ...raid,
+        code: 209,
+        raidName: null,
+        data: { regionName: '베누스' }
       },
       { ...anchorKey, ...raid },
       { ...hiddenKey, ...raid },
@@ -591,7 +601,7 @@ test('공개 주간 현황은 공개 캐릭터의 클리어와 세팅 경고를 
         fame: 70_000,
         score: { calculator: 'equipment', value: 123456, approximate: null },
         setupWarnings: [warning],
-        weeklyClears: [clearNames[2]]
+        weeklyClears: [clearNames[2], clearNames[3], clearNames[4]]
       },
       {
         ...anchorKey,

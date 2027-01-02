@@ -68,6 +68,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   onlineManager.setOnline(true)
+  localStorage.removeItem('dfragon:table-preferences')
   container.remove()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -125,6 +126,69 @@ it.each([false, true])(
     expect(container.querySelector('main')?.textContent).not.toContain('모험단 연동')
   }
 )
+
+it('비로그인 공개 주간 표에서 나벨과 베누스를 켜면 클리어 여부를 표시하고 열 설정을 저장한다', async () => {
+  const nabel = { kind: 'raid', name: '만들어진 신 나벨' }
+  const venus = { kind: 'legion', name: '베누스' }
+  const clearNames = [...publicWeekly.clearNames, nabel, venus]
+  const first = { ...publicCharacter, weeklyClears: [...publicWeekly.clearNames, nabel] }
+  const second = {
+    ...publicCharacter,
+    characterId: 'complete-character',
+    characterName: '모두완료캐릭터',
+    weeklyClears: clearNames
+  }
+  server.use(
+    http.get(weeklyUrl, () =>
+      HttpResponse.json({ ...publicWeekly, clearNames, characters: [first, second] })
+    )
+  )
+
+  const headings = () => [...container.querySelectorAll('thead th')].map((cell) => cell.textContent)
+  const rows = () => container.querySelector('main tbody')?.textContent
+  const clickButton = async (label: string) => {
+    const button = [...container.querySelectorAll<HTMLButtonElement>('main button')].find(
+      (item) => item.textContent?.trim() === label
+    )!
+    await act(async () => button.click())
+  }
+
+  await openSearch()
+  await vi.waitFor(() => expect(rows()).toContain(first.characterName))
+  expect(headings()).not.toContain('나벨')
+  expect(headings()).not.toContain('베누스')
+
+  await clickButton('열 설정')
+  for (const label of ['나벨', '베누스']) {
+    const checkbox = [...document.querySelectorAll('[role="dialog"] label')]
+      .find((item) => item.textContent === label)!
+      .querySelector<HTMLElement>('[role="checkbox"]')!
+    expect(checkbox.getAttribute('aria-checked')).toBe('false')
+    await act(async () => checkbox.click())
+  }
+  await clickButton('열 설정')
+  expect(headings().slice(-2)).toEqual(['나벨', '베누스'])
+  const firstCells = [...container.querySelectorAll('tbody tr:first-child td')]
+  expect(firstCells.at(-2)?.querySelector('[aria-label="완료"]')).toBeInstanceOf(Element)
+  expect(firstCells.at(-1)?.querySelector('[aria-label="미완료"]')).toBeInstanceOf(Element)
+
+  await clickButton('필터')
+  const clearFilter = document.querySelector<HTMLButtonElement>('button[aria-label="클리어 여부"]')!
+  await act(async () => clearFilter.click())
+  const completed = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (option) => option.textContent === '모두 완료'
+  )!
+  await act(async () => completed.click())
+  expect(rows()).toContain(second.characterName)
+  expect(rows()).not.toContain(first.characterName)
+
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await openSearch()
+  await vi.waitFor(() => expect(rows()).toContain(first.characterName))
+  expect(rows()).toContain(second.characterName)
+  expect(headings().slice(-2)).toEqual(['나벨', '베누스'])
+})
 
 it('오프라인에서 복원하면 직전 주간 표를 숨기고 연결 후 공개 여부를 다시 확인한다', async () => {
   let characters = [publicCharacter]

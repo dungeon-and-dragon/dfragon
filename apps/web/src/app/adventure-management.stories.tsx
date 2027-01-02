@@ -49,15 +49,14 @@ const characterVisibility = new Map<string, OwnedCharacter['visibility']>()
 const pendingRefreshes = new Set<string>()
 const refreshed = new Set<string>()
 
+const NABEL = { kind: 'raid', name: '만들어진 신 나벨' } as const
+const VENUS = { kind: 'legion', name: '베누스' } as const
 const MANAGEMENT_CLEAR_NAMES = [
   { kind: 'raid', name: '디레지에 레이드' },
   { kind: 'raid', name: '무너진 성자 미카엘라' },
-  { kind: 'legion', name: '아포칼립스' }
-] as const satisfies readonly ClearName[]
-const OWNED_CLEAR_NAMES = [
-  ...MANAGEMENT_CLEAR_NAMES,
-  { kind: 'raid', name: '만들어진 신 나벨' },
-  { kind: 'legion', name: '베누스' }
+  { kind: 'legion', name: '아포칼립스' },
+  NABEL,
+  VENUS
 ] as const satisfies readonly ClearName[]
 
 function sampleCharacters(adventureId: string) {
@@ -83,8 +82,22 @@ function sampleCharacters(adventureId: string) {
     const initial = ['public', 'hidden', 'removed'] as const
     const visibility = characterVisibility.get(key) ?? initial[index] ?? 'public'
     const visible = visibility === 'public'
+    const weeklyClears = managementClears(character.weeklyClears)
+    if (index % 2 === 0) {
+      weeklyClears.push(NABEL)
+    }
 
-    return { ...character, adventureName: adventure.adventureName, visible, visibility }
+    if (index % 3 === 0) {
+      weeklyClears.push(VENUS)
+    }
+
+    return {
+      ...character,
+      adventureName: adventure.adventureName,
+      visible,
+      visibility,
+      weeklyClears
+    }
   })
 
   return { adventureName: adventure.adventureName, characters }
@@ -151,7 +164,7 @@ const guestHandlers = [
       .filter((row) => row.visible)
       .map((row) => ({
         ...publicAdventureSchema.shape.characters.element.parse(row),
-        weeklyClears: managementClears(row.weeklyClears),
+        weeklyClears: row.weeklyClears,
         setupWarnings: row.setupWarnings
       }))
 
@@ -239,15 +252,13 @@ const handlers = [
       .filter((character) => character.visibility !== 'removed')
       .map((character) => {
         if (refreshed.has(id)) {
-          return { ...character, weeklyClears: OWNED_CLEAR_NAMES }
+          return { ...character, weeklyClears: MANAGEMENT_CLEAR_NAMES }
         }
 
-        const weeklyClears = managementClears(character.weeklyClears)
-
-        return { ...character, weeklyClears }
+        return character
       })
 
-    return HttpResponse.json({ adventureName, clearNames: OWNED_CLEAR_NAMES, characters })
+    return HttpResponse.json({ adventureName, clearNames: MANAGEMENT_CLEAR_NAMES, characters })
   })
 ]
 
