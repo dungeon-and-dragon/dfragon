@@ -38,6 +38,20 @@ function gradeOf({ variant, weapon }: VariantChoice): string {
   return ''
 }
 
+function pickerLabelsOf(choice: VariantChoice) {
+  const grade = gradeOf(choice)
+
+  if (choice.weapon?.line === '태초의 별') {
+    const label = grade === '태초' ? choice.name : grade
+
+    return { label, description: label }
+  }
+
+  const description = choice.weapon ? `${grade} ${choice.name}` : grade
+
+  return { label: choice.name, description }
+}
+
 export function EquipmentPicker({
   slot,
   draft,
@@ -70,11 +84,7 @@ export function EquipmentPicker({
           <div className="flex min-w-0 items-center gap-2">
             <ItemIcon itemId={itemId} rarity={rarity} size="sm" />
             <ItemName name={name} rarity={rarity} />
-            {chosen && (
-              <span className="text-fg-subtle">
-                {gradeOf(chosen)} {chosen.weapon ? chosen.name : ''}
-              </span>
-            )}
+            {chosen && <span className="text-fg-subtle">{pickerLabelsOf(chosen).description}</span>}
           </div>
           {activeConversion && <ConversionPriceRow name={activeConversion} />}
         </div>
@@ -106,6 +116,8 @@ export function EquipmentPicker({
                         variant.weapon?.line === '기본' &&
                         variant.rarity === chosen.rarity)
                     const itemName = variant.weapon?.item.itemName ?? variant.name
+                    const { label, description } = pickerLabelsOf(variant)
+                    const showWeaponLabel = variant.weapon && !itemName.startsWith(`${label} - `)
                     const choose = () => onChange({ variantId: variant.id })
                     const icon = <ItemIcon itemId={variant.itemId} rarity={variant.rarity} />
                     const conversion = blackFangConversionOf(slot, variant.id)
@@ -115,7 +127,7 @@ export function EquipmentPicker({
                         <Chip key={variant.id} pressed={selected} onPressedChange={choose}>
                           {icon}
                           <ItemName
-                            name={variant.weapon ? `${variant.name} (${itemName})` : itemName}
+                            name={showWeaponLabel ? `${label} (${itemName})` : itemName}
                             rarity={variant.rarity}
                             weight="normal"
                           />
@@ -130,16 +142,14 @@ export function EquipmentPicker({
                           render={
                             <button
                               type="button"
-                              aria-label={
-                                variant.weapon ? `${grade} ${variant.name} ${itemName}` : itemName
-                              }
+                              aria-label={showWeaponLabel ? `${description} ${itemName}` : itemName}
                               aria-pressed={selected}
                               onClick={choose}
                               className="focus-ring-inset flex cursor-pointer flex-col items-center gap-1 rounded-control border border-line bg-canvas p-2 transition-colors hover:border-line-strong aria-pressed:border-signal aria-pressed:bg-surface aria-pressed:shadow-selected"
                             >
                               {icon}
                               {variant.weapon && (
-                                <span className="text-xs text-fg-muted">{variant.name}</span>
+                                <span className="text-xs text-fg-muted">{label}</span>
                               )}
                             </button>
                           }
@@ -148,7 +158,7 @@ export function EquipmentPicker({
                           <div className="flex flex-col gap-1 py-1 text-left">
                             <ItemName name={itemName} rarity={variant.rarity} />
                             <span className="text-xs text-fg-muted">
-                              {grade} {variant.weapon ? variant.name : ''}
+                              {description}
                               {variant.weapon?.line === '해방' && ', 개방률 0~100%'}
                               {variant.weapon?.line === '기본' &&
                                 variant.rarity === 'primordial' &&
