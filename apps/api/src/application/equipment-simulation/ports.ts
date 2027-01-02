@@ -1,3 +1,4 @@
+import type { SimulatorCatalogItemInput } from '@dfragon/lib/simulator-catalog'
 import type { CatalogDetail } from '@dfragon/server-core/domain/character-catalog/index.js'
 import type { CharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import type { CharacterScoreSource } from '#application/character-detail/index.js'
@@ -32,6 +33,8 @@ export type LoadItemDetails = (
 export type LoadEnchantOptions = (signal: AbortSignal) => Promise<LabEnchantSlots>
 
 export type LoadSlotItemOptions = () => Promise<LabSlotItemGroups>
+
+export type LoadSimulatorCatalog = () => Promise<readonly SimulatorCatalogItemInput[]>
 
 /** 저장한 캐릭터 섹션 이력을 시각 순서로 읽는다. */
 export type LoadSectionHistory = (

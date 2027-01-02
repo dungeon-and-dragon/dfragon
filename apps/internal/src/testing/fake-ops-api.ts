@@ -1,3 +1,9 @@
+import {
+  type SimulatorCatalogItemInput,
+  simulatorCatalogItemSchema,
+  simulatorCatalogSeed
+} from '@dfragon/lib/simulator-catalog'
+import { isRecord } from '@dfragon/lib/utils/shape-check'
 import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
 import type { input } from 'zod'
 import {
@@ -326,6 +332,7 @@ export class FakeOpsApi {
   }
   contentClearSettings: ContentClearSettingBody[] = []
   auctionOrbs: AuctionOrb[] = []
+  simulatorCatalog: SimulatorCatalogItemInput[] = []
   labItems: LabItemGroupBody[] = []
   labCurrencies: LabCurrencyBody[] = []
   labCurrencyIcons = new Map<number, string>()
@@ -341,6 +348,7 @@ export class FakeOpsApi {
   now = () => new Date().toISOString()
   requests: RecordedRequest[] = []
   private nextRunId = 1000
+  nextCatalogId = 1
 
   readonly fetch: typeof fetch = async (input, init) => {
     const request = new Request(input, init)
@@ -389,6 +397,34 @@ export class FakeOpsApi {
 
     if (method === 'POST' && path === 'collection/requeue') {
       return this.requeue(body)
+    }
+
+    if (path === 'simulator-catalog' && method === 'GET') {
+      return json(200, { items: this.simulatorCatalog })
+    }
+
+    if (path === 'simulator-catalog' && method === 'POST') {
+      const input =
+        isRecord(body) && body.id === undefined
+          ? { ...body, id: 'catalog-' + this.nextCatalogId++ }
+          : body
+      const parsed = simulatorCatalogItemSchema.safeParse(input)
+      if (!parsed.success) {
+        return json(400, { error: { code: 'INVALID_REQUEST' } })
+      }
+      const item = parsed.data
+      this.simulatorCatalog = [...this.simulatorCatalog.filter(({ id }) => id !== item.id), item]
+
+      return json(200, { id: item.id })
+    }
+
+    if (path === 'simulator-catalog/seed' && method === 'POST') {
+      const added = simulatorCatalogSeed().filter(
+        (item) => !this.simulatorCatalog.some(({ id }) => id === item.id)
+      )
+      this.simulatorCatalog.push(...added)
+
+      return json(200, { added: added.length })
     }
 
     if (path === 'auction-orbs' && method === 'GET') {

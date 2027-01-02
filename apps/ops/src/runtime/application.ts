@@ -4,6 +4,7 @@ import {
   createDatabaseClient
 } from '@dfragon/database'
 import {
+  createDatabaseSimulatorCatalogRepository,
   DatabaseAuctionOrbRepository,
   DatabaseCollectionRepository,
   DatabaseContentClearSettingRepository,
@@ -26,6 +27,7 @@ export function createOpsRuntime(database: DatabaseConfiguration) {
   const queues = new DatabaseQueueRepository(client)
 
   return createOpsHttpApp({
+    simulatorCatalog: createDatabaseSimulatorCatalogRepository(client),
     auctionOrbs: new DatabaseAuctionOrbRepository(client),
     sitePosts: createSitePostStore(client),
     jobs: new DatabaseJobRepository(client),

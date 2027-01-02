@@ -622,6 +622,14 @@ test('프리셋은 세션과 요청 계정, Origin을 확인하고 허용한 형
     { oath: { ...presetChanges.oath, upgrade: [{ step: 2, option: 'unknown' }] } },
     { buffLevel: 34 },
     { switchingEquipment: 13 },
+    { switchingEquipment: null, legendarySwitching: 13 },
+    { switchingEquipment: 2, legendarySwitching: 11 },
+    { artifacts: { PURPLE: null } },
+    { buffPlatinum: { HEADGEAR: null } },
+    { avatarEmblems: [{ slotId: 'HEADGEAR', slotNo: 0, optionId: null }] },
+    { avatarEmblems: [{ slotId: 'UNKNOWN', slotNo: 1, optionId: null }] },
+    { avatarEmblems: [{ slotId: 'HEADGEAR', slotNo: 3, optionId: null }] },
+    { avatarEmblems: [{ slotId: 'JACKET', slotNo: 4, optionId: null }] },
     { skillLevels: { 42: 1000 } },
     { skillLevels: { ['__proto__']: 1 } },
     { skillUpgrades: { evolution: { 42: 3 }, enhancement: {} } }
@@ -631,6 +639,15 @@ test('프리셋은 세션과 요청 계정, Origin을 확인하고 허용한 형
   const changes = {
     ...presetChanges,
     equipment: { WEAPON: { ...weapon, reinforce: 21 } },
+    avatarEmblems: [
+      { slotId: 'HEADGEAR', slotNo: 1, optionId: null },
+      { slotId: 'JACKET', slotNo: 3, optionId: null },
+      { slotId: 'AURORA', slotNo: 2, optionId: null }
+    ],
+    buffPlatinum: { JACKET: 'muse' },
+    artifacts: { GREEN: 'pending-green', RED: null },
+    switchingEquipment: 2,
+    legendarySwitching: 10,
     oath: { ...oath, crystals: { 0: crystal, 1: crystal, 2: crystal } }
   }
   await api.post('/1', { accountId, changes, name: '  ' }, 204)

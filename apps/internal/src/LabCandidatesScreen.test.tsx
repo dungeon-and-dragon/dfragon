@@ -297,6 +297,7 @@ describe('실험실 후보 페이지', () => {
       ['실험실 후보', '/lab-candidates', 'page'],
       ['패치 스킬', '/patch-skills', null],
       ['경매 보주', '/auction-orbs', null],
+      ['시뮬레이터 카탈로그', '/simulator-catalog', null],
       ['전문직업', '/professions', null],
       ['게시글', '/site-posts', null],
       ['검색 필터', '/search-filters', null]

@@ -7,8 +7,19 @@ import {
   type AvatarPresetRole,
   type AvatarPresetSkinSpec,
   avatarPresetNeedsMainStat,
+  avatarPresetSockets,
   findAvatarPreset
 } from '@dfragon/lib/avatar-presets'
+import {
+  isAvatarEmblemColor,
+  isPlatinumAvatarSlot,
+  matchesSimulatorCatalogJob,
+  PLATINUM_AVATAR_SLOTS,
+  type SimulatorCatalogItemInput,
+  type SimulatorCatalogJobScope,
+  type SimulatorCatalogKind,
+  type SimulatorCatalogScopeInput
+} from '@dfragon/lib/simulator-catalog'
 import { isRecord } from '@dfragon/lib/utils/shape-check'
 import type {
   CharacterPayload,
@@ -16,6 +27,8 @@ import type {
 } from '@dfragon/server-core/domain/character-detail/index.js'
 import type { CharacterRole } from '@dfragon/server-core/domain/character-role.js'
 import type { ScoreMainStat } from '@dfragon/server-core/domain/score/index.js'
+import type { SimulatorCatalogChanges } from './catalog-changes.js'
+import { catalogOption, readyCatalogItem } from './catalog-options.js'
 import { EquipmentSimulationFailure } from './failure.js'
 
 export type AvatarPresetChoice = 'best'
@@ -203,7 +216,10 @@ function presetPart(original: CharacterPayload, spec: AvatarPresetPartSpec): Par
   return { part, itemIds: filled.itemIds }
 }
 
-function isEmblemColor(preset: AvatarPreset, slotColor: unknown): slotColor is AvatarEmblemColor {
+function isPresetEmblemColor(
+  preset: AvatarPreset,
+  slotColor: unknown
+): slotColor is AvatarEmblemColor {
   return typeof slotColor === 'string' && Object.hasOwn(preset.emblems, slotColor)
 }
 
@@ -215,7 +231,7 @@ function auraEditOf(preset: AvatarPreset, aura: CharacterPayload | undefined): A
 
   const original = emblemsOf(aura)
   const targets = original.flatMap(({ slotNo, slotColor }) => {
-    if (typeof slotNo !== 'number' || !isEmblemColor(preset, slotColor)) {
+    if (typeof slotNo !== 'number' || !isPresetEmblemColor(preset, slotColor)) {
       return []
     }
 
@@ -323,4 +339,267 @@ export function simulatedAvatar(
   }
 
   return [...parts, simulated]
+}
+
+function editedSocket(
+  part: CharacterPayload,
+  slotNo: number,
+  slotColor: string,
+  option: SimulatorCatalogItemInput | null
+): CharacterPayload {
+  const emblems = emblemsOf(part)
+  const index = emblems.findIndex((emblem) => emblem.slotNo === slotNo)
+  const original = emblems[index]
+
+  if (option === null) {
+    if (original === undefined || original.itemId == null) {
+      return part
+    }
+
+    return { ...part, emblems: emblems.filter((emblem) => emblem.slotNo !== slotNo) }
+  }
+
+  const item = readyCatalogItem(option)
+  if (original?.itemId === item.itemId) {
+    return part
+  }
+
+  const replacement = { slotNo, slotColor, ...item }
+  const filled = index === -1 ? [...emblems, replacement] : emblems.with(index, replacement)
+
+  return { ...part, emblems: filled }
+}
+
+function changedEmblemItemIds(
+  worn: CharacterPayload | undefined,
+  edited: CharacterPayload
+): string[] {
+  const original = worn !== undefined ? emblemsOf(worn) : []
+  const emblems = emblemsOf(edited)
+  const wornIds = new Set(original.map(({ itemId }) => itemId))
+  const itemIds = emblems.flatMap(({ itemId }) =>
+    typeof itemId === 'string' && !wornIds.has(itemId) ? [itemId] : []
+  )
+
+  for (const { slotColor, slotNo, itemId } of original) {
+    if (
+      slotColor === PLATINUM_COLOR &&
+      typeof itemId === 'string' &&
+      !emblems.some((emblem) => emblem.slotNo === slotNo && emblem.itemId === itemId)
+    ) {
+      itemIds.push(itemId)
+    }
+  }
+
+  return itemIds
+}
+
+function avatarSocket(
+  part: CharacterPayload,
+  slotId: string,
+  slotNo: number,
+  emblems: readonly CharacterPayload[] = emblemsOf(part)
+) {
+  const slotColor =
+    emblems.find((emblem) => emblem.slotNo === slotNo)?.slotColor ??
+    avatarPresetSockets(slotId, part.itemRarity).find((socket) => socket.slotNo === slotNo)
+      ?.slotColor
+
+  if (slotColor === PLATINUM_COLOR && isPlatinumAvatarSlot(slotId) && slotNo === 1) {
+    return {
+      slotColor,
+      kind: 'platinum',
+      matchesScope: (scope: SimulatorCatalogScopeInput) => scope.usage === 'normal'
+    } as const
+  }
+
+  if (!isAvatarEmblemColor(slotColor)) {
+    return null
+  }
+
+  return {
+    slotColor,
+    kind: 'emblem',
+    matchesScope: (scope: SimulatorCatalogScopeInput) => scope.slotColor === slotColor
+  } as const
+}
+
+export function needsCatalogAvatarMainStat(
+  payloads: CharacterPayloads,
+  preset: AvatarEdit | null,
+  { avatarEmblems = [], buffPlatinum }: SimulatorCatalogChanges,
+  catalog: readonly SimulatorCatalogItemInput[],
+  job: SimulatorCatalogJobScope
+): boolean {
+  const worn = avatarsOf(payloads)
+  const needsStat = (
+    optionId: string | null,
+    kind: SimulatorCatalogKind,
+    matchesScope: (scope: SimulatorCatalogScopeInput) => boolean
+  ) =>
+    catalog.some((entry) => {
+      if (entry.id !== optionId || entry.kind !== kind || !entry.enabled) {
+        return false
+      }
+
+      const matching = entry.scopes.filter(
+        (scope) =>
+          matchesScope(scope) && matchesSimulatorCatalogJob({ ...scope, mainStat: null }, job)
+      )
+
+      return matching.length > 0 && matching.every((scope) => scope.mainStat !== null)
+    })
+
+  return (
+    avatarEmblems.some(({ slotId, slotNo, optionId }) => {
+      const part = preset?.parts.find((part) => part.slotId === slotId) ?? worn.get(slotId)
+      if (optionId === null || part === undefined) {
+        return false
+      }
+
+      const emblems = slotId === 'AURORA' ? preset?.aura?.emblems : undefined
+      const socket = avatarSocket(part, slotId, slotNo, emblems)
+
+      return socket !== null && needsStat(optionId, socket.kind, socket.matchesScope)
+    }) ||
+    Object.values(buffPlatinum ?? {}).some((optionId) =>
+      needsStat(optionId, 'platinum', (scope) => scope.usage === 'buff')
+    )
+  )
+}
+
+export function editAvatarEmblems(
+  payloads: CharacterPayloads,
+  preset: AvatarEdit | null,
+  changes: NonNullable<SimulatorCatalogChanges['avatarEmblems']>,
+  catalog: readonly SimulatorCatalogItemInput[],
+  job: SimulatorCatalogJobScope
+): AvatarEdit | null {
+  if (changes.length === 0) {
+    return preset
+  }
+
+  const worn = avatarsOf(payloads)
+  const parts = new Map(preset?.parts.map((part) => [part.slotId, part]))
+  let aura = preset?.aura ?? null
+
+  for (const { slotId, slotNo, optionId } of changes) {
+    const original = worn.get(slotId)
+    const current = parts.get(slotId) ?? original
+    if (current === undefined) {
+      throw new EquipmentSimulationFailure('request')
+    }
+
+    const part =
+      slotId === 'AURORA' && aura !== null ? { ...current, emblems: aura.emblems } : current
+    const socket = avatarSocket(part, slotId, slotNo)
+    if (socket === null) {
+      throw new EquipmentSimulationFailure('request')
+    }
+
+    const option =
+      optionId !== null
+        ? catalogOption(catalog, optionId, socket.kind, socket.matchesScope, job)
+        : null
+    const edited = editedSocket(part, slotNo, socket.slotColor, option)
+    if (edited === part) {
+      continue
+    }
+
+    if (slotId === 'AURORA') {
+      aura = {
+        original: current,
+        emblems: emblemsOf(edited),
+        itemIds: changedEmblemItemIds(original, edited)
+      }
+    } else {
+      parts.set(slotId, edited)
+    }
+  }
+
+  const itemIds = [...parts.values()].flatMap((part) =>
+    changedEmblemItemIds(worn.get(part.slotId), part)
+  )
+
+  return {
+    parts: [...parts.values()],
+    aura,
+    itemIds: [...itemIds, ...(aura?.itemIds ?? [])]
+  }
+}
+
+export function registeredBuffAvatars(payload: CharacterPayload): CharacterPayload[] {
+  const { skill } = payload
+  const buff = isRecord(skill) ? skill.buff : null
+
+  if (!isRecord(buff) || !Array.isArray(buff.avatar)) {
+    return []
+  }
+
+  return buff.avatar.filter(isRecord)
+}
+
+export function editBuffPlatinum(
+  payloads: CharacterPayloads,
+  avatarEdit: AvatarEdit | null,
+  changes: SimulatorCatalogChanges['buffPlatinum'],
+  catalog: readonly SimulatorCatalogItemInput[],
+  job: SimulatorCatalogJobScope
+) {
+  const parts: CharacterPayload[] = []
+  const itemIds: string[] = []
+  if (changes === undefined) {
+    return { parts, itemIds }
+  }
+
+  const registered = registeredBuffAvatars(payloads.buff_avatar)
+  const worn = avatarsOf(payloads)
+
+  for (const slotId of PLATINUM_AVATAR_SLOTS) {
+    const optionId = changes[slotId]
+    if (optionId === undefined) {
+      continue
+    }
+
+    const original = registered.find((part) => part.slotId === slotId)
+    if (optionId === null && original === undefined) {
+      continue
+    }
+
+    const option =
+      optionId !== null
+        ? catalogOption(catalog, optionId, 'platinum', (scope) => scope.usage === 'buff', job)
+        : null
+    const base = original ??
+      avatarEdit?.parts.find((part) => part.slotId === slotId) ??
+      worn.get(slotId) ?? {
+        slotId,
+        slotName: slotId === 'JACKET' ? '상의 아바타' : '하의 아바타',
+        itemRarity: '레어',
+        emblems: []
+      }
+    const emblems = emblemsOf(base)
+    const platinum = emblems.find((emblem) => emblem.slotColor === PLATINUM_COLOR)
+    if (option === null && platinum === undefined) {
+      continue
+    }
+
+    // 1번 소켓에 일반 엠블렘이 있으면 플래티넘 자리를 만들고 일반 엠블렘은 옮긴다.
+    const part =
+      platinum === undefined && emblems.some(({ slotNo }) => slotNo === 1)
+        ? {
+            ...base,
+            emblems: emblems.map((emblem, index) => ({ ...emblem, slotNo: index + 2 }))
+          }
+        : base
+    const slotNo = typeof platinum?.slotNo === 'number' ? platinum.slotNo : 1
+    const edited = editedSocket(part, slotNo, PLATINUM_COLOR, option)
+
+    if (edited !== original) {
+      parts.push(edited)
+      itemIds.push(...changedEmblemItemIds(base, edited))
+    }
+  }
+
+  return { parts, itemIds }
 }

@@ -445,3 +445,31 @@ export function useSitePost(id: number) {
     refetchOnWindowFocus: false
   })
 }
+
+const SIMULATOR_CATALOG_KEY = ['simulator-catalog'] as const
+
+export function useSimulatorCatalog() {
+  const client = useOpsClient()
+
+  return useQuery({ queryKey: SIMULATOR_CATALOG_KEY, queryFn: client.readSimulatorCatalog })
+}
+
+export function useSaveSimulatorCatalogItem() {
+  const client = useOpsClient()
+  const cache = useQueryClient()
+
+  return useMutation({
+    mutationFn: client.saveSimulatorCatalogItem,
+    onSuccess: () => cache.invalidateQueries({ queryKey: SIMULATOR_CATALOG_KEY })
+  })
+}
+
+export function useSeedSimulatorCatalog() {
+  const client = useOpsClient()
+  const cache = useQueryClient()
+
+  return useMutation({
+    mutationFn: client.seedSimulatorCatalog,
+    onSuccess: () => cache.invalidateQueries({ queryKey: SIMULATOR_CATALOG_KEY })
+  })
+}

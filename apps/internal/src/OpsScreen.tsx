@@ -1,3 +1,4 @@
+import { SimulatorCatalogPanel } from '#ops-components/SimulatorCatalogPanel'
 import './ops-layout.css'
 import { SitePostsPanel } from '#ops-components/SitePostsPanel'
 import { AuctionOrbPanel } from '#ops-components/AuctionOrbPanel'
@@ -102,6 +103,8 @@ function PageContent({ page }: { page: OpsPageId }): React.JSX.Element {
   switch (page) {
     case 'lab-candidates':
       return <LabCandidatesContent />
+    case 'simulator-catalog':
+      return <SimulatorCatalogPanel />
     case 'auction-orbs':
       return <AuctionOrbPanel />
     case 'patch-skills':

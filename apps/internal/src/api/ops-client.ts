@@ -6,6 +6,10 @@ import ky, { type KyInstance, type KyResponse } from 'ky'
 import type { z } from 'zod'
 import {
   type AuctionOrb,
+  type SimulatorCatalogDraft,
+  simulatorCatalogSchema,
+  savedSimulatorCatalogItemSchema,
+  seededSimulatorCatalogSchema,
   type OrbDraft,
   auctionOrbsSchema,
   savedOrbSchema,
@@ -143,6 +147,9 @@ export type OpsClient = {
   updateStatsSetting: (setting: StatsSetting) => Promise<StatsSetting>
   readContentClearSettings: () => Promise<ContentClearSettingList>
   changeContentClearSetting: (change: ContentClearSettingChange) => Promise<void>
+  readSimulatorCatalog: () => Promise<z.output<typeof simulatorCatalogSchema>>
+  saveSimulatorCatalogItem: (input: SimulatorCatalogDraft) => Promise<{ id: string }>
+  seedSimulatorCatalog: () => Promise<{ added: number }>
   readAuctionOrbs: () => Promise<{ orbs: AuctionOrb[] }>
   saveAuctionOrb: (input: OrbDraft) => Promise<{ id: number }>
   readLabItems: () => Promise<LabItemList>
@@ -309,6 +316,15 @@ export function createOpsClient(baseUrl: string, transport: typeof fetch): OpsCl
       const path = `content-clear-settings/${encodeURIComponent(contentId)}`
       await expectNoContent(await http.patch(path, { json: change }))
     },
+    readSimulatorCatalog: async () =>
+      readBody(await http.get('simulator-catalog'), simulatorCatalogSchema),
+    saveSimulatorCatalogItem: async (json) =>
+      readBody(await http.post('simulator-catalog', { json }), savedSimulatorCatalogItemSchema),
+    seedSimulatorCatalog: async () =>
+      readBody(
+        await http.post('simulator-catalog/seed', { json: {} }),
+        seededSimulatorCatalogSchema
+      ),
     readAuctionOrbs: async () => readBody(await http.get('auction-orbs'), auctionOrbsSchema),
     saveAuctionOrb: async (json) =>
       readBody(await http.post('auction-orbs', { json }), savedOrbSchema),

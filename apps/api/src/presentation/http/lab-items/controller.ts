@@ -49,9 +49,9 @@ export class LabItemController {
 
     routes.get('/enchant-options', (c) =>
       respondUnlessDisconnected(c, async (signal) => {
-        const [options, slotItems] = await this.service.simulatorOptions(signal)
+        const [options, slotItems, simulatorCatalog] = await this.service.simulatorOptions(signal)
 
-        return c.json(toEnchantOptionsResponse(options, slotItems))
+        return c.json(toEnchantOptionsResponse(options, slotItems, simulatorCatalog))
       })
     )
 
