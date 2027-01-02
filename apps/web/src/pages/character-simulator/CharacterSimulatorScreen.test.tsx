@@ -2024,6 +2024,23 @@ async function openDealerPants(): Promise<void> {
   await chooseEnchant('하의')
 }
 
+it('장비 표에서 착용한 마법부여와 새로 고른 마법부여의 주 옵션만 마법부여 색으로 표시한다', async () => {
+  await openDealerPants()
+
+  expect(control('무기 마법부여 선택').querySelector('.text-game-enchant')?.textContent).toBe(
+    '화속성 강화 +15, 명속성 강화 +15'
+  )
+
+  await press('하의 마법부여', '최종 데미지 증가 +3%')
+  expect(control('하의 마법부여 선택').querySelector('.text-game-enchant')?.textContent).toBe(
+    '최종 데미지 증가 +3%'
+  )
+
+  await press('하의 마법부여', '공격력 +110, 올스탯 +80')
+  expect(control('하의 마법부여 선택').textContent).toBe('공격력 +110, 올스탯 +80')
+  expect(control('하의 마법부여 선택').querySelector('.text-game-enchant')).toBeNull()
+})
+
 it('마법부여는 현재, 종결, 준종결, 배럭 구획 순서이고 선택지가 없는 구획은 그리지 않는다', async () => {
   await openDealerPants()
 
