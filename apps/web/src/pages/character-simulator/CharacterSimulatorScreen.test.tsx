@@ -407,6 +407,38 @@ it('값을 바꾸면 바꾼 부위의 상태 전체를 요청하고 상단 점�
   expect(resetButton().disabled).toBe(false)
 })
 
+it('공유 링크를 클립보드에 쓴 뒤에만 성공 안내를 한 번 보이고 실패하면 오류를 보인다', async ({
+  onTestFinished
+}) => {
+  const copied = Promise.withResolvers<void>()
+  const writeText = vi.fn<Clipboard['writeText']>().mockReturnValueOnce(copied.promise)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, 'clipboard')
+  })
+  await render(characterDetailFixture('dealer'))
+  await waitForScores(UNCHANGED_SCORES)
+  const share = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === '공유'
+  )!
+  const success = '링크가 복사되었어요'
+
+  await act(async () => share.click())
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(window.location.href)
+  expect(container.textContent).not.toContain(success)
+
+  await act(async () => copied.resolve())
+  const notices = [...container.querySelectorAll('[role="status"]')].filter(
+    (notice) => notice.textContent === success
+  )
+  expect(notices).toHaveLength(1)
+
+  writeText.mockRejectedValueOnce(new Error('CLIPBOARD_NOT_ALLOWED'))
+  await act(async () => share.click())
+  expect(container.textContent).not.toContain(success)
+  expect(container.textContent).toContain('클립보드에 복사하지 못했습니다.')
+})
+
 it('초기화하면 모든 부위를 착용한 값으로 되돌리고 원본 점수를 다시 보인다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(['1,000,000', null])
