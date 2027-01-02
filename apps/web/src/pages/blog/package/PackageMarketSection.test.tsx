@@ -115,11 +115,14 @@ it('PC에서 품목, 10개 순회수 골드 선택과 기간 전환, 차트 접�
   await clickButton(container, '24시간')
   await clickButton(container, '전체')
 
-  await clickButton(container, '차트 접기')
-  expect(container.querySelector('.pkg27-market-chart-body')).toBeNull()
+  const trigger = container.querySelector<HTMLButtonElement>('.pkg27-market-card-trigger')!
+  expect(trigger.textContent).toContain('차트 접기')
+  await act(async () => trigger.click())
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(trigger.textContent).toContain('차트 펼치기')
 
-  await clickButton(container, '차트 펼치기')
-  expect(container.querySelector('.pkg27-market-chart-body')).not.toBeNull()
+  await act(async () => trigger.click())
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
 })
 
 it('시세 보기와 판매 희망가 모드 전환 시 입력한 희망가와 계산 결과를 보존한다', async () => {
@@ -153,13 +156,25 @@ it('시세 보기와 판매 희망가 모드 전환 시 입력한 희망가와 �
 it('출시 초반, 매물 없음, 결측, 판매 종료 상태를 일관되게 표시한다', async () => {
   const history = buildHistory(3, true)
   history.items['awakening-bundle'].listing = [30_000_000, 'missing', null]
+  history.items['awakening-avatar'].listing = [5_100_000, 5_200_000, 'missing']
   const { container } = await renderMarket(false, history, true)
 
   expect(container.querySelector('.pkg27-market-card')?.textContent).toContain('매물 없음')
-  expect(container.querySelector('.pkg27-market-card')?.textContent).toContain('보관 시세')
-  expect(container.querySelector('[data-layout="market-comparison"]')?.textContent).toContain(
-    MISSING_VALUE
-  )
+  expect(container.querySelector('.pkg27-market-toolbar')?.textContent).toContain('보관 시세')
+  const comparison = container.querySelector('[data-layout="market-comparison"]')?.textContent ?? ''
+  expect(comparison).toContain(MISSING_VALUE)
+  // 최신 슬롯이 수집 실패('missing')인 품목은 이전 관측값을 유지하고 매물 없음으로 덮어쓰지 않는다.
+  expect(comparison).toContain('520만')
+})
+
+it('24시간 기간 전환 시 양 끝점을 포함한 25개 슬롯으로 기간 최저와 최고를 계산한다', async () => {
+  const history = buildHistory(30)
+  // 인덱스 5(최신 29에서 정확히 24시간 전)에 기간 최저가 배치
+  history.items['awakening-bundle'].listing[5] = 20_000_000
+  const { container } = await renderMarket(false, history)
+
+  await clickButton(container, '24시간')
+  expect(container.querySelector('.pkg27-market-facts')?.textContent).toContain('2,000만')
 })
 
 it('모바일에서 행을 탭하면 공용 BottomSheet로 상세 차트를 열고 닫을 수 있다', async () => {
