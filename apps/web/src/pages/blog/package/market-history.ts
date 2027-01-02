@@ -44,7 +44,9 @@ export type PriceRange = Readonly<{
 
 export type ItemMarketMetrics = Readonly<{
   currentListing: number | null
+  listingObserved: boolean
   currentSales: number | null
+  salesObserved: boolean
   delta1h: PriceDelta | null
   delta24h: PriceDelta | null
   delta7d: PriceDelta | null
@@ -84,36 +86,105 @@ function computeDelta(current: number | null, previous: number | null): PriceDel
   return { diff, pct }
 }
 
-function resolveCurrentValue(
+export type SnapshotObservation = Readonly<{
+  value: number | null
+  observed: boolean
+  checkedAt?: string
+}>
+
+type ResolvedObservation = Readonly<{
+  value: number | null
+  observed: boolean
+  anchorIndex: number
+}>
+
+function parseTimestamp(iso: string | undefined): number | null {
+  if (!iso) {
+    return null
+  }
+
+  const ms = Date.parse(iso)
+
+  if (Number.isFinite(ms)) {
+    return ms
+  }
+
+  return null
+}
+
+function resolveCurrentObservation(
   raw: readonly PackageHistoryValue[] | undefined,
-  fallback: number | null
-): { value: number | null; index: number } {
-  if (!raw || raw.length === 0) {
-    return { value: fallback, index: -1 }
+  scheduledAt: readonly string[] | undefined,
+  snapshot: SnapshotObservation
+): ResolvedObservation {
+  let historyValue: number | null = null
+  let historyObserved = false
+  let historyIndex = -1
+  let historySlotMs: number | null = null
+
+  if (raw && raw.length > 0) {
+    for (let index = raw.length - 1; index >= 0; index--) {
+      const entry = raw[index]
+
+      if (entry === 'missing') {
+        continue
+      }
+
+      if (entry === null) {
+        historyValue = null
+        historyObserved = true
+        historyIndex = index
+        historySlotMs = parseTimestamp(scheduledAt?.[index])
+        break
+      }
+
+      if (Number.isFinite(entry)) {
+        historyValue = entry
+        historyObserved = true
+        historyIndex = index
+        historySlotMs = parseTimestamp(scheduledAt?.[index])
+        break
+      }
+    }
   }
 
-  for (let index = raw.length - 1; index >= 0; index--) {
-    const entry = raw[index]
+  const snapshotMs = parseTimestamp(snapshot.checkedAt)
 
-    if (entry === 'missing') {
-      continue
-    }
+  if (snapshot.observed) {
+    const historyIsNewer =
+      historyObserved && historySlotMs !== null && snapshotMs !== null && historySlotMs > snapshotMs
 
-    if (entry === null) {
-      return { value: null, index }
-    }
+    if (!historyIsNewer) {
+      const fallbackAnchor = raw && raw.length > 0 ? raw.length - 1 : -1
+      const anchorIndex = historyIndex >= 0 ? historyIndex : fallbackAnchor
 
-    if (Number.isFinite(entry)) {
-      return { value: entry, index }
+      return {
+        value: snapshot.value,
+        observed: true,
+        anchorIndex
+      }
     }
   }
 
-  return { value: fallback, index: -1 }
+  if (historyObserved) {
+    return {
+      value: historyValue,
+      observed: true,
+      anchorIndex: historyIndex
+    }
+  }
+
+  return {
+    value: null,
+    observed: false,
+    anchorIndex: -1
+  }
 }
 
 function deltaAtOffset(
   values: readonly (number | null)[],
   hoursAgo: number,
+  current: number | null,
   fromIndex = values.length - 1
 ): PriceDelta | null {
   const targetIndex = fromIndex - hoursAgo
@@ -122,7 +193,7 @@ function deltaAtOffset(
     return null
   }
 
-  return computeDelta(values[fromIndex], values[targetIndex])
+  return computeDelta(current, values[targetIndex])
 }
 
 function computeRange(
@@ -229,8 +300,8 @@ export function buildHistoryAxis(
 export function buildItemMarketMetrics(
   history: PackageMarketHistory | undefined,
   marketId: string,
-  fallbackLowest: number | null,
-  fallbackSold: number | null,
+  snapshotListing: SnapshotObservation,
+  snapshotSales: SnapshotObservation,
   period: MarketHistoryPeriod
 ): ItemMarketMetrics {
   const raw = history?.items[marketId]
@@ -242,8 +313,12 @@ export function buildItemMarketMetrics(
   const periodListings = allListings.slice(start)
   const periodSales = allSales.slice(start)
 
-  const resolvedListing = resolveCurrentValue(rawListing, fallbackLowest)
-  const resolvedSales = resolveCurrentValue(rawSales, fallbackSold)
+  const resolvedListing = resolveCurrentObservation(
+    rawListing,
+    history?.scheduledAt,
+    snapshotListing
+  )
+  const resolvedSales = resolveCurrentObservation(rawSales, history?.scheduledAt, snapshotSales)
   const currentListing = resolvedListing.value
   const currentSales = resolvedSales.value
 
@@ -257,7 +332,7 @@ export function buildItemMarketMetrics(
     {
       key: 'sales',
       name: '최근 거래가',
-      color: 'var(--color-chart-2)',
+      color: 'var(--color-chart-base)',
       faded: true,
       values: periodSales
     }
@@ -265,10 +340,12 @@ export function buildItemMarketMetrics(
 
   return {
     currentListing,
+    listingObserved: resolvedListing.observed,
     currentSales,
-    delta1h: deltaAtOffset(allListings, 1, resolvedListing.index),
-    delta24h: deltaAtOffset(allListings, 24, resolvedListing.index),
-    delta7d: deltaAtOffset(allListings, 168, resolvedListing.index),
+    salesObserved: resolvedSales.observed,
+    delta1h: deltaAtOffset(allListings, 1, currentListing, resolvedListing.anchorIndex),
+    delta24h: deltaAtOffset(allListings, 24, currentListing, resolvedListing.anchorIndex),
+    delta7d: deltaAtOffset(allListings, 168, currentListing, resolvedListing.anchorIndex),
     vsSales: computeDelta(currentListing, currentSales),
     range: computeRange(periodListings, currentListing),
     sparkline: periodListings,
@@ -366,9 +443,9 @@ export function buildRouteRecoveryMetrics(
   return {
     bestLabel,
     bestNetGold,
-    delta1h: deltaAtOffset(bestAll, 1),
-    delta24h: deltaAtOffset(bestAll, 24),
-    delta7d: deltaAtOffset(bestAll, 168),
+    delta1h: deltaAtOffset(bestAll, 1, bestNetGold),
+    delta24h: deltaAtOffset(bestAll, 24, bestNetGold),
+    delta7d: deltaAtOffset(bestAll, 168, bestNetGold),
     range: computeRange(bestPeriod, bestNetGold),
     sparkline: bestPeriod,
     series

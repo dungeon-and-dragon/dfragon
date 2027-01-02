@@ -1006,16 +1006,16 @@ export function PackageCalculator({
   )
   const naverAccountCount = isAwakening ? undefined : naverOptions.count
 
-  const computed = useMemo(
-    () =>
-      computePackage(
-        spec,
-        isNaver ? naverOptions : undefined,
-        tiers,
-        isAwakening ? manualPrices : undefined
-      ),
-    [isAwakening, isNaver, manualPrices, naverOptions, spec, tiers]
-  )
+  const computed = useMemo(() => {
+    const ended = spec.statusLabel === '판매 종료'
+
+    return computePackage(
+      spec,
+      isNaver ? naverOptions : undefined,
+      tiers,
+      isAwakening && !ended ? manualPrices : undefined
+    )
+  }, [isAwakening, isNaver, manualPrices, naverOptions, spec, tiers])
 
   const changeSalePrice = useCallback(
     (marketId: string, gold: number | undefined) => {

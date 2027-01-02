@@ -203,7 +203,7 @@
 .pkg27-range-track {
   position: relative;
   height: 4px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-badge);
   background: var(--color-line);
 }
 
@@ -212,7 +212,7 @@
   top: 50%;
   width: 8px;
   height: 8px;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: var(--color-chart-1);
   transform: translate(-50%, -50%);
 }

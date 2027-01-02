@@ -52,8 +52,8 @@ export function applyPackageQuotes(
   history?: PackageMarketHistory
 ): PackageBlogSpec {
   const spec = AWAKENING_2027_PACKAGE
-  const listings = new Map<string, number | null>()
-  const sales = new Map<string, number | null>()
+  const listings = new Map<string, { gold: number | null; checkedAt: string }>()
+  const sales = new Map<string, { gold: number | null; checkedAt: string }>()
   const times: number[] = []
 
   for (const { kind, marketId, gold, checkedAt } of quotes) {
@@ -62,7 +62,7 @@ export function applyPackageQuotes(
     }
 
     const target = kind === 'listing' ? listings : sales
-    target.set(marketId, gold)
+    target.set(marketId, { gold, checkedAt })
     times.push(Date.parse(checkedAt))
   }
 
@@ -79,10 +79,20 @@ export function applyPackageQuotes(
 
   const marketReference = '시세 기준 ' + reference
   const market = spec.market.map((item) => {
-    const lowest = listings.get(item.marketId) ?? null
-    const sold = sales.get(item.marketId) ?? null
+    const listingEntry = listings.get(item.marketId)
+    const salesEntry = sales.get(item.marketId)
+    const lowest = listingEntry?.gold ?? null
+    const sold = salesEntry?.gold ?? null
 
-    return { ...item, lowest, sold }
+    return {
+      ...item,
+      lowest,
+      lowestObserved: listingEntry !== undefined,
+      lowestCheckedAt: listingEntry?.checkedAt,
+      sold,
+      soldObserved: salesEntry !== undefined,
+      soldCheckedAt: salesEntry?.checkedAt
+    }
   })
 
   const basis = spec.basis.map((item) => {

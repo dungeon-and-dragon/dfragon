@@ -42,6 +42,10 @@ export type PackageMarketSpec = Readonly<{
   item: PackageItemData
   lowest: number | null
   sold: number | null
+  lowestObserved?: boolean
+  lowestCheckedAt?: string
+  soldObserved?: boolean
+  soldCheckedAt?: string
   traits?: readonly PackageTraitBadge[]
 }>
 
