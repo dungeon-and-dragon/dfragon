@@ -6,7 +6,8 @@ import observedPresets from './avatar-presets.json' with { type: 'json' }
 
 export const SIMULATOR_CATALOG_KINDS = ['emblem', 'platinum', 'artifact'] as const
 export const ARTIFACT_SLOT_COLORS = ['RED', 'BLUE', 'GREEN'] as const
-export const ARTIFACT_RARITIES = ['유니크', '레전더리'] as const
+export const EDITABLE_ARTIFACT_RARITIES = ['유니크', '레전더리'] as const
+export const ARTIFACT_RARITIES = [...EDITABLE_ARTIFACT_RARITIES, '레어'] as const
 export const PLATINUM_USAGES = ['normal', 'buff'] as const
 export const SIMULATOR_CATALOG_STATUSES = ['ready', 'pending'] as const
 export const PLATINUM_AVATAR_SLOTS = ['JACKET', 'PANTS'] as const
@@ -81,6 +82,10 @@ export const simulatorCatalogItemSchema = z
   )
 
 export type SimulatorCatalogItemInput = z.output<typeof simulatorCatalogItemSchema>
+
+export function isRareArtifact(item: SimulatorCatalogItemInput) {
+  return item.kind === 'artifact' && item.itemRarity === '레어'
+}
 
 export type CatalogOption = Pick<
   SimulatorCatalogItemInput,
