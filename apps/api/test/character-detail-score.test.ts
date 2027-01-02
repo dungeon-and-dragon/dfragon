@@ -117,7 +117,7 @@ test('딜러 card.score는 공용 아이템까지 붙인 Neople 원문을 장비
 
   assert.equal(calls.length, 1)
   assert.equal(calls[0]!.calculator, 'equipment')
-  assert.deepEqual(calls[0]!.input, original)
+  assert.deepEqual(calls[0]!.input, { ...original, statusAnalysis: true })
   assert.equal(card.role, 'dealer')
   assert.deepEqual(card.score, {
     calculator: 'equipment',
@@ -129,18 +129,23 @@ test('딜러 card.score는 공용 아이템까지 붙인 Neople 원문을 장비
   assert.equal(card.equipmentScore, null)
 })
 
-test('버퍼는 card.score에 버프 점수를, card.equipmentScore에 같은 입력의 장비 점수를 담는다', async (t) => {
+test('버퍼는 버프 점수에만 스탯 분석을 요청하고 같은 캐릭터의 장비 점수를 함께 담는다', async (t) => {
   const { calls, calculateScore } = recordingScore((calculator) => ({
     ...engineResult,
     calculator,
+    display: { ...engineResult.display, role: 'buffer', mainStat: '정신력' },
     score: calculator === 'buff' ? 136617 : 288893
   }))
   const { identity, service } = fixtureService(t, 'buffer-muse', calculateScore)
 
   const card = await readCard(service.get(identity, signal, ignoredTimings))
 
-  assert.deepEqual(calls.map((call) => call.calculator).sort(), ['buff', 'equipment'])
-  assert.equal(calls[0]!.input, calls[1]!.input)
+  assert.equal(calls.length, 2)
+  const equipmentInput = calls.find((call) => call.calculator === 'equipment')?.input
+  const buffInput = calls.find((call) => call.calculator === 'buff')?.input
+  assert.ok(equipmentInput)
+  assert.equal(equipmentInput.statusAnalysis, undefined)
+  assert.deepEqual(buffInput, { ...equipmentInput, statusAnalysis: true })
   assert.equal(card.role, 'buffer')
   assert.equal(card.score.calculator, 'buff')
   assert.equal(card.score.value, 136617)
@@ -178,8 +183,21 @@ test('엔진이 건너뛴 점수의 근사값은 approximate에 담고, 점수�
   const skipped = fixtureService(t, 'dealer-blade', approximate.calculateScore)
   const missing = fixtureService(t, 'dealer-blade', unavailable.calculateScore)
 
-  const skippedCard = await readCard(skipped.service.get(skipped.identity, signal, ignoredTimings))
-  const missingCard = await readCard(missing.service.get(missing.identity, signal, ignoredTimings))
+  const skippedResponse = await skipped.service.get(skipped.identity, signal, ignoredTimings)
+  const missingResponse = await missing.service.get(missing.identity, signal, ignoredTimings)
+  const { card: skippedCard, statusAnalysis: skippedAnalysis } = JSON.parse(
+    skippedResponse.body.toString()
+  )
+  const { card: missingCard, statusAnalysis: missingAnalysis } = JSON.parse(
+    missingResponse.body.toString()
+  )
+
+  assert.equal(skippedAnalysis, undefined)
+  assert.equal(missingAnalysis, undefined)
+  const cached = await missing.service.get(missing.identity, signal, ignoredTimings)
+  assert.equal(cached.reused, true)
+  assert.equal(cached.body, missingResponse.body)
+  assert.equal(unavailable.calls.length, 1)
 
   assert.deepEqual(skippedCard.score, {
     calculator: 'equipment',
@@ -276,7 +294,29 @@ test('실제 엔진을 연 API는 상세 응답에 golden 입력을 엔진에 �
     const response = await fetch(
       `${await app.getUrl()}/characters/${identity.serverId}/${identity.characterId}`
     )
-    const { card } = await response.json()
+    const { card, statusAnalysis } = await response.json()
+    const { dungeonCrit, efficiency, combat, solo } = statusAnalysis
+    assert.deepEqual(combat.crit, dungeonCrit)
+    assert.equal(solo !== null, calculator === 'buff')
+
+    if (calculator === 'equipment') {
+      assert.deepEqual(dungeonCrit, { physical: 105.3, magical: 66.5 })
+      assert.equal(efficiency.role, 'dealer')
+      assert.equal(efficiency.mainStat, '힘')
+      assert.equal(efficiency.dungeonElement, 302)
+      assert.equal(efficiency.elementGains.length, 1000)
+      assert.equal(efficiency.elementGains[0], 0)
+      assert.equal(efficiency.mainStatGain.solo.toFixed(6), '2.042189')
+      assert.equal(efficiency.mainStatGain.party.toFixed(6), '0.083911')
+      assert.equal(efficiency.attackGain.solo.toFixed(6), '3.083565')
+      assert.equal(efficiency.attackGain.party.toFixed(6), '0.290208')
+    } else {
+      assert.deepEqual(dungeonCrit, { physical: 60.5, magical: 107.5 })
+      assert.equal(efficiency.role, 'buffer')
+      assert.equal(efficiency.mainStat, '정신력')
+      assert.equal(efficiency.buffScoreGain.toFixed(6), '1.241157')
+    }
+
     const equipment = calculator === 'buff' ? JSON.parse(direct(original, 'equipment')!) : null
 
     assert.equal(response.status, 200, name)
@@ -299,4 +339,38 @@ test('실제 엔진을 연 API는 상세 응답에 golden 입력을 엔진에 �
       name
     )
   }
+})
+
+test('버퍼 상세는 버프 점수가 없어도 주 역할의 스탯 분석을 담고 캐시한다', async (t) => {
+  const crit = { physical: 60.5, magical: 107.5 }
+  const combat = {
+    crit,
+    cooldown: null,
+    speeds: { attack: null, casting: null, move: null }
+  }
+  const analysis = { dungeonCrit: crit, efficiency: null, combat, solo: combat, element: null }
+  const { calls, calculateScore } = recordingScore((calculator) => {
+    if (calculator === 'equipment') {
+      return engineResult
+    }
+
+    return {
+      ...engineResult,
+      calculator,
+      score: null,
+      skipped: { kind: 'resolution', message: '판정 불가' },
+      display: { ...engineResult.display, role: 'buffer', mainStat: '정신력' },
+      statusAnalysis: analysis
+    }
+  })
+  const { identity, service } = fixtureService(t, 'buffer-muse', calculateScore)
+  const first = await service.get(identity, signal, ignoredTimings)
+  const cached = await service.get(identity, signal, ignoredTimings)
+  const { card, statusAnalysis } = JSON.parse(first.body.toString())
+
+  assert.equal(card.score.value, null)
+  assert.equal(card.equipmentScore.value, engineResult.score)
+  assert.deepEqual(statusAnalysis, analysis)
+  assert.equal(cached.body, first.body)
+  assert.equal(calls.length, 2)
 })
