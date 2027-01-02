@@ -1,3 +1,8 @@
+import {
+  type SimulatorCatalog,
+  simulatorCatalogOf,
+  simulatorCatalogSeed
+} from '@dfragon/lib/simulator-catalog'
 import { createHash } from 'node:crypto'
 import { formatResetDate } from '@dfragon/server-core/domain/seoul-time.js'
 import { LRUCache } from 'lru-cache'
@@ -757,11 +762,24 @@ export class LabItemService {
   }
 
   /** 시뮬레이터 화면이 받는 마법부여와 칭호, 크리쳐, 오라 선택지를 실험실 목록 한 번 읽은 것으로 만든다. */
-  async simulatorOptions(signal: AbortSignal): Promise<[LabEnchantOptions, LabSlotItemOptions]> {
+  async simulatorOptions(
+    signal: AbortSignal
+  ): Promise<[LabEnchantOptions, LabSlotItemOptions, SimulatorCatalog]> {
     await this.prices?.refresh()
     const rows = await this.repository.readLabItemPrices()
 
-    return await Promise.all([this.enchantOptionsOf(rows, signal), this.slotItemOptionsOf(rows)])
+    return await Promise.all([
+      this.enchantOptionsOf(rows, signal),
+      this.slotItemOptionsOf(rows),
+      this.simulatorCatalogItems().then(simulatorCatalogOf)
+    ])
+  }
+
+  async simulatorCatalogItems() {
+    const entries = (await this.repository.readSimulatorCatalogItems?.()) ?? []
+    const ids = new Set(entries.map(({ id }) => id))
+
+    return [...entries, ...simulatorCatalogSeed().filter(({ id }) => !ids.has(id))]
   }
 
   // 오라 상자, 크리쳐 알로 가격을 받은 행은 itemId가 상자, 알이라, 아이템 정보 tooltip이 게임 아이템을 보이도록 게임 아이템 id로 바꾼다.

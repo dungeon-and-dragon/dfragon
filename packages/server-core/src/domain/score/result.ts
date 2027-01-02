@@ -1,4 +1,5 @@
 import type { ScoreCalculator } from './input.js'
+import type { StatusAnalysis } from './status-analysis.js'
 
 export class ScoreEngineOverloadedError extends Error {
   constructor() {
@@ -34,6 +35,7 @@ export interface ScoreSimulationResult extends ScoreOutcome {
 }
 
 export interface ScoreEngineResult extends ScoreOutcome {
+  statusAnalysis?: StatusAnalysis
   calculator: ScoreCalculator
   versions: { package: string; rules_rev: string; bundle_id: string }
   display: {

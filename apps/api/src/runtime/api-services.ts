@@ -5,9 +5,12 @@ import type { MaintenanceStore } from '@dfragon/server-core/application/neople-m
 import type { NeopleStageTimings } from '@dfragon/server-core/application/character-detail/index.js'
 import type { ReportCode } from '@dfragon/http-server'
 import { neopleCharacterImageUrl } from '@dfragon/neople'
-import { AccountService } from '#application/account/index.js'
+import { AccountService, createSimulatorPresetService } from '#application/account/index.js'
 import type { DiscordOAuth } from '#application/account/ports.js'
-import type { AccountRepository } from '#application/account/repository.js'
+import type {
+  AccountRepository,
+  SimulatorPresetRepository
+} from '#application/account/repository.js'
 import { AdventureVerificationService } from '#application/adventure-verification/index.js'
 import type { FetchVerificationEquipment } from '#application/adventure-verification/ports.js'
 import type { AdventureVerificationRepository } from '#application/adventure-verification/repository.js'
@@ -99,6 +102,7 @@ import {
 export interface ApiServicesOptions {
   readonly account?: {
     readonly repository: AccountRepository
+    readonly simulatorPresets?: SimulatorPresetRepository
     readonly discord: DiscordOAuth
     readonly webOrigin: string
     readonly now?: () => Date
@@ -245,6 +249,8 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
             accountTokens,
             account.now
           ),
+          simulatorPresets:
+            account.simulatorPresets && createSimulatorPresetService(account.simulatorPresets),
           webOrigin: account.webOrigin
         }
       : undefined
@@ -367,6 +373,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     async (signal) => (await labItems.enchantOptions(signal)).slots,
     async () => (await labItems.slotItemOptions()).slotItems,
     (identity, sections) => characterHistory.readSections(identity, sections),
+    () => labItems.simulatorCatalogItems(),
     enchantCards
   )
   const skillRates = new SkillRatesService(

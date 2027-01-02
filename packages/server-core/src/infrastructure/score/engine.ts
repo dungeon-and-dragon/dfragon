@@ -7,7 +7,8 @@ import {
   type ScoreEngineInput,
   ScoreEngineOverloadedError,
   type ScoreEngineResult,
-  type ScoreOutcome
+  type ScoreOutcome,
+  statusAnalysisSchema
 } from '#domain/score/index.js'
 import type {
   MainStatWorkerRequest,
@@ -80,6 +81,7 @@ const simulationSchema = z
 const resultSchema = z
   .object({
     calculator: z.enum(['equipment', 'buff']),
+    statusAnalysis: statusAnalysisSchema.optional().catch(undefined),
     score: z.int().nullable(),
     solo_score: z.int().optional(),
     skipped: skippedSchema,

@@ -88,6 +88,18 @@
       "types": "./dist/utils/shape-check.d.ts",
       "import": "./dist/utils/shape-check.js"
     },
+    "./avatar-look": {
+      "types": "./dist/avatar-look.d.ts",
+      "import": "./dist/avatar-look.js"
+    },
+    "./number-format": {
+      "types": "./dist/number-format.d.ts",
+      "import": "./dist/number-format.js"
+    },
+    "./simulator-catalog": {
+      "types": "./dist/simulator-catalog.d.ts",
+      "import": "./dist/simulator-catalog.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -104,6 +116,9 @@
     "generate:patch-hidden-skills": "node scripts/generate-patch-hidden-skills.mjs",
     "lint": "biome lint",
     "format:check": "biome format && node ../../scripts/statement-spacing.mjs --check"
+  },
+  "dependencies": {
+    "zod": "catalog:"
   },
   "devDependencies": {
     "iconv-lite": "catalog:",

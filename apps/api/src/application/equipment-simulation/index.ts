@@ -4,5 +4,6 @@ export type {
   EquipmentSimulationFame,
   EquipmentSimulationInput,
   EquipmentSimulationRequest,
-  EquipmentSimulationScores
+  EquipmentSimulationScores,
+  UnavailableSimulation
 } from './service.js'

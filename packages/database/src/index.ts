@@ -400,6 +400,8 @@ export {
   type AuctionOrbSource
 } from './auction-orbs.js'
 export { createDatabaseAccountStore } from './accounts.js'
+export { createDatabaseSimulatorPresetStore } from './simulator-presets.js'
+export type { SimulatorPresetScope, SimulatorPresetSlot } from './simulator-presets.js'
 export { createDatabaseAdventureVerificationStore } from './adventure-verification.js'
 
 export {
@@ -451,3 +453,8 @@ export type {
   SearchFilterChoice,
   SearchFilterKey
 } from './search-filter-visibility.js'
+export {
+  listSimulatorCatalogItems,
+  saveSimulatorCatalogItem,
+  seedSimulatorCatalogItems
+} from './simulator-catalog.js'

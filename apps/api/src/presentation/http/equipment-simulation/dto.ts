@@ -8,6 +8,7 @@ import type {
   EquipmentSimulationScores
 } from '#application/equipment-simulation/index.js'
 import type { SkillRatesGearChanges } from '#application/skill-rates/index.js'
+import { simulatorCatalogChanges } from '#domain/equipment-simulation/index.js'
 import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.js'
 import type { SkillChanges } from '#domain/skill-rates/index.js'
 
@@ -59,6 +60,7 @@ const skillUpgradeChanges = z.array(skillUpgradeChange).refine(hasUniqueSkills).
 const slotItemId = z.string().nullable().default(null)
 
 const equipmentFields = {
+  ...simulatorCatalogChanges,
   equipmentSet: z.string().nullable().default(null),
   equipment: z
     .array(equipmentChange)
@@ -145,7 +147,11 @@ function equipmentSimulationRequest(body: SimulationBody): EquipmentSimulationRe
     oathUpgrade,
     buffLevel,
     switchingEquipment,
-    avatarPreset
+    avatarPreset,
+    avatarEmblems,
+    buffPlatinum,
+    artifacts,
+    legendarySwitching
   } = body
   const slotItems = { title, creature, aura }
 
@@ -156,7 +162,11 @@ function equipmentSimulationRequest(body: SimulationBody): EquipmentSimulationRe
     oath: { set: oathSet, body: oathBody, crystals: oath, upgrade: oathUpgrade },
     buffLevel,
     switchingEquipment,
-    avatarPreset
+    avatarPreset,
+    ...(avatarEmblems !== undefined ? { avatarEmblems } : {}),
+    ...(buffPlatinum !== undefined ? { buffPlatinum } : {}),
+    ...(artifacts !== undefined ? { artifacts } : {}),
+    ...(legendarySwitching !== undefined ? { legendarySwitching } : {})
   }
 }
 

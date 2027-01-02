@@ -56,7 +56,7 @@ type SimulatedOath = NonNullable<ScoreSimulationInput['oath']>
 
 const PRIMEVAL_RARITY = '태초'
 // 서약 결정 칸은 slotNo 0~10이다.
-const CRYSTAL_SLOTS = 11
+export const CRYSTAL_SLOTS = 11
 
 const noOathEdit: OathEdit = {
   set: null,

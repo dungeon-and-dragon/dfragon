@@ -1,3 +1,5 @@
+import type { SimulatorCatalogJobScope } from '@dfragon/lib/simulator-catalog'
+import { isRecord } from '@dfragon/lib/utils/shape-check'
 import {
   type CharacterCardScore,
   cardScoreCalculator,
@@ -39,7 +41,10 @@ import {
   changesEnchant,
   chosenCardNames,
   enchantCardFame,
+  editArtifacts,
   editAvatar,
+  editAvatarEmblems,
+  editBuffPlatinum,
   editBuffLevel,
   missingOathItemIds,
   editEquipment,
@@ -53,6 +58,7 @@ import {
   hasOathEdit,
   hasSlotItemEdits,
   needsAvatarMainStat,
+  needsCatalogAvatarMainStat,
   needsMainStat,
   simulatedFame,
   simulatedAvatar,
@@ -65,6 +71,9 @@ import {
   simulationInputOf,
   slotItemIds,
   supportsSimulation,
+  type SimulationMeta,
+  type SimulatorCatalogChanges,
+  validateLegendarySwitching,
   weaponItemIds,
   withEquipmentItems,
   withWeapon,
@@ -80,12 +89,13 @@ import type {
   LoadItemDetails,
   LoadSectionHistory,
   LoadSlotItemOptions,
+  LoadSimulatorCatalog,
   LoadStoredCharacterScoreSource,
   OrbScoreSource
 } from './ports.js'
 
 type OrbCatalog = Awaited<ReturnType<LabItemService['auctionOrbs']>>
-export interface EquipmentSimulationRequest {
+export interface EquipmentSimulationRequest extends SimulatorCatalogChanges {
   /** 고른 장비 세트의 setItemId이고, null이면 그대로 둔다. */
   readonly equipmentSet: string | null
   readonly equipment: readonly EquipmentChange[]
@@ -110,6 +120,7 @@ export interface EquipmentSimulationScores {
   simulated: CharacterCardScore | null
   fame: EquipmentSimulationFame
   solo?: { baseline: number | null; simulated: number | null }
+  meta?: SimulationMeta
 }
 
 export interface EquipmentSimulationInput {
@@ -117,12 +128,18 @@ export interface EquipmentSimulationInput {
   /** 바꾼 것이 있으면 `simulation`이 있다. */
   readonly input: ScoreEngineInput
   readonly features: SimulationFeatures | null
+  readonly meta?: SimulationMeta
 }
 
 interface BuiltSimulation extends EquipmentSimulationInput {
   readonly calculator: ScoreCalculator
   /** 마법부여를 바꾼 부위마다 고른 카드 이름이다. */
   readonly cardNames: ReadonlyMap<string, string>
+}
+
+export interface UnavailableSimulation {
+  readonly input: null
+  readonly meta?: SimulationMeta
 }
 
 export interface EquipmentBossStats {
@@ -158,6 +175,8 @@ export class EquipmentSimulationService {
   // 캐시 항목의 원문에 묶어, 만료되거나 갱신된 항목의 주 스탯은 항목과 함께 사라진다.
   private readonly mainStats = new WeakMap<CharacterPayloads, ScoreMainStat>()
 
+  readonly #loadSimulatorCatalog: LoadSimulatorCatalog
+
   constructor(
     private readonly loadScoreSource: LoadCharacterScoreSource,
     private readonly loadStoredScoreSource: LoadStoredCharacterScoreSource,
@@ -166,8 +185,11 @@ export class EquipmentSimulationService {
     private readonly loadEnchantOptions: LoadEnchantOptions,
     private readonly loadSlotItemOptions: LoadSlotItemOptions,
     private readonly loadSectionHistory: LoadSectionHistory,
+    loadSimulatorCatalog: LoadSimulatorCatalog,
     private readonly cards: EnchantCardIndex
-  ) {}
+  ) {
+    this.#loadSimulatorCatalog = loadSimulatorCatalog
+  }
 
   /** 가상 점수는 상세 응답 캐시, 조회 알림, DB에 남기지 않는다. */
   simulate(
@@ -185,13 +207,13 @@ export class EquipmentSimulationService {
 
   /**
    * 바꾼 값을 엔진 입력의 `simulation`으로 만든다. 바꾼 것이 없으면 `simulation` 없는 원본 입력이고, 새 아이템 상세나 주 스탯을
-   * 얻지 못하면 null이다.
+   * 얻지 못하면 `input`이 null이다.
    */
   simulationInput(
     source: CharacterScoreSource,
     request: EquipmentSimulationRequest,
     signal: AbortSignal
-  ): Promise<EquipmentSimulationInput | null> {
+  ): Promise<EquipmentSimulationInput | UnavailableSimulation> {
     return this.track(this.build(source, request, signal))
   }
 
@@ -227,6 +249,10 @@ export class EquipmentSimulationService {
     }
 
     const baseline = result.score !== null ? result.explanation : undefined
+    if (built?.meta?.pendingArtifacts !== undefined) {
+      return { baseline }
+    }
+
     if (built === null || built.features === null) {
       return { baseline, simulated: baseline }
     }
@@ -353,40 +379,55 @@ export class EquipmentSimulationService {
     const source = await this.loadScoreSource(identity, signal)
     const built = await this.build(source, request, signal)
 
-    if (built === null) {
-      return { baseline: null, simulated: null, fame: noFame }
+    const metaField = built.meta !== undefined ? { meta: built.meta } : {}
+
+    if (built.input === null) {
+      return { baseline: null, simulated: null, fame: noFame, ...metaField }
     }
 
-    const { payloads, input, calculator, features, cardNames } = built
+    const { payloads, input, calculator, features, cardNames, meta } = built
     const [fame, result] = await Promise.all([
       this.fameOf(identity, input, cardNames, signal),
       this.calculate(payloads, input, calculator, signal)
     ])
 
+    if (meta?.pendingArtifacts !== undefined) {
+      const solo = result !== null ? soloScores(result) : undefined
+      const baseline = result !== null ? toCardScore(result) : null
+
+      return {
+        baseline,
+        simulated: null,
+        fame: { baseline: fame.baseline, simulated: null },
+        ...(solo !== undefined ? { solo: { baseline: solo.baseline, simulated: null } } : {}),
+        meta
+      }
+    }
+
     if (result === null) {
-      return { baseline: null, simulated: null, fame }
+      return { baseline: null, simulated: null, fame, ...metaField }
     }
 
     if (features === null) {
       const score = toCardScore(result)
 
-      return { baseline: score, simulated: score, fame, solo: soloScores(result) }
+      return { baseline: score, simulated: score, fame, solo: soloScores(result), ...metaField }
     }
 
     // 옛 엔진은 반영하지 못하는 변경을 빼고 계산한 점수를 바꾼 점수로 낼 수 있다.
     if (!supportsSimulation(result.versions.package, features)) {
-      return { baseline: null, simulated: null, fame }
+      return { baseline: null, simulated: null, fame, ...metaField }
     }
 
     const simulated = toSimulatedCardScore(result)
 
     if (simulated === null) {
-      return { baseline: null, simulated: null, fame }
+      return { baseline: null, simulated: null, fame, ...metaField }
     }
 
     const baseline = toCardScore(result)
 
-    return { baseline, simulated, fame, solo: soloScores(result) }
+    return { baseline, simulated, fame, solo: soloScores(result), ...metaField }
   }
 
   private async fameOf(
@@ -469,7 +510,7 @@ export class EquipmentSimulationService {
     { payloads, role, items }: CharacterScoreSource,
     request: EquipmentSimulationRequest,
     signal: AbortSignal
-  ): Promise<BuiltSimulation | null> {
+  ): Promise<BuiltSimulation | UnavailableSimulation> {
     const itemEdits = editEquipmentItems(
       payloads.equipment,
       request.equipment,
@@ -488,20 +529,66 @@ export class EquipmentSimulationService {
     const slotEdits = editSlotItems(payloads, request.slotItems, slotItemOptions)
     const buffLevel = editBuffLevel(payloads, role, request.buffLevel)
     const switchingEquipment = editSwitchingEquipment(payloads, role, request.switchingEquipment)
+    const legendary = request.legendarySwitching
+    validateLegendarySwitching(payloads, role, request.switchingEquipment, legendary)
+    const meta: SimulationMeta | undefined =
+      legendary !== undefined
+        ? { legendarySwitching: { count: legendary, status: 'pending' } }
+        : undefined
+    const metaField = meta !== undefined ? { meta } : {}
     const presetJob = avatarPresetJobOf(payloads, role, request.avatarPreset)
     const calculator = cardScoreCalculator(role)
     const input = toScoreEngineInput(payloads, items)
-    let avatarMainStat: ScoreMainStat | null = null
+    const avatarChanges = request.avatarEmblems ?? []
+    const emblemOptions = [
+      ...avatarChanges.map(({ optionId }) => optionId),
+      ...Object.values(request.buffPlatinum ?? {})
+    ]
+    const artifactOptions = Object.values(request.artifacts ?? {})
+    const selectsCatalogItem = [...emblemOptions, ...artifactOptions].some((id) => id != null)
+    const catalog = selectsCatalogItem ? await this.#loadSimulatorCatalog() : []
+    const { jobId, jobGrowId } = payloads.basic
+    const catalogJob: SimulatorCatalogJobScope = {
+      jobId: typeof jobId === 'string' ? jobId : null,
+      jobGrowId: typeof jobGrowId === 'string' ? jobGrowId : null,
+      role: role === 'buffer' ? 'buffer' : 'dealer',
+      mainStat: null
+    }
+    const needsPresetMainStat = needsAvatarMainStat(presetJob)
+    const preset = needsPresetMainStat ? null : editAvatar(payloads, presetJob, null)
+    const needsAvatarStat =
+      needsPresetMainStat ||
+      (emblemOptions.some((id) => id != null) &&
+        needsCatalogAvatarMainStat(payloads, preset, request, catalog, catalogJob))
+    const avatarMainStat = needsAvatarStat
+      ? await this.characterMainStat(payloads, input, calculator, signal)
+      : null
+    if (needsAvatarStat && avatarMainStat === null) {
+      return { input: null, ...metaField }
+    }
 
-    if (needsAvatarMainStat(presetJob)) {
-      avatarMainStat = await this.characterMainStat(payloads, input, calculator, signal)
-
-      if (avatarMainStat === null) {
-        return null
+    const job = { ...catalogJob, mainStat: avatarMainStat }
+    const avatar = needsPresetMainStat ? editAvatar(payloads, presetJob, avatarMainStat) : preset
+    const avatarEdit = editAvatarEmblems(payloads, avatar, avatarChanges, catalog, job)
+    const buffAvatar = editBuffPlatinum(payloads, avatarEdit, request.buffPlatinum, catalog, job)
+    const wornCreature = payloads.creature.creature
+    const artifactEdit = editArtifacts(
+      wornCreature,
+      slotEdits.creature !== null,
+      request.artifacts,
+      catalog
+    )
+    if (artifactEdit.pending.length > 0) {
+      return {
+        payloads,
+        input,
+        calculator,
+        features: null,
+        cardNames: new Map(),
+        meta: { ...meta, pendingArtifacts: artifactEdit.pending }
       }
     }
 
-    const avatarEdit = editAvatar(payloads, presetJob, avatarMainStat)
     const editsSlotItems = hasSlotItemEdits(slotEdits)
     const editsOath = hasOathEdit(oathEdit)
     const editsAvatar = hasAvatarEdit(avatarEdit)
@@ -526,6 +613,8 @@ export class EquipmentSimulationService {
       buffLevel: buffLevel !== null,
       switchingEquipment: switchingEquipment !== null,
       avatar: editsAvatar,
+      artifacts: artifactEdit.artifacts !== null,
+      buffAvatar: buffAvatar.parts.length > 0,
       oathWithoutSetInfo: editsOath && oathEdit.setInfoMissing
     }
 
@@ -537,11 +626,13 @@ export class EquipmentSimulationService {
       !editsOath &&
       !features.buffLevel &&
       !features.switchingEquipment &&
+      !features.artifacts &&
+      !features.buffAvatar &&
       !editsAvatar
     ) {
       const cardNames = new Map<string, string>()
 
-      return { payloads, input, calculator, features: null, cardNames }
+      return { payloads, input, calculator, features: null, cardNames, ...metaField }
     }
 
     const details = await this.itemDetails(
@@ -549,13 +640,15 @@ export class EquipmentSimulationService {
         ...slotItemIds(slotEdits),
         ...equipmentItemIds(itemEdits),
         ...weaponItemIds(weaponEdit),
-        ...avatarItemIds(avatarEdit)
+        ...avatarItemIds(avatarEdit),
+        ...buffAvatar.itemIds,
+        ...artifactEdit.itemIds
       ],
       signal
     )
 
     if (details === null) {
-      return null
+      return { input: null, ...metaField }
     }
 
     let mainStat: ScoreMainStat | null = null
@@ -564,7 +657,7 @@ export class EquipmentSimulationService {
       mainStat = await this.characterMainStat(payloads, input, calculator, signal)
 
       if (mainStat === null) {
-        return null
+        return { input: null, ...metaField }
       }
     }
 
@@ -575,19 +668,24 @@ export class EquipmentSimulationService {
     )
     const equipment = withWeapon(itemEquipment, weaponEdit, details)
     const slots = simulatedSlotItems(slotEdits, details)
+    const originalCreature = isRecord(wornCreature) ? wornCreature : null
+    const creature =
+      artifactEdit.artifacts !== null
+        ? { ...(slots.creature ?? originalCreature), artifact: artifactEdit.artifacts }
+        : slots.creature
     const simulation = simulationInputOf(
       equipment,
-      slots,
+      { ...slots, creature },
       simulatedAvatar(avatarEdit, slots.aura),
       simulatedOath(oathEdit),
-      simulatedBuff(buffLevel, switchingEquipment)
+      simulatedBuff(buffLevel, switchingEquipment, buffAvatar.parts)
     )
     const detailItems = Object.fromEntries(details)
     const engineItems = { ...input.items, ...detailItems }
     const simulationInput = { ...input, items: engineItems, simulation }
     const cardNames = chosenCardNames(edits, mainStat)
 
-    return { payloads, input: simulationInput, calculator, features, cardNames }
+    return { payloads, input: simulationInput, calculator, features, cardNames, ...metaField }
   }
 
   /** 새 아이템의 상세를 하나라도 받지 못하면 null이다. */

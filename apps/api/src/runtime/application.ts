@@ -2,6 +2,7 @@ import {
   type DatabaseConfiguration,
   createDatabaseClient,
   createDatabaseAccountStore,
+  createDatabaseSimulatorPresetStore,
   createDatabaseAdventureVerificationStore,
   readEpicSoulEquipment,
   readProfessionRecipeVisibility,
@@ -128,6 +129,7 @@ function createDatabaseSubscribers(
     discord !== undefined
       ? {
           repository: createDatabaseAccountStore(client),
+          simulatorPresets: createDatabaseSimulatorPresetStore(client),
           discord: createDiscordOAuth(discord),
           webOrigin: discord.webOrigin
         }

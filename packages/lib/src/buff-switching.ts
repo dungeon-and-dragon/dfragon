@@ -4,6 +4,8 @@ import {
 } from './equipment-variants.js'
 import { isRecord } from './utils/shape-check.js'
 
+export { SWITCHING_EQUIPMENT_MAX }
+
 export type BuffSwitchingRole = 'dealer' | 'buffer'
 
 /** 버퍼 직업의 주 버프 스킬이다. 버프 강화에 이 스킬을 등록한 버퍼만 레벨을 바꿀 수 있다. */
@@ -136,14 +138,29 @@ function isUniqueSwitchingEquipment(item: unknown): boolean {
   return UNIQUE_SWITCHING_EQUIPMENT_PREFIXES.some((prefix) => itemName.startsWith(prefix))
 }
 
+export function uniqueSwitchingEquipmentCount(buff: unknown): number {
+  const registered = isRecord(buff) ? buff.equipment : null
+  const items = Array.isArray(registered) ? registered : []
+
+  return items.filter(isUniqueSwitchingEquipment).length
+}
+
+export function isValidSwitchingEquipmentTotal(unique: number, legendary: number): boolean {
+  return (
+    isLevel(unique) &&
+    isLevel(legendary) &&
+    unique >= 0 &&
+    legendary >= 0 &&
+    unique + legendary <= SWITCHING_EQUIPMENT_MAX
+  )
+}
+
 function switchingEquipmentOf(source: BuffSwitchingSource): BuffSwitchingEquipment | null {
   if (source.role === 'buffer') {
     return null
   }
 
-  const registered = isRecord(source.buff) ? source.buff.equipment : null
-  const items = Array.isArray(registered) ? registered : []
-  const count = items.filter(isUniqueSwitchingEquipment).length
+  const count = uniqueSwitchingEquipmentCount(source.buff)
 
   return { count, max: SWITCHING_EQUIPMENT_MAX }
 }
