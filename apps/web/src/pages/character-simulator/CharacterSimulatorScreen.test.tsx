@@ -2213,6 +2213,20 @@ async function openBulk(): Promise<void> {
   await act(async () => button!.click())
 }
 
+it('일괄 변경 패널은 제목을 반복하지 않고 닫기 버튼으로 접을 수 있다', async () => {
+  await render(characterDetailFixture('dealer'), scoresFor)
+  await waitForScores(UNCHANGED_SCORES)
+  await openBulk()
+
+  const panel = container.querySelector('aside[aria-label="일괄 변경"]')!
+  const close = panel.querySelector<HTMLButtonElement>('button[aria-label="닫기"]')!
+  expect(panel.textContent).not.toContain('일괄 변경')
+  expect(actionButton('일괄 변경').getAttribute('aria-expanded')).toBe('true')
+  await act(async () => close.click())
+  expect(container.querySelector('aside[aria-label="일괄 변경"]')).toBeNull()
+  expect(actionButton('일괄 변경').getAttribute('aria-expanded')).toBe('false')
+})
+
 it('일괄 변경에서 장비와 마법부여를 되돌린 뒤 같은 선택을 다시 적용한다', async () => {
   await render(characterDetailFixture('dealer'), scoresFor)
   await waitForScores(UNCHANGED_SCORES)
