@@ -9,6 +9,7 @@ import {
   type DatabaseConfiguration,
   countTimelineSyncRequests,
   createDatabaseClient,
+  recordCharacter,
   requestTimelineSync
 } from '@dfragon/database'
 import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
@@ -199,6 +200,23 @@ test('개발 환경 Prisma CLI와 API는 실제 DB 계정을 검증하고 migrat
     where: { serverId_characterId: identity },
     select: { adventureId: true }
   })
+  await recordCharacter(devAdmin, {
+    ...basic,
+    characterId: 'other-character',
+    characterName: '갱신 요청이 없는 캐릭터'
+  })
+  const publicRefresh = await fetch(new URL(`/public/adventures/${adventureId}/refresh`, origin), {
+    method: 'POST',
+    headers: { Origin: webOrigin, 'Content-Type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(5_000)
+  })
+  assert.equal(publicRefresh.status, 200)
+  assert.deepEqual(await publicRefresh.json(), { accepted: true })
+  const publicStatus = await request(`/public/adventures/${adventureId}/refresh`)
+  assert.equal(publicStatus.status, 200)
+  assert.deepEqual(await publicStatus.json(), { pending: false })
+
   const token = randomBytes(32).toString('base64url')
   const tokenHash = createHash('sha256').update(token).digest('base64url')
   const now = new Date()
