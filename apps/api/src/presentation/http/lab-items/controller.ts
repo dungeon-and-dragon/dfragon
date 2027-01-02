@@ -50,10 +50,12 @@ export class LabItemController {
 
     routes.get('/enchant-options', (c) =>
       respondUnlessDisconnected(c, async (signal) => {
+        c.header('Cache-Control', 'no-store')
         const [options, slotItems, simulatorCatalog] = await this.service.simulatorOptions(signal)
 
         // 이전 웹은 레어가 하나라도 있으면 전체 선택지 응답을 거절한다.
         if (c.req.query('includeRareArtifacts') !== 'true') {
+          delete simulatorCatalog.hiddenArtifacts
           for (const color of ARTIFACT_SLOT_COLORS) {
             simulatorCatalog.artifacts[color] = simulatorCatalog.artifacts[color].filter(
               (option) => option.itemRarity !== '레어'

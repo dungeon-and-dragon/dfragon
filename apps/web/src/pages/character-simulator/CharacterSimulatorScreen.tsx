@@ -179,7 +179,7 @@ function Simulator({
 }): React.JSX.Element {
   const { character } = detail
   const identity = { serverId: character.serverId, characterId: character.characterId }
-  const enchantResult = useEnchantOptions()
+  const enchantResult = useEnchantOptions({ freshOnMount: true })
   const enchantStatus = enchantResult.status
   const enchantValue = enchantResult.status === 'success' ? enchantResult.value : null
   const role = simulatorRole(detail.card)
