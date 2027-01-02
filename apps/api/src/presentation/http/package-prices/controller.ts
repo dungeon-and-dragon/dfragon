@@ -14,7 +14,7 @@ export class PackagePricesController {
   routes(): Hono<AccessLogEnv> {
     const routes = new Hono<AccessLogEnv>()
     routes.onError(createFailureHandler(packagePriceFailureResponse))
-    routes.get('/:slug/:source{prices|snapshot}', async (c) => {
+    routes.get('/:slug/:source{prices|snapshot|history}', async (c) => {
       const query = new URL(c.req.url).searchParams
       const slug = packageSlug.safeParse(c.req.param('slug'))
       const revision = packageRevision.safeParse(query.get('revision'))
@@ -23,8 +23,14 @@ export class PackagePricesController {
         throw new PackagePriceFailure('request')
       }
 
-      if (c.req.param('source') === 'snapshot') {
+      const source = c.req.param('source')
+
+      if (source === 'snapshot') {
         return c.json(await this.#service.getSnapshot(slug.data, revision.data))
+      }
+
+      if (source === 'history') {
+        return c.json(await this.#service.getHistory(slug.data, revision.data))
       }
 
       return c.json(await this.#service.getPrices(slug.data, revision.data))
