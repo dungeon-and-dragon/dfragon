@@ -946,9 +946,9 @@ it('장비 칸은 그 세트의 등급 선택지를 버튼으로 나열하고 �
 const SCYTHE_OPTIONS = [
   '유니크',
   '레거시',
-  '태초의 별',
+  '레전더리',
   '레거시',
-  '태초의 별',
+  '에픽',
   '레거시',
   '디거시',
   '태초의 별'
@@ -962,7 +962,7 @@ function weaponCell(): string | null {
   return itemButton('무기').textContent
 }
 
-it('무기는 착용한 무기 종류의 선택지를 계열 이름으로 나열하고, 해방 계열을 낀 무기는 해방 수치를 보인다', async () => {
+it('착용한 무기 종류의 선택지를 나열하고 해방 계열을 낀 무기는 해방 수치를 보인다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
   await choose('무기')
@@ -973,6 +973,28 @@ it('무기는 착용한 무기 종류의 선택지를 계열 이름으로 나열
   expect(has('무기 조율')).toBe(false)
   expect(weaponCell()).toBe('재앙의 송곳니')
   expect(buttonNames('무기 교체')).toEqual(SCYTHE_OPTIONS)
+})
+
+it('태초의 별 계열은 태초 등급에서만 계열을 표시하고 나머지는 등급만 표시한다', async () => {
+  await render(characterDetailFixture('dealer'))
+  await waitForScores(UNCHANGED_SCORES)
+  await choose('무기')
+  const editor = container.querySelector('aside[aria-label="무기 장비"]')!
+
+  for (const [label, itemName, accessibleName] of [
+    ['레전더리', '전설 속의 전승 - 낫', '레전더리 전설 속의 전승 - 낫'],
+    ['에픽', '서사시의 영웅담 - 낫', '에픽 서사시의 영웅담 - 낫'],
+    ['태초의 별', '태초의 별 - 낫', '태초의 별 - 낫']
+  ] as const) {
+    await press('무기 교체', label)
+
+    expect(pressedButton('무기 교체')?.getAttribute('aria-label')).toBe(accessibleName)
+    const summary = [...editor.querySelectorAll('div')].find(
+      (row) => row.textContent === `${itemName}${label}`
+    )
+    expect(summary).toBeDefined()
+    expect(weaponCell()).toBe(itemName)
+  }
 })
 
 it('해방 수치를 낮추면 수치만 요청한다', async () => {
