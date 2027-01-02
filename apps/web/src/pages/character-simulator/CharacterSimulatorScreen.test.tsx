@@ -38,12 +38,14 @@ import {
   AURA_FINAL,
   CREATURE_SEMI,
   DEALER_PANTS_FINAL,
+  DEALER_PANTS_WORN,
+  enchantOptionsFixture,
   TITLE_BARRACKS,
   TITLE_FINAL,
   TITLE_SEMI
 } from './api/enchant-options.fixture'
 import { conversionPricesHandlers } from './api/conversion-prices.handlers'
-import { enchantOptionsHandlers } from './api/enchant-options.handlers'
+import { ENCHANT_OPTIONS_URL, enchantOptionsHandlers } from './api/enchant-options.handlers'
 import { simulationScore, withSwitchingEquipment } from './api/simulation.fixture'
 import { simulationUrl } from './api/simulation.handlers'
 import { CharacterSimulatorScreen } from './CharacterSimulatorScreen'
@@ -914,6 +916,7 @@ it('무기는 착용한 무기 종류의 선택지를 계열 이름으로 나열
   await choose('무기')
 
   expect(pressedIn('무기 교체')).toBe('디거시')
+  expect(container.querySelectorAll('input[aria-label="무기 해방"]')).toHaveLength(1)
   expect((control('무기 해방') as HTMLInputElement).value).toBe('100')
   expect(has('무기 조율')).toBe(false)
   expect(weaponCell()).toBe('디거시')
@@ -1342,28 +1345,29 @@ it('태초 개수를 0~3개로 바꾸고 나머지 등급과 조율을 한 번�
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
   expect(control('태초 개수 올리기').hasAttribute('disabled')).toBe(true)
+  const worn = buttonNames('광휘 결정')
   await step('태초 개수 내리기', 3)
   expect(control('태초 개수 내리기').hasAttribute('disabled')).toBe(true)
-  expect(buttonNames('광휘 결정')).toEqual(Array(11).fill('III'))
+  expect(buttonNames('광휘 결정')).toEqual(worn)
   await step('태초 개수 올리기', 1)
   await pick('나머지 등급', '레전더리')
   await press('나머지 조율', 'II')
-  await act(async () => actionButton('적용').click())
+  expect(buttonNames('광휘 결정')).toEqual(worn)
+  expect(bodies).toEqual([{ equipment: [] }])
+  await act(async () => actionButton('일괄 적용').click())
   const variants = oathCrystalVariantsOf(DRAGON_OATH_SET)
-  const prime = variants.find(({ rarity }) => rarity === '태초')!
   const legendary = variants.find(({ rarity }) => rarity === '레전더리')!
   await vi.waitFor(() =>
     expect(bodies.at(-1)?.oath).toEqual([
-      { slotNo: 0, variantId: prime.id, tune: 0 },
-      ...Array.from({ length: 10 }, (_, index) => ({
-        slotNo: index + 1,
+      ...Array.from({ length: 11 }, (_, slotNo) => ({
+        slotNo,
         variantId: legendary.id,
         tune: 2
-      }))
+      })).filter(({ slotNo }) => slotNo !== 8)
     ])
   )
   await act(async () => actionButton('되돌리기').click())
-  expect(buttonNames('광휘 결정')).toEqual(['', ...Array(10).fill('III')])
+  expect(buttonNames('광휘 결정')).toEqual(worn)
   expect(numberValue('태초 개수')).toBe('1')
 })
 
@@ -2134,46 +2138,77 @@ async function openBulk(): Promise<void> {
   await act(async () => button!.click())
 }
 
-it('PC 일괄 변경은 선택한 부위만 증폭하고 부위를 누르면 개별 편집으로 돌아온다', async () => {
-  const detail = characterDetailFixture('dealer')
-  await render(detail, scoresFor)
-  await vi.waitFor(() => expect(bodies).toHaveLength(1))
-  expect(actionButton('일괄 변경').disabled).toBe(true)
-  await act(async () => actionButton('방어구').click())
+it('일괄 변경에서 장비와 마법부여를 되돌린 뒤 같은 선택을 다시 적용한다', async () => {
+  await render(characterDetailFixture('dealer'), scoresFor)
+  await waitForScores(UNCHANGED_SCORES)
+  expect(has('장비 전체 선택')).toBe(false)
   await openBulk()
-  expect(container.querySelector('aside [aria-label="서약 일괄 변경"]')).toBeNull()
-  await act(async () => control('무기 선택').click())
 
-  expect(container.querySelector('aside')?.getAttribute('aria-label')).toBe('일괄 변경')
+  await press('장비 일괄 변경', '에픽')
+  expect(pressedIn('장비 일괄 변경')).toBe('에픽')
+  await press('장비 일괄 변경', '잠식')
+  expect(pressedIn('장비 일괄 변경')).toBe('잠식')
+  const jacket = variantOf(SOUL_FAIRY_SET, 'JACKET', '에픽', '잠식')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.equipment).toContainEqual(
+      expect.objectContaining({ slotId: 'JACKET', variantId: jacket.id })
+    )
+  )
+  await act(async () => actionButton('되돌리기').click())
+  expect(pressedIn('장비 일괄 변경')).toBe('에픽')
+  await press('장비 일괄 변경', '잠식')
+  expect(pressedIn('장비 일괄 변경')).toBe('잠식')
 
-  const field = control('일괄 변경 수치') as HTMLInputElement
-  const target = Number(field.value) + 1
-  await step('일괄 변경 수치 올리기', 1)
-
-  expect(pressedIn('강화, 증폭 일괄 변경')).toBeNull()
-
-  await press('강화, 증폭 일괄 변경', '증폭')
-  await vi.waitFor(() => expect(bodies).toHaveLength(2))
-
-  expect(pressedIn('강화, 증폭 일괄 변경')).toBe('증폭')
-  expect(bodies[1]!.equipment.map(({ slotId }) => slotId)).toEqual([
-    'WEAPON',
-    'JACKET',
-    'SHOULDER',
-    'PANTS',
-    'SHOES',
-    'WAIST'
-  ])
-  expect(bodies[1]!.oath).toBeUndefined()
-
-  for (const change of bodies[1]!.equipment) {
-    expect(change, change.slotId).toMatchObject({ reinforce: target, amplified: true })
-  }
+  await press('마법부여 일괄 변경', '종결')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.equipment).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ slotId: 'JACKET', variantId: jacket.id }),
+        expect.objectContaining({ slotId: 'PANTS', enchantId: DEALER_PANTS_FINAL })
+      ])
+    )
+  )
+  await press('마법부여 일괄 변경', '준종결')
+  expect(pressedIn('마법부여 일괄 변경')).toBe('준종결')
+  await act(async () => actionButton('되돌리기').click())
+  expect(pressedIn('마법부여 일괄 변경')).toBe('종결')
+  await press('마법부여 일괄 변경', '준종결')
+  expect(pressedIn('마법부여 일괄 변경')).toBe('준종결')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.equipment).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ slotId: 'JACKET', variantId: jacket.id }),
+        expect.objectContaining({ slotId: 'PANTS', enchantId: DEALER_PANTS_WORN })
+      ])
+    )
+  )
 
   await choose('상의')
-
   expect(container.querySelector('aside')?.getAttribute('aria-label')).toBe('상의')
-  expect(reinforceOf('상의')).toBe(`+${target}`)
+})
+
+it('일괄 마법부여는 목록을 받은 뒤에 선택할 수 있다', async () => {
+  const response = Promise.withResolvers<Response>()
+  server.use(http.get(ENCHANT_OPTIONS_URL, () => response.promise))
+  await render(characterDetailFixture('dealer'), scoresFor)
+  await waitForScores(UNCHANGED_SCORES)
+  await openBulk()
+
+  const best = buttonsIn('마법부여 일괄 변경')[0]!
+  expect(best.matches(':disabled, [aria-disabled="true"]')).toBe(true)
+  await press('마법부여 일괄 변경', '종결')
+  expect(pressedIn('마법부여 일괄 변경')).toBeNull()
+  expect(bodies).toEqual([{ equipment: [] }])
+
+  await act(async () => response.resolve(HttpResponse.json(enchantOptionsFixture)))
+  await vi.waitFor(() => expect(best.matches(':disabled, [aria-disabled="true"]')).toBe(false))
+  await press('마법부여 일괄 변경', '종결')
+  expect(pressedIn('마법부여 일괄 변경')).toBe('종결')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.equipment).toContainEqual(
+      expect.objectContaining({ slotId: 'PANTS', enchantId: DEALER_PANTS_FINAL })
+    )
+  )
 })
 
 function actionButton(name: string) {
@@ -2185,18 +2220,18 @@ function actionButton(name: string) {
   return button!
 }
 
-it('방어구 5개 일괄 증폭과 단일 입력을 각각 한 번에 되돌리고 주소도 복원한다', async () => {
+it('일괄 증폭은 13강 장비를 포함한 11부위에 적용하고 한 번에 되돌린다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const equipment = detail.equipment.equipment.map((item) =>
+    item.slotId === 'JACKET' ? { ...item, reinforce: 13 } : item
+  )
   const saves: (string | undefined)[] = []
-  await render(characterDetailFixture('dealer'), scoresFor, undefined, {
+  await render({ ...detail, equipment: { ...detail.equipment, equipment } }, scoresFor, undefined, {
     onChangesSave: (saved) => saves.push(saved)
   })
   await waitForScores(UNCHANGED_SCORES)
-  expect(actionButton('되돌리기').disabled).toBe(true)
-  expect(actionButton('일괄 적용').disabled).toBe(true)
-  await act(async () => actionButton('방어구').click())
-  expect(container.textContent).toContain('5개 선택')
-  await act(async () => actionButton('일괄 적용').click())
-  await waitForScores(['1,000,060', '+60'])
+  await act(async () => actionButton('일괄 적용 (무기 제외)').click())
+  await waitForScores(['1,000,132', '+132'])
   const saved = saves.at(-1)
   expect(saved).toBeDefined()
   expect(bodies.at(-1)?.equipment.map(({ slotId }) => slotId)).toEqual([
@@ -2204,12 +2239,17 @@ it('방어구 5개 일괄 증폭과 단일 입력을 각각 한 번에 되돌리
     'SHOULDER',
     'PANTS',
     'SHOES',
-    'WAIST'
+    'WAIST',
+    'AMULET',
+    'WRIST',
+    'RING',
+    'SUPPORT',
+    'MAGIC_STON',
+    'EARRING'
   ])
   for (const item of bodies.at(-1)!.equipment) {
     expect(item).toMatchObject({ amplified: true, reinforce: 12 })
   }
-  expect(actionButton('변경 5').disabled).toBe(false)
   await step('무기 수치 올리기', 1)
   await act(async () => actionButton('되돌리기').click())
   expect(reinforceOf('무기')).toBe('+10')
@@ -2217,26 +2257,39 @@ it('방어구 5개 일괄 증폭과 단일 입력을 각각 한 번에 되돌리
   expect(saves.at(-1)).toBe(saved)
   await act(async () => actionButton('되돌리기').click())
   await waitForScores(UNCHANGED_SCORES)
+  expect(reinforceOf('상의')).toBe('+13')
   expect(saves.at(-1)).toBeUndefined()
   expect(actionButton('되돌리기').disabled).toBe(true)
-  expect(actionButton('변경 0').disabled).toBe(true)
 })
 
-it('Shift 범위에만 풀조율을 적용하고 서약 결정은 유지한다', async () => {
-  await render(characterDetailFixture('dealer'))
+it('태초 레거시의 인라인 조율과 풀조율은 완료 아이템을 같은 방식으로 요청한다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const equipment = detail.equipment.equipment.map((item) =>
+    item.slotId === 'WEAPON'
+      ? { ...item, itemId: SCYTHE_LEGACY_PRIMEVAL, weaponRelease: null, tune: [] }
+      : item
+  )
+  await render({ ...detail, equipment: { ...detail.equipment, equipment } })
   await waitForScores(UNCHANGED_SCORES)
-  await act(async () => control('상의 선택').click())
-  await act(async () => {
-    control('하의 선택').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))
-  })
-  expect(control('머리어깨 선택').getAttribute('aria-checked')).toBe('true')
+  const complete = { ...WEAPON_CHANGE, ...KEPT_ITEM, variantId: '4594a10b84a066d7a78477f9ddd4f142' }
+
+  expect(buttonNames('무기 조율')).toEqual(['0', 'I', 'II', 'III', '완료'])
+  await press('무기 조율', '완료')
+  await vi.waitFor(() => expect(bodies.at(-1)?.equipment).toEqual([complete]))
+  expect(pressedIn('무기 조율')).toBe('완료')
+  await press('무기 조율', 'II')
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.equipment).toEqual([{ ...WEAPON_CHANGE, ...KEPT_ITEM, tune: 2 }])
+  )
+
   await act(async () => actionButton('풀조율').click())
-  await waitForScores(['1,090,000', '+90,000'])
-  expect(bodies.at(-1)?.equipment.map(({ slotId, tune }) => [slotId, tune])).toEqual([
-    ['JACKET', 3],
-    ['SHOULDER', 3],
-    ['PANTS', 3]
-  ])
+  await vi.waitFor(() => expect(bodies.at(-1)?.equipment).toContainEqual(complete))
+  expect(bodies.at(-1)?.equipment).toContainEqual(
+    expect.objectContaining({ slotId: 'JACKET', tune: 3 })
+  )
+  expect(bodies.at(-1)?.equipment).toContainEqual(
+    expect.objectContaining({ slotId: 'PANTS', tune: 3 })
+  )
   expect(bodies.at(-1)?.oath).toBeUndefined()
 })
 
@@ -2250,6 +2303,78 @@ it('변경 내역은 등급 변경에 따른 자동 변경과 마법부여 가�
   expect(dialog?.textContent).toContain('직접 변경 2')
   expect(dialog?.textContent).toContain('자동 변경 10')
   expect(dialog?.textContent).toContain('확인된 골드 소계 26,498,500 골드')
+})
+
+it('카탈로그를 받은 뒤 유효한 프리셋 엠블렘만 요청하고 부위와 소켓별로 표시한다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const avatar = {
+    slotName: null,
+    itemId: null,
+    itemName: null,
+    itemRarity: '레어',
+    optionAbility: null,
+    clone: null,
+    emblems: []
+  }
+  const avatarEmblems = [
+    { slotId: 'HAIR', slotNo: 1, optionId: 'red-emblem' },
+    { slotId: 'HAIR', slotNo: 2, optionId: 'red-emblem' },
+    { slotId: 'JACKET', slotNo: 1, optionId: 'platinum-emblem' }
+  ] as const
+  const savedChanges = encodeChanges({
+    ...NO_CHANGES,
+    avatarEmblems: [...avatarEmblems, { slotId: 'HEADGEAR', slotNo: 1, optionId: 'deleted-emblem' }]
+  })
+  const option = {
+    itemId: 'a'.repeat(32),
+    itemName: '합성 엠블렘',
+    itemRarity: '레어',
+    status: 'ready'
+  } as const
+  const response = Promise.withResolvers<Response>()
+  server.use(http.get(ENCHANT_OPTIONS_URL, () => response.promise))
+
+  await render(
+    {
+      ...detail,
+      avatar: ['HAIR', 'HEADGEAR', 'JACKET'].map((slotId) => ({ ...avatar, slotId }))
+    },
+    scoresFor,
+    undefined,
+    { savedChanges }
+  )
+  await waitForScores(UNCHANGED_SCORES)
+  expect(bodies).toEqual([{ equipment: [] }])
+  expect(actionButton('변경 0').disabled).toBe(true)
+  expect(resetButton().disabled).toBe(true)
+
+  await act(async () =>
+    response.resolve(
+      HttpResponse.json({
+        ...enchantOptionsFixture,
+        simulatorCatalog: {
+          emblems: {
+            붉은빛: [{ ...option, id: 'red-emblem' }],
+            노란빛: [],
+            녹색빛: [],
+            푸른빛: [],
+            다색: []
+          },
+          platinum: { normal: [{ ...option, id: 'platinum-emblem' }], buff: [] },
+          artifacts: { RED: [], BLUE: [], GREEN: [] }
+        }
+      })
+    )
+  )
+  await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], avatarEmblems }))
+  expect(resetButton().disabled).toBe(false)
+  await act(async () => actionButton('변경 3').click())
+  const dialog = document.querySelector('[role="dialog"]')
+  expect([...dialog!.querySelectorAll('strong')].map((el) => el.textContent).slice(0, 3)).toEqual([
+    '머리 엠블렘 1',
+    '머리 엠블렘 2',
+    '상의 플래티넘'
+  ])
 })
 
 it('모바일 빠른 편집에서 시트를 열지 않고 여러 부위의 수치와 조율을 바꾸고 편집 구역을 옮긴다', async () => {
@@ -2285,12 +2410,12 @@ it('모바일 빠른 편집에서 시트를 열지 않고 여러 부위의 수�
   expect(document.querySelector('[role="dialog"]')).toBeNull()
 })
 
-it('모바일 일괄 변경 시트에서 고른 두 부위만 풀조율하고 시트를 연 채로 명성과 점수를 확인한다', async () => {
+it('모바일은 장비를 고르지 않고 풀조율을 적용한 뒤 일괄 변경 시트에서 결과를 확인한다', async () => {
   vi.stubGlobal('matchMedia', (query: string) =>
     Object.assign(new EventTarget(), { matches: query === '(width < 768px)', media: query })
   )
   await render(characterDetailFixture('dealer'), (body) => {
-    const added = body.equipment.length * 100
+    const added = body.equipment.length > 0 ? 100 : 0
 
     return HttpResponse.json({
       baseline: score(BASELINE),
@@ -2299,21 +2424,18 @@ it('모바일 일괄 변경 시트에서 고른 두 부위만 풀조율하고 �
     })
   })
   await waitForScores(UNCHANGED_SCORES)
-  await act(async () => control('상의 선택').click())
-  await act(async () => control('하의 선택').click())
+  await act(async () => actionButton('풀조율').click())
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.equipment).toContainEqual(
+      expect.objectContaining({ slotId: 'JACKET', tune: 3 })
+    )
+  )
   await openBulk()
   const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
-  const tune = sheet.querySelector<HTMLButtonElement>('[aria-label="조율 일괄 변경"] button')!
-  await act(async () => tune.click())
-  await vi.waitFor(() => expect(bodies.at(-1)?.equipment.length).toBeGreaterThan(0))
-  expect(bodies.at(-1)?.equipment.map(({ slotId, tune }) => [slotId, tune])).toEqual([
-    ['JACKET', 3],
-    ['PANTS', 3]
-  ])
-  expect(bodies.at(-1)?.oath).toBeUndefined()
-  expect(sheet.querySelector('[aria-label="서약 일괄 변경"]')).toBeNull()
+  expect(sheet.querySelector('[aria-label="장비 일괄 변경"]')).not.toBeNull()
+  expect(sheet.querySelector('[aria-label="마법부여 일괄 변경"]')).not.toBeNull()
   await expect
     .poll(() => sheet.querySelector('footer')?.textContent)
-    .toContain('장비 점수1,000,200+200')
-  expect(sheet.querySelector('footer')?.textContent).toContain('명성50,200+200')
+    .toContain('장비 점수1,000,100+100')
+  expect(sheet.querySelector('footer')?.textContent).toContain('명성50,100+100')
 })

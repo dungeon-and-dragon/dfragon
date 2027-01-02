@@ -897,6 +897,7 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   server.use(...simulatorStoryHandlers.calculated(detail), ...skillWindowHandlers([]))
   window.history.replaceState(null, '', `${path}?tab=status`)
   const historyLength = window.history.length
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => expect(selectedTab()).toBe('스탯'))
@@ -923,6 +924,12 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   const changesSearchPattern = /^\?changes=.+/
   await vi.waitFor(() => expect(window.location.search).toMatch(changesSearchPattern))
   expect(weaponReinforce()).toBe('+11')
+  expect(confirm).not.toHaveBeenCalled()
+  expect(beforeUnloadIsBlocked()).toBe(true)
+  await act(async () => characterTab('스탯').click())
+  expect(confirm).toHaveBeenCalledOnce()
+  expect(window.location.pathname).toBe(`${path}/simulator`)
+  expect(weaponReinforce()).toBe('+11')
   await vi.waitFor(() => expect(summary().textContent).toContain('장비 점수1,744,152+3,100'))
   expect(summary().textContent).toContain('명성139,747+3,100')
   expect(container.querySelectorAll('[aria-label="장비 점수"]')).toHaveLength(1)
@@ -935,6 +942,7 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => expect(selectedTab()).toBe('장비 시뮬레이터'))
+  confirm.mockReturnValueOnce(true)
   await act(async () => characterTab('스탯').click())
   await waitForPath(path)
   expect(window.location.search).toBe('?tab=status')
@@ -952,6 +960,7 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   await act(async () => reset.click())
   await vi.waitFor(() => expect(window.location.search).toBe(''))
   expect(reset.disabled).toBe(true)
+  expect(beforeUnloadIsBlocked()).toBe(false)
   expect(weaponReinforce()).toBe('+10')
   await act(async () => characterTab('스탯').click())
   await waitForPath(path)

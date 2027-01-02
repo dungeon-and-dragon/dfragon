@@ -7,6 +7,7 @@ import {
   DEALER_EARRING_FINAL,
   DEALER_JACKET_FINAL,
   DEALER_PANTS_FINAL,
+  DEALER_PANTS_WORN,
   loadedEnchantOptions
 } from '#pages/character-simulator/api/enchant-options.fixture'
 import type { CharacterDetailView } from '#entities/character'
@@ -139,7 +140,7 @@ it('장비 세트를 고른 뒤에는 고른 세트의 장비로 바꾼다', () 
   expect(draftsIn(dealer, changed).AMULET!.variantId).toBe(shadowAmulet!.id)
 })
 
-it('풀조율은 조율할 수 있는 장비와 서약 결정을 모두 최대 단계로 올린다', () => {
+it('풀조율은 조율할 수 있는 장비를 최대 단계로 올리고 서약은 유지한다', () => {
   const epic = bulk(dealer, NO_CHANGES, { kind: 'item', grade: '에픽' })
   const tuned = bulk(dealer, epic, { kind: 'fullTune' })
   const drafts = draftsIn(dealer, tuned)
@@ -148,10 +149,7 @@ it('풀조율은 조율할 수 있는 장비와 서약 결정을 모두 최대 �
     expect(drafts[slotId]!.tune, slotId).toBe(3)
   }
 
-  expect(crystalsIn(dealer, tuned)).toEqual([
-    ...Array.from({ length: 8 }, () => 'epic 3'),
-    ...Array.from({ length: 3 }, () => 'primordial 0')
-  ])
+  expect(tuned.oath).toEqual(epic.oath)
   expect(statusOf(dealer, epic, { kind: 'fullTune' })).toBe('available')
   expect(statusOf(dealer, tuned, { kind: 'fullTune' })).toBe('applied')
 })
@@ -193,7 +191,7 @@ it('115레벨이 아닌 장비와 비어 있는 부위는 강화, 증폭에서 �
 })
 
 it('마법부여는 종결 선택지가 있는 부위만 종결로 바꾼다', () => {
-  const changed = bulk(dealer, NO_CHANGES, { kind: 'bestEnchant' })
+  const changed = bulk(dealer, NO_CHANGES, { kind: 'enchant', tier: '종결' })
   const enchantIds = Object.entries(changed.equipment).map(([slotId, draft]) => [
     slotId,
     draft.enchantId
@@ -205,7 +203,7 @@ it('마법부여는 종결 선택지가 있는 부위만 종결로 바꾼다', (
     AMULET: DEALER_AMULET_FINAL,
     EARRING: DEALER_EARRING_FINAL
   })
-  expect(statusOf(dealer, changed, { kind: 'bestEnchant' })).toBe('applied')
+  expect(statusOf(dealer, changed, { kind: 'enchant', tier: '종결' })).toBe('applied')
 })
 
 it('종결과 옵션이 같은 마법부여를 낀 부위는 바꾸지 않는다', () => {
@@ -219,10 +217,10 @@ it('종결과 옵션이 같은 마법부여를 낀 부위는 바꾸지 않는다
   )
 
   const detail = { ...dealer, equipment: { ...dealer.equipment, equipment } }
-  const changed = bulk(detail, NO_CHANGES, { kind: 'bestEnchant' })
+  const changed = bulk(detail, NO_CHANGES, { kind: 'enchant', tier: '종결' })
 
   expect(Object.keys(changed.equipment).toSorted()).toEqual(['EARRING', 'JACKET', 'PANTS'])
-  expect(statusOf(detail, changed, { kind: 'bestEnchant' })).toBe('applied')
+  expect(statusOf(detail, changed, { kind: 'enchant', tier: '종결' })).toBe('applied')
 })
 
 it('서약은 지금 세트의 태초 서약, 태초 결정 3개, 조율을 끝낸 에픽 결정 8개로 바꾸고 주소로 복원된다', () => {
@@ -316,7 +314,7 @@ it('에픽이 없는 세트의 장비를 낀 부위가 남으면 에픽을 모�
 })
 
 it('마법부여 목록을 받기 전에 장비 세트를 바꾸고 강화를 일괄 변경해도 고른 마법부여를 지우지 않는다', () => {
-  const enchanted = bulk(dealer, NO_CHANGES, { kind: 'bestEnchant' })
+  const enchanted = bulk(dealer, NO_CHANGES, { kind: 'enchant', tier: '종결' })
   const rows = toSimulatorRows(dealer, { status: 'loading', options: null })
   const oath = toSimulatorOath(dealer)
   const equipmentSet = toEquipmentSet(dealer)
@@ -341,15 +339,11 @@ it('마법부여 목록을 받기 전에 장비 세트를 바꾸고 강화를 �
   })
 })
 
-it('선택한 장비만 등급 적용 여부를 판단하고 서약 일괄 변경은 막는다', () => {
-  const { rows, oath } = targetOf(dealer)
-  const selected = rows.filter((row) => row.kind === 'equipment' && row.slot.slotId === 'JACKET')
-  const target = { rows: selected, oath, selectedOnly: true }
-  const grade = { kind: 'item', grade: '잠식' } as const
-  const changed = changeInBulk(NO_CHANGES, grade, target)
-  expect(Object.keys(changed.equipment)).toEqual(['JACKET'])
-  expect(bulkStatusOf(grade, target, changed)).toBe('applied')
-  expect(bulkStatusOf(grade, { rows, oath }, changed)).toBe('available')
-  expect(bulkStatusOf({ kind: 'bestOath' }, target, changed)).toBe('unavailable')
-  expect(changeInBulk(changed, { kind: 'bestOath' }, target)).toEqual(changed)
+it('준종결 마법부여는 준종결 선택지를 쓰고 해당 등급이 없는 부위는 종결을 적용한다', () => {
+  const best = bulk(dealer, NO_CHANGES, { kind: 'enchant', tier: '종결' })
+  const changed = bulk(dealer, best, { kind: 'enchant', tier: '준종결' })
+
+  expect(changed.equipment.PANTS?.enchantId).toBe(DEALER_PANTS_WORN)
+  expect(changed.equipment.JACKET?.enchantId).toBe(DEALER_JACKET_FINAL)
+  expect(statusOf(dealer, changed, { kind: 'enchant', tier: '준종결' })).toBe('applied')
 })
