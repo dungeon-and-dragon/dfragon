@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { isValidSwitchingEquipmentTotal } from '@dfragon/lib/buff-switching'
 import {
+  simulatorArtifactDefaults,
   simulatorCatalogItemSchema,
   simulatorCatalogOf,
   simulatorCatalogSeed
@@ -105,4 +106,19 @@ test('같은 엠블렘의 직업, 역할, 주스탯은 등록한 소켓 색별�
     { ...option, ...buffer }
   ])
   assert.deepEqual(emblems.다색, [{ ...option, ...buffer }])
+})
+
+test('기본 아티팩트는 색상과 등급마다 중복 없이 교체 가능한 아이템을 제공한다', () => {
+  const { artifacts } = simulatorCatalogOf(simulatorArtifactDefaults())
+  for (const [color, rare, unique] of [
+    ['RED', '기운찬 적룡의 뿔', '타오르는 황혼의 공명'],
+    ['BLUE', '기민한 적룡의 날개', '타오르는 영원의 달빛'],
+    ['GREEN', '차오르는 수호자의 망토', '빛을 머금은 이슬']
+  ]) {
+    const items = artifacts[color]
+    assert.ok(items.some((item) => item.itemRarity === '레어' && item.itemName === rare))
+    assert.ok(items.some((item) => item.itemRarity === '유니크' && item.itemName === unique))
+    assert.ok(items.every((item) => item.itemId && item.status === 'ready'))
+    assert.equal(new Set(items.map((item) => item.itemName)).size, items.length)
+  }
 })

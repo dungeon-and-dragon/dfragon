@@ -792,6 +792,13 @@ function slotItemChoiceOfOption(tier: LabItemTier, option: LabSlotItemOption): S
   const platinumLevel = platinumLevelOf(represented.gameItemName)
   const rarity = itemRarityOfGrade(represented.itemRarity)
   const cards = shownCardsOf(option.cards)
+  if (cards[0]?.unitPrice === null && cards[0].cost === null) {
+    for (const card of option.cards) {
+      if (card.lastSale && card.lastSale.soldAt > (cards[0].lastSale?.soldAt ?? '')) {
+        cards[0] = card
+      }
+    }
+  }
 
   return { id: option.id, tier, name, platinumLevel, itemId: represented.itemId!, rarity, cards }
 }

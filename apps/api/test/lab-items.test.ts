@@ -1367,7 +1367,7 @@ test('아이템 상세를 받지 못한 카드와 옵션이 없는 항목은 선
   assert.equal(first.slots[0]!.tiers[0]!.options[0]!.id, second.slots[0]!.tiers[0]!.options[0]!.id)
 })
 
-test('마법부여와 운영 카탈로그가 비어 있으면 기본 엠블렘과 플래티넘을 돌려준다', async (t) => {
+test('기본 카탈로그는 엠블렘과 플래티넘을 제공하고 레어 아티팩트는 요청한 웹에만 보낸다', async (t) => {
   const body = await requestEnchantOptions(t, [row('TITLE', 'all', '종결', '합성 칭호', 100)])
 
   const { simulatorCatalog, ...options } = body
@@ -1375,7 +1375,15 @@ test('마법부여와 운영 카탈로그가 비어 있으면 기본 엠블렘�
   assert.ok(simulatorCatalog.emblems.붉은빛.length > 0)
   assert.ok(simulatorCatalog.platinum.normal.length > 0)
   assert.ok(simulatorCatalog.platinum.buff.length > 0)
-  assert.deepEqual(simulatorCatalog.artifacts, { RED: [], BLUE: [], GREEN: [] })
+  const request = await startApi(t, [])
+  const response = await request('/lab/enchant-options?includeRareArtifacts=true')
+  const { simulatorCatalog: current } = (await response.json()) as EnchantOptionsBody
+  for (const color of ['RED', 'BLUE', 'GREEN'] as const) {
+    const legacy = simulatorCatalog.artifacts[color]
+    assert.ok(legacy.some((option) => option.itemRarity === '유니크'))
+    assert.ok(legacy.every((option) => option.itemRarity !== '레어'))
+    assert.ok(current.artifacts[color].some((option) => option.itemRarity === '레어'))
+  }
 })
 
 test('기본 엠블렘 하나를 숨겨도 나머지 기본 엠블렘과 전체 플래티넘을 돌려준다', async (t) => {
@@ -1841,7 +1849,7 @@ async function startPriceApi(t: test.TestContext, now = () => new Date(CHECKED_A
   return { origin, requests, card, title }
 }
 
-test('매물이 없는 실험실 아이템은 해당 경매 ID의 최신 거래 단가와 한국 날짜를 내고 다른 가격 경로에는 쓰지 않는다', async (t) => {
+test('시뮬레이터는 세 부위만 최근 거래를 조회하고 실험실과 조회 결과를 공유한다', async (t) => {
   const clock = t.mock.method(performance, 'now', () => 1)
   const title: LabItemPriceRow = {
     ...row('TITLE', 'all', '종결', '합성 칭호', null),
@@ -1901,7 +1909,15 @@ test('매물이 없는 실험실 아이템은 해당 경매 ID의 최신 거래 
   )
   const options = await request('/lab/enchant-options')
   assert.equal(options.status, 200)
-  assert.deepEqual(calls, [])
+  const { slotItems } = (await options.json()) as LabEnchantOptionsResponse
+  const card = slotItems[0]?.tiers[0]?.options[0]?.cards[0]
+  assert.equal(card?.itemId, 'title-worn')
+  assert.equal(card?.unitPrice, null)
+  assert.deepEqual(card?.lastSale, { unitPrice: 700, soldAt: '2026-12-09T00:01:34' })
+  assert.deepEqual(calls.sort(), [
+    ['title-auction', '1'],
+    ['title-variant', '1']
+  ])
 
   const responses = await Promise.all([request('/lab/items'), request('/lab/items')])
 
@@ -1943,6 +1959,40 @@ test('매물이 없는 실험실 아이템은 해당 경매 ID의 최신 거래 
     calls.sort(),
     ['card', 'empty', 'failed', 'title-auction', 'title-variant'].map((id) => [id, '1'])
   )
+})
+
+test('경매 ID가 없는 칭호는 착용 ID와 레벨별 ID의 거래 중 가장 늦은 단가를 표시한다', async (t) => {
+  const title = { ...slotItemRow('TITLE', '준종결', '페스타의 추억', null), auctionItemIds: [] }
+  const calls: string[] = []
+  const request = await startApi(
+    t,
+    [title],
+    undefined,
+    undefined,
+    noCatalog,
+    undefined,
+    async () => [{ itemName: title.itemName, itemId: 'bccb3751f41a346966b8ac7dc6afc492' }],
+    async (id) => {
+      calls.push(id)
+      if (id === 'bccb3751f41a346966b8ac7dc6afc492') {
+        return { unitPrice: 200, soldAt: '2026-12-30 12:00' }
+      }
+
+      if (id === '151d82bac3ce25efb067632f03acdf6f') {
+        return { unitPrice: 500, soldAt: '2026-12-30 13:00' }
+      }
+
+      return null
+    }
+  )
+
+  const response = await request('/lab/enchant-options')
+  const { slotItems } = (await response.json()) as LabEnchantOptionsResponse
+  assert.deepEqual(slotItems[0]?.tiers[0]?.options[0]?.cards[0]?.lastSale, {
+    unitPrice: 500,
+    soldAt: '2026-12-30T13:00'
+  })
+  assert.equal(new Set(calls).size, calls.length)
 })
 
 test('2027 각성의 서는 매물이 없으면 칭호 상자와 공용 오라 상자의 마지막 거래가를 표시한다', async (t) => {

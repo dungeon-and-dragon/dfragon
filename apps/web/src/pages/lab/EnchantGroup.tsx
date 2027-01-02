@@ -1,3 +1,4 @@
+import { formatShortDate } from '#shared/lib/time-format'
 import { LAB_ITEM_TIERS, type LabItemCategory, type LabItemTier } from '@dfragon/lib/lab-items'
 import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import { BottomSheet, Checkbox, Collapsible, MotionChevron, Select, Tooltip } from '@dfragon/ui'
@@ -21,12 +22,6 @@ import { LabItemTooltip } from './LabItemTooltip'
 
 const integer = numberFormatter()
 const MAJOR_PRICE_GOLD = 10_000_000
-
-function formatShortDate(isoDate: string): string {
-  const [, month, day] = isoDate.split('-')
-
-  return `${Number(month)}/${Number(day)}`
-}
 
 function groupCandidates(items: readonly LabItem[], role: EnchantRole) {
   const groups = Map.groupBy(items, (item) => item.performanceKey ?? item)

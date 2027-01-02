@@ -177,7 +177,7 @@ it('교체한 장비와 아티팩트는 교체 전후 순으로 아이콘과 이
   const icons = (row: Element) =>
     [...row.querySelectorAll('img')].map((img) => img.src.split('/').at(-1))
 
-  expect(rows[0]?.textContent).toBe('아티팩트 레드비룡의 기운찬 발톱[이벤트]타오르는 황혼의 공명')
+  expect(rows[0]?.textContent).toBe('아티팩트 레드비룡의 기운찬 발톱타오르는 황혼의 공명')
   expect(icons(rows[0]!)).toEqual([
     '1c72c987497d0ba4f294a1561f5d47df',
     '5d87be5ea086559ac4cebbf3419be5ec'

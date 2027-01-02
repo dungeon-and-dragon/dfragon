@@ -1,4 +1,9 @@
-import type { SimulatorCatalog } from '@dfragon/lib/simulator-catalog'
+import {
+  simulatorCatalogOf,
+  simulatorArtifactDefaults,
+  type SimulatorCatalog
+} from '@dfragon/lib/simulator-catalog'
+import { enchantOptionsSchema } from '#entities/item'
 import { equipmentVariantsOf } from '@dfragon/lib/equipment-variants'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { adventureHandlers } from '#widgets/verified-adventure/api/verified-adventure.handlers'
@@ -300,7 +305,11 @@ function withCatalog(detail: Detail) {
   const green = { ...makeup, id: 'story-green', itemName: '찬란한 녹색빛 엠블렘' }
   const blue = { ...makeup, id: 'story-blue', itemName: '찬란한 푸른빛 엠블렘' }
   const platinum = { ...makeup, id: 'story-platinum', itemName: '플래티넘 엠블렘' }
-  const artifact = { ...makeup, id: 'story-artifact', itemName: '합성 아티팩트' }
+  const { artifacts } = enchantOptionsSchema.parse({
+    slots: [],
+    slotItems: [],
+    simulatorCatalog: simulatorCatalogOf(simulatorArtifactDefaults())
+  }).simulatorCatalog
   const legendary = {
     id: 'story-legendary',
     itemId: null,
@@ -321,9 +330,9 @@ function withCatalog(detail: Detail) {
     },
     platinum: { normal: [{ ...platinum, ...scope }], buff: [{ ...platinum, ...scope }] },
     artifacts: {
-      RED: [artifact, legendary],
-      BLUE: [artifact, legendary],
-      GREEN: [artifact, legendary]
+      RED: [...artifacts.RED, legendary],
+      BLUE: [...artifacts.BLUE, legendary],
+      GREEN: [...artifacts.GREEN, legendary]
     }
   } satisfies SimulatorCatalog
 

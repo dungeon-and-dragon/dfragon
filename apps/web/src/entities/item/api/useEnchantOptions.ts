@@ -57,6 +57,9 @@ const slotItemCardSchema = z
   .object({
     itemName: z.string(),
     gameItemName: z.string(),
+    lastSale: z
+      .object({ unitPrice: z.number().int().positive(), soldAt: z.iso.datetime({ local: true }) })
+      .optional(),
     itemId: z.string().nullable(),
     itemRarity: z.string().nullable(),
     iconPath: z.string().nullable(),
@@ -85,7 +88,7 @@ const simulatorCatalogSchema = z.object({
   platinum: z.record(z.enum(PLATINUM_USAGES), z.array(scopedCatalogOptionSchema)),
   artifacts: z.record(
     z.enum(ARTIFACT_SLOT_COLORS),
-    z.array(catalogOptionSchema.extend({ itemRarity: z.enum(ARTIFACT_RARITIES) }))
+    z.array(catalogOptionSchema.extend({ itemRarity: z.enum([...ARTIFACT_RARITIES, '레어']) }))
   )
 })
 
@@ -140,7 +143,9 @@ export type LabSlotItemCard = LabSlotItemOption['cards'][number]
 const requestJson = createJsonRequest(dfragonHttp, API_BASE_URL)
 
 function requestEnchantOptions(): Promise<EnchantOptions> {
-  return requestJson(ENCHANT_OPTIONS_PATH, enchantOptionsSchema)
+  return requestJson(ENCHANT_OPTIONS_PATH, enchantOptionsSchema, {
+    searchParams: { includeRareArtifacts: 'true' }
+  })
 }
 
 export const enchantOptionsQuery = {

@@ -344,6 +344,30 @@ it('칭호는 응답의 부위 자리에, 크리쳐와 오라는 장비 뒤에 �
   expect(slotItemChoiceOf(title!, NO_CHANGES)).toBeNull()
 })
 
+it('같은 효과의 칭호에 매물이 없으면 가장 최근에 거래된 카드의 가격을 표시한다', () => {
+  const options = structuredClone(enchantOptionsFixture)
+  const cards = options.slotItems[0]!.tiers[0]!.options.find(({ id }) => id === TITLE_FINAL)!.cards
+  Object.assign(cards[0]!, {
+    unitPrice: null,
+    lastSale: { soldAt: '2026-12-30T11:00:01', unitPrice: 100 }
+  })
+  Object.assign(cards[1]!, {
+    unitPrice: null,
+    lastSale: { soldAt: '2026-12-30T11:00:02', unitPrice: 500 }
+  })
+  const [title] = slotItemsIn(
+    toSimulatorRows(characterDetailFixture('dealer'), {
+      status: 'success',
+      options: enchantOptionsSchema.parse(options)
+    })
+  )
+  const choice = title!.choices.find(({ id }) => id === TITLE_FINAL)
+  expect(choice?.name).toBe('군자의 사계')
+  expect(choice?.cards).toMatchObject([
+    { itemName: '프로스트의 전설', unitPrice: null, lastSale: { unitPrice: 500 } }
+  ])
+})
+
 it('칭호, 크리쳐, 오라는 고른 것만 장비 변경과 함께 body에 넣고, 장비를 바꾸지 않았으면 빈 equipment로 보낸다', () => {
   const chosen = apply(
     NO_CHANGES,

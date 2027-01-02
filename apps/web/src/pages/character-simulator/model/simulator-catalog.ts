@@ -1,3 +1,4 @@
+import { artifactDisplayName } from '#shared/lib/artifact-name'
 import { AVATAR_LOOK_SLOTS } from '@dfragon/lib/avatar-look'
 import {
   type AvatarEmblemColor,
@@ -162,11 +163,17 @@ export function simulatorCatalogView(
   function artifact(color: ArtifactSlotColor) {
     const worn = detail.creature?.artifact.find(({ slotColor }) => slotColor === color)
     const wornItemId = worn?.itemId ?? null
-    const wornItemName = worn?.itemName ?? null
-    const options =
-      detail.creature !== null || addsCreature
-        ? catalog.artifacts[color]
-        : catalog.artifacts[color].filter(({ status }) => status === 'pending')
+    const wornItemName = artifactDisplayName(worn?.itemName ?? null)
+    const options = catalog.artifacts[color]
+      .filter(({ status }) => detail.creature !== null || addsCreature || status === 'pending')
+      .map((option) => ({ ...option, itemName: artifactDisplayName(option.itemName) }))
+      .filter(
+        (option) =>
+          option.status === 'pending' ||
+          option.itemId === wornItemId ||
+          option.itemRarity !== worn?.itemRarity ||
+          option.itemName !== wornItemName
+      )
 
     return { wornItemId, wornItemName, options }
   }

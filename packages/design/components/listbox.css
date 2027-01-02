@@ -64,6 +64,12 @@
   transition-timing-function: var(--ease-standard);
 }
 
+.listbox-item[data-multiline] {
+  height: auto;
+  min-height: var(--height-control-md);
+  padding-block: var(--spacing-1);
+}
+
 .listbox-item[data-highlighted] {
   background-color: var(--color-inset);
   color: var(--color-fg);

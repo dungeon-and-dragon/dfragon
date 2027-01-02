@@ -40,7 +40,11 @@ function slotItem(
   card: LabItem,
   gameItemName = card.itemName
 ): CharacterComparison['slotItems'][number] {
-  const option = { id: `${category}-option`, cards: [{ ...card, gameItemName }] }
+  const { itemName, itemId, itemRarity, iconUrl, unitPrice, cost } = card
+  const option = {
+    id: `${category}-option`,
+    cards: [{ itemName, itemId, itemRarity, iconUrl, unitPrice, cost, gameItemName }]
+  }
 
   return { category, tiers: [{ tier: '종결', options: [option] }] }
 }

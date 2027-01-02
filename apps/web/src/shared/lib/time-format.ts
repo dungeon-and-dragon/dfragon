@@ -114,3 +114,9 @@ export function formatTimeAgo(at: string, now: number): string {
 
   return `${formatNumber(value)}${unit} 전`
 }
+
+export function formatShortDate(isoDate: string): string {
+  const [, month, day] = isoDate.split('-')
+
+  return `${Number(month)}/${Number(day)}`
+}

@@ -1,3 +1,4 @@
+import { artifactDisplayName } from '#shared/lib/artifact-name'
 import { formatNumber } from '@dfragon/lib/number-format'
 import { TableScroll, useDataTable } from '@dfragon/ui'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -16,7 +17,6 @@ const REINFORCE_LABELS = { amplify: '증폭', enhance: '강화' } as const
 
 const { slot, missing } = itemTableClasses
 
-const ARTIFACT_NAME_PREFIX_PATTERN = /^(?:\[[^[\]]*\]\s*)+/
 const ARTIFACT_DOT_CLASSES = new Map([
   ['RED', 'bg-fg-danger'],
   ['BLUE', 'bg-score-dealer'],
@@ -197,7 +197,7 @@ function ArtifactItem({
   item: EquipmentView['artifacts'][number]
   mobileDotOnly?: boolean
 }): React.JSX.Element {
-  const itemName = item.itemName?.replace(ARTIFACT_NAME_PREFIX_PATTERN, '') ?? null
+  const itemName = artifactDisplayName(item.itemName)
 
   return (
     <div className="flex items-center gap-2">

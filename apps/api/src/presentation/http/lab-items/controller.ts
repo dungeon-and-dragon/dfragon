@@ -1,3 +1,4 @@
+import { ARTIFACT_SLOT_COLORS } from '@dfragon/lib/simulator-catalog'
 import type { AccessLogEnv } from '@dfragon/http-server'
 import { Hono } from 'hono'
 import type { LabItemService } from '#application/lab-items/index.js'
@@ -50,6 +51,15 @@ export class LabItemController {
     routes.get('/enchant-options', (c) =>
       respondUnlessDisconnected(c, async (signal) => {
         const [options, slotItems, simulatorCatalog] = await this.service.simulatorOptions(signal)
+
+        // 이전 웹은 레어가 하나라도 있으면 전체 선택지 응답을 거절한다.
+        if (c.req.query('includeRareArtifacts') !== 'true') {
+          for (const color of ARTIFACT_SLOT_COLORS) {
+            simulatorCatalog.artifacts[color] = simulatorCatalog.artifacts[color].filter(
+              (option) => option.itemRarity !== '레어'
+            )
+          }
+        }
 
         return c.json(toEnchantOptionsResponse(options, slotItems, simulatorCatalog))
       })

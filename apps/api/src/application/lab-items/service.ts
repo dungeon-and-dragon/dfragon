@@ -1,8 +1,10 @@
 import {
   type SimulatorCatalog,
+  simulatorArtifactDefaults,
   simulatorCatalogOf,
   simulatorCatalogSeed
 } from '@dfragon/lib/simulator-catalog'
+import { platinumSlotItemsOf } from '@dfragon/lib/platinum-items'
 import { createHash } from 'node:crypto'
 import { formatResetDate } from '@dfragon/server-core/domain/seoul-time.js'
 import { LRUCache } from 'lru-cache'
@@ -101,7 +103,7 @@ export interface LabEnchantOptions {
 }
 
 /** gameItemName은 엔진이 아는 게임 아이템 이름이라 오라 상자, 크리쳐 알이면 itemName과 다르다. */
-export type LabSlotItemCard = LabEnchantCard & { gameItemName: string }
+export type LabSlotItemCard = LabEnchantCard & { gameItemName: string; lastSale?: AuctionSale }
 
 export interface LabSlotItemOptions {
   slotItems: LabSlotItemGroup<LabSlotItemCard>[]
@@ -312,6 +314,30 @@ function toPrice(
   }
 }
 
+function withTitleAuctionIds(
+  row: LabItemPriceRow,
+  gameItemIds: ReadonlyMap<string, string | null>
+): LabItemPriceRow {
+  if (
+    row.category !== 'TITLE' ||
+    row.auctionItemIds?.length !== 0 ||
+    row.unitPrice !== null ||
+    row.cost !== null ||
+    row.checkedAt === null
+  ) {
+    return row
+  }
+
+  const itemId = gameItemIds.get(gameItemNameOf(row))
+  const variants = platinumSlotItemsOf('title', row.itemName)
+  const auctionItemIds = new Set(variants.map((variant) => variant.itemId))
+  if (itemId !== null && itemId !== undefined) {
+    auctionItemIds.add(itemId)
+  }
+
+  return { ...row, auctionItemIds: [...auctionItemIds] }
+}
+
 function saleTargetsOf(row: LabItemPriceRow): SaleTarget[] {
   const { auctionItemIds, unitPrice, checkedAt, cost, category, itemName } = row
   if (auctionItemIds === undefined || unitPrice !== null || checkedAt === null || cost !== null) {
@@ -344,7 +370,7 @@ function saleTargetsOf(row: LabItemPriceRow): SaleTarget[] {
 function lastSaleOf(
   row: LabItemPriceRow,
   sales: ReadonlyMap<string, AuctionSale> | undefined
-): LabItemPrice['lastSale'] {
+): AuctionSale | undefined {
   let latest: AuctionSale | undefined
 
   for (const { key } of saleTargetsOf(row)) {
@@ -355,9 +381,7 @@ function lastSaleOf(
     }
   }
 
-  if (latest !== undefined) {
-    return { unitPrice: latest.unitPrice, soldDate: latest.soldAt.slice(0, 10) }
-  }
+  return latest
 }
 
 function enchantEntryOf(
@@ -638,7 +662,8 @@ export class LabItemService {
   private slotItemSource(
     row: LabItemPriceRow,
     category: SlotItemCategory,
-    gameItemIds: ReadonlyMap<string, string | null>
+    gameItemIds: ReadonlyMap<string, string | null>,
+    sales: ReadonlyMap<string, AuctionSale> | undefined
   ): LabSlotItemSource<LabSlotItemCard> | null {
     const tier = LAB_ITEM_TIERS.find((candidate) => candidate === row.tier)
 
@@ -661,11 +686,19 @@ export class LabItemService {
       cost: price.cost
     }
 
+    const lastSale = lastSaleOf(row, sales)
+    if (lastSale !== undefined) {
+      card.lastSale = { unitPrice: lastSale.unitPrice, soldAt: lastSale.soldAt.replace(' ', 'T') }
+    }
+
     return { category, tier, fame, performanceKey: price.performanceKey, card, item }
   }
 
   /** 이름으로 Neople 아이템을 찾지 못한 항목은 다른 항목과 묶인 카드로만 보이고 혼자서는 선택지가 되지 않는다. */
-  private async slotItemOptionsOf(rows: readonly LabItemPriceRow[]): Promise<LabSlotItemOptions> {
+  private async slotItemOptionsOf(
+    rows: readonly LabItemPriceRow[],
+    saleSignal?: AbortSignal
+  ): Promise<LabSlotItemOptions> {
     const slotRows = rows.flatMap((row) => {
       const category = slotItemCategoryOf(row)
 
@@ -677,8 +710,18 @@ export class LabItemService {
     })
 
     const gameItemIds = await this.gameItemIdsOf(slotRows.map(({ row }) => gameItemNameOf(row)))
-    const slotItemSources = slotRows.flatMap(({ row, category }) => {
-      const source = this.slotItemSource(row, category, gameItemIds)
+    const pricedRows = slotRows.map(({ row, category }) => ({
+      row: withTitleAuctionIds(row, gameItemIds),
+      category
+    }))
+    const sales =
+      saleSignal &&
+      (await this.sales?.get(
+        pricedRows.flatMap(({ row }) => saleTargetsOf(row)),
+        saleSignal
+      ))
+    const slotItemSources = pricedRows.flatMap(({ row, category }) => {
+      const source = this.slotItemSource(row, category, gameItemIds, sales)
 
       if (source === null) {
         return []
@@ -826,11 +869,13 @@ export class LabItemService {
     signal: AbortSignal
   ): Promise<[LabEnchantOptions, LabSlotItemOptions, SimulatorCatalog]> {
     await this.prices?.refresh()
-    const rows = await this.repository.readLabItemPrices()
+    const rows = await this.repository.readLabItemPrices({
+      includeAuctionItemIds: this.sales !== undefined
+    })
 
     return await Promise.all([
       this.enchantOptionsOf(rows, signal),
-      this.slotItemOptionsOf(rows),
+      this.slotItemOptionsOf(rows, signal),
       this.simulatorCatalogItems().then(simulatorCatalogOf)
     ])
   }
@@ -839,7 +884,9 @@ export class LabItemService {
     const entries = (await this.repository.readSimulatorCatalogItems?.()) ?? []
     const ids = new Set(entries.map(({ id }) => id))
 
-    return [...entries, ...simulatorCatalogSeed().filter(({ id }) => !ids.has(id))]
+    const defaults = [...simulatorCatalogSeed(), ...simulatorArtifactDefaults()]
+
+    return [...entries, ...defaults.filter(({ id }) => !ids.has(id))]
   }
 
   // 오라 상자, 크리쳐 알로 가격을 받은 행은 itemId가 상자, 알이라, 아이템 정보 tooltip이 게임 아이템을 보이도록 게임 아이템 id로 바꾼다.
@@ -891,7 +938,10 @@ export class LabItemService {
       const lastSale = lastSaleOf(row, sales)
 
       if (lastSale !== undefined) {
-        return { ...item, lastSale }
+        return {
+          ...item,
+          lastSale: { unitPrice: lastSale.unitPrice, soldDate: lastSale.soldAt.slice(0, 10) }
+        }
       }
 
       return item

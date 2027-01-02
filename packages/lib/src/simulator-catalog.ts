@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AVATAR_EMBLEM_COLORS, type AvatarEmblemColor } from './avatar-presets.js'
 import { ENCHANT_MAIN_STATS, isEnchantMainStat } from './enchant-grades.js'
+import { SIMULATOR_ARTIFACTS } from './simulator-artifacts.js'
 import observedPresets from './avatar-presets.json' with { type: 'json' }
 
 export const SIMULATOR_CATALOG_KINDS = ['emblem', 'platinum', 'artifact'] as const
@@ -227,4 +228,17 @@ export function simulatorCatalogSeed(): SimulatorCatalogItemInput[] {
   }
 
   return [...entries.values()]
+}
+
+export function simulatorArtifactDefaults(): SimulatorCatalogItemInput[] {
+  return SIMULATOR_ARTIFACTS.map(([slotColor, itemRarity, itemName, itemId]) => ({
+    id: `artifact:${itemId}`,
+    kind: 'artifact',
+    itemId,
+    itemName,
+    itemRarity,
+    enabled: true,
+    status: 'ready',
+    scopes: [{ ...unrestricted, slotColor }]
+  }))
 }
