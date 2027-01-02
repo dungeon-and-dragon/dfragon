@@ -54,6 +54,11 @@ const MANAGEMENT_CLEAR_NAMES = [
   { kind: 'raid', name: '무너진 성자 미카엘라' },
   { kind: 'legion', name: '아포칼립스' }
 ] as const satisfies readonly ClearName[]
+const OWNED_CLEAR_NAMES = [
+  ...MANAGEMENT_CLEAR_NAMES,
+  { kind: 'raid', name: '만들어진 신 나벨' },
+  { kind: 'legion', name: '베누스' }
+] as const satisfies readonly ClearName[]
 
 function sampleCharacters(adventureId: string) {
   const first = adventureId === '31'
@@ -234,7 +239,7 @@ const handlers = [
       .filter((character) => character.visibility !== 'removed')
       .map((character) => {
         if (refreshed.has(id)) {
-          return { ...character, weeklyClears: MANAGEMENT_CLEAR_NAMES }
+          return { ...character, weeklyClears: OWNED_CLEAR_NAMES }
         }
 
         const weeklyClears = managementClears(character.weeklyClears)
@@ -242,7 +247,7 @@ const handlers = [
         return { ...character, weeklyClears }
       })
 
-    return HttpResponse.json({ adventureName, clearNames: MANAGEMENT_CLEAR_NAMES, characters })
+    return HttpResponse.json({ adventureName, clearNames: OWNED_CLEAR_NAMES, characters })
   })
 ]
 

@@ -10,7 +10,7 @@ import {
   useRosterPreferences
 } from '#shared/ui/table-preferences'
 import type { RosterColumn } from './AdventureRosterTable'
-import { clearKey } from './roster-filter'
+import { clearKey, isRosterColumnVisible } from './roster-filter'
 
 const COMPACT_METRICS = ['fame', 'score']
 const COMPACT_STATS = ['adventure', ...COMPACT_METRICS]
@@ -80,7 +80,7 @@ export function useRosterLayout(
   const active = order.filter(
     (id) => defaults.includes(id) && (showAdventure || id !== 'adventure')
   )
-  const visible = active.filter((id) => saved.columnVisibility[id] !== false)
+  const visible = active.filter((id) => isRosterColumnVisible(id, saved.columnVisibility))
   const widths: Record<string, number> = compact
     ? {}
     : defaultColumnWidths(
@@ -115,9 +115,12 @@ export function useRosterLayout(
       }
 
       const fixed = id === 'character'
-      if (!fixed && saved.columnVisibility[id] === false) {
-        columnVisibility[id] = false
-        continue
+      if (!fixed) {
+        const visible = isRosterColumnVisible(id, saved.columnVisibility)
+        columnVisibility[id] = visible
+        if (!visible) {
+          continue
+        }
       }
 
       const columnWidth = columnSizing[id] ?? size
@@ -143,7 +146,7 @@ export function useRosterLayout(
   const columnOrder = ['character', ...ordered]
 
   function showInline(id: string): boolean {
-    return inline && !pinnedIds.has(id) && saved.columnVisibility[id] !== false
+    return inline && !pinnedIds.has(id) && isRosterColumnVisible(id, saved.columnVisibility)
   }
 
   const items = columnOrder.map((id) => {
@@ -184,10 +187,10 @@ export function useRosterLayout(
 
   function toggleVisibility(id: string, visible: boolean): void {
     const columnVisibility = { ...saved.columnVisibility }
-    if (visible) {
+    if (visible === isRosterColumnVisible(id)) {
       delete columnVisibility[id]
     } else {
-      columnVisibility[id] = false
+      columnVisibility[id] = visible
     }
     save({ columnVisibility })
   }
