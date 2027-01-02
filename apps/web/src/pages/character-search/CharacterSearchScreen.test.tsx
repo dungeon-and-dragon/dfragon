@@ -75,13 +75,9 @@ function render(): Promise<void> {
   return renderScreen(<CharacterSearchScreen query={{ characterName: '합성', serverId: 'prey' }} />)
 }
 
-it('처음에는 본문 중앙보다 위에 전체 서버 검색창을 그리고 hydration 후에 닫은 모험단 이름을 복원한다', async () => {
-  function screen(adventureDraft?: string) {
+it('처음에는 본문 중앙보다 위에 전체 서버 검색창을 그리고 hydration 후에도 유지한다', async () => {
+  function screen() {
     const history = createMemoryHistory({ initialEntries: ['/'] })
-
-    if (adventureDraft !== undefined) {
-      history.replace('/', { adventureDraft })
-    }
 
     const routeTree = createRootRoute()
     const router = createRouter({ routeTree, history })
@@ -106,11 +102,11 @@ it('처음에는 본문 중앙보다 위에 전체 서버 검색창을 그리고
 
   const onRecoverableError = vi.fn()
   await act(async () => {
-    root = hydrateRoot(container, screen('모험단1'), { onRecoverableError })
+    root = hydrateRoot(container, screen(), { onRecoverableError })
   })
   expect(onRecoverableError).not.toHaveBeenCalled()
-  expect(container.querySelector<HTMLInputElement>('input[aria-label="모험단 이름"]')?.value).toBe(
-    '모험단1'
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="캐릭터 이름"]')?.value).toBe(
+    ''
   )
 })
 

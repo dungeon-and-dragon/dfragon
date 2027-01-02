@@ -222,7 +222,7 @@ it.each(['party', 'raid'] as const)(
   }
 )
 
-it('초상화와 길드 링크, 모험단 버튼은 자체 드래그를 시작하지 않는다', async () => {
+it('초상화, 길드, 모험단 링크는 자체 드래그를 시작하지 않는다', async () => {
   exposeAdventureLinks()
   server.use(
     http.get('*/api/public/adventures/by-character/cain/found-id', () =>
@@ -240,7 +240,7 @@ it('초상화와 길드 링크, 모험단 버튼은 자체 드래그를 시작�
 
   await vi.waitFor(() =>
     expect(
-      cell('모험단')?.querySelector('button[aria-haspopup="dialog"]')?.getAttribute('draggable')
+      cell('모험단')?.querySelector('a[href^="/adventures?"]')?.getAttribute('draggable')
     ).toBe('false')
   )
   for (const column of ['캐릭터', '길드']) {
@@ -248,46 +248,29 @@ it('초상화와 길드 링크, 모험단 버튼은 자체 드래그를 시작�
   }
 })
 
-it('공개 모험단은 현재 화면에서 열고 목록의 캐릭터는 새 탭에서 연다', async () => {
+it('멀티서치의 공개 모험단 링크는 캐릭터 소속 ID로 주간 표를 새 탭에 연다', async () => {
   exposeAdventureLinks()
   const adventure = { adventureId: '31', adventureName: found.adventure }
   server.use(
     http.get('*/api/public/adventures/by-character/cain/found-id', () =>
       HttpResponse.json({ ...adventure, hasVisibleCharacters: true })
-    ),
-    http.get('*/api/public/adventures/31/characters', () =>
-      HttpResponse.json({
-        ...adventure,
-        characters: [
-          {
-            serverId: 'cain',
-            characterId: 'public-id',
-            characterName: '공개캐릭터',
-            level: 115,
-            jobId: 'job',
-            jobGrowId: 'job-grow',
-            jobName: '귀검사',
-            jobGrowName: '眞 웨펀마스터',
-            fame: 125850,
-            role: 'dealer',
-            score: null
-          }
-        ]
-      })
     )
   )
   await render({ state: 'success', character: { ...found, characterId: 'found-id' } })
 
-  const trigger = () =>
-    cell('모험단')?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
-  await vi.waitFor(() => expect(trigger()).toBeTruthy())
-  await act(async () => trigger()!.click())
-  const character = () =>
-    document.querySelector<HTMLAnchorElement>('[role="dialog"] a[href="/c/cain/public-id"]')
-  await vi.waitFor(() => expect(character()?.textContent ?? '').toContain('공개캐릭터'))
-  expect(character()?.target).toBe('_blank')
-  expect(character()?.relList.contains('noopener')).toBe(true)
-  expect(character()?.relList.contains('noreferrer')).toBe(true)
+  const link = await vi.waitFor(() => {
+    const anchor = cell('모험단')?.querySelector<HTMLAnchorElement>('a')
+    expect(anchor?.textContent).toBe(found.adventure)
+
+    return anchor!
+  })
+  const url = new URL(link.href)
+  expect(url.pathname).toBe('/adventures')
+  expect(url.searchParams.get('publicAdventureId')).toBe(JSON.stringify('31'))
+  expect(url.searchParams.get('adventureName')).toBe(found.adventure)
+  expect(link.target).toBe('_blank')
+  expect(link.relList.contains('noopener')).toBe(true)
+  expect(link.relList.contains('noreferrer')).toBe(true)
 })
 
 it('캐릭터 ID를 모르는 행은 초상화를 링크로 만들지 않는다', async () => {

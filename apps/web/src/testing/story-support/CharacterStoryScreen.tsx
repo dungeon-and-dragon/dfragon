@@ -5,19 +5,16 @@ import { CharacterSimulatorScreen } from '#pages/character-simulator'
 
 export function CharacterStoryScreen({
   character,
-  initialTab,
-  ...props
+  initialTab
 }: {
   character: CharacterIdentity
   initialTab: CharacterTab
-  onCharacterChange?: (character: CharacterIdentity) => void
 }): React.JSX.Element {
   const [tab, setTab] = useState(initialTab)
   const { serverId, characterId } = character
 
   return (
     <CharacterDetailScreen
-      {...props}
       serverId={serverId}
       characterId={characterId}
       tab={tab}

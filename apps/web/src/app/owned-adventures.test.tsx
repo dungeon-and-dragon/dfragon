@@ -3146,35 +3146,31 @@ it('같은 이름의 모험단도 ID로 구분해 필터 결과를 집계하고 
   ])
 })
 
-it('방문자 공개 목록에는 숨긴 캐릭터와 선택, 상세 펼침, 일괄 변경 버튼이 보이지 않는다', async () => {
+it('통합 검색에서 연 공개 표는 공개 캐릭터만 표시하고 갱신 외의 관리 기능을 제공하지 않는다', async () => {
   account = null
   server.use(
     http.get(`${API_BASE_URL}/public/adventures/by-name/:name`, () =>
       HttpResponse.json({ adventureId: '31', adventureName: '모험단1', hasVisibleCharacters: true })
     ),
-    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
+    http.get(`${API_BASE_URL}/public/adventures/31/weekly`, () =>
       HttpResponse.json({
         adventureId: '31',
         adventureName: '모험단1',
+        clearNames: storyAdventureWeekly.clearNames,
         characters: [firstCharacter]
       })
     )
   )
 
   await open('/?adventureName=모험단1')
-  await vi.waitFor(() =>
-    expect(document.querySelector('.adventure-roster-dialog')?.textContent).toContain(
-      firstCharacter.characterName
-    )
-  )
-  const dialog = document.querySelector('.adventure-roster-dialog')!
-  expect(dialog.textContent).toContain(firstCharacter.characterName)
-  expect(dialog.textContent).not.toContain(excludedCharacter.characterName)
-  expect(dialog.querySelector('[role="checkbox"], input[type="checkbox"]')).toBeNull()
-  expect(dialog.querySelector('button[aria-expanded]')).toBeNull()
-  expect(dialog.textContent).not.toContain('갱신')
-  expect(dialog.textContent).not.toContain('선택 공개')
-  expect(dialog.textContent).not.toContain('선택 숨김')
+  await shown(firstCharacter.characterName)
+  expect(window.location.pathname).toBe('/adventures')
+  expect(main().textContent).not.toContain(excludedCharacter.characterName)
+  expect(main().querySelector('[role="checkbox"], input[type="checkbox"]')).toBeNull()
+  expect(main().textContent).toContain('갱신')
+  for (const label of ['수정', '모험단 연동', '선택 공개', '선택 숨김']) {
+    expect(main().textContent).not.toContain(label)
+  }
 })
 
 it('통합 목록과 그룹의 열 변경, 그룹별 페이지 이동이나 정렬만 있어도 필터 옆에서 한 번에 초기화한다', async () => {

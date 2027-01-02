@@ -167,7 +167,7 @@ it('비동기 식별 성공은 OCR 첫 이름 대신 선택된 이름과 서버�
   expect(row.querySelector('img')?.getAttribute('src')).toBe(character.image)
 })
 
-it('찾은 캐릭터의 모험단 이름은 팝업 버튼으로, 길드 이름은 길드 링크로 표시한다', async () => {
+it('찾은 캐릭터의 모험단 이름과 길드 이름은 각각 주간 현황과 길드로 연결한다', async () => {
   exposeAdventureLinks()
   server.use(
     http.get('*/api/public/adventures/by-character/cain/matched-id', () =>
@@ -184,7 +184,7 @@ it('찾은 캐릭터의 모험단 이름은 팝업 버튼으로, 길드 이름�
   })
 
   await vi.waitFor(() =>
-    expect(rows()[0].querySelector('button[aria-haspopup="dialog"]')?.textContent).toBe('동네커피')
+    expect(rows()[0].querySelector('a[href^="/adventures?"]')?.textContent).toBe('동네커피')
   )
   const links = [...rows()[0].querySelectorAll('a')].map((link) => [
     link.textContent,

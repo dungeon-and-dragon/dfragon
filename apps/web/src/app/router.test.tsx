@@ -3606,6 +3606,7 @@ const guestWeekly: PublicAdventureWeekly = {
 
 const guestWeeklyPath = `/public/adventures/${guestWeekly.adventureId}/weekly`
 const guestLookupPath = `/public/adventures/by-name/${guestWeekly.adventureName}`
+const guestRefreshPath = `/public/adventures/${guestWeekly.adventureId}/refresh`
 
 function guestLookupHandler() {
   return http.get(`${SITE_API_URL}${guestLookupPath}`, () =>
@@ -3623,6 +3624,12 @@ function guestRosterRows(): HTMLTableRowElement[] {
       'main table[aria-label="주간 현황"] tbody tr'
     )
   ]
+}
+
+function guestRefreshButton(label = '갱신'): HTMLButtonElement | undefined {
+  return [...container.querySelectorAll<HTMLButtonElement>('main header button')].find(
+    (button) => button.textContent.trim() === label
+  )
 }
 
 it('비로그인 내 모험단에서 공개 주간 현황을 조회하고 최근 목록과 주소에서 다시 연다', async () => {
@@ -3657,8 +3664,8 @@ it('비로그인 내 모험단에서 공개 주간 현황을 조회하고 최근
   const controls = [...container.querySelectorAll('main button, main a')].map((item) =>
     item.textContent?.trim()
   )
-  expect(controls).toEqual(expect.arrayContaining(['필터', '열 설정']))
-  for (const action of ['수정', '갱신', '모험단 연동']) {
+  expect(controls).toEqual(expect.arrayContaining(['갱신', '필터', '열 설정']))
+  for (const action of ['수정', '모험단 연동']) {
     expect(controls).not.toContain(action)
   }
   expect(useRecentAdventureStore.getState().recentAdventures).toEqual([guestWeekly.adventureName])
@@ -3682,7 +3689,208 @@ it('비로그인 내 모험단에서 공개 주간 현황을 조회하고 최근
   await openAccountPath(href)
   await vi.waitFor(() => expect(guestRosterRows()).toHaveLength(2))
   expect(requestedPaths(guestWeeklyPath)).toHaveLength(3)
+  expect(requestedPaths(guestRefreshPath)).toEqual([])
   expectNoAdventureRequests()
+})
+
+it('공개 모험단을 직접 갱신하면 인증 없이 상태를 확인하고 같은 ID의 주간 현황을 다시 조회한다', async () => {
+  const fetchRequests = vi.spyOn(globalThis, 'fetch')
+  onTestFinished(() => {
+    fetchRequests.mockRestore()
+  })
+  const posts: unknown[] = []
+  const updated = {
+    ...guestWeekly,
+    characters: [
+      guestWeekly.characters[0]!,
+      { ...guestWeekly.characters[1]!, characterName: '새이름' }
+    ]
+  }
+  let checks = 0
+  server.use(
+    guestLookupHandler(),
+    http.get(`${SITE_API_URL}${guestWeeklyPath}`, () =>
+      HttpResponse.json(checks >= 2 ? updated : guestWeekly)
+    ),
+    http.post(`${SITE_API_URL}${guestRefreshPath}`, async ({ request }) => {
+      posts.push(await request.json())
+
+      return HttpResponse.json({ accepted: true })
+    }),
+    http.get(`${SITE_API_URL}${guestRefreshPath}`, () => {
+      checks++
+
+      return HttpResponse.json({ pending: checks < 2 })
+    })
+  )
+  await openAccountPath(`/adventures?adventureName=${guestWeekly.adventureName}`)
+  await vi.waitFor(() => expect(guestRefreshButton()?.disabled).toBe(false))
+  expect(requestedPaths(guestRefreshPath)).toEqual([])
+
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const button = guestRefreshButton()!
+    await act(async () => {
+      button.click()
+      button.click()
+    })
+    await vi.waitFor(() => expect(checks).toBe(1))
+    expect(guestRefreshButton('받는 중')?.disabled).toBe(true)
+    expect(guestRosterRows()[1]?.textContent).toContain('공개캐릭터2')
+    expect(requestedPaths(guestWeeklyPath)).toHaveLength(1)
+
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    await vi.waitFor(() => expect(guestRosterRows()[1]?.textContent).toContain('새이름'))
+    expect(container.querySelector('main [role="status"][aria-atomic]')?.textContent).toBe(
+      '캐릭터 2명이 갱신됐어요.'
+    )
+    expect(guestRefreshButton()?.disabled).toBe(true)
+    expect(requestedPaths(guestLookupPath)).toHaveLength(1)
+    expect(requestedPaths(guestWeeklyPath)).toHaveLength(2)
+    expect(posts).toEqual([{}])
+    const refreshRequests = fetchRequests.mock.calls.flatMap(([request]) =>
+      request instanceof Request && request.url === `${SITE_API_URL}${guestRefreshPath}`
+        ? [[request.method, request.credentials, request.headers.get('X-DFragon-Account-Id')]]
+        : []
+    )
+    expect(refreshRequests).toEqual([
+      ['POST', 'omit', null],
+      ['GET', 'omit', null],
+      ['GET', 'omit', null]
+    ])
+    expectNoAdventureRequests()
+
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000))
+    expect(guestRefreshButton()?.disabled).toBe(false)
+    expect(container.querySelector('main [role="status"][aria-atomic]')?.textContent).toBe('')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.each(['이름 검색', '공개 링크'])(
+  '%s으로 연 모험단이 갱신 중 개명해도 같은 ID의 새 이름을 표시한다',
+  async (entry) => {
+    let refreshed = false
+    const renamed = { ...guestWeekly, adventureName: '새모험단' }
+    server.use(
+      guestLookupHandler(),
+      http.get(`${SITE_API_URL}${guestWeeklyPath}`, () =>
+        HttpResponse.json(refreshed ? renamed : guestWeekly)
+      ),
+      http.post(`${SITE_API_URL}${guestRefreshPath}`, () => {
+        refreshed = true
+
+        return HttpResponse.json({ accepted: true })
+      }),
+      http.get(`${SITE_API_URL}${guestRefreshPath}`, () => HttpResponse.json({ pending: false }))
+    )
+    const id = entry === '공개 링크' ? '&publicAdventureId=31' : ''
+    await openAccountPath(`/adventures?adventureName=${guestWeekly.adventureName}${id}`)
+    await vi.waitFor(() => expect(guestRefreshButton()?.disabled).toBe(false))
+    await act(async () => guestRefreshButton()!.click())
+    await vi.waitFor(() => {
+      expect(container.querySelector('main h1')?.textContent).toBe(renamed.adventureName)
+      expect(mainSearchBox().querySelector('input')?.value).toBe(renamed.adventureName)
+      expect(new URLSearchParams(window.location.search).get('adventureName')).toBe(
+        renamed.adventureName
+      )
+    })
+    expect(requestedPaths(guestLookupPath)).toHaveLength(entry === '공개 링크' ? 0 : 1)
+    expect(guestRosterRows()).toHaveLength(2)
+    expect(requestedPaths(guestWeeklyPath)).toHaveLength(2)
+    expect(container.querySelector('main [role="status"][aria-atomic]')?.textContent).toBe(
+      '캐릭터 2명이 갱신됐어요.'
+    )
+    expectNoAdventureRequests()
+  }
+)
+
+it('로그인한 공개 주간 표에서 갱신 요청과 상태 확인이 실패하면 각 요청을 다시 시도한다', async () => {
+  let posts = 0
+  let checks = 0
+  server.use(
+    adventureHandlers.member,
+    http.get(`${SITE_API_URL}${guestWeeklyPath}`, () => HttpResponse.json(guestWeekly)),
+    http.post(`${SITE_API_URL}${guestRefreshPath}`, () => {
+      posts++
+
+      if (posts === 1) {
+        return HttpResponse.error()
+      }
+
+      return HttpResponse.json({ accepted: true })
+    }),
+    http.get(`${SITE_API_URL}${guestRefreshPath}`, () => {
+      checks++
+
+      if (checks === 1) {
+        return HttpResponse.error()
+      }
+
+      return HttpResponse.json({ pending: false })
+    })
+  )
+  await openAccountPath(
+    `/adventures?publicAdventureId=${guestWeekly.adventureId}&adventureName=${guestWeekly.adventureName}`
+  )
+  await vi.waitFor(() => expect(guestRefreshButton()?.disabled).toBe(false))
+  expect(mainSearchBox()).toBeNull()
+  expect(requestedPaths(guestRefreshPath)).toEqual([])
+
+  await act(async () => guestRefreshButton()!.click())
+  await vi.waitFor(() => expect(guestRefreshButton('갱신 다시 시도')?.disabled).toBe(false))
+  expect(checks).toBe(0)
+  await act(async () => guestRefreshButton('갱신 다시 시도')!.click())
+  await vi.waitFor(() => expect(guestRefreshButton('상태 다시 확인')?.disabled).toBe(false))
+  await act(async () => guestRefreshButton('상태 다시 확인')!.click())
+  await vi.waitFor(() => expect(guestRefreshButton()?.disabled).toBe(true))
+  expect(posts).toBe(2)
+  expect(checks).toBe(2)
+  expect(requestedPaths(guestLookupPath)).toEqual([])
+  expect(requestedPaths(guestWeeklyPath)).toHaveLength(2)
+  expectNoAdventureRequests()
+})
+
+it('공개 갱신 상태를 확인하는 동안 다른 모험단을 검색하면 새 주간 표와 갱신 버튼을 사용한다', async () => {
+  const next = { ...guestWeekly, adventureId: '32', adventureName: '모험단2' }
+  const pending = Promise.withResolvers<void>()
+  onTestFinished(() => pending.resolve())
+  server.use(
+    guestLookupHandler(),
+    http.get(`${SITE_API_URL}${guestWeeklyPath}`, () => HttpResponse.json(guestWeekly)),
+    http.post(`${SITE_API_URL}${guestRefreshPath}`, () => HttpResponse.json({ accepted: true })),
+    http.get(`${SITE_API_URL}${guestRefreshPath}`, async () => {
+      await pending.promise
+
+      return HttpResponse.json({ pending: false })
+    }),
+    http.get(`${SITE_API_URL}/public/adventures/by-name/${next.adventureName}`, () =>
+      HttpResponse.json({
+        adventureId: next.adventureId,
+        adventureName: next.adventureName,
+        hasVisibleCharacters: true
+      })
+    ),
+    http.get(`${SITE_API_URL}/public/adventures/${next.adventureId}/weekly`, () =>
+      HttpResponse.json(next)
+    )
+  )
+  await openAccountPath(`/adventures?adventureName=${guestWeekly.adventureName}`)
+  await vi.waitFor(() => expect(guestRefreshButton()?.disabled).toBe(false))
+  await act(async () => guestRefreshButton()!.click())
+  await vi.waitFor(() => expect(requestedPaths(guestRefreshPath)).toHaveLength(2))
+
+  await searchName(next.adventureName)
+  await vi.waitFor(() =>
+    expect(container.querySelector('main h1')?.textContent).toBe(next.adventureName)
+  )
+  await act(async () => pending.resolve())
+  expect(guestRefreshButton()?.disabled).toBe(false)
+  expect(container.querySelector('main [role="status"][aria-atomic]')?.textContent).toBe('')
+  expect(requestedPaths(guestWeeklyPath)).toHaveLength(1)
+  expect(requestedPaths(`/public/adventures/${next.adventureId}/weekly`)).toHaveLength(1)
+  expect(requestedPaths(`/public/adventures/${next.adventureId}/refresh`)).toEqual([])
 })
 
 it('비로그인 주간 표는 저장한 행 수를 복원하고 탭 복귀 시 공개 목록을 다시 확인해도 필터를 유지한다', async () => {
@@ -3719,11 +3927,14 @@ it('비로그인 주간 표는 저장한 행 수를 복원하고 탭 복귀 시 
   checking = true
   await returnToTab(true)
   await vi.waitFor(() =>
-    expect(container.querySelector('main [role="status"]')?.textContent).toBe('모험단 조회 중')
+    expect(container.querySelector('main [aria-busy] [role="status"]')?.textContent).toBe(
+      '모험단 조회 중'
+    )
   )
   expect(guestRosterRows()).toHaveLength(0)
+  expect(guestRefreshButton()?.disabled).toBe(true)
   recheck.resolve()
-  await vi.waitFor(() => expect(container.querySelector('main [role="status"]')).toBeNull())
+  await vi.waitFor(() => expect(guestRefreshButton()?.disabled).toBe(false))
   expect(guestRosterRows()).toHaveLength(1)
   expect(guestRosterRows()[0]?.textContent).toContain('공개캐릭터2')
 })
@@ -3854,7 +4065,7 @@ it.each([
   }
 )
 
-it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를 보여 준 뒤 정확히 일치하면 공개 목록을 연다', async () => {
+it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를 보여 준 뒤 정확히 일치하면 공개 주간 표를 연다', async () => {
   const adventureName = '합성 모험단 가나다라 ABC'
   const missingMessage = '존재하지 않는 모험단입니다. 모험단명을 확인해 주세요.'
   const searched: string[] = []
@@ -3874,8 +4085,8 @@ it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를
         { status: 404 }
       )
     }),
-    http.get(`${SITE_API_URL}/public/adventures/31/characters`, () =>
-      HttpResponse.json({ adventureId: '31', adventureName, characters: [] })
+    http.get(`${SITE_API_URL}${guestWeeklyPath}`, () =>
+      HttpResponse.json({ ...guestWeekly, adventureName })
     )
   )
   await openAccountPath('/')
@@ -3894,16 +4105,19 @@ it('모험단 검색은 이름 전체를 보내고 부분 일치에는 오류를
   expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
     adventureName: '합성 모험단'
   })
-  expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
+  expect(requestedPaths(guestWeeklyPath)).toEqual([])
 
   await searchName(` ${adventureName} `)
-  await vi.waitFor(() =>
-    expect(document.querySelector('.adventure-roster-dialog h2')?.textContent).toBe(adventureName)
-  )
+  await waitForPath('/adventures')
+  await vi.waitFor(() => expect(guestRosterRows()).toHaveLength(2))
+  expect(container.querySelector('main h1')?.textContent).toBe(adventureName)
   expect(useRecentAdventureStore.getState().recentAdventures).toEqual([adventureName])
-  expect(window.location.pathname).toBe('/')
-  expect(new URLSearchParams(window.location.search).get('adventureName')).toBe(adventureName)
+  expect(Object.fromEntries(new URLSearchParams(window.location.search))).toMatchObject({
+    publicAdventureId: '"31"',
+    adventureName
+  })
   expect(searched).toEqual(['합성 모험단', adventureName])
+  expect(requestedPaths(guestWeeklyPath)).toHaveLength(1)
   expect(searchRequests()).toEqual([])
   expect(requestedPaths('/account/adventures')).toEqual([])
 })
@@ -3955,14 +4169,16 @@ it.each(['비로그인', '소유자', '다른 계정'])(
       expect(container.querySelector('main a[href^="/adventures"]')).toBeNull()
     }
     expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
+    expect(requestedPaths(guestWeeklyPath)).toEqual([])
     expect(searchRequests()).toEqual([])
   }
 )
 
-it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 뒤 새로 확인한 ID의 목록을 연다', async () => {
+it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 뒤 새로 확인한 ID의 주간 표를 연다', async () => {
   const adventureName = '합성 모험단'
   let reads = 0
   const pendingResponse = Promise.withResolvers<void>()
+  onTestFinished(() => pendingResponse.resolve())
   server.use(
     http.get(`${SITE_API_URL}/public/adventures/by-name/:adventureName`, async () => {
       reads++
@@ -3974,8 +4190,8 @@ it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 �
 
       return HttpResponse.json({ adventureId: '32', adventureName, hasVisibleCharacters: true })
     }),
-    http.get(`${SITE_API_URL}/public/adventures/32/characters`, () =>
-      HttpResponse.json({ adventureId: '32', adventureName, characters: [] })
+    http.get(`${SITE_API_URL}/public/adventures/32/weekly`, () =>
+      HttpResponse.json({ ...guestWeekly, adventureId: '32', adventureName })
     )
   )
   const search = new URLSearchParams({ adventureName })
@@ -3996,47 +4212,45 @@ it('같은 모험단을 다시 검색하면 공개 상태를 다시 확인한 �
   expect(container.querySelector('main section p')).toBeNull()
 
   pendingResponse.resolve()
-  await vi.waitFor(() =>
-    expect(document.querySelector('.adventure-roster-dialog h2')?.textContent).toBe(adventureName)
-  )
-  await vi.waitFor(() => expect(requestedPaths('/public/adventures/32/characters')).toHaveLength(1))
-  expect(requestedPaths('/public/adventures/31/characters')).toEqual([])
+  await waitForPath('/adventures')
+  await vi.waitFor(() => expect(guestRosterRows()).toHaveLength(2))
+  expect(container.querySelector('main h1')?.textContent).toBe(adventureName)
+  expect(new URLSearchParams(window.location.search).get('publicAdventureId')).toBe('"32"')
+  expect(requestedPaths('/public/adventures/32/weekly')).toHaveLength(1)
+  expect(requestedPaths(guestWeeklyPath)).toEqual([])
 })
 
-it('모험단 팝업을 닫으면 가운데 검색창에서 같은 이름을 다시 찾고 상세에서 뒤로 가면 팝업이 열린다', async () => {
+it('통합 검색에서 공개 주간 표를 열고 다시 조회한 뒤 캐릭터 상세에서 돌아오면 같은 주간 표를 표시한다', async () => {
   server.use(
-    ...publicAdventureHandlers,
+    guestLookupHandler(),
+    http.get(`${SITE_API_URL}${guestWeeklyPath}`, () => HttpResponse.json(guestWeekly)),
     http.get(`${SITE_API_URL}/characters/:serverId/:characterId`, failure)
   )
-  await openAccountPath('/?adventureName=모험단1')
-  const dialog = () => document.querySelector<HTMLElement>('.adventure-roster-dialog')
-  const firstCard = () => dialog()?.querySelector<HTMLButtonElement>('li button')
-
-  await vi.waitFor(() => expect(firstCard()?.textContent).toContain('캐릭터1'))
-  await act(async () =>
-    dialog()!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-    )
+  await openAccountPath('/')
+  const initialHistoryLength = window.history.length
+  await chooseScope('모험단')
+  await searchName(guestWeekly.adventureName)
+  await waitForPath('/adventures')
+  await vi.waitFor(() => expect(guestRosterRows()).toHaveLength(2))
+  expect(window.history.length).toBe(initialHistoryLength + 1)
+  const weeklyLocation = window.location.search
+  expect(mainSearchBox().querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe(
+    guestWeekly.adventureName
   )
-  await vi.waitFor(() => expect(dialog()).toBeNull())
-  expect(window.location.search).toBe('')
-  expect(mainSearchBox().closest('main > .site-panel-fill')).not.toBeNull()
-  const adventureInput = () =>
-    mainSearchBox().querySelector<HTMLInputElement>('input[aria-label="모험단 이름"]')
-  expect(adventureInput()?.value).toBe('모험단1')
-  expect(document.activeElement).toBe(adventureInput())
 
   await act(async () => mainSearchBox().requestSubmit())
-  await vi.waitFor(() => expect(firstCard()?.textContent).toContain('캐릭터1'))
-  await act(async () => firstCard()!.click())
-  await waitForPath('/c/cain/story-character-1')
+  await vi.waitFor(() => expect(requestedPaths(guestWeeklyPath)).toHaveLength(2))
+  await vi.waitFor(() => expect(guestRosterRows()).toHaveLength(2))
+  const firstCharacterLink =
+    guestRosterRows()[0]?.querySelector<HTMLAnchorElement>('a[href^="/c/"]')
+  await act(async () => firstCharacterLink!.click())
+  await waitForPath('/c/cain/public-first')
   await act(async () => window.history.back())
-  await waitForPath('/')
-  await vi.waitFor(() => expect(firstCard()?.textContent).toContain('캐릭터1'))
-  await act(async () => dialog()!.querySelector<HTMLButtonElement>('[aria-label="닫기"]')!.click())
-  await vi.waitFor(() => expect(dialog()).toBeNull())
-  expect(mainSearchBox().closest('main > .site-panel-fill')).not.toBeNull()
-  expect(document.activeElement).toBe(adventureInput())
+  await waitForPath('/adventures')
+  await vi.waitFor(() => expect(guestRosterRows()).toHaveLength(2))
+  expect(window.location.search).toBe(weeklyLocation)
+  expect(requestedPaths(guestLookupPath)).toHaveLength(1)
+  expectNoAdventureRequests()
 })
 
 it('캐릭터 검색을 제출하면 결과가 한 명이어도 첫 화면에 목록을 보이고, 고른 캐릭터의 상세로 가며 뒤로 가면 목록으로 돌아온다', async () => {
