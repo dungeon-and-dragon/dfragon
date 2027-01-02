@@ -232,18 +232,21 @@ async function chooseBestAvatar({ canvasElement }: { canvasElement: HTMLElement 
 }
 
 async function changeInBulk({ canvasElement }: { canvasElement: HTMLElement }) {
-  await press(canvasElement, '장비 전체 선택')
-  const button = await waitForElement(() =>
-    [...canvasElement.querySelectorAll<HTMLElement>('button')].find(
-      ({ textContent }) => textContent === '일괄 변경'
+  const buttonByName = (name: string) =>
+    waitForElement(() =>
+      [...canvasElement.querySelectorAll<HTMLElement>('button')].find(
+        ({ textContent }) => textContent === name
+      )
     )
-  )
-  button.click()
+  const reinforce = await buttonByName('일괄 적용 (무기 제외)')
+  reinforce.click()
+  const tune = await buttonByName('풀조율')
+  tune.click()
+  const bulk = await buttonByName('일괄 변경')
+  bulk.click()
   await pause(STEP_SETTLE_MS)
   await toggle(canvasElement, '장비 일괄 변경', '잠식')
-  await toggle(canvasElement, '장비 일괄 변경', '흑아')
-  await toggle(canvasElement, '조율 일괄 변경', '풀조율')
-  await toggle(canvasElement, '강화, 증폭 일괄 변경', '증폭')
+  await toggle(canvasElement, '마법부여 일괄 변경', '준종결')
 }
 
 async function changeWeaponTune({ canvasElement }: { canvasElement: HTMLElement }) {

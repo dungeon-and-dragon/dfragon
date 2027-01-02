@@ -512,6 +512,31 @@ export function changeCrystal(
 export type NormalCrystal = Readonly<{ grade: '유니크' | '레전더리' | '에픽'; tune: number }>
 export type CrystalCombination = NormalCrystal & Readonly<{ primeval: number }>
 
+export const MAX_CRYSTAL_COMBINATION: CrystalCombination = {
+  grade: '에픽',
+  tune: 3,
+  primeval: PRIMEVAL_OATH_CRYSTAL_LIMIT
+}
+const NORMAL_GRADE_BY_RARITY: Readonly<Record<string, NormalCrystal['grade']>> = {
+  unique: '유니크',
+  legendary: '레전더리',
+  epic: '에픽'
+}
+
+export function crystalCombinationDraft(
+  oath: SimulatorOath,
+  changes: OathChanges
+): CrystalCombination {
+  const { primordial } = crystalCountsOf(oath, changes)
+  const firstGrade = oath.crystals
+    .map((crystal) => crystalItemOf(crystal, changes).rarity)
+    .map((rarity) => (rarity !== null ? NORMAL_GRADE_BY_RARITY[rarity] : undefined))
+    .find((candidate) => candidate !== undefined)
+  const grade = firstGrade ?? MAX_CRYSTAL_COMBINATION.grade
+
+  return { ...MAX_CRYSTAL_COMBINATION, grade, primeval: primordial }
+}
+
 function isEmptyCrystal(crystal: SimulatorOathCrystal, changes: OathChanges): boolean {
   return crystal.empty && crystalDraftOf(crystal, changes).variantId === null
 }

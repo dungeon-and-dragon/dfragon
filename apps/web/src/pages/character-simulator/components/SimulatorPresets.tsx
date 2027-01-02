@@ -24,7 +24,7 @@ type Props = {
   narrow: boolean
   simulation: EquipmentSimulationResult
   wornLevel: number | null
-  onLoad: (changes: SimulatorChanges) => void
+  onLoad: (changes: SimulatorChanges) => boolean
 }
 
 type Store = NonNullable<ReturnType<typeof simulatorPresetStore>>
@@ -102,8 +102,9 @@ function PresetMenu({
   const retry = () => refetch()
 
   function load(saved: SimulatorChanges) {
-    onLoad(saved)
-    setOpen(false)
+    if (onLoad(saved)) {
+      setOpen(false)
+    }
   }
 
   return (
@@ -196,7 +197,7 @@ function PresetSlot({
   slot: Slot
   preset: SimulatorPreset | undefined
   store: Store
-  load: Props['onLoad']
+  load: (changes: SimulatorChanges) => void
   pending: boolean
   change: (edit: Edit) => void
 }) {

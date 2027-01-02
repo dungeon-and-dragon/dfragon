@@ -9,7 +9,12 @@ import {
 } from '#entities/character-detail'
 import { rowsInEquipmentSet, type SimulatorChanges, simulationBody } from './simulator-draft'
 import { oathInSet } from './simulator-oath'
-import { type RestoreContext, revalidateChanges, savedChangesSchema } from './simulator-share'
+import {
+  type RestoreContext,
+  revalidateChanges,
+  savedChangesSchema,
+  simulatorCatalogRequest
+} from './simulator-share'
 
 export const PRESET_SLOTS = [1, 2, 3] as const
 export const PRESET_NAME_LIMIT = 20
@@ -209,7 +214,7 @@ export function simulatorPresetStore(
     const changes = revalidateChanges(context, preset.changes)
     const rows = rowsInEquipmentSet(context.wornRows, changes.equipmentSet)
     const oath = oathInSet(context.wornOath, changes.oath.set)
-    const body = simulationBody(rows, oath, changes)
+    const body = simulationBody(rows, oath, changes, simulatorCatalogRequest(context, changes))
 
     return characterSimulationQuery(
       identity,

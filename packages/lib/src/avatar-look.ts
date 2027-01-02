@@ -12,6 +12,20 @@ export const AVATAR_LOOK_SLOTS = [
   'WEAPON'
 ] as const
 
+export const AVATAR_SLOT_LABELS = {
+  HEADGEAR: '모자',
+  HAIR: '머리',
+  FACE: '얼굴',
+  JACKET: '상의',
+  PANTS: '하의',
+  SHOES: '신발',
+  BREAST: '목가슴',
+  WAIST: '허리',
+  SKIN: '피부',
+  AURORA: '오라',
+  WEAPON: '무기'
+} satisfies Record<(typeof AVATAR_LOOK_SLOTS)[number], string>
+
 interface AvatarItem {
   itemId: string | null
   itemName: string | null

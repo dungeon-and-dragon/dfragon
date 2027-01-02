@@ -148,20 +148,11 @@ function setPointsOf(
 }
 
 function pointsOf(detail: CharacterDetailView, body: SimulationBody): number {
-  const {
-    equipment,
-    oath,
-    equipmentSet: _set,
-    oathSet: _oathSet,
-    oathBody: _body,
-    oathUpgrade: _upgrade,
-    avatarPreset,
-    buffLevel,
-    switchingEquipment,
-    ...slotItems
-  } = body
+  const { equipment, oath, title, creature, aura, avatarPreset, buffLevel, switchingEquipment } =
+    body
   const items = detail.equipment.equipment
-  const slotItemPoints = Object.keys(slotItems).length * SLOT_ITEM_POINTS
+  const slotItemPoints =
+    [title, creature, aura].filter((id) => id !== undefined).length * SLOT_ITEM_POINTS
   const avatarPoints = avatarPreset !== undefined ? AVATAR_PRESET_POINTS : 0
   const characterPoints =
     avatarPoints +
@@ -202,7 +193,12 @@ export function syntheticSimulation(
       ? { baseline: 12_340, simulated: 12_340 + Math.round(points / 100) }
       : undefined
 
-  return { baseline, simulated, fame, solo }
+  const { legendarySwitching } = body
+  const meta = legendarySwitching !== undefined && {
+    legendarySwitching: { count: legendarySwitching, status: 'pending' as const }
+  }
+
+  return { baseline, simulated, fame, solo, ...(meta ? { meta } : {}) }
 }
 
 // 바꾼 값마다 점수와 같은 크기로 명성을 올리는 합성 값이다.

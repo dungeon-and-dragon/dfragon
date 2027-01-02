@@ -56,7 +56,7 @@ import {
   withSelectablePlatinum
 } from './model/simulator-platinum'
 import { simulatorSetPointsOf } from './model/simulator-set-points'
-import { encodeChanges, restoreChanges } from './model/simulator-share'
+import { encodeChanges, restoreChanges, simulatorCatalogRequest } from './model/simulator-share'
 import { toSimulatorTargets } from './model/simulator-target'
 import { toSimulatorSwitching } from './model/simulator-switching'
 import {
@@ -75,6 +75,7 @@ import {
   type UpgradeKind
 } from './model/simulator-skill-upgrades'
 import { skillRatesByName } from './model/skill-rate-rows'
+import { useSimulatorExitGuard } from './model/useSimulatorExitGuard'
 
 const SIMULATOR_TITLE = '장비 시뮬레이터'
 const SKILL_RATES_TITLE = '스킬 퍼쿨'
@@ -181,6 +182,7 @@ function Simulator({
   const enchantResult = useEnchantOptions()
   const enchantStatus = enchantResult.status
   const enchantValue = enchantResult.status === 'success' ? enchantResult.value : null
+  const role = simulatorRole(detail.card)
   const wornRows = useMemo(
     () => toSimulatorRows(detail, { status: enchantStatus, options: enchantValue }),
     [detail, enchantStatus, enchantValue]
@@ -196,8 +198,15 @@ function Simulator({
     [detail]
   )
   const context = useMemo(
-    () => ({ wornRows, equipmentSet, wornOath, avatarPresetAvailable, switching }),
-    [wornRows, equipmentSet, wornOath, avatarPresetAvailable, switching]
+    () => ({
+      wornRows,
+      equipmentSet,
+      wornOath,
+      avatarPresetAvailable,
+      switching,
+      catalog: enchantValue ? { detail, catalog: enchantValue.simulatorCatalog, role } : null
+    }),
+    [wornRows, equipmentSet, wornOath, avatarPresetAvailable, switching, detail, enchantValue, role]
   )
   const [history, setHistory] = useState<SimulatorHistory>(() => ({
     changes: restoreChanges(context, savedChanges),
@@ -237,7 +246,14 @@ function Simulator({
 
   const editorPanel = useRef<HTMLElement>(null)
   const { equipmentSet: setChange, equipment, slotItems, avatarPreset, buffLevel } = changes
-  const { switchingEquipment, oath: oathChanges } = changes
+  const {
+    switchingEquipment,
+    legendarySwitching,
+    oath: oathChanges,
+    avatarEmblems,
+    buffPlatinum,
+    artifacts
+  } = changes
   // 스킬 레벨만 바꾸면 장비 시뮬레이션 본문이 같은 객체로 남아, 장비 점수의 요청 대기와 계산 중 표시가 다시 시작되지 않는다.
   const equipmentChanges = useMemo(
     () => ({
@@ -248,18 +264,40 @@ function Simulator({
       avatarPreset,
       buffLevel,
       switchingEquipment,
+      legendarySwitching,
+      avatarEmblems,
+      buffPlatinum,
+      artifacts,
       oath: oathChanges
     }),
-    [setChange, equipment, slotItems, avatarPreset, buffLevel, switchingEquipment, oathChanges]
+    [
+      setChange,
+      equipment,
+      slotItems,
+      avatarPreset,
+      buffLevel,
+      switchingEquipment,
+      legendarySwitching,
+      avatarEmblems,
+      buffPlatinum,
+      artifacts,
+      oathChanges
+    ]
   )
+  const catalogChanges = useMemo(
+    () => simulatorCatalogRequest(context, equipmentChanges),
+    [context, equipmentChanges]
+  )
+  const dirty = hasChanges(changes, catalogChanges)
+  const confirmPresetLoad = useSimulatorExitGuard(dirty)
   // 스킬 레벨만 바꾸면 세트 포인트는 착용 상태의 값을 그대로 보인다.
   const setPoints = useMemo(
     () => simulatorSetPointsOf(rows, equipmentSet, oath, equipmentChanges),
     [rows, equipmentSet, oath, equipmentChanges]
   )
   const body = useMemo(
-    () => simulationBody(rows, oath, equipmentChanges),
-    [rows, oath, equipmentChanges]
+    () => simulationBody(rows, oath, equipmentChanges, catalogChanges),
+    [rows, oath, equipmentChanges, catalogChanges]
   )
   const simulation = useEquipmentSimulation(identity, body)
   const catalogResult = useSkillWindowCatalog(skillRates ? character.jobName : null)
@@ -386,6 +424,8 @@ function Simulator({
       edit({ type: 'buffLevel', switching: buffSwitching, level }),
     onSwitchingEquipmentChange: (buffSwitching, count) =>
       edit({ type: 'switchingEquipment', switching: buffSwitching, count }),
+    onLegendarySwitchingChange: (buffSwitching, count) =>
+      edit({ type: 'legendarySwitching', switching: buffSwitching, count }),
     onOathSetChange: (setId) => edit({ type: 'oathSet', oath: wornOath, setId }),
     onOathSetOptionChange: (name) => {
       const option = oathSetOptionChangeOf(oathOption, name)
@@ -528,7 +568,15 @@ function Simulator({
 
   const editorProps = { detail, context, rows, targets, edit, actions, narrow, oath, setPoints }
   if (!skillRates) {
-    return <EquipmentSimulator {...editorProps} history={history} simulation={simulation} />
+    return (
+      <EquipmentSimulator
+        {...editorProps}
+        history={history}
+        dirty={dirty}
+        simulation={simulation}
+        confirmPresetLoad={confirmPresetLoad}
+      />
+    )
   }
 
   const screen = (
@@ -539,7 +587,7 @@ function Simulator({
           title={title}
           detail={detail}
           simulation={simulation}
-          changed={hasChanges(changes)}
+          changed={dirty}
           onReset={reset}
         />
       </div>

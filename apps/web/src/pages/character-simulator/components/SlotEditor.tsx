@@ -40,6 +40,7 @@ export type SlotEditorActions = Readonly<{
   onAvatarPresetChange: (preset: AvatarPresetChange) => void
   onBuffLevelChange: (switching: BuffSwitching, level: number) => void
   onSwitchingEquipmentChange: (switching: BuffSwitching, count: number) => void
+  onLegendarySwitchingChange: (switching: BuffSwitching, count: number) => void
   onOathSetChange: (setId: number) => void
   onOathSetOptionChange: (option: string) => void
   onPlatinumLevelChange: (category: PlatinumCategory, level: number | null) => void
@@ -167,7 +168,7 @@ function EquipmentEditor({
           <PotencyControl slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
         </Field>
       )}
-      {draft.release !== null && (
+      {!inline && draft.release !== null && (
         <Field label="해방">
           <ReleaseControl slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
         </Field>
@@ -318,7 +319,7 @@ function WeaponEditor({
           />
         </Field>
       )}
-      {draft.release !== null && (
+      {!inline && draft.release !== null && (
         <Field label="해방">
           <ReleaseControl slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
         </Field>

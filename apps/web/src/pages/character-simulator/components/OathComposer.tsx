@@ -8,10 +8,13 @@ import type { SimulatorChanges } from '#pages/character-simulator/model/simulato
 import type { SimulatorHistoryAction } from '#pages/character-simulator/model/simulator-history'
 import {
   crystalChoicesOf,
+  type CrystalCombination,
+  crystalCombinationDraft,
   crystalCountsOf,
   crystalDraftOf,
   crystalItemOf,
   crystalTuneLimitOf,
+  MAX_CRYSTAL_COMBINATION,
   type NormalCrystal,
   type OathChanges,
   oathBodyChoiceIdOf,
@@ -38,12 +41,6 @@ type Props = {
 }
 
 const NORMAL_GRADES = ['유니크', '레전더리', '에픽'] as const
-const NORMAL_GRADE_BY_RARITY: Readonly<Record<string, NormalCrystal['grade']>> = {
-  unique: '유니크',
-  legendary: '레전더리',
-  epic: '에픽'
-}
-const BEST_NORMAL: NormalCrystal = { grade: '에픽', tune: 3 }
 const BEST_OATH = { kind: 'bestOath' } as const
 const FIELD = 'flex min-w-0 flex-wrap items-center justify-between gap-2'
 const TILE =
@@ -229,20 +226,14 @@ export function OathComposer(props: Props) {
   const heading = useId()
   const [slot, setSlot] = useState(0)
   const [swapSource, setSwapSource] = useState<OathChanges | null>(null)
-  const [normal, setNormal] = useState<NormalCrystal>(() => {
-    for (const crystal of oath.crystals) {
-      const rarity = crystalItemOf(crystal, changes.oath).rarity
-      const grade = rarity !== null ? NORMAL_GRADE_BY_RARITY[rarity] : undefined
-      if (grade !== undefined) {
-        return { grade, tune: BEST_NORMAL.tune }
-      }
-    }
-
-    return BEST_NORMAL
-  })
+  const [combination, setCombination] = useState<CrystalCombination>(() =>
+    crystalCombinationDraft(oath, changes.oath)
+  )
   const { crystals, body, setId } = oath
   const { empty, primordial } = crystalCountsOf(oath, changes.oath)
   const count = crystals.length - empty
+  const primevalMax = Math.min(count, PRIMEVAL_OATH_CRYSTAL_LIMIT)
+  const primeval = Math.min(combination.primeval, primevalMax)
   const active = crystals[slot]
   const ready = setId !== null && body !== null && (!body.empty || changes.oath.body !== null)
   const swapping = swapSource === changes.oath
@@ -253,14 +244,14 @@ export function OathComposer(props: Props) {
   const target = { rows: [], oath }
   const complete = () => {
     edit({ type: 'bulk', bulk: BEST_OATH, ...target })
-    setNormal(BEST_NORMAL)
+    setCombination(MAX_CRYSTAL_COMBINATION)
   }
-  const fillEmpty = () => edit({ type: 'fillEmptyCrystals', oath, choice: normal })
-  const combine = (primeval: number) =>
-    edit({ type: 'combineCrystals', oath, combination: { ...normal, primeval } })
-  const apply = () => combine(primordial)
-  const changeGrade = (grade: NormalCrystal['grade']) => setNormal({ ...normal, grade })
-  const changeTune = (tune: number) => setNormal({ ...normal, tune })
+  const fillEmpty = () => edit({ type: 'fillEmptyCrystals', oath, choice: combination })
+  const apply = () =>
+    edit({ type: 'combineCrystals', oath, combination: { ...combination, primeval } })
+  const changeGrade = (grade: NormalCrystal['grade']) => setCombination({ ...combination, grade })
+  const changeTune = (tune: number) => setCombination({ ...combination, tune })
+  const changePrimeval = (value: number) => setCombination({ ...combination, primeval: value })
   const toggleSwap = () => setSwapSource(swapping ? null : changes.oath)
 
   return (
@@ -298,10 +289,10 @@ export function OathComposer(props: Props) {
           <NumberField
             aria-label="태초 개수"
             min={0}
-            max={Math.min(count, PRIMEVAL_OATH_CRYSTAL_LIMIT)}
-            value={primordial}
+            max={primevalMax}
+            value={primeval}
             disabled={!ready || !count}
-            onValueChange={combine}
+            onValueChange={changePrimeval}
           />
         </div>
         <div className={FIELD}>
@@ -309,20 +300,20 @@ export function OathComposer(props: Props) {
           <OathSelect
             label="나머지 등급"
             options={NORMAL_GRADES.map((grade) => ({ id: grade, text: grade }))}
-            value={normal.grade}
+            value={combination.grade}
             onChange={changeGrade}
           >
-            {normal.grade}
+            {combination.grade}
           </OathSelect>
           <TuneSelect
             includeZero
             label="나머지 조율"
-            tune={normal.tune}
-            maxTune={BEST_NORMAL.tune}
+            tune={combination.tune}
+            maxTune={MAX_CRYSTAL_COMBINATION.tune}
             onChange={changeTune}
           />
           <Button size="sm" disabled={!ready || !count} onClick={apply}>
-            적용
+            일괄 적용
           </Button>
         </div>
       </div>

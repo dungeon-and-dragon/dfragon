@@ -9,18 +9,25 @@ export function TuneSelect({
   label,
   tune,
   maxTune,
-  onChange
+  onChange,
+  completion
 }: {
   includeZero?: boolean
   label: string
   tune: number
   maxTune: number
   onChange: (tune: number) => void
+  completion?: { selected: boolean; select: () => void } | undefined
 }): React.JSX.Element {
   const levels = Array.from({ length: maxTune }, (_, index) => index + 1)
 
   if (includeZero) {
     levels.unshift(NO_TUNE)
+  }
+  function selectCompletion(pressed: boolean): void {
+    if (pressed) {
+      completion?.select()
+    }
   }
 
   return (
@@ -32,11 +39,20 @@ export function TuneSelect({
         }
 
         return (
-          <Chip key={level} pressed={tune === level} onPressedChange={changePressed}>
+          <Chip
+            key={level}
+            pressed={!completion?.selected && tune === level}
+            onPressedChange={changePressed}
+          >
             {tuneNumeral(level) ?? '0'}
           </Chip>
         )
       })}
+      {completion && (
+        <Chip pressed={completion.selected} onPressedChange={selectCompletion}>
+          완료
+        </Chip>
+      )}
     </div>
   )
 }

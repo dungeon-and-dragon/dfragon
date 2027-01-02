@@ -35,7 +35,6 @@ import {
 import { BulkEditor } from './BulkEditor'
 import { OathComposer } from './OathComposer'
 import { SecondaryControls } from './SecondaryControls'
-import { useEquipmentSelection } from '#pages/character-simulator/model/useEquipmentSelection'
 import { InlineEquipment } from './InlineEquipment'
 import { SimulationResults } from './SimulationResults'
 import { SimulatorActions } from './SimulatorActions'
@@ -63,9 +62,16 @@ const SECTIONS = [
 
 export function EquipmentSimulator({
   history,
+  dirty,
   simulation,
+  confirmPresetLoad,
   ...editorProps
-}: EditorProps & { history: SimulatorHistory; simulation: EquipmentSimulationResult }) {
+}: EditorProps & {
+  history: SimulatorHistory
+  dirty: boolean
+  simulation: EquipmentSimulationResult
+  confirmPresetLoad: () => boolean
+}) {
   const { detail, context, rows, narrow, edit } = editorProps
   const { changes, previous } = history
   const slots = use(SimulatorSlotsContext)
@@ -93,12 +99,20 @@ export function EquipmentSimulator({
       (section) => section?.skillInfo?.option?.level != null
     )?.skillInfo?.option?.level ??
     null
-  const loadPreset = (saved: SimulatorChanges) =>
+  function loadPreset(saved: SimulatorChanges): boolean {
+    if (!confirmPresetLoad()) {
+      return false
+    }
+
     edit({ type: 'loadPreset', changes: saved, context })
+
+    return true
+  }
   const toolbar = (
     <SimulatorActions
       context={context}
       changes={changes}
+      dirty={dirty}
       diff={diff}
       narrow={narrow}
       onUndo={undo}
@@ -202,9 +216,8 @@ export function EquipmentEditor({
   const selected = targets.find((target) => target.key === panel?.key)
   const bulkOpen = panel?.key === 'bulk'
   const title = selected ? targetTitleOf(selected) : '일괄 변경'
-  const selection = useEquipmentSelection(targets, changes)
   const slotsInOrder = [
-    ...selection.equipment,
+    ...targets.filter((target) => target.kind === 'equipment'),
     ...targets.filter((target) => target.kind === 'slotItem')
   ]
   const index = slotsInOrder.findIndex((target) => target.key === selected?.key)
@@ -238,7 +251,7 @@ export function EquipmentEditor({
 
   const previousSlot = () => move(-1)
   const nextSlot = () => move(1)
-  const bulkTarget = { rows: selection.selectedRows, oath, selectedOnly: true }
+  const bulkTarget = { rows, oath }
   const bulkActions = {
     statusOf: (bulk: BulkChange) => bulkStatusOf(bulk, bulkTarget, changes),
     onChange: (bulk: BulkChange) => edit({ type: 'bulk', bulk, ...bulkTarget })
@@ -255,7 +268,7 @@ export function EquipmentEditor({
   }
 
   const controls = bulkOpen ? (
-    <BulkEditor rows={selection.selectedRows} changes={changes} actions={bulkActions} />
+    <BulkEditor actions={bulkActions} />
   ) : (
     selected && (
       <ItemTooltipRoleProvider role={detail.card?.role}>
@@ -299,7 +312,6 @@ export function EquipmentEditor({
           {...list}
           platinums={platinums}
           rows={rows}
-          selection={selection}
           changed={changed}
           narrow={narrow}
           setPoint={setPoints.equipment}
@@ -325,7 +337,7 @@ export function EquipmentEditor({
           {(!narrow || section === 'etc') && (
             <SecondaryControls
               upgrade={oath.upgrade}
-              upgradeOptionsShown={!!skillOptions}
+              upgradeOptionsShown
               weaponAvatar={platinums.weaponAvatar}
               avatarPresetAvailable={context.avatarPresetAvailable}
               switching={context.switching}
