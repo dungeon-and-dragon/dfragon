@@ -64,7 +64,6 @@ export function applyPackageQuotes(
 
     const target = kind === 'listing' ? listings : sales
     target.set(marketId, { gold, checkedAt })
-    times.push(Date.parse(checkedAt))
   }
 
   const market = spec.market.map((item) => {
