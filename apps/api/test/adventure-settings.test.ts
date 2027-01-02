@@ -28,6 +28,7 @@ import {
 } from '@dfragon/database'
 import { DatabaseClearStatsRepository } from '@dfragon/server-core/infrastructure/database/index.js'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
+import { startOfResetWeek } from '@dfragon/server-core/domain/seoul-time.js'
 import {
   DatabaseAdventureGuildRepository,
   DatabaseRankingStatsRepository,
@@ -460,6 +461,154 @@ test('공개 시즌 활동은 공개 캐릭터의 저장된 집계만 반환하�
   const timeline = await (await request(`${ownedPath}/timeline?kind=clear`, visitor)).json()
   const timelineIds = timeline.items.map(({ characterId }: { characterId: string }) => characterId)
   assert.deepEqual([...new Set(timelineIds)], [hidden.characterId])
+  assert.deepEqual(await countTimelineSyncRequests(client), queuedBefore)
+})
+
+test('공개 주간 현황은 공개 캐릭터의 클리어와 세팅 경고를 저장 순서대로 반환한다', {
+  skip: databasePort === undefined
+}, async (t) => {
+  const client = database(t)
+  const owner = await user(client)
+  const name = `주간-${randomUUID().slice(0, 8)}`
+  const anchor = await enroll(client, name, '인증 캐릭터')
+  const visible = await enroll(client, name, '공개 캐릭터')
+  const hidden = await enroll(client, name, '숨긴 캐릭터')
+  const removed = await enroll(client, name, '제거한 캐릭터')
+  const pending = await enroll(client, name, '소속 확인 중 캐릭터')
+  const { adventureId } = anchor
+  const identity = ({ serverId, characterId }: typeof anchor) => ({ serverId, characterId })
+  const anchorKey = identity(anchor)
+  const visibleKey = identity(visible)
+  const hiddenKey = identity(hidden)
+  const removedKey = identity(removed)
+  const pendingKey = identity(pending)
+  await claim(client, owner.id, name, anchor)
+  const settingsKey = { accountId: owner.id, adventureId }
+  await client.adventureSettings.create({
+    data: {
+      ...settingsKey,
+      alias: '합성 계정 설정',
+      color: 'pink',
+      defaultVisible: false,
+      defaultWeekly: false,
+      characterOrder: [visibleKey, hiddenKey, removedKey, pendingKey, anchorKey]
+    }
+  })
+  await client.adventureHiddenCharacter.create({ data: { adventureId, ...hiddenKey } })
+  await client.adventureRemovedCharacter.create({ data: { adventureId, ...removedKey } })
+  const occurredAt = new Date()
+  await client.adventurePendingMembership.create({
+    data: { adventureId, ...pendingKey, observedName: name, observedAt: occurredAt }
+  })
+  await client.character.update({
+    where: { serverId_characterId: visibleKey },
+    data: { fame: 70_000, maxFame: 99_000 }
+  })
+  await recordCharacterScore(client, {
+    ...visibleKey,
+    job: null,
+    kind: 'equipment',
+    score: 123456,
+    calculatedAt: occurredAt,
+    engine: { package: '1.0.0', rulesRev: 'fixture', bundleId: 'fixture' },
+    approximate: null
+  })
+
+  const clearNames = [
+    { kind: 'raid', name: '디레지에 레이드' },
+    { kind: 'raid', name: '무너진 성자 미카엘라' },
+    { kind: 'legion', name: '아포칼립스' }
+  ]
+  const raid = {
+    code: 201,
+    name: '레이드 클리어',
+    occurredAt,
+    raidName: '디레지에 레이드',
+    data: {}
+  }
+  const beforeReset = new Date(startOfResetWeek(occurredAt).getTime() - 1)
+  await client.timelineEvent.createMany({
+    data: [
+      { ...visibleKey, ...raid, occurredAt: beforeReset },
+      {
+        ...visibleKey,
+        ...raid,
+        code: 209,
+        raidName: null,
+        data: { regionName: '아포칼립스' }
+      },
+      { ...anchorKey, ...raid },
+      { ...hiddenKey, ...raid },
+      { ...removedKey, ...raid },
+      { ...pendingKey, ...raid }
+    ]
+  })
+  const warning = { kind: 'missingEnchant', slotName: '무기' }
+  await client.characterSetupWarnings.createMany({
+    data: [
+      {
+        ...visibleKey,
+        observedAt: occurredAt,
+        warnings: [{ ...warning, extra: '합성 원본' }, { kind: 'buffCreature' }]
+      },
+      ...[hiddenKey, removedKey, pendingKey].map((key) => ({
+        ...key,
+        observedAt: occurredAt,
+        warnings: [warning]
+      }))
+    ]
+  })
+
+  const request = await startApi(t, client)
+  const publicPath = `/public/adventures/${adventureId}/weekly`
+  const queuedBefore = await countTimelineSyncRequests(client)
+  const response = await request(publicPath)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(response.headers.getSetCookie(), [])
+  const publicFields = {
+    level: 115,
+    jobId: 'fixture-dealer',
+    jobGrowId: 'fixture-grow',
+    jobName: '귀검사(남)',
+    jobGrowName: '眞 웨펀마스터',
+    role: 'dealer'
+  }
+  const header = { adventureId: adventureId.toString(), adventureName: name, clearNames }
+  assert.deepEqual(await response.json(), {
+    ...header,
+    characters: [
+      {
+        ...visibleKey,
+        ...publicFields,
+        characterName: visible.characterName,
+        fame: 70_000,
+        score: { calculator: 'equipment', value: 123456, approximate: null },
+        setupWarnings: [warning],
+        weeklyClears: [clearNames[2]]
+      },
+      {
+        ...anchorKey,
+        ...publicFields,
+        characterName: anchor.characterName,
+        fame: 80_000,
+        score: null,
+        setupWarnings: [],
+        weeklyClears: [clearNames[0]]
+      }
+    ]
+  })
+  const missing = await request('/public/adventures/9223372036854775807/weekly')
+  assert.equal(missing.status, 404)
+  assert.equal(missing.headers.get('Cache-Control'), 'no-store')
+  assert.equal((await request('/public/adventures/invalid/weekly')).status, 400)
+
+  await client.adventureHiddenCharacter.createMany({
+    data: [anchorKey, visibleKey].map((key) => ({ adventureId, ...key }))
+  })
+  const empty = await request(publicPath)
+  assert.equal(empty.status, 200)
+  assert.deepEqual(await empty.json(), { ...header, characters: [] })
   assert.deepEqual(await countTimelineSyncRequests(client), queuedBefore)
 })
 
@@ -1027,7 +1176,7 @@ test('공개 ID 목록은 현재 인증된 소유자의 저장 순서를 공개 
   const request = await startApi(t, client)
   const path = `${accountPath}/${anchor.adventureId}/characters`
   const orderPath = `${path}/order`
-  const publicPath = `/public/adventures/${anchor.adventureId}/characters`
+  const publicPath = `/public/adventures/${anchor.adventureId}`
   const legacyPath = `/adventures/${encodeURIComponent(name)}/characters`
   const identity = ({ serverId, characterId }: { serverId: string; characterId: string }) => ({
     serverId,
@@ -1047,8 +1196,8 @@ test('공개 ID 목록은 현재 인증된 소유자의 저장 순서를 공개 
     return { characters: characters.map(identity), customOrder }
   }
 
-  async function readPublicRoster() {
-    const response = await request(publicPath)
+  async function readPublicRoster(view: 'characters' | 'weekly' = 'characters') {
+    const response = await request(`${publicPath}/${view}`)
     assert.equal(response.status, 200)
 
     return response.json()
@@ -1107,6 +1256,10 @@ test('공개 ID 목록은 현재 인증된 소유자의 저장 순서를 공개 
     ...publicOrder,
     ...newcomersByFame
   ])
+  assert.deepEqual((await readPublicRoster('weekly')).characters.map(identity), [
+    ...publicOrder,
+    ...newcomersByFame
+  ])
 
   await client.adventurePendingMembership.create({
     data: {
@@ -1117,6 +1270,10 @@ test('공개 ID 목록은 현재 인증된 소유자의 저장 순서를 공개 
     }
   })
   assert.deepEqual((await readPublicRoster()).characters.map(identity), [
+    ...newcomersByFame,
+    otherServerId
+  ])
+  assert.deepEqual((await readPublicRoster('weekly')).characters.map(identity), [
     ...newcomersByFame,
     otherServerId
   ])

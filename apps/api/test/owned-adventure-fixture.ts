@@ -57,6 +57,7 @@ export function ownedAdventureOptions(
       publicCharacters: unused,
       publicLinkForCharacter: unused,
       publicLinkForName: unused,
+      publicWeekly: unused,
       withOwned: async (accountId, adventureId, action) => {
         if (accountId !== ownedAccountId || adventureId !== ownedAdventureId) {
           return { kind: 'notFound' }
