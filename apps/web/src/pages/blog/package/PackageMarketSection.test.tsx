@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+import { AWAKENING, PACKAGE_INTERVAL_MS } from '@dfragon/lib/package-analysis'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import { MISSING_VALUE } from '#shared/lib/missing-value'
+import type { PackageHistoryValue, PackageMarketHistory } from '#pages/blog/api/package-prices'
+import { PackageCalculator } from './PackageCalculator'
+import { AWAKENING_2027_PACKAGE } from './packages-data'
+import { applyPackageQuotes, nextPackageMarketRefetchMs } from './usePackageMarket'
+
+beforeEach(() => localStorage.clear())
+
+function buildHistory(slotCount: number, ended = false): PackageMarketHistory {
+  const startMs = Date.parse('2027-01-01T00:00:00.000Z')
+  const scheduledAt = Array.from({ length: slotCount }, (_, index) =>
+    new Date(startMs + index * PACKAGE_INTERVAL_MS).toISOString()
+  )
+  const items: Record<string, { listing: PackageHistoryValue[]; sales: PackageHistoryValue[] }> = {}
+
+  for (const id of Object.keys(AWAKENING.items)) {
+    const base = id === 'awakening-bundle' ? 30_000_000 : 5_000_000
+    items[id] = {
+      listing: scheduledAt.map((_, index) => base + index * 100_000),
+      sales: scheduledAt.map((_, index) => base - 200_000 + index * 80_000)
+    }
+  }
+
+  const observedFrom = scheduledAt[0] ?? null
+
+  return {
+    slug: AWAKENING.slug,
+    revision: AWAKENING.revision,
+    observedFrom,
+    ended,
+    scheduledAt,
+    items
+  }
+}
+
+async function renderMarket(mobile: boolean, history?: PackageMarketHistory, ended = false) {
+  const matchMedia = window.matchMedia.bind(window)
+  const media = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation((query) =>
+      Object.assign(matchMedia(query), { matches: query === '(width < 768px)' && mobile })
+    )
+  onTestFinished(() => media.mockRestore())
+
+  const checkedAt = history?.scheduledAt.at(-1) ?? '2027-01-01T00:00:05.000Z'
+  const quotes = Object.keys(AWAKENING.items).map((marketId) => {
+    const latestListing = history?.items[marketId]?.listing.at(-1)
+    const latestSales = history?.items[marketId]?.sales.at(-1)
+
+    return [
+      {
+        marketId,
+        kind: 'listing' as const,
+        gold: typeof latestListing === 'number' ? latestListing : null,
+        checkedAt
+      },
+      {
+        marketId,
+        kind: 'sales' as const,
+        gold: typeof latestSales === 'number' ? latestSales : null,
+        checkedAt
+      }
+    ]
+  })
+  const spec = applyPackageQuotes(quotes.flat(), ended, AWAKENING_2027_PACKAGE.rate, history)
+
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  onTestFinished(async () => {
+    await act(async () => root.unmount())
+    container.remove()
+  })
+
+  await act(async () => {
+    root.render(
+      <PackageCalculator initialSpec={spec}>
+        {(sections) => sections.map(({ id, body }) => <section key={id}>{body}</section>)}
+      </PackageCalculator>
+    )
+  })
+
+  return { container }
+}
+
+async function clickButton(parent: ParentNode, label: string) {
+  const button = [...parent.querySelectorAll('button')].find(
+    (item) => item.textContent?.trim() === label
+  )
+
+  if (!button) {
+    throw new Error(`${label} 버튼이 없습니다.`)
+  }
+
+  await act(async () => button.click())
+}
+
+it('PC에서 품목, 10개 순회수 골드 선택과 기간 전환, 차트 접기를 지원한다', async () => {
+  const { container } = await renderMarket(false, buildHistory(30))
+
+  expect(container.querySelector('.pkg27-market-card')?.textContent).toContain(
+    '2027 각성의 서 패키지'
+  )
+  expect(container.querySelector('.pkg27-market-facts')?.textContent).toContain('최근 거래가 대비')
+
+  await clickButton(container, '10개 순회수 골드')
+  expect(container.querySelector('.pkg27-market-card')?.textContent).toContain('10개 순회수 골드')
+  expect(container.querySelector('.pkg27-market-facts')?.textContent).toContain('최고 회수 경로')
+
+  await clickButton(container, '24시간')
+  await clickButton(container, '전체')
+
+  await clickButton(container, '차트 접기')
+  expect(container.querySelector('.pkg27-market-chart-body')).toBeNull()
+
+  await clickButton(container, '차트 펼치기')
+  expect(container.querySelector('.pkg27-market-chart-body')).not.toBeNull()
+})
+
+it('시세 보기와 판매 희망가 모드 전환 시 입력한 희망가와 계산 결과를 보존한다', async () => {
+  const { container } = await renderMarket(false, buildHistory(26))
+
+  await clickButton(container, '판매 희망가')
+  const input = container.querySelector<HTMLInputElement>(
+    'input[aria-label="2027 각성의 서 패키지 판매 희망가 (골드)"]'
+  )!
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  await act(async () => {
+    setter.call(input, '25000000')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+  const kpiBefore = container.querySelector('.pkg27-kpi-grid')?.textContent
+  expect(kpiBefore).toContain('실결제액356,000원')
+
+  await clickButton(container, '시세 보기')
+  expect(container.textContent).toContain('판매 희망가 (1)')
+  await clickButton(container, '2027 각성의 서 칭호 상자')
+  expect(container.querySelector('.pkg27-kpi-grid')?.textContent).toBe(kpiBefore)
+
+  await clickButton(container, '판매 희망가 (1)')
+  const restored = container.querySelector<HTMLInputElement>(
+    'input[aria-label="2027 각성의 서 패키지 판매 희망가 (골드)"]'
+  )!
+  expect(restored.value).toBe('25,000,000')
+})
+
+it('출시 초반, 매물 없음, 결측, 판매 종료 상태를 일관되게 표시한다', async () => {
+  const history = buildHistory(3, true)
+  history.items['awakening-bundle'].listing = [30_000_000, 'missing', null]
+  const { container } = await renderMarket(false, history, true)
+
+  expect(container.querySelector('.pkg27-market-card')?.textContent).toContain('매물 없음')
+  expect(container.querySelector('.pkg27-market-card')?.textContent).toContain('보관 시세')
+  expect(container.querySelector('[data-layout="market-comparison"]')?.textContent).toContain(
+    MISSING_VALUE
+  )
+})
+
+it('모바일에서 행을 탭하면 공용 BottomSheet로 상세 차트를 열고 닫을 수 있다', async () => {
+  const { container } = await renderMarket(true, buildHistory(26))
+
+  expect(container.querySelector('.pkg27-market-card')).toBeNull()
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+  await clickButton(container, '2027 각성의 서 패키지')
+  const dialog = document.querySelector('[role="dialog"]')
+  expect(dialog).not.toBeNull()
+  expect(dialog?.textContent).toContain('2027 각성의 서 패키지')
+  expect(dialog?.textContent).toContain('최근 거래가 대비')
+
+  const closeButton = dialog?.querySelector<HTMLButtonElement>('button[aria-label="닫기"]')
+  if (closeButton) {
+    await act(async () => closeButton.click())
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  }
+})
+
+it('정시 직후 새 슬롯이 아직 도착하지 않았을 때만 짧은 간격으로 재시도하고 판매 종료 시 중단한다', () => {
+  const slot = Date.parse('2027-01-02T03:00:00.000Z')
+  const prevSlot = slot - PACKAGE_INTERVAL_MS
+
+  expect(nextPackageMarketRefetchMs(slot + 40_000, prevSlot, false)).toBe(15_000)
+  expect(nextPackageMarketRefetchMs(slot + 40_000, slot, false)).toBe(PACKAGE_INTERVAL_MS - 10_000)
+  expect(nextPackageMarketRefetchMs(slot + 10 * 60_000, prevSlot, false)).toBe(
+    PACKAGE_INTERVAL_MS - 10 * 60_000 + 30_000
+  )
+  expect(nextPackageMarketRefetchMs(slot + 40_000, prevSlot, true)).toBe(false)
+  expect(nextPackageMarketRefetchMs(Date.parse(AWAKENING.saleEndsAt), slot, false)).toBe(false)
+})

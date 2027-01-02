@@ -301,6 +301,18 @@ it.each([
     }
     server.use(
       http.get('*/site-posts/blog/awakening-calculator', () => HttpResponse.json(post)),
+      http.get('*/blog/packages/2027-awakening/history', () =>
+        status === 503
+          ? new HttpResponse(null, { status })
+          : HttpResponse.json({
+              slug: post.analysisKey,
+              revision: '2027-01-01.1',
+              observedFrom: null,
+              ended: false,
+              scheduledAt: [],
+              items: {}
+            })
+      ),
       http.get('*/blog/packages/2027-awakening/snapshot', () =>
         status === 503
           ? new HttpResponse(null, { status })

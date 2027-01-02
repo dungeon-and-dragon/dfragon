@@ -154,6 +154,16 @@ async function renderAwakening(now: string, getRate?: () => number, getListing =
     ),
     todayGradeHandlers.grade(85),
     http.get(API_BASE_URL + '/auth/session', () => HttpResponse.json({ account: null })),
+    http.get('*/blog/packages/2027-awakening/history', () =>
+      HttpResponse.json({
+        slug: article.analysisKey,
+        revision: '2027-01-01.1',
+        observedFrom: null,
+        ended: false,
+        scheduledAt: [],
+        items: {}
+      })
+    ),
     http.get('*/blog/packages/2027-awakening/snapshot', ({ request }) => {
       requests.push(new URL(request.url).search)
 
@@ -273,6 +283,15 @@ it('판매 희망가를 회차별 부담액에 반영하고 입력란을 비우�
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
   }
+  const manualTab = await vi.waitFor(() => {
+    const button = [...container.querySelectorAll('button')].find(
+      (item) => item.textContent === '판매 희망가'
+    )
+    expect(button).not.toBeUndefined()
+
+    return button!
+  })
+  await act(async () => manualTab.click())
   const bundle = await vi.waitFor(() => {
     const input = container.querySelector<HTMLInputElement>(
       'input[aria-label="2027 각성의 서 패키지 판매 희망가 (골드)"]'
