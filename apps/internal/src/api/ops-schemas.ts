@@ -1,3 +1,7 @@
+import {
+  simulatorCatalogItemSchema,
+  type SimulatorCatalogItemInput
+} from '@dfragon/lib/simulator-catalog'
 import { sitePostDetail } from '@dfragon/lib/site-posts'
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import { LAB_ITEM_CATEGORIES, LAB_ITEM_TIERS } from '@dfragon/lib/lab-items'
@@ -359,3 +363,8 @@ const postRow = managedPostSchema.pick({
 })
 export type PostRow = z.infer<typeof postRow>
 export const postListSchema = z.object({ posts: z.array(postRow) })
+
+export const simulatorCatalogSchema = z.object({ items: z.array(simulatorCatalogItemSchema) })
+export const savedSimulatorCatalogItemSchema = z.object({ id: z.string() })
+export const seededSimulatorCatalogSchema = z.object({ added: z.int().nonnegative() })
+export type SimulatorCatalogDraft = Omit<SimulatorCatalogItemInput, 'id'> & { id?: string }

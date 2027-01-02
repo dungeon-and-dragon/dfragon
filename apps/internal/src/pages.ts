@@ -5,6 +5,7 @@ export const OPS_PAGES = [
   { id: 'lab-candidates', label: '실험실 후보', path: '/lab-candidates' },
   { id: 'patch-skills', label: '패치 스킬', path: '/patch-skills' },
   { id: 'auction-orbs', label: '경매 보주', path: '/auction-orbs' },
+  { id: 'simulator-catalog', label: '시뮬레이터 카탈로그', path: '/simulator-catalog' },
   { id: 'professions', label: '전문직업', path: '/professions' },
   { id: 'site-posts', label: '게시글', path: '/site-posts' },
   { id: 'search-filters', label: '검색 필터', path: '/search-filters' }

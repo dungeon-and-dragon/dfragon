@@ -112,6 +112,10 @@
       "types": "./dist/world-boss-rankings.d.ts",
       "import": "./dist/world-boss-rankings.js"
     },
+    "./simulator-catalog": {
+      "types": "./dist/simulator-catalog.d.ts",
+      "import": "./dist/simulator-catalog.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

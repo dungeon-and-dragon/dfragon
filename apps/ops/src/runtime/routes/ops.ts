@@ -1,3 +1,6 @@
+import type { SimulatorCatalogRepository } from '#application/simulator-catalog/repository.js'
+import { createSimulatorCatalogService } from '#application/simulator-catalog/index.js'
+import { simulatorCatalogRoutes } from '#presentation/http/simulator-catalog/index.js'
 import { createSitePostService } from '#application/site-posts/index.js'
 import type { SitePostRepository } from '#application/site-posts/repository.js'
 import { sitePostRoutes } from '#presentation/http/site-posts/index.js'
@@ -51,7 +54,7 @@ import { QueueController } from '#presentation/http/queues/index.js'
 import { SearchFilterController } from '#presentation/http/search-filters/index.js'
 import { StatsSettingController } from '#presentation/http/stats-settings/index.js'
 
-// 아이콘이나 제조법 최대 300건을 받는 경로는 일반 JSON 한도를 넘을 수 있다.
+// 아이콘, 제조법 최대 300건, 카탈로그 범위 최대 120개를 받는 경로는 일반 JSON 한도를 넘을 수 있다.
 const LARGE_BODY_PATHS = [
   '/api/site-posts',
   '/api/site-posts/:id',
@@ -59,10 +62,12 @@ const LARGE_BODY_PATHS = [
   '/api/lab-currencies/*',
   '/api/lab-item-details/*',
   '/api/lab-candidates/icon',
-  '/api/profession-recipes'
+  '/api/profession-recipes',
+  '/api/simulator-catalog'
 ]
 
 export interface OpsRouteOptions {
+  readonly simulatorCatalog?: SimulatorCatalogRepository
   readonly auctionOrbs: AuctionOrbRepository
   readonly statsSettings?: StatsSettingRepository
   readonly sitePosts?: SitePostRepository
@@ -84,6 +89,7 @@ export function createOpsRoutes({
   statsSettings,
   sitePosts,
   auctionOrbs,
+  simulatorCatalog,
   jobs,
   members,
   readQueueCounts,
@@ -138,6 +144,13 @@ export function createOpsRoutes({
   routes.route('/api/profession-recipes', professionRecipeController.routes())
   routes.route('/api/patch-skills', patchSkillController.routes())
   routes.route('/api/search-filters', searchFilterController.routes())
+
+  if (simulatorCatalog) {
+    routes.route(
+      '/api/simulator-catalog',
+      simulatorCatalogRoutes(createSimulatorCatalogService(simulatorCatalog))
+    )
+  }
 
   if (statsSettings) {
     const controller = new StatsSettingController(new StatsSettingService(statsSettings))

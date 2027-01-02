@@ -1,3 +1,4 @@
+import { simulatorCatalogSeed } from '@dfragon/lib/simulator-catalog'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -606,4 +607,16 @@ export const 운영탭전환: Story = {
     await userEvent.click(await canvas.findByRole('tab', { name: '타임라인 queue' }))
     await canvas.findByRole('tab', { name: '타임라인 queue', selected: true })
   }
+}
+
+function simulatorCatalogApi() {
+  const api = emptyApi()
+  api.simulatorCatalog = simulatorCatalogSeed()
+
+  return api
+}
+
+export const 시뮬레이터카탈로그: Story = {
+  name: '시뮬레이터 카탈로그',
+  render: () => <Screen fetch={simulatorCatalogApi().fetch} page="simulator-catalog" />
 }

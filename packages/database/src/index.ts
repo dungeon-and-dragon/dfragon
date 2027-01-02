@@ -494,3 +494,8 @@ export {
   reserveGoldExchangeRate,
   saveGoldExchangeRate
 } from './gold-exchange-rate.js'
+export {
+  listSimulatorCatalogItems,
+  saveSimulatorCatalogItem,
+  seedSimulatorCatalogItems
+} from './simulator-catalog.js'
