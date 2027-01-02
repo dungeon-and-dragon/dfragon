@@ -1,6 +1,15 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { BottomSheet, ChipGroup, StatusChip, TableScroll } from '@dfragon/ui'
-import { type ReactNode, useMemo, useState } from 'react'
+import {
+  BottomSheet,
+  ChipGroup,
+  Collapsible,
+  DataTable,
+  MotionChevron,
+  StatusChip,
+  TableScroll,
+  useDataTable
+} from '@dfragon/ui'
+import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -20,11 +29,39 @@ import './package-market-chart.css'
 
 type MarketViewMode = 'market' | 'manual'
 
-const SPARKLINE_WIDTH = 72
+const SPARKLINE_WIDTH = 64
 const SPARKLINE_HEIGHT = 22
 const SPARKLINE_PAD = 2
 
-function DeltaText({ delta }: { delta: PriceDelta | null }) {
+type ComparisonRow =
+  | {
+      readonly kind: 'item'
+      readonly key: string
+      readonly entry: PackageMarketSpec
+      readonly current: number | null
+      readonly delta24h: PriceDelta | null
+      readonly delta7d: PriceDelta | null
+      readonly sparkline: readonly (number | null)[]
+      readonly range: PriceRange | null
+    }
+  | {
+      readonly kind: 'route'
+      readonly key: string
+      readonly current: number | null
+      readonly delta24h: PriceDelta | null
+      readonly delta7d: PriceDelta | null
+      readonly sparkline: readonly (number | null)[]
+      readonly range: PriceRange | null
+    }
+
+function formatSignedGold(diff: number): string {
+  const rounded = Math.round(Math.abs(diff))
+  const sign = diff > 0 ? '+' : '-'
+
+  return `${sign}${goldText(rounded)}`
+}
+
+function DeltaText({ delta, showDiff = false }: { delta: PriceDelta | null; showDiff?: boolean }) {
   if (delta === null) {
     return <span className="pkg27-delta-flat num">{MISSING_VALUE}</span>
   }
@@ -38,13 +75,20 @@ function DeltaText({ delta }: { delta: PriceDelta | null }) {
   const isUp = rounded > 0
   const arrow = isUp ? '▲' : '▼'
   const toneClass = isUp ? 'pkg27-delta-up' : 'pkg27-delta-down'
+  const pctText = `${arrow} ${formatNumber(Math.abs(rounded), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1
+  })}%`
 
-  return (
-    <span className={`${toneClass} num`}>
-      {arrow}{' '}
-      {formatNumber(Math.abs(rounded), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
-    </span>
-  )
+  if (showDiff) {
+    return (
+      <span className={`${toneClass} num`}>
+        {pctText} ({formatSignedGold(delta.diff)})
+      </span>
+    )
+  }
+
+  return <span className={`${toneClass} num`}>{pctText}</span>
 }
 
 function sparklineStroke(first: number, last: number): string {
@@ -215,7 +259,7 @@ function MarketChartBody({
           aria-label="시세 조회 기간"
           onValueChange={onPeriodChange}
         />
-        {spec.statusLabel === '판매 종료' && <StatusChip tone="neutral">보관 시세</StatusChip>}
+        <span className="text-xs text-fg-subtle">단위 골드</span>
       </div>
 
       {x.length > 0 && timeAxis && hasAnyPoint ? (
@@ -243,7 +287,7 @@ function MarketChartBody({
           <div className="pkg27-market-fact">
             <dt>최근 거래가 대비</dt>
             <dd>
-              <DeltaText delta={itemMetrics?.vsSales ?? null} />
+              <DeltaText delta={itemMetrics?.vsSales ?? null} showDiff />
             </dd>
           </div>
         )}
@@ -275,11 +319,13 @@ export function PackageMarketSection({
 }: PackageMarketSectionProps) {
   const [mode, setMode] = useState<MarketViewMode>('market')
   const [period, setPeriod] = useState<MarketHistoryPeriod>('7d')
-  const [collapsed, setCollapsed] = useState(false)
+  const [chartOpen, setChartOpen] = useState(true)
   const [selectedKey, setSelectedKey] = useState<string>(
     () => spec.market[0]?.marketId ?? ROUTE_SUMMARY_KEY
   )
   const [sheetOpen, setSheetOpen] = useState(false)
+
+  const ended = spec.statusLabel === '판매 종료'
 
   const modeItems = useMemo<{ value: MarketViewMode; label: string }[]>(
     () => [
@@ -318,35 +364,194 @@ export function PackageMarketSection({
     routeMetrics.bestNetGold,
     selectedItemMetrics?.currentListing ?? null
   )
-
   const headerDelta = isRouteSelected
     ? routeMetrics.delta1h
     : (selectedItemMetrics?.delta1h ?? null)
 
-  function selectRow(key: string) {
-    setSelectedKey(key)
+  const handleSelectRow = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const key = event.currentTarget.dataset.rowKey
 
-    if (mobile) {
-      setSheetOpen(true)
-    }
-  }
+      if (!key) {
+        return
+      }
 
-  function toggleCollapsed() {
-    setCollapsed((current) => !current)
-  }
+      setSelectedKey(key)
 
-  function handleSelectRow(event: React.MouseEvent<HTMLButtonElement>) {
-    const key = event.currentTarget.dataset.rowKey
+      if (mobile) {
+        setSheetOpen(true)
+      }
+    },
+    [mobile]
+  )
 
-    if (key) {
-      selectRow(key)
-    }
-  }
+  const rows = useMemo<readonly ComparisonRow[]>(() => {
+    const itemRows: ComparisonRow[] = spec.market.map((entry) => {
+      const metrics = itemMetricsMap.get(entry.marketId)
+      const current = metrics?.currentListing ?? null
+      const delta24h = metrics?.delta24h ?? null
+      const delta7d = metrics?.delta7d ?? null
+      const sparkline = metrics?.sparkline ?? []
+      const range = metrics?.range ?? null
+
+      return {
+        kind: 'item',
+        key: entry.marketId,
+        entry,
+        current,
+        delta24h,
+        delta7d,
+        sparkline,
+        range
+      }
+    })
+
+    return [
+      ...itemRows,
+      {
+        kind: 'route',
+        key: ROUTE_SUMMARY_KEY,
+        current: routeMetrics.bestNetGold,
+        delta24h: routeMetrics.delta24h,
+        delta7d: routeMetrics.delta7d,
+        sparkline: routeMetrics.sparkline,
+        range: routeMetrics.range
+      }
+    ]
+  }, [spec.market, itemMetricsMap, routeMetrics])
+
+  const columns = useMemo(
+    () => [
+      {
+        id: 'item',
+        header: <th scope="col">구성품</th>,
+        cell: (row: ComparisonRow) => {
+          const selected = selectedKey === row.key
+
+          if (row.kind === 'route') {
+            return (
+              <th scope="row" className="text-left font-semibold">
+                <button
+                  type="button"
+                  className="pkg27-market-row-btn focus-ring-inset"
+                  data-row-key={row.key}
+                  aria-pressed={selected}
+                  onClick={handleSelectRow}
+                >
+                  <span className="pkg27-item-name">10개 순회수 골드</span>
+                </button>
+              </th>
+            )
+          }
+
+          return (
+            <th scope="row" className="text-left font-normal">
+              <button
+                type="button"
+                className="pkg27-market-row-btn focus-ring-inset"
+                data-row-key={row.key}
+                aria-pressed={selected}
+                onClick={handleSelectRow}
+              >
+                {row.entry.item.iconUrl && (
+                  <ItemIcon
+                    itemId={null}
+                    src={row.entry.item.iconUrl}
+                    size="sm"
+                    rarity={itemRarityOfGrade(row.entry.item.rarity ?? null)}
+                  />
+                )}
+                <span className="pkg27-item-name">{row.entry.label}</span>
+              </button>
+            </th>
+          )
+        }
+      },
+      {
+        id: 'lowest',
+        header: (
+          <th scope="col" className="table-num">
+            최저 등록가
+          </th>
+        ),
+        cell: (row: ComparisonRow) => (
+          <td className="table-num num">
+            {row.current !== null ? (
+              goldText(Math.round(row.current))
+            ) : (
+              <span className="pkg27-unconfirmed">
+                {row.kind === 'route' ? '미확인' : '매물 없음'}
+              </span>
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'delta24h',
+        header: (
+          <th scope="col" className="table-num">
+            24시간
+          </th>
+        ),
+        cell: (row: ComparisonRow) => (
+          <td className="table-num">
+            <DeltaText delta={row.delta24h} />
+          </td>
+        )
+      },
+      {
+        id: 'delta7d',
+        header: (
+          <th scope="col" className="table-num">
+            7일
+          </th>
+        ),
+        cell: (row: ComparisonRow) => (
+          <td className="table-num">
+            <DeltaText delta={row.delta7d} />
+          </td>
+        )
+      },
+      {
+        id: 'sparkline',
+        header: <th scope="col">흐름</th>,
+        cell: (row: ComparisonRow) => (
+          <td>
+            <Sparkline values={row.sparkline} />
+          </td>
+        )
+      },
+      {
+        id: 'range',
+        header: <th scope="col">기간 최저 ~ 최고</th>,
+        cell: (row: ComparisonRow) => (
+          <td>
+            <RangeBar range={row.range} />
+          </td>
+        )
+      }
+    ],
+    [selectedKey, handleSelectRow]
+  )
+
+  const table = useDataTable({
+    data: rows,
+    getRowId: (row) => row.key,
+    columnVisibility: {
+      delta7d: !mobile,
+      range: !mobile
+    },
+    columns
+  })
 
   return (
     <>
       <div className="pkg27-market-toolbar">
-        <span className="text-xs text-fg-subtle">{spec.marketReference}</span>
+        <div className="pkg27-market-toolbar-meta">
+          <span className="text-xs text-fg-subtle">{spec.marketReference}</span>
+          <span className="text-xs text-fg-subtle">단위 골드</span>
+          {ended && <StatusChip tone="neutral">보관 시세</StatusChip>}
+        </div>
         <ChipGroup
           items={modeItems}
           value={mode}
@@ -360,8 +565,12 @@ export function PackageMarketSection({
       ) : (
         <>
           {!mobile && (
-            <div className="pkg27-market-card">
-              <div className="pkg27-market-card-head">
+            <Collapsible.Root
+              className="pkg27-market-card"
+              open={chartOpen}
+              onOpenChange={setChartOpen}
+            >
+              <Collapsible.Trigger className="pkg27-market-card-trigger focus-ring-inset">
                 <div className="pkg27-market-card-title">
                   {selectedItem?.item.iconUrl && (
                     <ItemIcon
@@ -374,22 +583,16 @@ export function PackageMarketSection({
                   <div className="pkg27-market-card-price">
                     <strong className="text-sm font-semibold text-fg">{headerTitle}</strong>
                     <span className="pkg27-market-card-value num">{headerValue}</span>
-                    <DeltaText delta={headerDelta} />
+                    <DeltaText delta={headerDelta} showDiff />
                   </div>
                 </div>
-                <div className="pkg27-market-card-actions">
-                  <button
-                    type="button"
-                    className="pkg27-market-toggle focus-ring-inset"
-                    aria-expanded={!collapsed}
-                    onClick={toggleCollapsed}
-                  >
-                    {collapsed ? '차트 펼치기' : '차트 접기'}
-                  </button>
-                </div>
-              </div>
+                <span className="pkg27-market-toggle-label">
+                  {chartOpen ? '차트 접기' : '차트 펼치기'}
+                  <MotionChevron variant="tree" />
+                </span>
+              </Collapsible.Trigger>
 
-              {!collapsed && (
+              <Collapsible.Panel keepMounted inert={!chartOpen}>
                 <div className="pkg27-market-chart-body">
                   <MarketChartBody
                     spec={spec}
@@ -401,124 +604,13 @@ export function PackageMarketSection({
                     routeMetrics={routeMetrics}
                   />
                 </div>
-              )}
-            </div>
+              </Collapsible.Panel>
+            </Collapsible.Root>
           )}
 
           <div className="pkg27-table pkg27-market-table" data-layout="market-comparison">
             <TableScroll>
-              <table className="data-table" aria-labelledby="market">
-                <thead>
-                  <tr>
-                    <th scope="col">구성품</th>
-                    <th scope="col" className="table-num">
-                      최저 등록가
-                    </th>
-                    <th scope="col" className="table-num">
-                      24시간
-                    </th>
-                    {!mobile && (
-                      <>
-                        <th scope="col" className="table-num">
-                          7일
-                        </th>
-                        <th scope="col">흐름</th>
-                        <th scope="col">기간 최저 ~ 최고</th>
-                      </>
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {spec.market.map((entry) => {
-                    const metrics = itemMetricsMap.get(entry.marketId)
-                    const selected = selectedKey === entry.marketId
-
-                    return (
-                      <tr key={entry.marketId} data-selected={selected ? 'true' : undefined}>
-                        <th scope="row" className="text-left font-normal">
-                          <button
-                            type="button"
-                            className="pkg27-market-row-btn focus-ring-inset"
-                            data-row-key={entry.marketId}
-                            aria-pressed={selected}
-                            onClick={handleSelectRow}
-                          >
-                            {entry.item.iconUrl && (
-                              <ItemIcon
-                                itemId={null}
-                                src={entry.item.iconUrl}
-                                size="sm"
-                                rarity={itemRarityOfGrade(entry.item.rarity ?? null)}
-                              />
-                            )}
-                            <span className="pkg27-item-name">{entry.label}</span>
-                          </button>
-                        </th>
-                        <td className="table-num num">
-                          {metrics?.currentListing !== null && metrics !== undefined ? (
-                            goldText(Math.round(metrics.currentListing))
-                          ) : (
-                            <span className="pkg27-unconfirmed">매물 없음</span>
-                          )}
-                        </td>
-                        <td className="table-num">
-                          <DeltaText delta={metrics?.delta24h ?? null} />
-                        </td>
-                        {!mobile && (
-                          <>
-                            <td className="table-num">
-                              <DeltaText delta={metrics?.delta7d ?? null} />
-                            </td>
-                            <td>
-                              <Sparkline values={metrics?.sparkline ?? []} />
-                            </td>
-                            <td>
-                              <RangeBar range={metrics?.range ?? null} />
-                            </td>
-                          </>
-                        )}
-                      </tr>
-                    )
-                  })}
-
-                  <tr data-summary-row="true" data-selected={isRouteSelected ? 'true' : undefined}>
-                    <th scope="row" className="text-left font-semibold">
-                      <button
-                        type="button"
-                        className="pkg27-market-row-btn focus-ring-inset"
-                        data-row-key={ROUTE_SUMMARY_KEY}
-                        aria-pressed={isRouteSelected}
-                        onClick={handleSelectRow}
-                      >
-                        <span className="pkg27-item-name">10개 순회수 골드</span>
-                      </button>
-                    </th>
-                    <td className="table-num num">
-                      {routeMetrics.bestNetGold !== null ? (
-                        goldText(Math.round(routeMetrics.bestNetGold))
-                      ) : (
-                        <span className="pkg27-unconfirmed">미확인</span>
-                      )}
-                    </td>
-                    <td className="table-num">
-                      <DeltaText delta={routeMetrics.delta24h} />
-                    </td>
-                    {!mobile && (
-                      <>
-                        <td className="table-num">
-                          <DeltaText delta={routeMetrics.delta7d} />
-                        </td>
-                        <td>
-                          <Sparkline values={routeMetrics.sparkline} />
-                        </td>
-                        <td>
-                          <RangeBar range={routeMetrics.range} />
-                        </td>
-                      </>
-                    )}
-                  </tr>
-                </tbody>
-              </table>
+              <DataTable table={table} wrap aria-labelledby="market" />
             </TableScroll>
           </div>
 
@@ -531,7 +623,7 @@ export function PackageMarketSection({
               <div className="pkg27-mobile-sheet-body">
                 <div className="pkg27-market-card-price">
                   <span className="pkg27-market-card-value num">{headerValue}</span>
-                  <DeltaText delta={headerDelta} />
+                  <DeltaText delta={headerDelta} showDiff />
                 </div>
                 <MarketChartBody
                   spec={spec}

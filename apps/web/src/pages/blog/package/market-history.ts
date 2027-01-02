@@ -19,9 +19,9 @@ export const MARKET_PERIOD_ITEMS: readonly { value: MarketHistoryPeriod; label: 
 
 export const ROUTE_SUMMARY_KEY = '__route_recovery__'
 
-const PERIOD_HOURS: Readonly<Record<MarketHistoryPeriod, number | null>> = {
-  '24h': 24,
-  '7d': 168,
+const PERIOD_SLOTS: Readonly<Record<MarketHistoryPeriod, number | null>> = {
+  '24h': 25,
+  '7d': 169,
   all: null
 }
 
@@ -84,15 +84,45 @@ function computeDelta(current: number | null, previous: number | null): PriceDel
   return { diff, pct }
 }
 
-function deltaAtOffset(values: readonly (number | null)[], hoursAgo: number): PriceDelta | null {
-  const lastIndex = values.length - 1
-  const targetIndex = lastIndex - hoursAgo
+function resolveCurrentValue(
+  raw: readonly PackageHistoryValue[] | undefined,
+  fallback: number | null
+): { value: number | null; index: number } {
+  if (!raw || raw.length === 0) {
+    return { value: fallback, index: -1 }
+  }
 
-  if (lastIndex < 0 || targetIndex < 0) {
+  for (let index = raw.length - 1; index >= 0; index--) {
+    const entry = raw[index]
+
+    if (entry === 'missing') {
+      continue
+    }
+
+    if (entry === null) {
+      return { value: null, index }
+    }
+
+    if (Number.isFinite(entry)) {
+      return { value: entry, index }
+    }
+  }
+
+  return { value: fallback, index: -1 }
+}
+
+function deltaAtOffset(
+  values: readonly (number | null)[],
+  hoursAgo: number,
+  fromIndex = values.length - 1
+): PriceDelta | null {
+  const targetIndex = fromIndex - hoursAgo
+
+  if (fromIndex < 0 || targetIndex < 0) {
     return null
   }
 
-  return computeDelta(values[lastIndex], values[targetIndex])
+  return computeDelta(values[fromIndex], values[targetIndex])
 }
 
 function computeRange(
@@ -131,7 +161,7 @@ function computeRange(
 }
 
 export function sliceWindowStart(totalSlots: number, period: MarketHistoryPeriod): number {
-  const limit = PERIOD_HOURS[period]
+  const limit = PERIOD_SLOTS[period]
 
   if (limit === null || totalSlots <= limit) {
     return 0
@@ -204,15 +234,18 @@ export function buildItemMarketMetrics(
   period: MarketHistoryPeriod
 ): ItemMarketMetrics {
   const raw = history?.items[marketId]
-  const allListings = (raw?.listing ?? []).map(toFiniteNumber)
-  const allSales = (raw?.sales ?? []).map(toFiniteNumber)
+  const rawListing = raw?.listing ?? []
+  const rawSales = raw?.sales ?? []
+  const allListings = rawListing.map(toFiniteNumber)
+  const allSales = rawSales.map(toFiniteNumber)
   const start = sliceWindowStart(allListings.length, period)
   const periodListings = allListings.slice(start)
   const periodSales = allSales.slice(start)
 
-  const currentListing =
-    allListings.length > 0 ? allListings[allListings.length - 1] : fallbackLowest
-  const currentSales = allSales.length > 0 ? allSales[allSales.length - 1] : fallbackSold
+  const resolvedListing = resolveCurrentValue(rawListing, fallbackLowest)
+  const resolvedSales = resolveCurrentValue(rawSales, fallbackSold)
+  const currentListing = resolvedListing.value
+  const currentSales = resolvedSales.value
 
   const series: LineSeries[] = [
     {
@@ -233,9 +266,9 @@ export function buildItemMarketMetrics(
   return {
     currentListing,
     currentSales,
-    delta1h: deltaAtOffset(allListings, 1),
-    delta24h: deltaAtOffset(allListings, 24),
-    delta7d: deltaAtOffset(allListings, 168),
+    delta1h: deltaAtOffset(allListings, 1, resolvedListing.index),
+    delta24h: deltaAtOffset(allListings, 24, resolvedListing.index),
+    delta7d: deltaAtOffset(allListings, 168, resolvedListing.index),
     vsSales: computeDelta(currentListing, currentSales),
     range: computeRange(periodListings, currentListing),
     sparkline: periodListings,
