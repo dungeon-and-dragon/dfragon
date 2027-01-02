@@ -1,8 +1,11 @@
 import { type BuffSwitching, selectableBuffLevels } from '@dfragon/lib/buff-switching'
 import { oathUpgradeSteps } from '@dfragon/lib/equipment-variants'
 import { formatNumber } from '@dfragon/lib/number-format'
-import { Button, ChipGroup, NumberField } from '@dfragon/ui'
-import { useId } from 'react'
+import { Button, ChipGroup, NumberField, StatusChip } from '@dfragon/ui'
+import { type ReactNode, useId } from 'react'
+import { buffSkillIconOf, SkillSprite, useSkillWindowCatalog } from '#entities/catalog'
+import { type CharacterDetailView, rarityTextClasses } from '#entities/character'
+import { BuffSkillLevels, buffViewOf, SwitchingBars } from '#widgets/character-page-header'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import {
   avatarPresetNameOf,
@@ -41,30 +44,46 @@ const AVATARS = [
   { label: avatarPresetNameOf(BEST_AVATAR_PRESET), value: BEST_AVATAR_PRESET }
 ]
 
-function UpgradeTrack({
+export function UpgradeTrack({
   upgrade,
   upgradeOptionsShown,
   changes,
-  actions
-}: Pick<Props, 'upgrade' | 'upgradeOptionsShown' | 'changes' | 'actions'>) {
+  actions,
+  inOath = false
+}: Pick<Props, 'upgrade' | 'upgradeOptionsShown' | 'changes' | 'actions'> & { inOath?: boolean }) {
   const heading = useId()
   const selections = upgrade ? upgradeOf(upgrade, changes.oath.upgrade) : []
   const current = selections.length
   const steps = upgrade?.steps ?? oathUpgradeSteps()
   const groups = [
-    { name: '최종 데미지', steps: steps.slice(0, 4) },
-    { name: '이동 속도', steps: steps.slice(4) }
+    { name: inOath ? '1~4단계' : '최종 데미지', steps: steps.slice(0, 4) },
+    { name: inOath ? '5~9단계' : '이동 속도', steps: steps.slice(4) }
   ]
 
   return (
-    <section className="site-panel" aria-labelledby={heading}>
-      <div className="section-title justify-between">
-        <h2 id={heading}>{upgrade?.title ?? '묵언의 진의'}</h2>
+    <section
+      className={inOath ? 'flex min-w-0 flex-col gap-3 border-t border-line p-4' : 'site-panel'}
+      aria-labelledby={heading}
+    >
+      <div
+        className={
+          inOath ? 'flex items-center justify-between text-xs' : 'section-title justify-between'
+        }
+      >
+        {inOath ? (
+          <h3 id={heading}>{upgrade?.title ?? '묵언의 진의'}</h3>
+        ) : (
+          <h2 id={heading}>{upgrade?.title ?? '묵언의 진의'}</h2>
+        )}
         <span className="num text-fg-muted">
           {formatNumber(current)} / {formatNumber(steps.length)}
         </span>
       </div>
-      <div className="grid grid-cols-[4fr_5fr] gap-4 p-4">
+      <div
+        className={
+          inOath ? 'grid grid-cols-[4fr_5fr] gap-3 text-xs' : 'grid grid-cols-[4fr_5fr] gap-4 p-4'
+        }
+      >
         {groups.map((group) => (
           <div key={group.name} role="group" aria-label={group.name} className="flex gap-1">
             {group.steps.map(({ step }) => {
@@ -93,7 +112,7 @@ function UpgradeTrack({
         ))}
       </div>
       {upgradeOptionsShown && upgrade && current > 0 && (
-        <div className="grid gap-2 px-4 pb-4">
+        <div className={inOath ? 'grid gap-2 border-t border-line pt-3' : 'grid gap-2 px-4 pb-4'}>
           {upgrade.steps.map(({ step, name, options }) => {
             const selection = selections[step - 1]
             if (!selection || !options.length) {
@@ -101,6 +120,24 @@ function UpgradeTrack({
             }
             const changeOption = (option: string) =>
               actions.onOathUpgradeOptionChange(upgrade, step, option)
+
+            if (inOath) {
+              return (
+                <div key={step} className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3">
+                  <span className="num text-xs text-fg-muted">{formatNumber(step)}단계</span>
+                  <div className="min-w-0 [&_.chip-segmented]:flex [&_.chip-segmented]:w-full [&_.chip-group]:w-full [&_.chip-group]:flex-nowrap [&_.chip-group]:gap-1 [&_.chip]:h-control-xs [&_.chip]:min-w-0 [&_.chip]:flex-1 [&_.chip]:justify-center [&_.chip]:px-1 [&_.chip]:text-xs">
+                    <SegmentedChips>
+                      <ChipGroup
+                        aria-label={`진의 ${formatNumber(step)}단계 선택`}
+                        items={options.map(({ id, name }) => ({ value: id, label: name }))}
+                        value={selection.option}
+                        onValueChange={changeOption}
+                      />
+                    </SegmentedChips>
+                  </div>
+                </div>
+              )
+            }
 
             return (
               <div key={step} className="flex items-center justify-between gap-2">
@@ -128,7 +165,7 @@ function SwitchingField({
   value,
   onChange
 }: {
-  label: string
+  label: ReactNode
   name: string
   min: number
   max: number
@@ -139,7 +176,7 @@ function SwitchingField({
 
   return (
     <div className="flex items-center gap-2">
-      <span className="me-auto">{label}</span>
+      <div className="me-auto text-xs">{label}</div>
       <NumberField aria-label={name} min={min} max={max} value={value} onValueChange={onChange} />
       <Button size="sm" aria-label={`${name} 최대`} disabled={value === max} onClick={maximize}>
         최대
@@ -148,11 +185,15 @@ function SwitchingField({
   )
 }
 
-function Switching({
+export function Switching({
+  detail,
   switching,
   changes,
   actions
-}: Pick<Props, 'changes' | 'actions'> & { switching: BuffSwitching }) {
+}: Pick<Props, 'changes' | 'actions'> & {
+  switching: BuffSwitching
+  detail?: CharacterDetailView
+}) {
   const heading = useId()
   const { equipment } = switching
   const levels = selectableBuffLevels(switching)
@@ -170,44 +211,126 @@ function Switching({
   const changeCount = (count: number) => actions.onSwitchingEquipmentChange(switching, count)
   const changeLegendary = (count: number) => actions.onLegendarySwitchingChange(switching, count)
   const legendary = changes.legendarySwitching ?? 0
+  const unique = equipment ? switchingEquipmentOf(equipment, changes.switchingEquipment) : 0
+  const view = detail ? buffViewOf(detail) : null
+
+  const legendaryBadge = (
+    <span className="flex flex-wrap items-center gap-1">
+      <strong className={rarityTextClasses.legendary}>레전더리</strong>
+      <StatusChip tone="warning">수치 미정</StatusChip>
+    </span>
+  )
+  const legacyLabel = legendary > 0 ? '레전더리 짙편린 (수치 미정)' : '레전더리 짙편린'
+
+  const switchFields = equipment && (
+    <>
+      <SwitchingField
+        label={
+          detail ? (
+            <strong className={rarityTextClasses.unique}>유니크</strong>
+          ) : (
+            SWITCHING_EQUIPMENT_COPY.label
+          )
+        }
+        name={detail ? '유니크 짙편린 부위 수' : SWITCHING_EQUIPMENT_COPY.inputLabel}
+        min={0}
+        max={equipment.max}
+        value={unique}
+        onChange={changeCount}
+      />
+      <SwitchingField
+        label={detail ? legendaryBadge : legacyLabel}
+        name="레전더리 짙편린 부위 수"
+        min={0}
+        max={equipment.max}
+        value={legendary}
+        onChange={changeLegendary}
+      />
+    </>
+  )
 
   return (
-    <section className="site-panel" aria-labelledby={heading}>
-      <div className="section-title justify-between">
-        <h2 id={heading}>스위칭</h2>
-        <span className="text-xs text-fg-muted">{switching.skillName}</span>
+    <section className="site-panel min-w-0" aria-labelledby={heading}>
+      <div className="section-title justify-between gap-2">
+        <h2 id={heading}>{detail ? '버프 강화, 스위칭' : '스위칭'}</h2>
+        {detail ? (
+          <SwitchingSkill
+            character={detail.character}
+            skillName={switching.skillName}
+            level={switching.level}
+          />
+        ) : (
+          <span className="text-xs text-fg-muted">{switching.skillName}</span>
+        )}
       </div>
-      <div className="flex flex-col gap-3 p-4">
-        <SwitchingField
-          label="버프 강화"
-          name="스위칭 레벨"
-          min={Math.min(...levels)}
-          max={Math.max(...levels)}
-          value={current}
-          onChange={changeLevel}
-        />
-        {equipment && (
+      <div className={view ? 'flex flex-col gap-4 p-4' : 'flex flex-col gap-3 p-4'}>
+        {view && (
           <>
-            <SwitchingField
-              label={SWITCHING_EQUIPMENT_COPY.label}
-              name={SWITCHING_EQUIPMENT_COPY.inputLabel}
-              min={0}
-              max={equipment.max}
-              value={switchingEquipmentOf(equipment, changes.switchingEquipment)}
-              onChange={changeCount}
-            />
-            <SwitchingField
-              label={legendary > 0 ? '레전더리 짙편린 (수치 미정)' : '레전더리 짙편린'}
-              name="레전더리 짙편린 부위 수"
-              min={0}
-              max={equipment.max}
-              value={legendary}
-              onChange={changeLegendary}
-            />
+            <BuffSkillLevels leveling={view.leveling} inline />
+            {view.switching && (
+              <div className="border-t border-line pt-3">
+                <SwitchingBars
+                  inline
+                  switching={view.switching}
+                  counts={{
+                    unique: view.switching.filter(({ grade }) => grade === 'unique').length,
+                    legendary: view.switching.filter(({ grade }) => grade === 'legendary').length,
+                    empty: view.switching.filter(({ grade }) => grade === 'empty').length
+                  }}
+                />
+              </div>
+            )}
           </>
+        )}
+        <div className={view ? 'border-t border-line pt-3' : undefined}>
+          <SwitchingField
+            label={detail ? '버프 레벨' : '버프 강화'}
+            name="스위칭 레벨"
+            min={Math.min(...levels)}
+            max={Math.max(...levels)}
+            value={current}
+            onChange={changeLevel}
+          />
+        </div>
+        {detail && equipment ? (
+          <div className="flex flex-col gap-2 rounded-control border border-line bg-inset p-3">
+            <div className="flex items-center justify-between text-xs">
+              <strong>짙편린</strong>
+              <span className="num text-fg-muted">
+                {formatNumber(unique + legendary)} / {formatNumber(equipment.max)}
+              </span>
+            </div>
+            {switchFields}
+          </div>
+        ) : (
+          switchFields
         )}
       </div>
     </section>
+  )
+}
+
+function SwitchingSkill({
+  character,
+  skillName,
+  level
+}: {
+  character: CharacterDetailView['character']
+  skillName: string
+  level: number
+}) {
+  const catalog = useSkillWindowCatalog(character.jobName)
+  const icon =
+    catalog.status === 'success' && catalog.value
+      ? buffSkillIconOf(catalog.value, character, skillName)
+      : null
+
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-xs">
+      {icon && <SkillSprite icon={icon} />}
+      <span className="truncate font-medium">{skillName}</span>
+      <span className="num shrink-0 text-fg-muted">Lv. {formatNumber(level)}</span>
+    </span>
   )
 }
 

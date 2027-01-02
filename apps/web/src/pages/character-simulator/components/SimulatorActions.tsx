@@ -100,7 +100,7 @@ function changeLabel(entry: SimulatorDifference, context: RestoreContext) {
       enchant: '마법부여',
       tune: '조율',
       potency: '정밀도',
-      release: '해방'
+      release: '개방률'
     }
 
     return `${label ?? entry.slotId} ${field[entry.kind]}`.trim()
@@ -288,7 +288,7 @@ export function SimulatorWindow({
   return (
     <Dialog.Root open onOpenChange={onOpenChange}>
       <Dialog.Popup>
-        <div className="flex max-h-[85dvh] w-[min(760px,90vw)] flex-col gap-4 overflow-auto p-6">
+        <div className="flex max-h-[85dvh] w-[min(820px,92vw)] flex-col gap-4 overflow-auto p-6">
           <header className="flex items-center justify-between">
             <Dialog.Title className="section-title">{title}</Dialog.Title>
             <Dialog.Close

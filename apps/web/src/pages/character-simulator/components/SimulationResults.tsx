@@ -1,5 +1,7 @@
 import { type CharacterDetailView, SCORE_TONES, toScoreView } from '#entities/character'
 import type { EquipmentSimulationResult } from '#entities/character-detail'
+import { BuffStrip, buffViewOf } from '#widgets/character-page-header'
+import { valueDelta } from '#shared/ui/value-delta'
 import { ValueWithDelta } from '#shared/ui/ValueWithDelta'
 
 export type ResultsProps = {
@@ -7,9 +9,16 @@ export type ResultsProps = {
   simulation: EquipmentSimulationResult
   buffLevel: number | null
   wornLevel: number | null
+  compact?: boolean
 }
 
-export function SimulationResults({ detail, simulation, buffLevel, wornLevel }: ResultsProps) {
+export function SimulationResults({
+  detail,
+  simulation,
+  buffLevel,
+  wornLevel,
+  compact = false
+}: ResultsProps) {
   const role = detail.card?.role ?? null
   const data = simulation.status === 'success' ? simulation.simulation : null
   const before = toScoreView({ role, score: data?.baseline ?? null })
@@ -20,6 +29,8 @@ export function SimulationResults({ detail, simulation, buffLevel, wornLevel }: 
   const failed = simulation.status === 'error'
   const fame = data?.fame
   const level = buffLevel ?? wornLevel
+  const view = compact ? null : buffViewOf(detail)
+  const delta = valueDelta({ baseline: wornLevel, simulated: level })
 
   return (
     <div className="contents" aria-live="polite" aria-busy={busy}>
@@ -59,14 +70,20 @@ export function SimulationResults({ detail, simulation, buffLevel, wornLevel }: 
           </span>
         )}
       </section>
-      {level !== null && (
-        <div className="stat">
-          <span className="stat-label">버프 강화</span>
-          <span className="num whitespace-nowrap text-sm font-semibold [&_.stat-value]:text-sm">
-            Lv. <ValueWithDelta display="simulated" baseline={wornLevel} simulated={level} />
-          </span>
-        </div>
-      )}
+      {level !== null &&
+        (view ? (
+          <div className="flex items-start gap-2">
+            <BuffStrip view={{ ...view, level }} character={detail.character} />
+            {delta.value !== null && delta.value !== 0 && (
+              <span className={`num pt-4 text-xs font-medium ${delta.tone}`}>{delta.text}</span>
+            )}
+          </div>
+        ) : (
+          <div className="stat">
+            <span className="stat-label">버프 강화</span>
+            <ValueWithDelta display="simulated" baseline={wornLevel} simulated={level} />
+          </div>
+        ))}
     </div>
   )
 }

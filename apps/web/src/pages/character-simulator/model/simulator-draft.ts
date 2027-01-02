@@ -350,7 +350,7 @@ export type SimulatorAction =
     }>
   | Readonly<{ type: 'change'; slot: SimulatorSlot; draft: Partial<SlotDraft> }>
   | Readonly<{ type: 'slotItem'; slotItem: SimulatorSlotItem; id: string | null }>
-  | Readonly<{ type: 'avatarPreset'; preset: AvatarPresetChange }>
+  | Readonly<{ type: 'avatarPreset'; preset: AvatarPresetChange; resetEmblems?: boolean }>
   | Readonly<{ type: 'buffLevel'; switching: BuffSwitching; level: number }>
   | Readonly<{
       type: 'switchingEquipment' | 'legendarySwitching'
@@ -1157,8 +1157,15 @@ export function tuneLimitOf(slot: SimulatorSlot, variantId: string | null): numb
   return choice.maxTune
 }
 
+export function weaponTypeOf(
+  weaponTypes: readonly WeaponTypeChoice[],
+  variantId: string | null
+): WeaponTypeChoice | undefined {
+  return weaponTypes.find(({ variants }) => variants.some(({ id }) => id === variantId))
+}
+
 export function legacyTuneChoices(slot: SimulatorSlot, variantId: string | null) {
-  const type = slot.weaponTypes.find(({ variants }) => variants.some(({ id }) => id === variantId))
+  const type = weaponTypeOf(slot.weaponTypes, variantId)
   const current = type?.variants.find(({ id }) => id === variantId)
   if (current?.weapon?.line !== '기본' || current.rarity !== 'primordial') {
     return null
@@ -1478,8 +1485,15 @@ export function simulatorReducer(
       return changeSlot(changes, action.slot, action.draft)
     case 'slotItem':
       return changeSlotItem(changes, action.slotItem, action.id)
-    case 'avatarPreset':
+    case 'avatarPreset': {
+      if (action.resetEmblems) {
+        const { avatarEmblems: _previous, buffPlatinum: _previousBuff, ...rest } = changes
+
+        return { ...rest, avatarPreset: action.preset }
+      }
+
       return { ...changes, avatarPreset: action.preset }
+    }
     case 'buffLevel': {
       const buffLevel = changeBuffLevel(action.switching, changes.buffLevel, action.level)
 
@@ -1576,7 +1590,19 @@ export function simulatorReducer(
   }
 }
 
-function weaponItemViewOf(rows: readonly SimulatorRow[], changes: SimulatorChanges) {
+export function selectedWeaponItem(choice: VariantChoice | undefined, draft: SlotDraft) {
+  if (!choice?.weapon) {
+    return null
+  }
+
+  return toItemView(weaponItemOf(choice.weapon, draft.release ?? WEAPON_RELEASE_MAX))
+}
+
+function weaponItemViewOf(
+  rows: readonly SimulatorRow[],
+  changes: SimulatorChanges,
+  weaponName: 'line' | 'item'
+) {
   return rows.flatMap((row): [EnchantGradeSlot, ItemView][] => {
     if (row.kind !== 'equipment') {
       return []
@@ -1585,25 +1611,24 @@ function weaponItemViewOf(rows: readonly SimulatorRow[], changes: SimulatorChang
     const draft = draftOf(row.slot, changes)
     const choice = variantChoiceOf(row.slot, draft.variantId)
 
-    if (choice?.weapon == null) {
+    const view = selectedWeaponItem(choice, draft)
+    if (!view || !choice) {
       return []
     }
 
-    const item = weaponItemOf(choice.weapon, draft.release ?? WEAPON_RELEASE_MAX)
-    const view = toItemView(item)
-
-    return [[row.slot.slotId, { ...view, itemName: choice.name }]]
+    return [[row.slot.slotId, weaponName === 'line' ? { ...view, itemName: choice.name } : view]]
   })
 }
 
 /**
  * 선택한 아이템이 실제로 어떤 아이템이 되는지 부위별로 돌려준다. 방어구 5부위가 모두 축성이면 세트 공용 이름 아이템이 되고,
- * 해방 계열 무기는 해방 수치가 100 미만이면 "억압 - " 아이템이 된다. 무기는 아이템 이름 자리에 계열 이름을 둔다. 선택지에 없는
+ * 해방 계열 무기는 해방 수치가 100 미만이면 "억압 - " 아이템이 된다. 스킬 퍼쿨에서는 무기 계열 이름을 쓴다. 선택지에 없는
  * 착용 아이템을 그대로 둔 부위는 넣지 않는다.
  */
 export function resolvedItemsOf(
   rows: readonly SimulatorRow[],
-  changes: SimulatorChanges
+  changes: SimulatorChanges,
+  weaponName: 'line' | 'item' = 'line'
 ): Readonly<Partial<Record<EnchantGradeSlot, ItemView>>> {
   const selection = Object.fromEntries(
     rows.flatMap((row): [EquipmentVariantSlot, EquipmentVariant][] => {
@@ -1625,7 +1650,7 @@ export function resolvedItemsOf(
 
   return Object.fromEntries([
     ...Object.entries(items).map(([slotId, item]) => [slotId, toItemView(item)]),
-    ...weaponItemViewOf(rows, changes)
+    ...weaponItemViewOf(rows, changes, weaponName)
   ])
 }
 

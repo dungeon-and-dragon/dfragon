@@ -289,7 +289,7 @@ function Simulator({
     [context, equipmentChanges]
   )
   const dirty = hasChanges(changes, catalogChanges)
-  const confirmPresetLoad = useSimulatorExitGuard(dirty)
+  const exit = useSimulatorExitGuard(dirty, skillRates)
   // 스킬 레벨만 바꾸면 세트 포인트는 착용 상태의 값을 그대로 보인다.
   const setPoints = useMemo(
     () => simulatorSetPointsOf(rows, equipmentSet, oath, equipmentChanges),
@@ -566,7 +566,18 @@ function Simulator({
       ? { remaining: skillLeveling.leveling.remainingSp, total: skillLeveling.leveling.totalSp }
       : null
 
-  const editorProps = { detail, context, rows, targets, edit, actions, narrow, oath, setPoints }
+  const editorProps = {
+    detail,
+    context,
+    rows,
+    targets,
+    edit,
+    actions,
+    narrow,
+    oath,
+    setPoints,
+    catalogStatus: enchantStatus
+  }
   if (!skillRates) {
     return (
       <EquipmentSimulator
@@ -574,7 +585,7 @@ function Simulator({
         history={history}
         dirty={dirty}
         simulation={simulation}
-        confirmPresetLoad={confirmPresetLoad}
+        exit={exit?.status === 'blocked' ? exit : null}
       />
     )
   }

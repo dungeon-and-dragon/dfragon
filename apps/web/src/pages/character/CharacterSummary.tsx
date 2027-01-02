@@ -20,8 +20,7 @@ import { FavoriteToggle } from '#features/favorite-character'
 import { useRefreshingNow } from '#shared/lib/useRefreshingNow'
 import { formatSeoulDateTime, formatTimeAgo } from '#shared/lib/time-format'
 import { AdventureLink } from '#widgets/character-table'
-import { BuffStrip } from './tabs/buff/BuffStrip'
-import { buffViewOf } from './tabs/buff/buff-view'
+import { BuffStrip, buffViewOf } from '#widgets/character-page-header'
 
 const integer = numberFormatter()
 

@@ -124,16 +124,6 @@ export function BuffButton({
   }
 
   const mainGrades = (['legendary', 'unique'] as const).filter((grade) => counts[grade] > 0)
-  const gainSum = leveling.reduce<number | null>((sum, item) => {
-    if (sum === null || item.gain === null) {
-      return null
-    }
-
-    return sum + item.gain
-  }, 0)
-  const targetSum = leveling.reduce((sum, item) => sum + item.target, 0)
-  const hasThreeLevelingSlots = leveling.length === 3
-
   const sprite =
     icon !== null ? (
       <SkillSprite icon={icon} />
@@ -212,85 +202,115 @@ export function BuffButton({
             />
           </div>
           {switching !== null && <SwitchingBars switching={switching} counts={counts} />}
-          <Tooltip.Provider>
-            <section
-              aria-label="스킬 레벨"
-              className={`flex flex-col gap-2 ${
-                switching !== null ? 'border-t border-line pt-3' : ''
-              }`}
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs font-semibold text-fg">스킬 레벨</span>
-                <span className="num text-xs text-fg-muted">
-                  <strong className="font-semibold text-signal">{gainText(gainSum)}</strong> / +
-                  {formatNumber(targetSum)}
-                </span>
-              </div>
-
-              <div
-                className={`grid gap-2 max-sm:grid-cols-2 ${hasThreeLevelingSlots ? 'grid-cols-3' : 'grid-cols-4'}`}
-              >
-                {leveling.map((item) => {
-                  const state = levelingStateOf(item.gain, item.target)
-                  const gainColor = LEVELING_GAIN_CLASS[state]
-                  const spanClass =
-                    hasThreeLevelingSlots && item.slot === '칭호' ? 'max-sm:col-span-full' : ''
-
-                  return (
-                    <Tooltip.Root key={item.slot}>
-                      <Tooltip.Trigger
-                        render={
-                          <button
-                            type="button"
-                            className={`focus-ring flex flex-col justify-between gap-1 rounded-control border px-3 py-2 text-left cursor-pointer transition-colors hover:border-signal ${TILE_CLASS[state]} ${spanClass}`}
-                            data-state={state}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-semibold text-fg">{item.slot}</span>
-                              <LevelingStateIcon state={state} />
-                            </div>
-                            <div className="flex items-baseline gap-1 whitespace-nowrap">
-                              <span className={`num text-base font-semibold ${gainColor}`}>
-                                {gainText(item.gain)}
-                              </span>
-                              <span className="num text-2xs text-fg-subtle">
-                                / +{formatNumber(item.target)}
-                              </span>
-                            </div>
-                          </button>
-                        }
-                      />
-                      <Tooltip.Popup>
-                        <div className="flex flex-col gap-1 py-1 text-left whitespace-normal">
-                          <div className="flex items-baseline justify-between gap-3">
-                            <span
-                              className={`font-semibold ${
-                                item.gain === 0 ? 'text-fg-subtle' : 'text-fg'
-                              }`}
-                            >
-                              {item.itemName}
-                            </span>
-                            <span className="text-2xs text-fg-muted">{item.slot}</span>
-                          </div>
-                          <span className="text-xs text-fg-muted">{item.detail}</span>
-                        </div>
-                      </Tooltip.Popup>
-                    </Tooltip.Root>
-                  )
-                })}
-              </div>
-            </section>
-          </Tooltip.Provider>
+          <BuffSkillLevels leveling={leveling} bordered={switching !== null} />
         </div>
       </Popover.Popup>
     </Popover.Root>
   )
 }
 
-function SwitchingBars({
-  switching,
-  counts
+export function BuffSkillLevels({
+  leveling,
+  bordered = false,
+  inline = false
 }: {
+  leveling: BuffView['leveling']
+  bordered?: boolean
+  inline?: boolean
+}): React.JSX.Element {
+  const gainSum = leveling.reduce<number | null>((sum, item) => {
+    if (sum === null || item.gain === null) {
+      return null
+    }
+
+    return sum + item.gain
+  }, 0)
+  const targetSum = leveling.reduce((sum, item) => sum + item.target, 0)
+  const hasThreeLevelingSlots = leveling.length === 3
+
+  const dealerTiles = inline ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-4'
+  const tiles = hasThreeLevelingSlots ? 'grid-cols-3' : dealerTiles
+
+  return (
+    <Tooltip.Provider>
+      <section
+        aria-label="스킬 레벨"
+        className={`flex flex-col gap-2 ${bordered ? 'border-t border-line pt-3' : ''}`}
+      >
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-xs font-semibold text-fg">스킬 레벨</span>
+          <span className="num text-xs text-fg-muted">
+            <strong className="font-semibold text-signal">{gainText(gainSum)}</strong> / +
+            {formatNumber(targetSum)}
+          </span>
+        </div>
+
+        <div className={`grid gap-2 ${inline ? '' : 'max-sm:grid-cols-2'} ${tiles}`}>
+          {leveling.map((item) => {
+            const state = levelingStateOf(item.gain, item.target)
+            const gainColor = LEVELING_GAIN_CLASS[state]
+            const spanClass =
+              !inline && hasThreeLevelingSlots && item.slot === '칭호' ? 'max-sm:col-span-full' : ''
+
+            return (
+              <Tooltip.Root key={item.slot}>
+                <Tooltip.Trigger
+                  render={
+                    <button
+                      type="button"
+                      className={`focus-ring flex flex-col justify-between gap-1 rounded-control border px-3 py-2 text-left cursor-pointer transition-colors hover:border-signal ${TILE_CLASS[state]} ${spanClass}`}
+                      data-state={state}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-semibold text-fg">{item.slot}</span>
+                        <LevelingStateIcon state={state} />
+                      </div>
+                      <div className="flex items-baseline gap-1 whitespace-nowrap">
+                        <span
+                          className={`num ${inline ? 'text-sm' : 'text-base'} font-semibold ${gainColor}`}
+                        >
+                          {gainText(item.gain)}
+                        </span>
+                        <span className="num text-2xs text-fg-subtle">
+                          / +{formatNumber(item.target)}
+                        </span>
+                      </div>
+                      {inline && (
+                        <span className="truncate text-2xs text-fg-muted">{item.itemName}</span>
+                      )}
+                    </button>
+                  }
+                />
+                <Tooltip.Popup>
+                  <div className="flex flex-col gap-1 py-1 text-left whitespace-normal">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span
+                        className={`font-semibold ${
+                          item.gain === 0 ? 'text-fg-subtle' : 'text-fg'
+                        }`}
+                      >
+                        {item.itemName}
+                      </span>
+                      <span className="text-2xs text-fg-muted">{item.slot}</span>
+                    </div>
+                    <span className="text-xs text-fg-muted">{item.detail}</span>
+                  </div>
+                </Tooltip.Popup>
+              </Tooltip.Root>
+            )
+          })}
+        </div>
+      </section>
+    </Tooltip.Provider>
+  )
+}
+
+export function SwitchingBars({
+  switching,
+  counts,
+  inline = false
+}: {
+  inline?: boolean
   switching: NonNullable<BuffView['switching']>
   counts: Record<SwitchingGrade, number>
 }): React.JSX.Element {
@@ -316,14 +336,23 @@ function SwitchingBars({
         </span>
       </div>
 
-      <div className="grid w-full grid-cols-[1fr_5fr_3fr_3fr] gap-2">
+      <div
+        className={
+          inline
+            ? 'grid grid-cols-2 gap-2 sm:grid-cols-4'
+            : 'grid w-full grid-cols-[1fr_5fr_3fr_3fr] gap-2'
+        }
+      >
         {BUFF_GROUPS.map((group) => {
           const groupItems = switching.filter((item) =>
             group.slots.some(([, slot]) => slot === item.slot)
           )
 
           return (
-            <div key={group.label} className="flex min-w-0 flex-col gap-1">
+            <div
+              key={group.label}
+              className={`flex min-w-0 gap-1 ${inline ? 'flex-col-reverse' : 'flex-col'}`}
+            >
               <div className="grid grid-flow-col auto-cols-fr gap-1">
                 {groupItems.map((item) => (
                   <button
@@ -346,25 +375,27 @@ function SwitchingBars({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        {visibleGrades.map((grade) => (
-          <span key={grade} className="inline-flex items-center gap-1 text-xs">
-            <span className={`h-[7px] w-[10px] shrink-0 rounded-[2px] ${GRADE_BG[grade]}`} />
-            <span
-              className={`${GRADE_TEXT_CLASS[grade]} ${
-                grade === 'empty' ? 'font-normal' : 'font-semibold'
-              }`}
-            >
-              {GRADE_LABEL[grade]}
+      {!inline && (
+        <div className="flex flex-wrap items-center gap-3">
+          {visibleGrades.map((grade) => (
+            <span key={grade} className="inline-flex items-center gap-1 text-xs">
+              <span className={`h-[7px] w-[10px] shrink-0 rounded-[2px] ${GRADE_BG[grade]}`} />
+              <span
+                className={`${GRADE_TEXT_CLASS[grade]} ${
+                  grade === 'empty' ? 'font-normal' : 'font-semibold'
+                }`}
+              >
+                {GRADE_LABEL[grade]}
+              </span>
+              <span
+                className={`num font-semibold ${grade === 'empty' ? 'text-fg-subtle' : 'text-fg'}`}
+              >
+                {formatNumber(counts[grade])}
+              </span>
             </span>
-            <span
-              className={`num font-semibold ${grade === 'empty' ? 'text-fg-subtle' : 'text-fg'}`}
-            >
-              {formatNumber(counts[grade])}
-            </span>
-          </span>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {activeItem !== undefined ? (
         <div className="flex items-baseline justify-between gap-2 rounded-badge border border-line bg-surface px-3 py-2 text-xs">
