@@ -88,6 +88,9 @@ export interface AdventureSettingsRepository {
     adventureName: string
     characters: RankedStoredCharacter[]
   } | null>
+  publicWeekly(
+    adventureId: bigint
+  ): Promise<(AdventureWeeklyClears & { adventureId: bigint; adventureName: string }) | null>
   publicActivity(
     adventureId: bigint,
     seasonId: number | undefined

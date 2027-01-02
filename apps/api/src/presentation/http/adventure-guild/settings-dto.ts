@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import type { RankedStoredCharacter } from '@dfragon/database'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
-import { toCharacterRow } from '#domain/character-row.js'
+import type { AdventureWeeklyClears } from '#domain/adventure-guild/index.js'
+import { type CharacterRow, toCharacterRow } from '#domain/character-row.js'
 
 const idDecimal = /^[1-9][0-9]{0,18}$/
 const maxDatabaseId = 9_223_372_036_854_775_807n
@@ -62,20 +63,22 @@ export function parseAdventureId(raw: string | undefined) {
 }
 
 export function toPublicCharacter(character: RankedStoredCharacter) {
-  const {
-    serverId,
-    characterId,
-    characterName,
-    level,
-    jobId,
-    jobGrowId,
-    jobName,
-    jobGrowName,
-    fame,
-    role,
-    score
-  } = toCharacterRow(character)
+  return toPublicCharacterFields(toCharacterRow(character))
+}
 
+function toPublicCharacterFields({
+  serverId,
+  characterId,
+  characterName,
+  level,
+  jobId,
+  jobGrowId,
+  jobName,
+  jobGrowName,
+  fame,
+  role,
+  score
+}: CharacterRow) {
   return {
     serverId,
     characterId,
@@ -89,4 +92,19 @@ export function toPublicCharacter(character: RankedStoredCharacter) {
     role,
     score
   }
+}
+
+export function toPublicWeeklyResponse({
+  adventureId,
+  adventureName,
+  clearNames,
+  characters
+}: AdventureWeeklyClears & { adventureId: bigint; adventureName: string }) {
+  const rows = characters.map((character) => ({
+    ...toPublicCharacterFields(character),
+    weeklyClears: character.weeklyClears,
+    setupWarnings: character.setupWarnings
+  }))
+
+  return { adventureId: adventureId.toString(), adventureName, clearNames, characters: rows }
 }

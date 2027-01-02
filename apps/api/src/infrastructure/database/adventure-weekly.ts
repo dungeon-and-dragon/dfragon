@@ -3,7 +3,8 @@ import {
   type DatabaseTransaction,
   type StoredWeeklyCharacter,
   readAdventureWeeklyCharacters,
-  readCharactersTimelineEvents
+  readCharactersTimelineEvents,
+  readPublicAdventureWeeklyRoster
 } from '@dfragon/database'
 import {
   type AdventureWeeklyClears,
@@ -34,7 +35,36 @@ export async function readAdventureWeeklyClears(
 ): Promise<AdventureWeeklyClears> {
   const weekStart = startOfResetWeek(now)
   const characters = await readAdventureWeeklyCharacters(client, adventureId)
-  const events = await readCharactersTimelineEvents(client, characters, CLEAR_CODES, weekStart)
+
+  return readWeeklyClearsForCharacters(client, characters, weekStart)
+}
+
+export async function readPublicAdventureWeeklyClears(
+  client: DatabaseTransaction,
+  adventureId: bigint,
+  now: Date
+) {
+  const weekStart = startOfResetWeek(now)
+  const roster = await readPublicAdventureWeeklyRoster(client, adventureId)
+  if (roster === null) {
+    return null
+  }
+
+  const { adventureName, characters } = roster
+  const weekly = await readWeeklyClearsForCharacters(client, characters, weekStart)
+
+  return { adventureId, adventureName, ...weekly }
+}
+
+async function readWeeklyClearsForCharacters(
+  client: DatabaseTransaction,
+  characters: readonly StoredWeeklyCharacter[],
+  weekStart: Date
+): Promise<AdventureWeeklyClears> {
+  const events =
+    characters.length > 0
+      ? await readCharactersTimelineEvents(client, characters, CLEAR_CODES, weekStart)
+      : []
 
   return parseAdventureWeeklyClears(characters, events, weekStart)
 }

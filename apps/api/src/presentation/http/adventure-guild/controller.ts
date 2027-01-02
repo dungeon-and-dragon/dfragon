@@ -7,7 +7,7 @@ import type {
 import { parseCharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import { readQuery } from '#presentation/http/request-query.js'
 import { parseActivityQuery, toAdventureCharactersResponse, toGuildMembersResponse } from './dto.js'
-import { parseAdventureId, toPublicCharacter } from './settings-dto.js'
+import { parseAdventureId, toPublicCharacter, toPublicWeeklyResponse } from './settings-dto.js'
 
 export class AdventureGuildController {
   constructor(
@@ -84,6 +84,17 @@ export class AdventureGuildController {
         const characters = result.characters.map(toPublicCharacter)
 
         return c.json({ adventureId, adventureName: result.adventureName, characters })
+      })
+
+      routes.get('/public/adventures/:adventureId/weekly', async (c) => {
+        c.header('Cache-Control', 'no-store')
+        const id = parseAdventureId(c.req.param('adventureId'))
+        const result = await settings.publicWeekly(id)
+        if (result === null) {
+          return c.notFound()
+        }
+
+        return c.json(toPublicWeeklyResponse(result))
       })
 
       routes.get('/public/adventures/:adventureId/activity', async (c) => {
