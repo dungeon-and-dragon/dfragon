@@ -17,6 +17,8 @@ import type {
   ScoreSimulationInput
 } from '@dfragon/server-core/domain/score/index.js'
 
+import { registeredBuffAvatars } from './avatar.js'
+
 type SimulatedOath = NonNullable<ScoreSimulationInput['oath']>
 
 export type OathUpgrade = NonNullable<SimulatedOath['upgrade']>
@@ -28,6 +30,7 @@ export interface AppliedSimulation {
   readonly equipment: readonly CharacterPayload[]
   readonly avatar: CharacterPayload
   readonly creature: CharacterPayload
+  readonly buffAvatar: CharacterPayload
   /** `oath.oath`의 서약 본체와 결정을 바꾼 칸이다. 세트 정보는 착용 값 그대로다. */
   readonly oath: CharacterPayload
   readonly wornUpgrade: OathUpgrade
@@ -74,6 +77,21 @@ export function oathSection(oath: CharacterPayload): CharacterPayload {
   }
 
   return oath.oath
+}
+
+function simulatedBuffAvatar(
+  payload: CharacterPayload,
+  changes: readonly CharacterPayload[] | undefined
+): CharacterPayload {
+  if (changes === undefined) {
+    return payload
+  }
+
+  const skill = isRecord(payload.skill) ? payload.skill : {}
+  const buff = isRecord(skill.buff) ? skill.buff : {}
+  const avatar = replacedBy(registeredBuffAvatars(payload), changes, 'slotId')
+
+  return { ...payload, skill: { ...skill, buff: { ...buff, avatar } } }
 }
 
 function simulatedOathSection(
@@ -240,6 +258,7 @@ export function appliedSimulation(
     equipment,
     avatar,
     creature,
+    buffAvatar: simulatedBuffAvatar(worn.buff_equip_avatar, simulation.buff?.avatar),
     oath,
     wornUpgrade,
     upgrade,

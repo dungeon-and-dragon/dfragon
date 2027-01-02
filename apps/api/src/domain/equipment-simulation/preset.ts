@@ -1,4 +1,4 @@
-import { BUFFER_BUFF_LEVELS } from '@dfragon/lib/buff-switching'
+import { BUFFER_BUFF_LEVELS, isValidSwitchingEquipmentTotal } from '@dfragon/lib/buff-switching'
 import { ENCHANT_GRADE_SLOTS } from '@dfragon/lib/enchant-grades'
 import {
   equipmentSets,
@@ -15,6 +15,7 @@ import {
 import { SLOT_ITEM_CATEGORIES } from '@dfragon/lib/lab-items'
 import { isOathSetOption } from '@dfragon/lib/oath-set-options'
 import { z } from 'zod'
+import { simulatorCatalogChanges } from './catalog-changes.js'
 import { type EquipmentChange } from './equipment.js'
 import { CRYSTAL_SLOTS } from './oath.js'
 
@@ -149,26 +150,35 @@ const upgrades = z.record(skillKey, z.literal([0, 1, 2]))
 const platinum = z.literal([30, 35, 40, 45, 50, 60, 70, 75, 80, 85, 95, 100]).nullable()
 
 // 공유 주소와 같은 편집 상태를 저장한다. 스킬 레벨 상한도 공유 주소 복원 규칙을 따른다.
-export const simulatorPresetChanges = z.strictObject({
-  version: z.literal(1),
-  equipmentSet: z
-    .string()
-    .refine((id) => equipmentSets().some(({ setItemId }) => setItemId === id))
-    .nullable(),
-  equipment,
-  slotItems,
-  avatarPreset: z.literal('best').nullable(),
-  buffLevel: z.int().min(0).max(BUFFER_BUFF_LEVELS.max).nullable(),
-  switchingEquipment: z.int().min(0).max(SWITCHING_EQUIPMENT_MAX).nullable(),
-  oath,
-  oathSetOption: z.string().refine(isOathSetOption).nullable(),
-  platinumLevels: z.strictObject({
-    title: platinum,
-    creature: platinum,
-    weaponAvatar: z.literal([40, 45, 60, 70, 75, 80]).nullable()
-  }),
-  skillLevels: z.record(skillKey, z.int().min(0).max(999)),
-  skillUpgrades: z.strictObject({ evolution: upgrades, enhancement: upgrades })
-})
+export const simulatorPresetChanges = z
+  .strictObject({
+    version: z.literal(1),
+    ...simulatorCatalogChanges,
+    equipmentSet: z
+      .string()
+      .refine((id) => equipmentSets().some(({ setItemId }) => setItemId === id))
+      .nullable(),
+    equipment,
+    slotItems,
+    avatarPreset: z.literal('best').nullable(),
+    buffLevel: z.int().min(0).max(BUFFER_BUFF_LEVELS.max).nullable(),
+    switchingEquipment: z.int().min(0).max(SWITCHING_EQUIPMENT_MAX).nullable(),
+    oath,
+    oathSetOption: z.string().refine(isOathSetOption).nullable(),
+    platinumLevels: z.strictObject({
+      title: platinum,
+      creature: platinum,
+      weaponAvatar: z.literal([40, 45, 60, 70, 75, 80]).nullable()
+    }),
+    skillLevels: z.record(skillKey, z.int().min(0).max(999)),
+    skillUpgrades: z.strictObject({ evolution: upgrades, enhancement: upgrades })
+  })
+  .refine(({ switchingEquipment, legendarySwitching }) => {
+    return (
+      switchingEquipment === null ||
+      legendarySwitching === undefined ||
+      isValidSwitchingEquipmentTotal(switchingEquipment, legendarySwitching)
+    )
+  })
 
 export type SimulatorPresetChanges = z.output<typeof simulatorPresetChanges>

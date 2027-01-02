@@ -3,7 +3,10 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { parseCharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
 import type { SkillRatesService } from '#application/skill-rates/index.js'
-import { EquipmentSimulationFailure } from '#domain/equipment-simulation/index.js'
+import {
+  EquipmentSimulationFailure,
+  type SimulationMeta
+} from '#domain/equipment-simulation/index.js'
 import type {
   SkillDescription,
   SkillRates,
@@ -21,7 +24,8 @@ export interface SkillRatesResponse {
 }
 
 export interface SkillRatesSimulationResponse {
-  skillRates: SkillRatesSimulation | null
+  skillRates: Omit<SkillRatesSimulation, 'meta'> | null
+  meta?: SimulationMeta
 }
 
 export interface SkillDescriptionsResponse {
@@ -59,14 +63,22 @@ export class SkillRatesController {
       const { simulation, skillChanges, gearChanges } = parseSkillRatesRequest(await c.req.text())
 
       return respondUnlessDisconnected(c, async (signal) => {
-        const skillRates = await this.service.simulate(
+        const simulationResult = await this.service.simulate(
           identity,
           simulation,
           skillChanges,
           gearChanges,
           signal
         )
-        const response: SkillRatesSimulationResponse = { skillRates }
+        if (simulationResult === null) {
+          return c.json({ skillRates: null })
+        }
+
+        const { meta, ...skillRates } = simulationResult
+        const response: SkillRatesSimulationResponse = {
+          skillRates,
+          ...(meta !== undefined ? { meta } : {})
+        }
 
         return c.json(response)
       })

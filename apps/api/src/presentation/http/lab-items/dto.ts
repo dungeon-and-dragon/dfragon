@@ -1,3 +1,4 @@
+import type { SimulatorCatalog } from '@dfragon/lib/simulator-catalog'
 import type {
   LabEnchantCard,
   LabEnchantOptions,
@@ -26,6 +27,7 @@ export interface LabEnchantOptionsResponse {
       }[]
     }[]
   }[]
+  simulatorCatalog: SimulatorCatalog
   slotItems: {
     category: string
     tiers: {
@@ -76,12 +78,13 @@ function toSlotItemGroupResponse({ category, tiers }: LabSlotItemGroup): LabSlot
 
 export function toEnchantOptionsResponse(
   { slots }: LabEnchantOptions,
-  { slotItems }: LabSlotItemOptions
+  { slotItems }: LabSlotItemOptions,
+  simulatorCatalog: SimulatorCatalog
 ): LabEnchantOptionsResponse {
   const slotResponses = slots.map(toSlotResponse)
   const slotItemResponses = slotItems.map(toSlotItemGroupResponse)
 
-  return { slots: slotResponses, slotItems: slotItemResponses }
+  return { slots: slotResponses, slotItems: slotItemResponses, simulatorCatalog }
 }
 
 const CURRENCY_ID_DIGITS = /^[1-9]\d{0,14}$/

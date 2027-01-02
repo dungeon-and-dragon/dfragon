@@ -5,7 +5,8 @@ import type { CharacterScoreSource } from '#application/character-detail/index.j
 import type {
   EquipmentBossStats,
   EquipmentSimulationInput,
-  EquipmentSimulationRequest
+  EquipmentSimulationRequest,
+  UnavailableSimulation
 } from '#application/equipment-simulation/index.js'
 import type { SkillRates, SkillRatesJob } from '#domain/skill-rates/index.js'
 
@@ -23,12 +24,12 @@ export type LoadItemDetails = (
   signal: AbortSignal
 ) => Promise<ReadonlyMap<string, CatalogDetail>>
 
-/** 새 아이템 상세나 주 스탯을 얻지 못해 바꾼 캐릭터를 만들 수 없으면 null이다. */
+/** 새 아이템 상세나 주 스탯을 얻지 못해 바꾼 캐릭터를 만들 수 없으면 `input`이 null이다. */
 export type BuildSimulationInput = (
   source: CharacterScoreSource,
   request: EquipmentSimulationRequest,
   signal: AbortSignal
-) => Promise<EquipmentSimulationInput | null>
+) => Promise<EquipmentSimulationInput | UnavailableSimulation>
 
 export type CalculateBossStats = (
   worn: ScoreEngineInput,

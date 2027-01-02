@@ -432,6 +432,7 @@ export async function createApiServices(options: ApiServicesOptions, reportCode:
     async (signal) => (await labItems.enchantOptions(signal)).slots,
     async () => (await labItems.slotItemOptions()).slotItems,
     (identity, sections) => characterHistory.readSections(identity, sections),
+    () => labItems.simulatorCatalogItems(),
     enchantCards
   )
   const skillRates = new SkillRatesService(

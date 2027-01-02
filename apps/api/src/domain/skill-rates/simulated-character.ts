@@ -86,12 +86,13 @@ export function simulatedCharacter(
   const { simulation = { equipment: [] }, ...worn } = input
   const wornOath = worn.oath.oath
 
-  if (simulation.buff !== undefined) {
+  if (simulation.buff?.level !== undefined || simulation.buff?.switchingEquipment !== undefined) {
     return null
   }
 
   const applied = appliedSimulation(worn, simulation)
-  const { avatar, creature } = applied
+  const { avatar, creature, buffAvatar } = applied
+  const character = { ...worn, avatar, creature, buff_equip_avatar: buffAvatar }
   // 응답에 서약 세트가 없는 캐릭터는 선택지만 골라도 세트 포인트로 서약 세트를 정해야 선택지를 넣을 수 있다.
   const missesOathSet = isRecord(wornOath) && !isRecord(wornOath.setInfo)
   const changesSets =
@@ -100,7 +101,7 @@ export function simulatedCharacter(
     (oathSetOption !== null && missesOathSet)
 
   if (!changesSets) {
-    return withOathSetOption({ ...worn, avatar, creature }, oathSetOption)
+    return withOathSetOption(character, oathSetOption)
   }
 
   const points = applied.setPoints
@@ -112,5 +113,5 @@ export function simulatedCharacter(
   const info = oathInfoOf(applied.oath.info, simulation.oath?.upgrade)
   const oath = hasOath ? { ...worn.oath, oath: { ...applied.oath, info, setInfo } } : worn.oath
 
-  return { ...worn, equipment, avatar, creature, oath }
+  return { ...character, equipment, oath }
 }

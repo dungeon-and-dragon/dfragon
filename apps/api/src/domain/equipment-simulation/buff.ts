@@ -2,10 +2,14 @@ import {
   type BuffSwitching,
   buffSwitchingOf,
   isSelectableBuffLevel,
-  isSelectableSwitchingEquipment
+  isSelectableSwitchingEquipment,
+  isValidSwitchingEquipmentTotal
 } from '@dfragon/lib/buff-switching'
 import { isRecord } from '@dfragon/lib/utils/shape-check'
-import type { CharacterPayloads } from '@dfragon/server-core/domain/character-detail/index.js'
+import type {
+  CharacterPayload,
+  CharacterPayloads
+} from '@dfragon/server-core/domain/character-detail/index.js'
 import type { CharacterRole } from '@dfragon/server-core/domain/character-role.js'
 import type { ScoreSimulationInput } from '@dfragon/server-core/domain/score/index.js'
 import { EquipmentSimulationFailure } from './failure.js'
@@ -79,13 +83,30 @@ export function editSwitchingEquipment(
   return count
 }
 
+export function validateLegendarySwitching(
+  payloads: CharacterPayloads,
+  role: CharacterRole | null,
+  unique: number | null,
+  legendary: number | undefined
+): void {
+  if (legendary === undefined) {
+    return
+  }
+
+  const equipment = switchingOf(payloads, role)?.equipment
+  if (equipment == null || !isValidSwitchingEquipmentTotal(unique ?? equipment.count, legendary)) {
+    throw new EquipmentSimulationFailure('request')
+  }
+}
+
 type SimulatedBuff = NonNullable<ScoreSimulationInput['buff']>
 
 export function simulatedBuff(
   level: number | null,
-  switchingEquipment: number | null
+  switchingEquipment: number | null,
+  avatar: readonly CharacterPayload[] = []
 ): SimulatedBuff | null {
-  if (level === null && switchingEquipment === null) {
+  if (level === null && switchingEquipment === null && avatar.length === 0) {
     return null
   }
 
@@ -97,6 +118,10 @@ export function simulatedBuff(
 
   if (switchingEquipment !== null) {
     buff.switchingEquipment = switchingEquipment
+  }
+
+  if (avatar.length > 0) {
+    buff.avatar = avatar
   }
 
   return buff

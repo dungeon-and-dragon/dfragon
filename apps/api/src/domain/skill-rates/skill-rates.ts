@@ -1,3 +1,4 @@
+import type { SimulationMeta } from '#domain/equipment-simulation/index.js'
 import type { CharacterPayload } from '@dfragon/server-core/domain/character-detail/index.js'
 import { z } from 'zod'
 
@@ -102,6 +103,7 @@ export interface SkillRatesSimulation {
   readonly simulated: SkillRates | null
   /** 모듈이 다루는 그 전직의 스킬이다. 배우지 않은 스킬도 있어, 웹이 레벨을 바꿀 스킬의 skill id를 이름으로 찾는다. */
   readonly skills: readonly JobSkill[]
+  readonly meta?: SimulationMeta
 }
 
 const namedSkill = z.object({ name: z.string() })
