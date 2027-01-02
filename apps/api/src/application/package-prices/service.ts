@@ -1,4 +1,9 @@
-import { AWAKENING, FOREST_BAND } from '@dfragon/lib/package-analysis'
+import {
+  AWAKENING,
+  FOREST_BAND,
+  PACKAGE_INTERVAL_MS,
+  type PackageQuoteHistoryEntry
+} from '@dfragon/lib/package-analysis'
 import type { PublicSitePosts } from '#application/site-posts/index.js'
 import type { AuctionMarketPrices } from '@dfragon/server-core/application/auction-prices/ports.js'
 import PQueue from 'p-queue'
@@ -10,8 +15,115 @@ import {
 import type { PackagePriceDependencies } from './ports.js'
 
 const SALE_END = Date.parse(FOREST_BAND.saleEndsAt)
+const AWAKENING_START = Date.parse(AWAKENING.saleStartsAt)
+const AWAKENING_END = Date.parse(AWAKENING.saleEndsAt)
+const AWAKENING_ITEM_IDS = Object.keys(AWAKENING.items)
 const PRICE_CONCURRENCY = 8
 const PRICE_TTL_MS = 60 * 60 * 1000
+
+export type PackageHistoryValue = number | null | 'missing'
+
+export interface PackageHistorySeries {
+  readonly listing: readonly PackageHistoryValue[]
+  readonly sales: readonly PackageHistoryValue[]
+}
+
+function buildAwakeningHistory(entries: readonly PackageQuoteHistoryEntry[]) {
+  const validEntries: {
+    marketId: string
+    kind: 'listing' | 'sales'
+    gold: number | null
+    slotMs: number
+  }[] = []
+
+  for (const entry of entries) {
+    if (!Object.hasOwn(AWAKENING.items, entry.marketId)) {
+      continue
+    }
+
+    const slotMs = Date.parse(entry.scheduledAt)
+
+    if (
+      !Number.isFinite(slotMs) ||
+      slotMs < AWAKENING_START ||
+      slotMs >= AWAKENING_END ||
+      slotMs % PACKAGE_INTERVAL_MS !== 0
+    ) {
+      continue
+    }
+
+    validEntries.push({
+      marketId: entry.marketId,
+      kind: entry.kind,
+      gold: entry.gold,
+      slotMs
+    })
+  }
+
+  if (!validEntries.length) {
+    const emptyItems = Object.fromEntries(
+      AWAKENING_ITEM_IDS.map((id) => [id, { listing: [], sales: [] }])
+    ) as Record<string, PackageHistorySeries>
+
+    return {
+      observedFrom: null,
+      scheduledAt: [] as string[],
+      items: emptyItems
+    }
+  }
+
+  let minSlot = validEntries[0].slotMs
+  let maxSlot = validEntries[0].slotMs
+
+  for (const entry of validEntries) {
+    if (entry.slotMs < minSlot) {
+      minSlot = entry.slotMs
+    }
+
+    if (entry.slotMs > maxSlot) {
+      maxSlot = entry.slotMs
+    }
+  }
+
+  const slotCount = Math.floor((maxSlot - minSlot) / PACKAGE_INTERVAL_MS) + 1
+  const scheduledAt: string[] = []
+
+  for (let index = 0; index < slotCount; index++) {
+    scheduledAt.push(new Date(minSlot + index * PACKAGE_INTERVAL_MS).toISOString())
+  }
+
+  const series = new Map<string, { listing: PackageHistoryValue[]; sales: PackageHistoryValue[] }>()
+
+  for (const id of AWAKENING_ITEM_IDS) {
+    series.set(id, {
+      listing: Array<PackageHistoryValue>(slotCount).fill('missing'),
+      sales: Array<PackageHistoryValue>(slotCount).fill('missing')
+    })
+  }
+
+  for (const entry of validEntries) {
+    const index = Math.floor((entry.slotMs - minSlot) / PACKAGE_INTERVAL_MS)
+    const target = series.get(entry.marketId)
+
+    if (!target || index < 0 || index >= slotCount) {
+      continue
+    }
+
+    if (entry.kind === 'listing') {
+      target.listing[index] = entry.gold
+    } else {
+      target.sales[index] = entry.gold
+    }
+  }
+
+  const items = Object.fromEntries(series) as Record<string, PackageHistorySeries>
+
+  return {
+    observedFrom: scheduledAt[0],
+    scheduledAt,
+    items
+  }
+}
 
 type Quote<T, Empty extends string> =
   | ({ status: 'ok' | 'stale'; checkedAt: string } & T)
@@ -120,6 +232,45 @@ export class PackagePricesService {
     ])
 
     return { slug, revision, quotes, goldRate }
+  }
+
+  async getHistory(slug: string, revision: string) {
+    if (slug !== AWAKENING.slug || revision !== AWAKENING.revision) {
+      throw new PackagePriceFailure('notFound')
+    }
+
+    const { readHistory } = this.#dependencies
+
+    if (!readHistory || !this.#hasPublishedAnalysis) {
+      throw new PackagePriceFailure('unavailable')
+    }
+
+    const published = await this.#hasPublishedAnalysis(slug).catch(() => {
+      throw new PackagePriceFailure('unavailable')
+    })
+
+    if (!published) {
+      throw new PackagePriceFailure('notFound')
+    }
+
+    const entries = await readHistory(slug, revision, {
+      from: new Date(AWAKENING.saleStartsAt),
+      to: new Date(AWAKENING.saleEndsAt)
+    }).catch(() => {
+      throw new PackagePriceFailure('unavailable')
+    })
+
+    const { observedFrom, scheduledAt, items } = buildAwakeningHistory(entries)
+    const ended = this.#now() >= AWAKENING_END
+
+    return {
+      slug,
+      revision,
+      observedFrom,
+      ended,
+      scheduledAt,
+      items
+    }
   }
 
   async getPrices(slug: string, revision: string) {
