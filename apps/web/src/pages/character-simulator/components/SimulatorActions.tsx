@@ -256,7 +256,11 @@ export function SimulatorActions({
       <Button size="sm" variant="ghost" disabled={!dirty} onClick={onReset}>
         초기화
       </Button>
-      <ClipboardCopyButton label="공유" text={shareUrl(changes)} />
+      <ClipboardCopyButton
+        label="공유"
+        text={shareUrl(changes)}
+        successMessage="링크가 복사되었어요"
+      />
       {open && (
         <SimulatorWindow title={title} narrow={narrow} onOpenChange={setOpen}>
           {content}

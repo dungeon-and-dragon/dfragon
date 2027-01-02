@@ -1,4 +1,4 @@
-.owned-adventure-notice {
+.toast {
   position: relative;
   isolation: isolate;
   background:
@@ -22,7 +22,7 @@
 }
 
 @supports (mask-composite: exclude) {
-  .owned-adventure-notice::before {
+  .toast::before {
     content: '';
     position: absolute;
     inset: 0;

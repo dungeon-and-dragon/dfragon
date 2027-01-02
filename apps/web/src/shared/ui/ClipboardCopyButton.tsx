@@ -1,21 +1,27 @@
 import { Button, CheckIcon, CopyIcon, WarningCircleIcon } from '@dfragon/ui'
 import { useClipboardCopy } from '#shared/lib/useClipboardCopy'
 import { HeaderTooltip, tooltipTriggerClass } from './HeaderTooltip'
+import { Toast } from './Toast'
 
 const FAILURE_MESSAGE = '클립보드에 복사하지 못했습니다.'
 
 export function ClipboardCopyButton({
   text,
-  label
+  label,
+  successMessage
 }: {
   text: string
   label?: string
+  successMessage?: string
 }): React.JSX.Element {
   const clipboard = useClipboardCopy(text)
   const Icon = clipboard.status === 'copied' ? CheckIcon : CopyIcon
 
   return (
     <>
+      {successMessage !== undefined && (
+        <Toast message={clipboard.status === 'copied' ? successMessage : undefined} />
+      )}
       {clipboard.status === 'failed' && (
         <p
           title={FAILURE_MESSAGE}

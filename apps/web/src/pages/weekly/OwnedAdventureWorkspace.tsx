@@ -23,7 +23,7 @@ import {
 } from '#shared/ui/table-preferences'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { StateMessage } from '#shared/ui/StateMessage'
-import { AdventureNotice } from './AdventureNotice'
+import { Toast } from '#shared/ui/Toast'
 import {
   AdventureRosterLabel,
   AdventureRosterTable,
@@ -241,7 +241,7 @@ function ManagementView({
           </header>
         </section>
       )}
-      <AdventureNotice message={actions.notice?.message} />
+      <Toast message={actions.notice?.message} />
       {listError !== null && (
         <StateMessage kind="error">{accountErrorMessage(listError)}</StateMessage>
       )}
