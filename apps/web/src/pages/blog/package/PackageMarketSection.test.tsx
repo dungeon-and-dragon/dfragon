@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { AWAKENING, PACKAGE_INTERVAL_MS } from '@dfragon/lib/package-analysis'
+import { analyzePackage, AWAKENING, PACKAGE_INTERVAL_MS } from '@dfragon/lib/package-analysis'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import type { PackageHistoryValue, PackageMarketHistory } from '#pages/blog/api/package-prices'
 import { PackageCalculator } from './PackageCalculator'
-import { buildRouteRecoveryMetrics } from './market-history'
+import { buildItemMarketMetrics, buildRouteRecoveryMetrics } from './market-history'
 import { AWAKENING_2027_PACKAGE } from './packages-data'
 import { applyPackageQuotes, nextPackageMarketRefetchMs } from './usePackageMarket'
 
@@ -301,6 +301,24 @@ it('최신 스냅샷이 정시 이력보다 새로우면 스냅샷 가격을 우
 
   await clickButton(container, '2027 각성의 서 오라 상자')
   expect(container.querySelector('.pkg27-market-fixed-dock')?.textContent).toContain('640만')
+
+  // 스냅샷이 03:05로 먼저 도착해도 1시간 등락률은 02:00 슬롯(520만)과 비교한다.
+  const aheadMetrics = buildItemMarketMetrics(
+    history,
+    'awakening-aura',
+    { value: 5_720_000, observed: true, checkedAt: '2027-01-01T03:05:00.000Z' },
+    { value: null, observed: true, checkedAt: '2027-01-01T03:05:00.000Z' },
+    '24h'
+  )
+  expect(aheadMetrics.delta1h?.diff).toBe(520_000)
+  expect(aheadMetrics.delta1h?.pct).toBeCloseTo(10, 5)
+  expect(aheadMetrics.currentSales).toBeNull()
+
+  // 스냅샷 조회가 비어 있고 이력만 도착한 경우에도 계산기용 spec.market이 이력 최신가를 사용한다.
+  const historyOnlySpec = applyPackageQuotes([], false, AWAKENING_2027_PACKAGE.rate, history)
+  expect(historyOnlySpec.market.find((item) => item.marketId === 'awakening-aura')?.lowest).toBe(
+    5_200_000
+  )
 })
 
 it('24시간 25슬롯과 7일 169슬롯 경계, 3경로 순회수 골드 계산을 정확히 반영한다', async () => {
@@ -309,6 +327,8 @@ it('24시간 25슬롯과 7일 169슬롯 경계, 3경로 순회수 골드 계산�
   history.items['awakening-bundle'].listing[155] = 20_000_000
   history.items['awakening-bundle'].listing[11] = 15_000_000
   history.items['awakening-bundle'].listing[10] = 10_000_000
+  // 인덱스 150은 결측 슬롯으로 설정해 3경로 값도 null이 됨을 검증한다.
+  history.items['awakening-bundle'].listing[150] = 'missing'
 
   const { container, spec } = await renderMarket(false, history)
 
@@ -322,8 +342,53 @@ it('24시간 25슬롯과 7일 169슬롯 경계, 3경로 순회수 골드 계산�
   const routeMetrics = buildRouteRecoveryMetrics(spec, history, '7d')
   expect(routeMetrics.series).toHaveLength(3)
   expect(routeMetrics.series.every((line) => line.values.length === 169)).toBe(true)
-  expect(routeMetrics.bestNetGold).not.toBeNull()
-  expect(routeMetrics.bestNetGold).toBeGreaterThan(0)
+
+  // 결측 슬롯(인덱스 150 -> 7일 슬라이스 내 150 - 11 = 139)은 통판매 경로에서 null이 된다.
+  expect(routeMetrics.series[0].values[139]).toBeNull()
+
+  // 최신 슬롯(인덱스 179)의 3경로 순회수 골드가 analyzePackage 결과와 정확히 일치한다.
+  const lastIndex = history.scheduledAt.length - 1
+  const lastPrices = Object.fromEntries(
+    spec.market.map((item) => [
+      item.marketId,
+      {
+        lowestListingGold: history.items[item.marketId].listing[lastIndex] as number,
+        recentSaleGold: history.items[item.marketId].sales[lastIndex] as number
+      }
+    ])
+  )
+  const expected = analyzePackage(
+    spec.definition!,
+    { fetchedAt: history.scheduledAt[lastIndex], prices: lastPrices },
+    {
+      discountBps: 0,
+      auctionFeeBps: Math.round(spec.fee * 100),
+      wonPerMillionGold: spec.rate,
+      purchases: spec.purchaseCount,
+      scenarios: spec.routes
+        .filter((route) => route.actions !== undefined)
+        .map((route) => ({ id: route.value, actions: route.actions ?? [] }))
+    }
+  )
+
+  for (const [index, scenario] of expected.scenarios.entries()) {
+    expect(routeMetrics.series[index].values.at(-1)).toBe(scenario.rounds.at(-1)?.listing.netGold)
+  }
+
+  const bestScenario = expected.scenarios.reduce((best, current) => {
+    const bestGold = best.rounds.at(-1)?.listing.netGold ?? -Infinity
+    const currentGold = current.rounds.at(-1)?.listing.netGold ?? -Infinity
+
+    if (currentGold > bestGold) {
+      return current
+    }
+
+    return best
+  })
+  expect(routeMetrics.bestNetGold).toBe(bestScenario.rounds.at(-1)?.listing.netGold)
+  expect(routeMetrics.bestLabel).toBe(
+    spec.routes.find((route) => route.value === bestScenario.id)?.label
+  )
 })
 
 it('모바일 컴팩트 표에서 BottomSheet를 열고 닫으며 PC 고정 상태에서 모바일 전환 시 선택한 품목을 표시한다', async () => {
@@ -337,19 +402,29 @@ it('모바일 컴팩트 표에서 BottomSheet를 열고 닫으며 PC 고정 상�
   expect(container.querySelector('.pkg27-market-fixed-dock')).toBeNull()
   expect(document.querySelector('[role="dialog"]')).toBeNull()
 
-  // 모바일에서는 축약 품목명이 표시되고, 칭호 상자를 탭하면 이전 PC 고정 품목이 아닌 칭호 상자가 열린다.
+  // 모바일에서는 모든 축약 품목명이 표시되고, 칭호 상자를 탭하면 이전 PC 고정 품목이 아닌 칭호 상자가 열린다.
   expect(findRowButton(container, 'awakening-bundle').textContent).toBe('패키지')
+  expect(findRowButton(container, 'awakening-sera').textContent).toBe('세라 상자')
+  expect(findRowButton(container, 'awakening-amplify-box').textContent).toBe('증폭권 상자')
   await clickButton(container, '칭호 상자')
 
   const dialog = document.querySelector('[role="dialog"]')
   expect(dialog).not.toBeNull()
   expect(dialog?.textContent).toContain('2027 각성의 서 칭호 상자')
   expect(dialog?.textContent).toContain('최근 거래가 대비')
+  await clickButton(dialog!, '24시간')
+  expect(dialog?.textContent).toContain('기간 최저')
 
   const closeButton = dialog?.querySelector<HTMLButtonElement>('button[aria-label="닫기"]')
   expect(closeButton).not.toBeNull()
   await act(async () => closeButton?.click())
   expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+  // 모바일 시세 보기에서 10개 순회수 대표 행을 탭하면 3경로 비교 시트가 열린다.
+  await clickButton(container, '시세 보기')
+  expect(findRowButton(container, '__route_recovery__').textContent).toBe('10개 순회수')
+  await clickButton(container, '10개 순회수')
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('최고 회수 경로')
 })
 
 it('정시 직후 새 슬롯이 아직 도착하지 않았을 때만 짧은 간격으로 재시도하고 판매 종료 시 중단한다', () => {
