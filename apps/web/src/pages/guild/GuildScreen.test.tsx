@@ -137,14 +137,14 @@ it('제목 상자에 길드 이름과 길드원 수만 두고 열은 순번, 캐
     '1,234,567',
     '모험단1'
   ])
-  await vi.waitFor(() =>
-    expect(container.querySelector('tbody button[aria-haspopup="dialog"]')?.textContent).toBe(
-      '모험단1'
-    )
-  )
+  await vi.waitFor(() => {
+    const link = bodyRows()[0]?.querySelector<HTMLAnchorElement>('a[href^="/adventures?"]')
+    expect(link?.textContent).toBe('모험단1')
+    expect(new URL(link!.href).searchParams.get('publicAdventureId')).toBe(JSON.stringify('31'))
+  })
   expect(bodyRows()[1]?.textContent).toContain('모험단2')
   expect(
-    bodyRows()[1]?.querySelector('a[href^="/adventures/"], button[aria-haspopup="dialog"]')
+    bodyRows()[1]?.querySelector('a[href^="/adventures"], button[aria-haspopup="dialog"]')
   ).toBeNull()
 })
 

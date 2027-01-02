@@ -1,18 +1,25 @@
-import type { AccessLogEnv } from '@dfragon/http-server'
+import { type AccessLogEnv, recordAccessLogErrorCode } from '@dfragon/http-server'
 import { Hono } from 'hono'
 import type {
   AdventureGuildService,
   AdventureSettingsService
 } from '#application/adventure-guild/index.js'
 import { parseCharacterIdentity } from '@dfragon/server-core/domain/character-identity.js'
+import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
 import { readQuery } from '#presentation/http/request-query.js'
 import { parseActivityQuery, toAdventureCharactersResponse, toGuildMembersResponse } from './dto.js'
-import { parseAdventureId, toPublicCharacter, toPublicWeeklyResponse } from './settings-dto.js'
+import {
+  parseAdventureId,
+  publicRefreshInput,
+  toPublicCharacter,
+  toPublicWeeklyResponse
+} from './settings-dto.js'
 
 export class AdventureGuildController {
   constructor(
     private readonly service: AdventureGuildService,
-    private readonly settings?: AdventureSettingsService
+    private readonly settings: AdventureSettingsService | undefined,
+    private readonly webOrigin: string | undefined
   ) {}
 
   routes(): Hono<AccessLogEnv> {
@@ -95,6 +102,32 @@ export class AdventureGuildController {
         }
 
         return c.json(toPublicWeeklyResponse(result))
+      })
+
+      routes.get('/public/adventures/:adventureId/refresh', async (c) => {
+        c.header('Cache-Control', 'no-store')
+        const id = parseAdventureId(c.req.param('adventureId'))
+        const pending = await settings.publicAdventureRefreshPending(id)
+
+        return c.json({ pending })
+      })
+
+      routes.post('/public/adventures/:adventureId/refresh', async (c) => {
+        c.header('Cache-Control', 'no-store')
+        if (this.webOrigin === undefined || c.req.header('Origin') !== this.webOrigin) {
+          const code = 'ADVENTURE_ORIGIN_REQUIRED'
+          recordAccessLogErrorCode(c, code)
+
+          return c.json({ error: { code } }, 403)
+        }
+        const input = publicRefreshInput.safeParse(await c.req.json().catch(() => null))
+        if (!input.success) {
+          throw new CharacterDetailFailure('query')
+        }
+        const id = parseAdventureId(c.req.param('adventureId'))
+        await settings.refreshPublicAdventure(id)
+
+        return c.json({ accepted: true })
       })
 
       routes.get('/public/adventures/:adventureId/activity', async (c) => {

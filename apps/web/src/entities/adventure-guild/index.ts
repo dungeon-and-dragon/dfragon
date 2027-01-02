@@ -61,5 +61,6 @@ export {
   requestAdventureAffiliation,
   requestPublicAdventure,
   requestPublicAdventureByName,
+  requestPublicAdventureRefresh,
   requestPublicAdventureWeekly
 } from './api/public-adventure'

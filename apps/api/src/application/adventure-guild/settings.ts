@@ -6,6 +6,7 @@ import type {
 import { TimelineSyncRequestService } from '#application/character-timeline/index.js'
 import { AdventureAccessFailure } from '#domain/adventure-guild/index.js'
 import { CharacterDetailFailure } from '@dfragon/server-core/domain/character-failure.js'
+import { LRUCache } from 'lru-cache'
 import { AdventureGuildService, noSeasonBackfill } from './service.js'
 import type { AdventureSettingsRepository, OwnedAdventureScope } from './repository.js'
 import type { AdventureSetupWarningRefresh } from './setup-warning-refresh.js'
@@ -17,7 +18,17 @@ type ManagedScope = Pick<
   readonly service: AdventureGuildService
 }
 
+const PUBLIC_REFRESH_COOLDOWN_MS = 5 * 60_000
+const PUBLIC_REFRESH_CACHE_MAX = 4096
+const timelineClock = { now: () => new Date() }
+
 export class AdventureSettingsService {
+  private readonly publicRefreshCooldowns = new LRUCache<bigint, true>({
+    max: PUBLIC_REFRESH_CACHE_MAX,
+    ttl: PUBLIC_REFRESH_COOLDOWN_MS
+  })
+  private readonly publicRefreshRequests = new Map<bigint, Promise<void>>()
+
   constructor(
     private readonly repository: AdventureSettingsRepository,
     private readonly onRemovalChanged: () => void,
@@ -38,6 +49,29 @@ export class AdventureSettingsService {
 
   publicWeekly(adventureId: bigint) {
     return this.repository.publicWeekly(adventureId)
+  }
+
+  async publicAdventureRefreshPending(adventureId: bigint): Promise<boolean> {
+    const { characters, timelinePending } =
+      await this.repository.readPublicRefreshStatus(adventureId)
+
+    return timelinePending || this.setupWarningRefresh?.isPending(adventureId, characters) === true
+  }
+
+  async refreshPublicAdventure(adventureId: bigint): Promise<void> {
+    if (this.publicRefreshCooldowns.get(adventureId) !== undefined) {
+      return
+    }
+    const existing = this.publicRefreshRequests.get(adventureId)
+    if (existing !== undefined) {
+      return existing
+    }
+    const request = this.startPublicRefresh(adventureId).finally(() => {
+      this.publicRefreshRequests.delete(adventureId)
+    })
+    this.publicRefreshRequests.set(adventureId, request)
+
+    return request
   }
 
   async publicActivity(adventureId: bigint, seasonId: number | undefined) {
@@ -68,7 +102,7 @@ export class AdventureSettingsService {
       ({ timelineRequests, repository, adventureName, readCharacters }) => {
         const timeline =
           timelineRequests !== undefined
-            ? new TimelineSyncRequestService(timelineRequests, { now: () => new Date() })
+            ? new TimelineSyncRequestService(timelineRequests, timelineClock)
             : undefined
         const service = new AdventureGuildService(repository, timeline ?? noSeasonBackfill)
 
@@ -87,9 +121,7 @@ export class AdventureSettingsService {
         }
         const rows = await repository.readAdventureCharacters(adventureId)
         const identities = rows.map(({ serverId, characterId }) => ({ serverId, characterId }))
-        const timeline = new TimelineSyncRequestService(timelineRequests, {
-          now: () => new Date()
-        })
+        const timeline = new TimelineSyncRequestService(timelineRequests, timelineClock)
         await timeline.request(identities)
 
         return identities
@@ -144,6 +176,19 @@ export class AdventureSettingsService {
 
   async unlink(accountId: bigint, adventureId: bigint) {
     this.assertSaved(await this.repository.unlink(accountId, adventureId))
+  }
+
+  private async startPublicRefresh(adventureId: bigint): Promise<void> {
+    const characters = await this.repository.requestPublicRefresh(
+      adventureId,
+      (characters, repository) =>
+        new TimelineSyncRequestService(repository, timelineClock).request(characters)
+    )
+    if (characters.length === 0) {
+      return
+    }
+    this.publicRefreshCooldowns.set(adventureId, true)
+    this.setupWarningRefresh?.start(adventureId, characters, 'public')
   }
 
   private async requireOwned<T>(

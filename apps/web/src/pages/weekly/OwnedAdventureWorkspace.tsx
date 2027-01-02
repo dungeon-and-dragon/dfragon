@@ -22,6 +22,7 @@ import {
 } from '#shared/ui/table-preferences'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import { StateMessage } from '#shared/ui/StateMessage'
+import { AdventureNotice } from './AdventureNotice'
 import {
   AdventureRosterLabel,
   AdventureRosterTable,
@@ -61,7 +62,6 @@ import {
 } from './roster-filter'
 import { hasRosterChanges } from './roster-layout'
 import { RosterFilterBar } from './RosterFilterBar'
-import './owned-adventure-notice.css'
 
 export type ManagementPanel = 'settings'
 export type ManagementSelection = { adventureId: string; panel?: ManagementPanel }
@@ -193,10 +193,6 @@ function ManagementView({
     onNavigate({ adventureId: activeId, panel: 'settings' })
   }
 
-  function showRefreshNotice(characterCount: number): void {
-    actions.showNotice(`캐릭터 ${formatNumber(characterCount)}명이 갱신됐어요.`)
-  }
-
   return (
     <div className="site-panels">
       {!showSettings && (
@@ -234,7 +230,7 @@ function ManagementView({
               {refreshTargets.length > 0 && (
                 <AdventureRefreshButton
                   targets={refreshTargets}
-                  onRefreshComplete={showRefreshNotice}
+                  onRefreshComplete={actions.showRefreshNotice}
                 />
               )}
               <Link to="/account/adventure-verification" className="btn btn-secondary btn-sm">
@@ -244,17 +240,7 @@ function ManagementView({
           </header>
         </section>
       )}
-      <div
-        role="status"
-        aria-atomic="true"
-        className="pointer-events-none fixed inset-x-0 top-2 z-popover flex justify-center px-4 md:top-4"
-      >
-        {actions.notice !== null && (
-          <span className="owned-adventure-notice rounded-panel px-6 py-3 text-center text-[18px]/[24px] font-semibold text-canvas">
-            {actions.notice.message}
-          </span>
-        )}
-      </div>
+      <AdventureNotice message={actions.notice?.message} />
       {listError !== null && (
         <StateMessage kind="error">{accountErrorMessage(listError)}</StateMessage>
       )}

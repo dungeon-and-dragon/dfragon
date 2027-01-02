@@ -146,6 +146,66 @@ test('공개 시즌 활동은 세션 없이 조회하고 잘못된 ID와 시즌�
   ])
 })
 
+test('공개 갱신은 웹 Origin과 빈 JSON 객체를 확인하고 접수에 실패하면 재시도할 수 있다', async (t) => {
+  const unused = async (): Promise<never> => assert.fail('Neople을 부르면 안 된다')
+  const { account, adventureSettings } = ownedAdventureOptions(emptyAdventureGuildRepository)
+  const requested: bigint[] = []
+  const { app } = await createApiHttpApp({
+    search: { searchCharacters: unused },
+    details: { fetchDetails: unused, catalog: new CatalogService(unused) },
+    todayGrade: { fetchShopGrade: unused },
+    account,
+    adventureSettings: {
+      ...adventureSettings,
+      readPublicRefreshStatus: async () => ({ characters: [], timelinePending: false }),
+      requestPublicRefresh: async (adventureId) => {
+        requested.push(adventureId)
+        if (requested.length === 1) {
+          throw new Error('synthetic database failure')
+        }
+
+        return []
+      }
+    },
+    writeAccessLog: () => undefined
+  })
+  t.after(() => app.close())
+  await app.listen(0, '127.0.0.1')
+  const origin = await app.getUrl()
+  const refresh = `${origin}/public/adventures/${ownedAdventureId}/refresh`
+  const post = (body: string, requestOrigin?: string) => {
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    if (requestOrigin !== undefined) {
+      headers.set('Origin', requestOrigin)
+    }
+
+    return fetch(refresh, { method: 'POST', headers, body })
+  }
+
+  assert.equal((await post('{}')).status, 403)
+  assert.equal((await post('{}', 'https://other.example')).status, 403)
+  for (const body of ['', 'null', '[]', '{"accountId":"7"}']) {
+    const rejected = await post(body, account.webOrigin)
+    assert.equal(rejected.status, 400, body)
+    assert.equal(rejected.headers.get('Cache-Control'), 'no-store')
+  }
+  assert.equal((await fetch(`${origin}/public/adventures/invalid/refresh`)).status, 400)
+  assert.deepEqual(requested, [])
+
+  const failed = await post('{}', account.webOrigin)
+  assert.equal(failed.status, 500)
+  assert.equal(failed.headers.get('Cache-Control'), 'no-store')
+  const retry = await post('{}', account.webOrigin)
+  assert.equal(retry.status, 200)
+  assert.equal(retry.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(await retry.json(), { accepted: true })
+  const status = await fetch(refresh)
+  assert.equal(status.status, 200)
+  assert.equal(status.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(await status.json(), { pending: false })
+  assert.deepEqual(requested, [ownedAdventureId, ownedAdventureId])
+})
+
 test('모험단 조회는 인코딩한 이름을 풀어 읽고 그 이름과 근사 여부를 포함한 저장된 점수, 세트가 붙은 캐릭터 행을 준다', async () => {
   const names: string[] = []
   const equipmentSet = { id: 'synthetic-set', name: '합성 세트' }

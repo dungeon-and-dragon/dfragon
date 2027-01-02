@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient
 } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   AccountRequestError,
   type OwnedAdventure,
@@ -29,6 +29,7 @@ import {
 } from './owned-management'
 import type { RefreshTarget } from './useAdventureRefresh'
 import type { AdventureWeekly } from '#entities/adventure-guild'
+import { useAdventureNotice } from '#pages/weekly/useAdventureNotice'
 
 const listKey = ['owned-adventures'] as const
 const MAX_VISIBILITY_TARGETS = 500
@@ -239,21 +240,7 @@ export function useOwnedAdventureActions(accountId: string) {
   const running = useRef(false)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  const [notice, setNotice] = useState<{ message: string } | null>(null)
-
-  useEffect(() => {
-    if (notice === null) {
-      return
-    }
-
-    const timer = window.setTimeout(() => setNotice(null), 3000)
-
-    return () => window.clearTimeout(timer)
-  }, [notice])
-
-  function showNotice(message: string): void {
-    setNotice({ message })
-  }
+  const { notice, showNotice, showRefreshNotice, clearNotice } = useAdventureNotice()
 
   async function run(action: () => Promise<void>, adventureId?: string): Promise<boolean> {
     if (running.current) {
@@ -262,7 +249,7 @@ export function useOwnedAdventureActions(accountId: string) {
     running.current = true
     setPending(true)
     setFailure(null)
-    setNotice(null)
+    clearNotice()
 
     try {
       await action()
@@ -387,7 +374,7 @@ export function useOwnedAdventureActions(accountId: string) {
     pending,
     failure,
     notice,
-    showNotice,
+    showRefreshNotice,
     changeDefaultVisibility,
     saveVisibility,
     changeCharacterOrder,

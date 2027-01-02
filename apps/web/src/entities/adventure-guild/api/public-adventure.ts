@@ -1,7 +1,7 @@
+import type { z } from 'zod'
 import { createJsonRequest } from '#shared/api/json-request'
 import { API_BASE_URL, dfragonHttp } from '#shared/api/dfragon-api'
 import {
-  type AdventureAffiliation,
   adventureAffiliationSchema,
   publicAdventureSchema
 } from '#entities/adventure-guild/model/adventure-guild'
@@ -25,17 +25,24 @@ export function requestPublicAdventureByName(adventureName: string, signal: Abor
   )
 }
 
-export function requestPublicAdventureWeekly(
-  { adventureId, adventureName }: Pick<AdventureAffiliation, 'adventureId' | 'adventureName'>,
-  signal: AbortSignal
-) {
+export function requestPublicAdventureWeekly(adventureId: string, signal: AbortSignal) {
   return request(
     `/public/adventures/${encodeURIComponent(adventureId)}/weekly`,
-    publicAdventureWeeklySchema.refine(
-      (result) => result.adventureId === adventureId && result.adventureName === adventureName
-    ),
+    publicAdventureWeeklySchema.refine((result) => result.adventureId === adventureId),
     { signal, plainNotFoundCode: 'ADVENTURE_NOT_FOUND' }
   )
+}
+
+export function requestPublicAdventureRefresh<Schema extends z.ZodType>(
+  adventureId: string,
+  schema: Schema,
+  { method, signal }: { method?: 'post'; signal?: AbortSignal } = {}
+) {
+  return request(`/public/adventures/${encodeURIComponent(adventureId)}/refresh`, schema, {
+    method,
+    signal,
+    ...(method === 'post' && { json: {} })
+  })
 }
 
 export function requestAdventureAffiliation(

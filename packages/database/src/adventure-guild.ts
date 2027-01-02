@@ -158,15 +158,17 @@ export function readAdventureCharacters(
 
 export async function hasAdventureTimelineSyncRequests(
   client: DatabaseTransaction,
-  adventureId: bigint
+  adventureId: bigint,
+  { publicOnly = false }: { publicOnly?: boolean } = {}
 ): Promise<boolean> {
+  const characterFilter = publicOnly ? publicAdventureCharacter : activeSettledAdventureCharacter
   const [{ pending }] = await client.$queryRaw<[{ pending: boolean }]>`
     SELECT EXISTS (
       SELECT 1
       FROM characters c
       JOIN timeline_sync_requests request
         ON request.server_id = c.server_id AND request.character_id = c.character_id
-      WHERE c.adventure_id = ${adventureId} AND ${activeSettledAdventureCharacter} AND request.kind = 'sync' AND request.season_id = 0
+      WHERE c.adventure_id = ${adventureId} AND ${characterFilter} AND request.kind = 'sync' AND request.season_id = 0
     ) AS pending`
 
   return pending

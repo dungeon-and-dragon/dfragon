@@ -31,12 +31,14 @@ export async function requestTimelineSync(
   const characterIds = requests.map(({ characterId }) => characterId)
   const seasonIds = requests.map(({ seasonId }) => seasonId)
 
+  // 공개 갱신과 소유자 갱신처럼 대상이 겹치는 INSERT는 같은 순서로 행을 잠근다.
   if (!awaited) {
     await client.$executeRaw`
       INSERT INTO "timeline_sync_requests" ("kind", "server_id", "character_id", "season_id")
       SELECT DISTINCT requested.kind, requested.server_id, requested.character_id, requested.season_id
       FROM unnest(${kinds}::text[], ${serverIds}::text[], ${characterIds}::text[], ${seasonIds}::int[])
         AS requested(kind, server_id, character_id, season_id)
+      ORDER BY requested.kind, requested.server_id, requested.character_id, requested.season_id
       ON CONFLICT DO NOTHING`
 
     return
@@ -48,6 +50,7 @@ export async function requestTimelineSync(
     SELECT DISTINCT requested.kind, requested.server_id, requested.character_id, requested.season_id, now()
     FROM unnest(${kinds}::text[], ${serverIds}::text[], ${characterIds}::text[], ${seasonIds}::int[])
       AS requested(kind, server_id, character_id, season_id)
+    ORDER BY requested.kind, requested.server_id, requested.character_id, requested.season_id
     ON CONFLICT ("kind", "server_id", "character_id", "season_id") DO UPDATE
       SET "awaited_at" = EXCLUDED."awaited_at"
       WHERE "timeline_sync_requests"."awaited_at" IS NULL`

@@ -11,7 +11,6 @@ import {
 } from '#widgets/verified-adventure/api/verified-adventure.handlers'
 import { AdventureLink } from './AdventureLink'
 import { AdventureRosterDialog, type RosterCharacter } from './AdventureRosterDialog'
-import { PublicAdventureRosterDialog } from './PublicAdventureRosterDialog'
 
 const meta = {
   title: 'Patterns/모험단',
@@ -32,12 +31,6 @@ const adventure = { adventureId: '31', adventureName: '모험단1', hasVisibleCh
 const characters = storyRankedCharacters(13)
 
 function VisitorRoster(): React.JSX.Element {
-  const [open, setOpen] = useState(true)
-
-  function close(): void {
-    setOpen(false)
-  }
-
   return (
     <AccountSessionProvider>
       <AdventureLink
@@ -46,7 +39,6 @@ function VisitorRoster(): React.JSX.Element {
         characterId="story-character-1"
         eager
       />
-      {open && <PublicAdventureRosterDialog adventure={adventure} close={close} />}
     </AccountSessionProvider>
   )
 }

@@ -1,7 +1,9 @@
 import {
   type DatabaseClient,
   createDatabaseAdventureSettingsStore,
-  readOwnedAdventureCharacters
+  hasAdventureTimelineSyncRequests,
+  readOwnedAdventureCharacters,
+  readPublicAdventureCharacterKeys
 } from '@dfragon/database'
 import type {
   AdventureSettingsRepository,
@@ -25,6 +27,38 @@ export function createAdventureSettingsRepository(
         (transaction) => readPublicAdventureWeeklyClears(transaction, adventureId, new Date()),
         { isolationLevel: 'RepeatableRead' }
       ),
+    readPublicRefreshStatus(adventureId) {
+      if (development) {
+        return Promise.resolve({ characters: [], timelinePending: false })
+      }
+
+      return client.$transaction(
+        async (transaction) => {
+          const characters =
+            (await readPublicAdventureCharacterKeys(transaction, adventureId)) ?? []
+          const timelinePending =
+            characters.length > 0 &&
+            (await hasAdventureTimelineSyncRequests(transaction, adventureId, { publicOnly: true }))
+
+          return { characters, timelinePending }
+        },
+        { isolationLevel: 'RepeatableRead' }
+      )
+    },
+    requestPublicRefresh(adventureId, requestTimeline) {
+      if (development) {
+        return Promise.resolve([])
+      }
+
+      return client.$transaction(async (transaction) => {
+        const characters = (await readPublicAdventureCharacterKeys(transaction, adventureId)) ?? []
+        if (characters.length > 0) {
+          await requestTimeline(characters, new DatabaseTimelineSyncRequestRepository(transaction))
+        }
+
+        return characters
+      })
+    },
     publicActivity: (adventureId, seasonId) =>
       client.$transaction(
         (transaction) =>

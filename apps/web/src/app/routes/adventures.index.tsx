@@ -5,7 +5,21 @@ import { pageHead } from '#shared/lib/page-head'
 type AdventureSearch = ReturnType<typeof parseWeeklySearch> & {
   adventureId?: string
   adventureName?: string
+  publicAdventureId?: string
   panel?: 'settings'
+}
+
+const ADVENTURE_ID = /^[1-9][0-9]{0,18}$/
+
+function parsePublicId(value: unknown): string | undefined {
+  if (typeof value === 'string' || (typeof value === 'number' && Number.isSafeInteger(value))) {
+    const id = String(value)
+    if (ADVENTURE_ID.test(id)) {
+      return id
+    }
+  }
+
+  return undefined
 }
 
 function parseAdventureName(value: unknown): string | undefined {
@@ -30,6 +44,7 @@ export const Route = createFileRoute('/adventures/')({
     ...parseWeeklySearch(search),
     adventureId: typeof search.adventureId === 'string' ? search.adventureId : undefined,
     adventureName: parseAdventureName(search.adventureName),
+    publicAdventureId: parsePublicId(search.publicAdventureId),
     panel: search.panel === 'settings' ? search.panel : undefined
   }),
   component: AdventureLandingPage

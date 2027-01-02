@@ -1,5 +1,6 @@
 import { MALE_CRUSADER_JOB } from '@dfragon/lib'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { publicRefreshHandlers } from '#pages/weekly/api/adventure.handlers'
 import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { HttpResponse, http } from 'msw'
 import {
@@ -89,6 +90,7 @@ function tabStory(
 
   const msw = [
     ...characterDetailHandlers(detail, history),
+    ...publicRefreshHandlers,
     http.get(characterUrl(character, '/avatar-prices'), ({ request }) => {
       const itemIds = new URL(request.url).searchParams.get('itemIds')?.split(',') ?? []
       const prices = Object.fromEntries(
@@ -112,8 +114,12 @@ function tabStory(
       `${API_BASE_URL}/public/adventures/by-character/${character.serverId}/${character.characterId}`,
       () => HttpResponse.json(affiliation)
     ),
-    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
-      HttpResponse.json({ ...affiliation, characters })
+    http.get(`${API_BASE_URL}/public/adventures/31/weekly`, () =>
+      HttpResponse.json({
+        ...affiliation,
+        clearNames: [],
+        characters: characters.map((row) => ({ ...row, weeklyClears: [], setupWarnings: [] }))
+      })
     )
   ]
 

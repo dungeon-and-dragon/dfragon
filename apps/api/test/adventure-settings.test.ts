@@ -21,6 +21,7 @@ import {
   readPublicAdventureCharacterKeys,
   recordCharacter,
   recordCharacterBasic,
+  recordCharacterSetupWarnings,
   recordCharacterScore,
   recordContentClearPopulation,
   recordContentClears,
@@ -417,13 +418,18 @@ test('공개 시즌 활동은 공개 캐릭터의 저장된 집계만 반환하�
     '공개 서약',
     '숨긴 서약'
   ])
-  for (const route of [daysPath, 'equipment', 'timeline', 'refresh']) {
+  for (const route of [daysPath, 'equipment', 'timeline']) {
     assert.equal((await request(`${publicPath}/${route}`)).status, 404, route)
     assert.equal((await request(`${ownedPath}/${route}`)).status, 401, route)
     assert.equal((await request(`${ownedPath}/${route}`, visitor)).status, 404, route)
   }
+  assert.equal((await request(`${ownedPath}/refresh`)).status, 401)
+  assert.equal((await request(`${ownedPath}/refresh`, visitor)).status, 404)
+  assert.equal(
+    (await request(`${publicPath}/activity/seasons/11/backfill`, visitor, {})).status,
+    404
+  )
   for (const route of ['refresh', 'activity/seasons/11/backfill']) {
-    assert.equal((await request(`${publicPath}/${route}`, visitor, {})).status, 404, route)
     assert.equal((await request(`${ownedPath}/${route}`, visitor, {})).status, 404, route)
   }
   const hideLast = await request(`${ownedPath}/characters`, owner, {
@@ -1757,6 +1763,175 @@ async function renameFixture(t: TestContext) {
 }
 
 const integration = { skip: databasePort === undefined, timeout: 12_000 }
+
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+
+  return { promise, resolve }
+}
+
+test(
+  '공개 갱신은 중복 접수를 합치고 소유자와 겹쳐도 공개 캐릭터의 대기 상태만 반환한다',
+  integration,
+  async (t) => {
+    const client = database(t)
+    const owner = await user(client)
+    const name = `공개갱신-${randomUUID().slice(0, 8)}`
+    const visible = await enroll(client, name, '공개 캐릭터')
+    const hidden = await enroll(client, name, '숨긴 캐릭터')
+    const removed = await enroll(client, name, '제거한 캐릭터')
+    const unsettled = await enroll(client, name, '소속 확인 중 캐릭터')
+    const noPublic = await enroll(client, `${name}-숨김`, '다른 숨긴 캐릭터')
+    const { adventureId } = visible
+    const identity = ({ serverId, characterId }: typeof visible) => ({ serverId, characterId })
+    await claim(client, owner.id, name, visible)
+    const settingsKey = { accountId: owner.id, adventureId }
+    const settings = await client.adventureSettings.create({
+      data: { ...settingsKey, alias: '설정 유지', defaultVisible: false }
+    })
+    await client.adventureHiddenCharacter.createMany({
+      data: [hidden, noPublic].map((character) => ({
+        adventureId: character.adventureId,
+        ...identity(character)
+      }))
+    })
+    await client.adventureRemovedCharacter.create({ data: { adventureId, ...identity(removed) } })
+    await client.adventurePendingMembership.create({
+      data: { adventureId, ...identity(unsettled), observedName: name, observedAt: new Date() }
+    })
+
+    const visibleEquipmentStarted = deferred()
+    const hiddenEquipmentStarted = deferred()
+    const visibleEquipment = deferred()
+    const hiddenEquipment = deferred()
+    t.after(() => {
+      visibleEquipment.resolve()
+      hiddenEquipment.resolve()
+    })
+    const requests: string[] = []
+    const saved: string[] = []
+    const neople = createNeopleClientForTest('synthetic', {
+      fetch: async (request) => {
+        const path = new URL(request.url).pathname
+        requests.push(path)
+        let character: typeof visible
+        if (path.endsWith(`/${visible.characterId}/equip/equipment`)) {
+          character = visible
+          visibleEquipmentStarted.resolve()
+          await visibleEquipment.promise
+        } else if (path.endsWith(`/${hidden.characterId}/equip/equipment`)) {
+          character = hidden
+          hiddenEquipmentStarted.resolve()
+          await hiddenEquipment.promise
+        } else {
+          assert.fail('갱신 대상의 장비 외 Neople 요청')
+        }
+
+        return NativeResponse.json({
+          ...identity(character),
+          characterName: character.characterName,
+          adventureName: name,
+          jobName: '귀검사(남)',
+          jobGrowName: '眞 웨펀마스터',
+          equipment: [],
+          setItemInfo: []
+        })
+      }
+    })
+    const unused = async (): Promise<never> => assert.fail('전체 상세 요청')
+    const request = await startApi(t, client, undefined, {
+      details: {
+        fetchDetails: unused,
+        fetchSection: createNeopleCharacterSection(neople),
+        catalog: new CatalogService(unused)
+      },
+      recordCharacterSetupWarnings: async (input) => {
+        await recordCharacterSetupWarnings(client, input)
+        saved.push(input.characterId)
+      }
+    })
+    const publicPath = `/public/adventures/${adventureId}/refresh`
+    const ownedPath = `${accountPath}/${adventureId}/refresh`
+    const candidateIds = [visible, hidden, removed, unsettled, noPublic].map(
+      ({ characterId }) => characterId
+    )
+    const readTimelineQueue = async () => {
+      const rows = await client.timelineSyncRequest.findMany({
+        where: { kind: 'sync', seasonId: 0, characterId: { in: candidateIds } },
+        select: { characterId: true }
+      })
+
+      return rows.map(({ characterId }) => characterId).sort()
+    }
+    const removeTimelineRequest = (character: typeof visible) =>
+      client.timelineSyncRequest.deleteMany({
+        where: { kind: 'sync', seasonId: 0, ...identity(character) }
+      })
+    const pending = async (path: string, account?: BrowserAccount) => {
+      const response = await request(path, account)
+      assert.equal(response.status, 200)
+
+      return (await response.json()).pending
+    }
+
+    for (const id of [noPublic.adventureId, 9_223_372_036_854_775_807n]) {
+      const path = `/public/adventures/${id}/refresh`
+      const accepted = await request(path, undefined, {})
+      assert.equal(accepted.status, 200)
+      assert.deepEqual(await accepted.json(), { accepted: true })
+      assert.equal(await pending(path), false)
+    }
+    assert.deepEqual(await readTimelineQueue(), [])
+    assert.deepEqual(requests, [])
+
+    const duplicates = await Promise.all(
+      Array.from({ length: 3 }, () => request(publicPath, undefined, {}))
+    )
+    for (const accepted of duplicates) {
+      assert.equal(accepted.status, 200)
+      assert.deepEqual(await accepted.json(), { accepted: true })
+    }
+    await visibleEquipmentStarted.promise
+    const visibleEquipmentPath = `/df/servers/cain/characters/${visible.characterId}/equip/equipment`
+    const hiddenEquipmentPath = `/df/servers/cain/characters/${hidden.characterId}/equip/equipment`
+    assert.deepEqual(requests, [visibleEquipmentPath])
+    assert.deepEqual(await readTimelineQueue(), [visible.characterId])
+    assert.equal(await pending(publicPath), true)
+
+    assert.equal((await request(ownedPath, owner, {})).status, 200)
+    await hiddenEquipmentStarted.promise
+    assert.deepEqual(requests, [visibleEquipmentPath, hiddenEquipmentPath])
+    assert.deepEqual(await readTimelineQueue(), [visible.characterId, hidden.characterId].sort())
+    await removeTimelineRequest(visible)
+    assert.equal(await pending(publicPath), true)
+
+    visibleEquipment.resolve()
+    while (await pending(publicPath)) {
+      await delay(5, undefined, { signal: t.signal })
+    }
+    assert.equal(await pending(ownedPath, owner), true)
+    assert.deepEqual(saved, [visible.characterId])
+    assert.equal((await request(publicPath, undefined, {})).status, 200)
+    assert.deepEqual(await readTimelineQueue(), [hidden.characterId])
+
+    await removeTimelineRequest(hidden)
+    assert.equal(await pending(publicPath), false)
+    assert.equal(await pending(ownedPath, owner), true)
+    hiddenEquipment.resolve()
+    while (await pending(ownedPath, owner)) {
+      await delay(5, undefined, { signal: t.signal })
+    }
+    assert.deepEqual(saved, [visible.characterId, hidden.characterId])
+    assert.deepEqual(requests, [visibleEquipmentPath, hiddenEquipmentPath])
+    assert.deepEqual(
+      await client.adventureSettings.findUnique({ where: { accountId_adventureId: settingsKey } }),
+      settings
+    )
+  }
+)
 
 test(
   '일괄 갱신 중 한 명의 장비에서 개명을 감지하면 제거한 기준 캐릭터의 기본 정보만 확인하고 소유권과 설정을 유지한다',

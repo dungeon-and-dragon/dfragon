@@ -26,6 +26,15 @@ async function never(): Promise<void> {
   await delay('infinite')
 }
 
+export const publicRefreshHandlers = [
+  http.post(`${API_BASE_URL}/public/adventures/:adventureId/refresh`, () =>
+    HttpResponse.json({ accepted: true })
+  ),
+  http.get(`${API_BASE_URL}/public/adventures/:adventureId/refresh`, () =>
+    HttpResponse.json({ pending: false })
+  )
+]
+
 export const adventureHandlers = {
   adventure: [
     oathCatalogHandlers.catalog(oathCatalogFixture.setStats),

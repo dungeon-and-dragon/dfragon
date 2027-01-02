@@ -34,6 +34,8 @@ const publicCharacter = {
   serverId: weekly.serverId,
   characterId: weekly.characterId,
   characterName: '공개캐릭터',
+  weeklyClears: weekly.weeklyClears,
+  setupWarnings: [],
   jobName: weekly.jobName,
   jobGrowName: weekly.jobGrowName,
   jobId: weekly.jobId,
@@ -90,66 +92,74 @@ async function openSearch(): Promise<void> {
   await act(async () => root.render(<RouterProvider router={router} />))
 }
 
-it('공개 캐릭터만 보여 주고 오프라인으로 복귀하면 직전 공개 카드를 숨긴다', async () => {
+const weeklyUrl = `${API_BASE_URL}/public/adventures/31/weekly`
+const publicWeekly = {
+  adventureId: '31',
+  adventureName: '같은 이름',
+  clearNames: storyAdventureWeekly.clearNames,
+  characters: [publicCharacter]
+}
+
+it.each([false, true])(
+  '통합 검색으로 다른 모험단의 공개 주간 표를 연다 (로그인 %s)',
+  async (loggedIn) => {
+    identity = loggedIn ? account : null
+    server.use(
+      http.get(`${API_BASE_URL}/account/adventures`, () =>
+        HttpResponse.json({ adventures: [{ ...ownerRecord, adventureId: '32' }] })
+      ),
+      http.get(weeklyUrl, () => HttpResponse.json(publicWeekly))
+    )
+    await openSearch()
+    await vi.waitFor(() =>
+      expect(container.querySelector('main tbody')?.textContent).toContain(
+        publicCharacter.characterName
+      )
+    )
+    const url = new URL(window.location.href)
+    expect(url.pathname).toBe('/adventures')
+    expect(url.searchParams.get('publicAdventureId')).toBe(JSON.stringify('31'))
+    expect(url.searchParams.get('adventureName')).toBe(publicWeekly.adventureName)
+    expect(container.querySelector('main input[aria-label="모험단 이름"]') !== null).toBe(!loggedIn)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(container.querySelector('main')?.textContent).not.toContain('모험단 연동')
+  }
+)
+
+it('오프라인에서 복원하면 직전 주간 표를 숨기고 연결 후 공개 여부를 다시 확인한다', async () => {
   let characters = [publicCharacter]
   let reads = 0
   server.use(
-    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () => {
+    http.get(weeklyUrl, () => {
       reads++
 
-      return HttpResponse.json({ adventureId: '31', adventureName: '같은 이름', characters })
+      return HttpResponse.json({ ...publicWeekly, characters })
     })
   )
   await openSearch()
-
-  await vi.waitFor(() =>
-    expect(document.querySelector('.adventure-roster-dialog ul')?.textContent).toContain(
-      publicCharacter.characterName
-    )
-  )
-  const dialog = () => document.querySelector('.adventure-roster-dialog')!
-
-  expect(dialog().querySelector('h2')?.textContent).toBe('같은 이름')
-  expect(dialog().querySelector('.section-title-count')).toBeNull()
-  expect(dialog().textContent).not.toContain('주간 현황')
-  expect(dialog().textContent).not.toContain('로그인')
-  expect(dialog().querySelector('a[href*="/owned/"]')).toBeNull()
+  await vi.waitFor(() => expect(container.textContent).toContain(publicCharacter.characterName))
 
   characters = []
   await act(async () => {
     onlineManager.setOnline(false)
     window.dispatchEvent(restored())
   })
-  await vi.waitFor(() =>
-    expect(dialog().querySelector('[role="status"]')?.textContent).toBe('받는 중')
-  )
-  expect(dialog().textContent).not.toContain(publicCharacter.characterName)
+  await vi.waitFor(() => expect(container.textContent).toContain('모험단 조회 중'))
+  expect(container.textContent).not.toContain(publicCharacter.characterName)
   expect(reads).toBe(1)
 
   await act(async () => onlineManager.setOnline(true))
-  await vi.waitFor(() => expect(dialog().textContent).toContain('공개 캐릭터가 없습니다.'))
-  expect(dialog().textContent).not.toContain(publicCharacter.characterName)
+  await vi.waitFor(() => expect(container.textContent).toContain('공개 캐릭터가 없습니다.'))
+  expect(container.textContent).not.toContain(publicCharacter.characterName)
   expect(reads).toBe(2)
 })
 
-it('검색 화면을 복원하면 세션을 확인하는 동안 이전 카드를 숨기고 공개 목록을 한 번 다시 읽는다', async () => {
-  const url = `${API_BASE_URL}/public/adventures/31/characters`
-  let characters = [publicCharacter]
-  server.use(
-    http.get(url, () =>
-      HttpResponse.json({ adventureId: '31', adventureName: '같은 이름', characters })
-    )
-  )
+it('페이지 복원 후 세션을 확인하는 동안 이전 캐릭터를 숨기고 공개 주간 표를 한 번만 다시 읽는다', async () => {
+  const read = vi.fn(() => HttpResponse.json(publicWeekly))
+  server.use(http.get(weeklyUrl, read))
   await openSearch()
-  await vi.waitFor(() => expect(document.body.textContent).toContain(publicCharacter.characterName))
+  await vi.waitFor(() => expect(container.textContent).toContain(publicCharacter.characterName))
 
-  characters = []
-  // MSW 처리 전에 취소된 요청도 센다.
-  const transport = vi.spyOn(globalThis, 'fetch')
-  const rosterRequests = () =>
-    transport.mock.calls.filter(
-      ([input]) => (input instanceof Request ? input.url : String(input)) === url
-    )
   const session = Promise.withResolvers<void>()
   server.use(
     http.get(`${API_BASE_URL}/auth/session`, async () => {
@@ -158,185 +168,40 @@ it('검색 화면을 복원하면 세션을 확인하는 동안 이전 카드를
       return HttpResponse.json({ account: null })
     })
   )
-
   try {
     await act(async () => window.dispatchEvent(restored()))
-    await vi.waitFor(() => expect(container.textContent).toContain('모험단을 찾는 중입니다.'))
-    expect(document.body.textContent).not.toContain(publicCharacter.characterName)
-    expect(rosterRequests()).toHaveLength(0)
+    await vi.waitFor(() => expect(container.textContent).toContain('로그인 확인 중'))
+    expect(container.textContent).not.toContain(publicCharacter.characterName)
+    expect(read).toHaveBeenCalledTimes(1)
   } finally {
     session.resolve()
   }
-
-  await vi.waitFor(() => expect(document.body.textContent).toContain('공개 캐릭터가 없습니다.'))
-  expect(rosterRequests()).toHaveLength(1)
-})
-
-it('검색으로 열면 현재 캐릭터 표시 없이 응답 순서대로 첫 12명을 보여 준다', async () => {
-  const lowerFame = {
-    ...publicCharacter,
-    characterId: 'lower',
-    characterName: '첫 캐릭터',
-    fame: 1000
-  }
-  const higherFame = {
-    ...publicCharacter,
-    characterId: 'higher',
-    characterName: '둘째 캐릭터',
-    fame: 9999
-  }
-  server.use(
-    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () => {
-      const others = Array.from({ length: 11 }, (_, i) => ({
-        ...publicCharacter,
-        characterId: `other-${i}`,
-        characterName: `나머지${i + 1}`
-      }))
-
-      return HttpResponse.json({
-        adventureId: '31',
-        adventureName: '같은 이름',
-        characters: [lowerFame, higherFame, ...others]
-      })
-    })
-  )
-
-  await openSearch()
-  const names = () =>
-    [...document.querySelectorAll('.adventure-roster-dialog li button .character-card-name')].map(
-      (character) => character.textContent
-    )
-
-  await vi.waitFor(() =>
-    expect(names()).toEqual([
-      '첫 캐릭터',
-      '둘째 캐릭터',
-      ...Array.from({ length: 10 }, (_, i) => `나머지${i + 1}`)
-    ])
-  )
-  expect(document.querySelector('.adventure-roster-dialog li button[aria-current]')).toBeNull()
-  await act(async () =>
-    document
-      .querySelector<HTMLButtonElement>('.adventure-roster-dialog [aria-label="마지막 페이지"]')!
-      .click()
-  )
-  expect(names()).toEqual(['나머지11'])
+  await vi.waitFor(() => expect(container.textContent).toContain(publicCharacter.characterName))
+  expect(read).toHaveBeenCalledTimes(2)
 })
 
 it('다른 모험단 응답은 보여 주지 않고 재시도하면 다시 조회한다', async () => {
   let id = '32'
-  server.use(
-    http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
-      HttpResponse.json({
-        adventureId: id,
-        adventureName: '같은 이름',
-        characters: [publicCharacter]
-      })
-    )
-  )
+  server.use(http.get(weeklyUrl, () => HttpResponse.json({ ...publicWeekly, adventureId: id })))
   await openSearch()
   await vi.waitFor(() =>
-    expect(document.querySelector('.adventure-roster-dialog [role="alert"]')?.textContent).toBe(
-      '캐릭터 목록을 불러오지 못했습니다'
+    expect(container.querySelector('main [role="alert"]')?.textContent).toBe(
+      '검색 응답을 확인하지 못했습니다. 다시 시도해 주세요.'
     )
   )
-  expect(document.body.textContent).not.toContain(publicCharacter.characterName)
+  expect(container.textContent).not.toContain(publicCharacter.characterName)
   id = '31'
   await act(async () =>
-    [...document.querySelectorAll<HTMLButtonElement>('.adventure-roster-dialog button')]
+    [...container.querySelectorAll<HTMLButtonElement>('main button')]
       .find((button) => button.textContent === '다시 시도')!
       .click()
   )
   await vi.waitFor(() =>
-    expect(document.querySelector('.adventure-roster-dialog ul')?.textContent).toContain(
+    expect(container.querySelector('main tbody')?.textContent).toContain(
       publicCharacter.characterName
     )
   )
 })
-
-it.each([
-  { action: '탭 복귀', visible: true },
-  { action: '탭 복귀', visible: false },
-  { action: '페이지 복원', visible: false }
-])(
-  '$action 후 팝업을 닫으면 새 모험단 버튼이나 이름에 초점을 돌린다 (공개 캐릭터 있음 $visible)',
-  async ({ action, visible }) => {
-    const affiliation = { adventureId: '31', adventureName: '같은 이름' }
-    const next = Promise.withResolvers<void>()
-    let checking = false
-    server.use(
-      http.get(`${API_BASE_URL}/public/adventures/by-character/cain/first`, async () => {
-        if (checking) {
-          await next.promise
-        }
-
-        return HttpResponse.json({ ...affiliation, hasVisibleCharacters: !checking || visible })
-      }),
-      http.get(`${API_BASE_URL}/public/adventures/31/characters`, () =>
-        HttpResponse.json({
-          ...affiliation,
-          characters: checking && !visible ? [] : [publicCharacter]
-        })
-      )
-    )
-    await act(async () =>
-      root.render(
-        <TestQueryClient>
-          <TestRouter>
-            <AccountSessionProvider>
-              <AdventureLink
-                name={affiliation.adventureName}
-                serverId="cain"
-                characterId="first"
-                eager
-              />
-            </AccountSessionProvider>
-          </TestRouter>
-        </TestQueryClient>
-      )
-    )
-    const trigger = () =>
-      container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
-    await vi.waitFor(() => expect(trigger()).not.toBeNull())
-    const opener = trigger()!
-    opener.focus()
-    await act(async () => opener.click())
-    const dialog = () => document.querySelector('.adventure-roster-dialog')
-    await vi.waitFor(() => expect(dialog()?.textContent).toContain(publicCharacter.characterName))
-
-    checking = true
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-    try {
-      await act(async () => {
-        if (action === '탭 복귀') {
-          document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
-        } else {
-          window.dispatchEvent(restored())
-        }
-      })
-      await vi.waitFor(() => expect(trigger()).toBeNull())
-    } finally {
-      next.resolve()
-    }
-
-    if (visible) {
-      await vi.waitFor(() => expect(trigger()).not.toBeNull())
-    } else {
-      await vi.waitFor(() => expect(dialog()?.textContent).toContain('공개 캐릭터가 없습니다.'))
-      expect(dialog()?.textContent).not.toContain(publicCharacter.characterName)
-    }
-    await act(async () =>
-      dialog()!.querySelector<HTMLButtonElement>('[aria-label="닫기"]')!.click()
-    )
-    expect(dialog()).toBeNull()
-    if (visible) {
-      expect(document.activeElement).toBe(trigger())
-    } else {
-      expect(container.contains(document.activeElement)).toBe(true)
-      expect(document.activeElement?.textContent).toBe(affiliation.adventureName)
-    }
-  }
-)
 
 it('동명이인 모험단 링크는 캐릭터에서 확인한 ID를 사용하고, 숨긴 모험단은 소유 계정에서만 관리 링크가 생긴다', async () => {
   let secondVisible = true
@@ -354,13 +219,6 @@ it('동명이인 모험단 링크는 캐릭터에서 확인한 ID를 사용하�
         adventureId: '32',
         adventureName: '같은 이름',
         hasVisibleCharacters: secondVisible
-      })
-    ),
-    http.get(`${API_BASE_URL}/public/adventures/32/characters`, () =>
-      HttpResponse.json({
-        adventureId: '32',
-        adventureName: '같은 이름',
-        characters: [publicCharacter]
       })
     ),
     http.get(`${API_BASE_URL}/account/adventures`, ({ request }) => {
@@ -389,22 +247,12 @@ it('동명이인 모험단 링크는 캐릭터에서 확인한 ID를 사용하�
   )
   const first = container.querySelector('#first')!
   const second = container.querySelector('#second')!
-  const trigger = () => second.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
-  await vi.waitFor(() => expect(trigger()?.textContent).toBe('같은 이름'))
+  const link = () => second.querySelector<HTMLAnchorElement>('a')
+  await vi.waitFor(() => expect(link()?.textContent).toBe('같은 이름'))
   expect(first.textContent).toBe('같은 이름')
   expect(first.querySelector('a, button')).toBeNull()
-  await act(async () => trigger()!.click())
-  await vi.waitFor(() =>
-    expect(document.querySelector('.adventure-roster-dialog ul')?.textContent).toContain(
-      publicCharacter.characterName
-    )
-  )
-  await act(async () =>
-    document
-      .querySelector<HTMLButtonElement>('.adventure-roster-dialog [aria-label="닫기"]')!
-      .click()
-  )
-  expect(document.querySelector('.adventure-roster-dialog')).toBeNull()
+  expect(new URL(link()!.href).searchParams.get('publicAdventureId')).toBe(JSON.stringify('32'))
+  expect(link()!.hasAttribute('target')).toBe(false)
 
   identity = account
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')

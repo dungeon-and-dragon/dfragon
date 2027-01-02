@@ -8,7 +8,7 @@ const route = getRouteApi('/adventures/')
 
 export function AdventureLandingPage(): React.JSX.Element {
   const { account, status } = useAccountSession()
-  const { adventureId, adventureName, panel, season } = route.useSearch()
+  const { adventureId, adventureName, publicAdventureId, panel, season } = route.useSearch()
   const navigate = route.useNavigate()
   const requiresLogin = adventureId !== undefined || panel !== undefined || season !== undefined
 
@@ -16,8 +16,16 @@ export function AdventureLandingPage(): React.JSX.Element {
     navigate({ search: { adventureName: name } })
   }
 
-  if (status === 'ready' && account === null && !requiresLogin) {
-    return <GuestAdventureSearch adventureName={adventureName} onAdventureOpen={search} />
+  const publicLink = publicAdventureId !== undefined && adventureName !== undefined
+  if (status === 'ready' && !requiresLogin && (account === null || publicLink)) {
+    return (
+      <GuestAdventureSearch
+        adventureName={adventureName}
+        publicAdventureId={publicAdventureId}
+        showSearch={account === null}
+        onAdventureOpen={search}
+      />
+    )
   }
 
   return <AccountGate>{(account) => <OwnedAdventureLanding accountId={account.id} />}</AccountGate>

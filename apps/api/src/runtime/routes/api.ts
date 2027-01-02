@@ -88,7 +88,11 @@ export function createApiRoutes(services: ApiServices): Hono<AccessLogEnv> {
   routes.route('/characters', new CharacterHistoryController(services.characterHistory).routes())
   routes.route(
     '/',
-    new AdventureGuildController(services.adventureGuild, services.adventureSettings).routes()
+    new AdventureGuildController(
+      services.adventureGuild,
+      services.adventureSettings,
+      services.accountLogin?.webOrigin
+    ).routes()
   )
   routes.route('/', new RankingStatsController(services.rankingStats).routes())
   routes.route('/world-boss', new WorldBossRankingsController(services.worldBossRankings).routes())

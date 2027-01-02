@@ -13,6 +13,7 @@ const adventureIdSchema = z
   .refine((id) => id <= maxDatabaseId)
 
 export const accountInput = z.object({ accountId: z.string().regex(idDecimal) })
+export const publicRefreshInput = z.strictObject({})
 
 export const orderInput = accountInput.extend({ adventureIds: z.array(adventureIdSchema).max(10) })
 

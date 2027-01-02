@@ -1,4 +1,4 @@
-import { useHydrated, useLocation } from '@tanstack/react-router'
+import { useHydrated } from '@tanstack/react-router'
 import type { CharacterPage, CharacterSearchQuery } from '#entities/character'
 import { SearchPanel } from '#shared/ui/SearchPanel'
 import { TitleBox, TitleStat } from '#shared/ui/TitleBox'
@@ -7,12 +7,6 @@ import { CharacterSearchBox } from '#widgets/global-bar'
 import { AdventureSearchResult } from './AdventureSearchResult'
 import { CharacterSearchResult } from './CharacterSearchResult'
 import { WorldBossRankings } from './WorldBossRankings'
-
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    adventureDraft?: string
-  }
-}
 
 export function CharacterSearchScreen({
   query,
@@ -24,10 +18,6 @@ export function CharacterSearchScreen({
     }
   | { query: CharacterSearchQuery; characterPage: 'simulator' }): React.JSX.Element {
   const hydrated = useHydrated()
-  const draft = useLocation({
-    select: ({ state }) =>
-      hydrated && characterPage === 'detail' ? state.adventureDraft : undefined
-  })
   const characterQuery = query !== undefined && 'characterName' in query ? query : undefined
 
   if (
@@ -37,11 +27,9 @@ export function CharacterSearchScreen({
     return (
       <SearchPanel showLogo>
         <CharacterSearchBox
-          key={draft}
           size="large"
           characterPage={characterPage}
           initialQuery={characterQuery}
-          adventureDraft={draft}
         />
         <div className="world-boss-slot w-full max-w-[640px]">
           {hydrated && <WorldBossRankings characterPage={characterPage} />}

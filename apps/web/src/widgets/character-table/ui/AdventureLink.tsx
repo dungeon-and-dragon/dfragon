@@ -1,15 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { ClientOnly, Link } from '@tanstack/react-router'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { readOwnedAdventures, useAccountSession } from '#entities/account'
-import {
-  type AdventureAffiliation,
-  adventureAffiliationKey,
-  requestAdventureAffiliation
-} from '#entities/adventure-guild'
+import { adventureAffiliationKey, requestAdventureAffiliation } from '#entities/adventure-guild'
 import { NEW_TAB_LINK } from '#shared/lib/navigation'
 import { useRefetchOnRestore } from '#shared/lib/useRefetchOnRestore'
-import { PublicAdventureRosterDialog } from './PublicAdventureRosterDialog'
 
 type AdventureLinkProps = {
   name: string
@@ -25,7 +20,7 @@ export function AdventureLink(props: AdventureLinkProps): React.JSX.Element {
 
   return (
     <ClientOnly fallback={<span className={className}>{name}</span>}>
-      <LiveAdventureLink key={`${serverId}/${characterId}`} {...props} />
+      <LiveAdventureLink key={`${serverId}/${characterId}/${name}`} {...props} />
     </ClientOnly>
   )
 }
@@ -39,22 +34,7 @@ function LiveAdventureLink({
   openInNewTab
 }: AdventureLinkProps): React.JSX.Element {
   const anchor = useRef<HTMLSpanElement>(null)
-  const restoreFocus = useRef(false)
   const [visible, setVisible] = useState(eager)
-  const [open, setOpen] = useState<AdventureAffiliation>()
-
-  useLayoutEffect(() => {
-    if (open === undefined && restoreFocus.current) {
-      restoreFocus.current = false
-      const target = anchor.current?.querySelector<HTMLElement>('button, a') ?? anchor.current
-      target?.focus({ preventScroll: true })
-    }
-  }, [open])
-
-  function close(): void {
-    restoreFocus.current = true
-    setOpen(undefined)
-  }
 
   useEffect(() => {
     const element = anchor.current
@@ -72,20 +52,16 @@ function LiveAdventureLink({
   }, [eager])
 
   return (
-    <span ref={anchor} className={className} tabIndex={-1}>
+    <span ref={anchor} className={className}>
       {visible ? (
         <ResolvedAdventureLink
           name={name}
           serverId={serverId}
           characterId={characterId}
           openInNewTab={openInNewTab}
-          onOpen={setOpen}
         />
       ) : (
         name
-      )}
-      {open !== undefined && (
-        <PublicAdventureRosterDialog adventure={open} close={close} openInNewTab={openInNewTab} />
       )}
     </span>
   )
@@ -95,9 +71,8 @@ function ResolvedAdventureLink({
   name,
   serverId,
   characterId,
-  openInNewTab,
-  onOpen
-}: AdventureLinkProps & { onOpen: (adventure: AdventureAffiliation) => void }): React.JSX.Element {
+  openInNewTab
+}: AdventureLinkProps): React.JSX.Element {
   const { account, handleError } = useAccountSession()
   const affiliation = useQuery({
     queryKey: adventureAffiliationKey(serverId, characterId),
@@ -142,35 +117,23 @@ function ResolvedAdventureLink({
     managed.fetchStatus === 'idle' &&
     managed.error === null &&
     managed.data?.some(({ adventureId }) => adventureId === link?.adventureId)
-  if (link !== undefined && mine) {
-    return (
-      <Link
-        to="/adventures"
-        search={{ adventureId: link.adventureId }}
-        draggable={false}
-        className="link"
-        {...(openInNewTab ? NEW_TAB_LINK : undefined)}
-      >
-        {link.adventureName}
-      </Link>
-    )
+  if (!link || (!mine && !link.hasVisibleCharacters)) {
+    return <span>{link?.adventureName ?? name}</span>
   }
 
-  if (link?.hasVisibleCharacters === true) {
-    const open = () => onOpen(link)
+  const search = mine
+    ? { adventureId: link.adventureId }
+    : { publicAdventureId: link.adventureId, adventureName: link.adventureName }
 
-    return (
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        draggable={false}
-        className="link focus-ring"
-        onClick={open}
-      >
-        {link.adventureName}
-      </button>
-    )
-  }
-
-  return <span>{link?.adventureName ?? name}</span>
+  return (
+    <Link
+      to="/adventures"
+      search={search}
+      draggable={false}
+      className="link focus-ring"
+      {...(openInNewTab ? NEW_TAB_LINK : undefined)}
+    >
+      {link.adventureName}
+    </Link>
+  )
 }

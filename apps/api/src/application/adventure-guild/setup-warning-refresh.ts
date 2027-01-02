@@ -12,40 +12,79 @@ import type { AdventureSetupWarningRefreshDependencies } from './ports.js'
 
 const SETUP_WARNING_REFRESH_CONCURRENCY = 4
 const SETUP_WARNING_REFRESH_TIMEOUT_MS = 60_000
+const characterKey = ({ serverId, characterId }: CharacterIdentity) => `${serverId}/${characterId}`
 
 export class AdventureSetupWarningRefresh {
   private readonly queue = new PQueue({ concurrency: SETUP_WARNING_REFRESH_CONCURRENCY })
-  private readonly pending = new Map<bigint, Promise<unknown>>()
+  private readonly pending = new Map<bigint, Map<string, Promise<void>>>()
+  private readonly ownedBatches = new Set<bigint>()
   private readonly shutdown = new AbortController()
 
   constructor(private readonly ports: AdventureSetupWarningRefreshDependencies) {}
 
-  start(adventureId: bigint, characters: readonly CharacterIdentity[]): void {
+  start(
+    adventureId: bigint,
+    characters: readonly CharacterIdentity[],
+    scope: 'owned' | 'public' = 'owned'
+  ): void {
     const { signal } = this.shutdown
-    if (signal.aborted || characters.length === 0 || this.pending.has(adventureId)) {
+    if (
+      signal.aborted ||
+      characters.length === 0 ||
+      (scope === 'owned' && this.ownedBatches.has(adventureId))
+    ) {
       return
     }
+    const pending = this.pending.get(adventureId) ?? new Map<string, Promise<void>>()
+    this.pending.set(adventureId, pending)
 
-    const tasks = characters.map((identity) =>
-      this.queue
+    const tasks = characters.map((identity) => {
+      const key = characterKey(identity)
+      const existing = pending.get(key)
+      if (existing !== undefined) {
+        return existing
+      }
+      const task = this.queue
         .add(() => this.refreshCharacter(identity))
         .catch(() => {
           if (!signal.aborted) {
             this.ports.reportFailure('CHARACTER_SETUP_WARNINGS_RECORD_FAILED')
           }
         })
-    )
-    const batch = Promise.allSettled(tasks).finally(() => this.pending.delete(adventureId))
-    this.pending.set(adventureId, batch)
+        .finally(() => {
+          pending.delete(key)
+          if (pending.size === 0) {
+            this.pending.delete(adventureId)
+          }
+        })
+      pending.set(key, task)
+
+      return task
+    })
+
+    if (scope === 'owned') {
+      this.ownedBatches.add(adventureId)
+    }
+    Promise.allSettled(tasks).then(() => {
+      if (scope === 'owned') {
+        this.ownedBatches.delete(adventureId)
+      }
+    })
   }
 
-  isPending(adventureId: bigint): boolean {
-    return this.pending.has(adventureId)
+  isPending(adventureId: bigint, characters?: readonly CharacterIdentity[]): boolean {
+    const pending = this.pending.get(adventureId)
+
+    return (
+      pending !== undefined &&
+      (characters === undefined ||
+        characters.some((identity) => pending.has(characterKey(identity))))
+    )
   }
 
   async close(): Promise<void> {
     this.shutdown.abort()
-    await Promise.all(this.pending.values())
+    await Promise.allSettled([...this.pending.values()].flatMap((pending) => [...pending.values()]))
   }
 
   private async refreshCharacter(identity: CharacterIdentity): Promise<void> {
