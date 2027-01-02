@@ -487,7 +487,13 @@ export {
   type ManagedPostSummary,
   type PostRevision
 } from './site-posts.js'
-export { readPackageQuotes, savePackageQuotes } from './package-market.js'
+export {
+  type PackageQuoteHistoryQuery,
+  readPackageQuoteHistory,
+  readPackageQuotes,
+  savePackageQuotes,
+  savePackageQuotesWithHistory
+} from './package-market.js'
 export {
   type GoldExchangeRate,
   readGoldExchangeRate,

@@ -14,27 +14,33 @@ const end = Date.parse(AWAKENING.saleEndsAt)
 
 export function createPackagePriceJob(
   market: PackageMarket,
-  save: (slug: string, revision: string, quotes: PackageQuote[]) => Promise<number>,
+  save: (
+    slug: string,
+    revision: string,
+    quotes: PackageQuote[],
+    scheduledAt: Date | null
+  ) => Promise<number>,
   now = Date.now
 ) {
   return defineJob({
     name: 'package-market',
     displayName: '주또주 패키지 시세 수집',
     description:
-      '판매 기간에 매시 00분부터 10분마다 구성품의 최저 등록가와 최근 거래가를 저장합니다. 판매가 끝나면 마지막 시세를 보관합니다.',
-    schedule: '*/10 * * * *',
+      '판매 기간에 매시 정각마다 구성품의 최저 등록가와 최근 거래가를 저장하고 시간별 이력을 기록합니다. 판매가 끝나면 마지막 시세를 보관합니다.',
+    schedule: '0 * * * *',
     catchup: false,
     argsSchema: z.strictObject({}),
-    delayMinutes: 10,
+    delayMinutes: 5,
     neopleApi: NEOPLE_APIS.packageMarket,
     async run(_args, { reportProgress, trigger }) {
       const began = now()
-      const cutoff = Math.min(end, began - (began % PACKAGE_INTERVAL_MS) + PACKAGE_INTERVAL_MS)
+      const slot = began - (began % PACKAGE_INTERVAL_MS)
+      const cutoff = Math.min(end, slot + PACKAGE_INTERVAL_MS)
 
       if (
         began < start ||
         began >= end ||
-        (trigger === 'schedule' && began % PACKAGE_INTERVAL_MS >= SCHEDULE_WINDOW_MS)
+        (trigger === 'schedule' && began - slot >= SCHEDULE_WINDOW_MS)
       ) {
         return { checked: 0, updated: 0 }
       }
@@ -58,7 +64,7 @@ export function createPackagePriceJob(
         const result = await market.fetchPrices(itemId).catch(() => null)
         const at = now()
 
-        if (!result || at >= cutoff) {
+        if (!result || at < slot || at >= cutoff) {
           continue
         }
 
@@ -84,7 +90,8 @@ export function createPackagePriceJob(
         return { checked, updated: 0 }
       }
 
-      const updated = await save(AWAKENING.slug, AWAKENING.revision, quotes)
+      const scheduledAt = trigger === 'schedule' ? new Date(slot) : null
+      const updated = await save(AWAKENING.slug, AWAKENING.revision, quotes, scheduledAt)
 
       return { checked, updated }
     }
