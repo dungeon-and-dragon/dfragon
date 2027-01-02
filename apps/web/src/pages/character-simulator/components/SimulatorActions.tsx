@@ -106,8 +106,8 @@ function changeLabel(entry: SimulatorDifference, context: RestoreContext) {
     return `${label ?? entry.slotId} ${field[entry.kind]}`.trim()
   }
 
-  if ('slotNo' in entry) {
-    return `결정 ${formatNumber(entry.slotNo + 1)}${entry.kind === 'crystalTune' ? ' 조율' : ''}`
+  if ('displayNo' in entry) {
+    return `결정 ${formatNumber(entry.displayNo)}${entry.kind === 'crystalTune' ? ' 조율' : ''}`
   }
 
   if (entry.kind === 'slotItem') {

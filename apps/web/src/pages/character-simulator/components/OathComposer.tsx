@@ -13,6 +13,7 @@ import {
   crystalCountsOf,
   crystalDraftOf,
   crystalItemOf,
+  crystalsInDisplayOrder,
   crystalTuneLimitOf,
   MAX_CRYSTAL_COMBINATION,
   type NormalCrystal,
@@ -163,6 +164,7 @@ function OathFields({
 
 function CrystalEditor({
   crystal,
+  displayNo,
   oath,
   changes,
   edit,
@@ -172,13 +174,14 @@ function CrystalEditor({
   segmented
 }: Pick<Props, 'oath' | 'edit'> & {
   crystal: SimulatorOathCrystal
+  displayNo: number
   changes: OathChanges
   swapping: boolean
   canSwap: boolean
   segmented: boolean
   onSwap: () => void
 }) {
-  const label = `결정 ${formatNumber(crystal.slotNo + 1)}`
+  const label = `결정 ${formatNumber(displayNo)}`
   const { variantId, tune } = crystalDraftOf(crystal, changes)
   const item = crystalItemOf(crystal, changes)
   const maxTune = crystalTuneLimitOf(crystal, variantId)
@@ -236,7 +239,8 @@ function CrystalEditor({
 export function OathComposer(props: Props) {
   const { oath, changes, edit, upgradeTrack } = props
   const heading = useId()
-  const [slot, setSlot] = useState(0)
+  const crystals = crystalsInDisplayOrder(oath, changes.oath)
+  const [slot, setSlot] = useState(crystals[0].slotNo)
   const [swapSource, setSwapSource] = useState<OathChanges | null>(null)
   const [pending, setPending] = useState<{
     source: OathChanges['crystals']
@@ -248,7 +252,7 @@ export function OathComposer(props: Props) {
   const combination = hasPending ? pending.combination : initial
   const setCombination = (next: CrystalCombination) =>
     setPending({ source: changes.oath.crystals, combination: next })
-  const { crystals, body, setId } = oath
+  const { body, setId } = oath
   const { empty, primordial } = crystalCountsOf(oath, changes.oath)
   const count = crystals.length - empty
   const primevalMax = Math.min(count, PRIMEVAL_OATH_CRYSTAL_LIMIT)
@@ -268,7 +272,8 @@ export function OathComposer(props: Props) {
       )
     })
   const highlightApply = upgradeTrack ? pendingDiffers : hasPending
-  const active = crystals[slot]
+  const activeIndex = crystals.findIndex((crystal) => crystal.slotNo === slot)
+  const active = crystals[activeIndex]
   const ready = setId !== null && body !== null && (!body.empty || changes.oath.body !== null)
   const swapping = swapSource === changes.oath
   if (swapSource && !swapping) {
@@ -365,7 +370,7 @@ export function OathComposer(props: Props) {
         aria-label="광휘 결정"
         className="grid grid-cols-4 gap-2 p-3 md:grid-cols-6 md:p-4"
       >
-        {crystals.map((crystal) => {
+        {crystals.map((crystal, index) => {
           const { slotNo } = crystal
           const { tune, variantId } = crystalDraftOf(crystal, changes.oath)
           const { itemId, rarity, itemName } = crystalItemOf(crystal, changes.oath)
@@ -387,7 +392,7 @@ export function OathComposer(props: Props) {
               type="button"
               key={slotNo}
               className={`${TILE} ${exchange ? TARGET : NORMAL}`}
-              aria-label={`결정 ${formatNumber(slotNo + 1)} ${grade}${exchange ? ' 교환' : ''}`}
+              aria-label={`결정 ${formatNumber(index + 1)} ${grade}${exchange ? ' 교환' : ''}`}
               aria-pressed={ready && !swapping && slot === slotNo}
               disabled={!ready || (swapping && !exchange)}
               onClick={choose}
@@ -407,6 +412,7 @@ export function OathComposer(props: Props) {
       {ready && active && (
         <CrystalEditor
           crystal={active}
+          displayNo={activeIndex + 1}
           changes={changes.oath}
           oath={oath}
           edit={edit}
