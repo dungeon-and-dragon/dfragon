@@ -20,6 +20,16 @@ const mswHandlers = [
   http.get('*/blog/packages/2027-awakening/snapshot', () =>
     HttpResponse.json({ slug: '2027-awakening', revision: '2027-01-01.1', quotes: [] })
   ),
+  http.get('*/blog/packages/2027-awakening/history', () =>
+    HttpResponse.json({
+      slug: '2027-awakening',
+      revision: '2027-01-01.1',
+      observedFrom: null,
+      ended: false,
+      scheduledAt: [],
+      items: {}
+    })
+  ),
   http.get('/api/auth/session', () => HttpResponse.json({ account: null }))
 ]
 

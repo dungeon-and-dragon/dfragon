@@ -1,5 +1,6 @@
 import type { PackageAction, PackageDefinition } from '@dfragon/lib/package-analysis'
 import type { PackageItemData } from '#entities/blog'
+import type { PackageMarketHistory } from '#pages/blog/api/package-prices'
 import type { NaverPlan } from './naver-charge'
 
 export type ChargeTierSpec = Readonly<
@@ -41,6 +42,10 @@ export type PackageMarketSpec = Readonly<{
   item: PackageItemData
   lowest: number | null
   sold: number | null
+  lowestObserved?: boolean
+  lowestCheckedAt?: string
+  soldObserved?: boolean
+  soldCheckedAt?: string
   traits?: readonly PackageTraitBadge[]
 }>
 
@@ -93,6 +98,7 @@ export type PackageBlogSpec = Readonly<{
   fee: number
   definition?: PackageDefinition
   fetchedAt?: string
+  history?: PackageMarketHistory
   milestones: readonly PackageMilestoneSpec[]
   routes: readonly PackageRouteSpec[]
   market: readonly PackageMarketSpec[]

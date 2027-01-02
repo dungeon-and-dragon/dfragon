@@ -37,6 +37,7 @@ import type {
   PackageMarketSpec,
   PackageTraitBadge
 } from './package-types'
+import { PackageMarketSection } from './PackageMarketSection'
 import { SettingsAccordion, StandardChargeEditor, StandardChargePanel } from './StandardChargePanel'
 import {
   MAX_GOLD_RATE,
@@ -389,11 +390,13 @@ const WHOLE_GOLD = /^\d+$/
 function SalePriceField({
   entry,
   value,
-  onChange
+  onChange,
+  onFocus
 }: {
   entry: PackageMarketSpec
   value: number | undefined
   onChange: (marketId: string, gold: number | undefined) => void
+  onFocus?: () => void
 }) {
   const [invalidDraft, setInvalidDraft] = useState<string | null>(null)
 
@@ -422,6 +425,7 @@ function SalePriceField({
         max={MAX_SALE_PRICE_GOLD}
         step={1}
         onValueChange={handleChange}
+        onFocus={onFocus}
         onBlur={handleBlur}
       />
     </TextField>
@@ -517,6 +521,29 @@ function MarketSection({
     columnVisibility: { salePrice: editable },
     columns
   })
+
+  const renderSalePriceField = useCallback(
+    (entry: PackageMarketSpec, onFocus: () => void) => (
+      <SalePriceField
+        entry={entry}
+        value={manualPrices.get(entry.marketId)}
+        onChange={onPriceChange}
+        onFocus={onFocus}
+      />
+    ),
+    [manualPrices, onPriceChange]
+  )
+
+  if (editable) {
+    return (
+      <PackageMarketSection
+        spec={spec}
+        mobile={mobile}
+        manualCount={manualPrices.size}
+        renderSalePriceField={renderSalePriceField}
+      />
+    )
+  }
 
   return (
     <>
@@ -979,16 +1006,16 @@ export function PackageCalculator({
   )
   const naverAccountCount = isAwakening ? undefined : naverOptions.count
 
-  const computed = useMemo(
-    () =>
-      computePackage(
-        spec,
-        isNaver ? naverOptions : undefined,
-        tiers,
-        isAwakening ? manualPrices : undefined
-      ),
-    [isAwakening, isNaver, manualPrices, naverOptions, spec, tiers]
-  )
+  const computed = useMemo(() => {
+    const ended = spec.statusLabel === '판매 종료'
+
+    return computePackage(
+      spec,
+      isNaver ? naverOptions : undefined,
+      tiers,
+      isAwakening && !ended ? manualPrices : undefined
+    )
+  }, [isAwakening, isNaver, manualPrices, naverOptions, spec, tiers])
 
   const changeSalePrice = useCallback(
     (marketId: string, gold: number | undefined) => {

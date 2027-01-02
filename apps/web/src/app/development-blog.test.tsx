@@ -154,6 +154,16 @@ async function renderAwakening(now: string, getRate?: () => number, getListing =
     ),
     todayGradeHandlers.grade(85),
     http.get(API_BASE_URL + '/auth/session', () => HttpResponse.json({ account: null })),
+    http.get('*/blog/packages/2027-awakening/history', () =>
+      HttpResponse.json({
+        slug: article.analysisKey,
+        revision: '2027-01-01.1',
+        observedFrom: null,
+        ended: false,
+        scheduledAt: [],
+        items: {}
+      })
+    ),
     http.get('*/blog/packages/2027-awakening/snapshot', ({ request }) => {
       requests.push(new URL(request.url).search)
 
