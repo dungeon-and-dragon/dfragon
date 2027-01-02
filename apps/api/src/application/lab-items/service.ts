@@ -103,8 +103,7 @@ export interface LabEnchantOptions {
 }
 
 /** gameItemName은 엔진이 아는 게임 아이템 이름이라 오라 상자, 크리쳐 알이면 itemName과 다르다. */
-export type LabSlotItemCard = LabEnchantCard &
-  Pick<LabItemPrice, 'lastSale'> & { gameItemName: string }
+export type LabSlotItemCard = LabEnchantCard & { gameItemName: string; lastSale?: AuctionSale }
 
 export interface LabSlotItemOptions {
   slotItems: LabSlotItemGroup<LabSlotItemCard>[]
@@ -371,7 +370,7 @@ function saleTargetsOf(row: LabItemPriceRow): SaleTarget[] {
 function lastSaleOf(
   row: LabItemPriceRow,
   sales: ReadonlyMap<string, AuctionSale> | undefined
-): LabItemPrice['lastSale'] {
+): AuctionSale | undefined {
   let latest: AuctionSale | undefined
 
   for (const { key } of saleTargetsOf(row)) {
@@ -382,9 +381,7 @@ function lastSaleOf(
     }
   }
 
-  if (latest !== undefined) {
-    return { unitPrice: latest.unitPrice, soldDate: latest.soldAt.slice(0, 10) }
-  }
+  return latest
 }
 
 function enchantEntryOf(
@@ -691,7 +688,7 @@ export class LabItemService {
 
     const lastSale = lastSaleOf(row, sales)
     if (lastSale !== undefined) {
-      card.lastSale = lastSale
+      card.lastSale = { unitPrice: lastSale.unitPrice, soldAt: lastSale.soldAt.replace(' ', 'T') }
     }
 
     return { category, tier, fame, performanceKey: price.performanceKey, card, item }
@@ -941,7 +938,10 @@ export class LabItemService {
       const lastSale = lastSaleOf(row, sales)
 
       if (lastSale !== undefined) {
-        return { ...item, lastSale }
+        return {
+          ...item,
+          lastSale: { unitPrice: lastSale.unitPrice, soldDate: lastSale.soldAt.slice(0, 10) }
+        }
       }
 
       return item

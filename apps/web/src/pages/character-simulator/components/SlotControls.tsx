@@ -398,7 +398,7 @@ function SlotItemContent({ choice }: { choice: SlotItemChoice }) {
       </span>
       {single && (
         <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-fg-muted">
-          {sale && <span>최근 거래 {formatShortDate(sale.soldDate)}</span>}
+          {sale && <span>최근 거래 {formatShortDate(sale.soldAt.slice(0, 10))}</span>}
           <ItemPrice price={sale ? { unitPrice: sale.unitPrice, cost: null } : single} />
         </span>
       )}

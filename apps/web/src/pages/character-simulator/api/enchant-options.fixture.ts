@@ -277,7 +277,7 @@ const slotItems: SlotItemGroup[] = [
                   null,
                   '운명을 담는 재단사'
                 ),
-                lastSale: { unitPrice: 26_699_999, soldDate: '2026-12-28' }
+                lastSale: { unitPrice: 26_699_999, soldAt: '2026-12-28T12:00' }
               }
             ]
           }

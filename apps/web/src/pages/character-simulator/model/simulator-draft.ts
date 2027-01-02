@@ -794,7 +794,7 @@ function slotItemChoiceOfOption(tier: LabItemTier, option: LabSlotItemOption): S
   const cards = shownCardsOf(option.cards)
   if (cards[0]?.unitPrice === null && cards[0].cost === null) {
     for (const card of option.cards) {
-      if (card.lastSale && card.lastSale.soldDate > (cards[0].lastSale?.soldDate ?? '')) {
+      if (card.lastSale && card.lastSale.soldAt > (cards[0].lastSale?.soldAt ?? '')) {
         cards[0] = card
       }
     }
