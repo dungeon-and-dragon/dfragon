@@ -25,6 +25,7 @@ type Story = StoryObj<typeof meta>
 const searchHandlers = characterSearchHandlers(storySearchedCharacters(20))
 
 export const 캐릭터검색: Story = {
+  tags: ['ui-example-search-panel'],
   name: '통합 검색',
   parameters: {
     msw: [worldBossRankingsHandler, rankingPortrait, ...searchHandlers],

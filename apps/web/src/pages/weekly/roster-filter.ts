@@ -1,4 +1,5 @@
 import type { TableColumnFilter, TableSort } from '@dfragon/ui'
+import type { ClearName } from '#entities/adventure-guild'
 import type { AdventureRosterRow, RosterColumn } from './AdventureRosterTable'
 
 type RosterRole = NonNullable<AdventureRosterRow['role']>
@@ -48,8 +49,23 @@ export const ROSTER_CLEAR_OPTIONS = [
 
 export type FilterOption = Readonly<{ value: string; label: string }>
 
+const SHORT_CLEAR_NAMES: Readonly<Record<string, string | undefined>> = {
+  '무너진 성자 미카엘라': '미카엘라',
+  '디레지에 레이드': '디레지에',
+  '미의 여신 베누스': '베누스'
+}
+
 export function clearKey(clear: RosterColumn['clear']): string {
   return `${clear.kind}/${clear.name}`
+}
+
+export function rosterClearColumns(clearNames: readonly ClearName[]): RosterColumn[] {
+  const indexed = new Map(clearNames.map((clear) => [clearKey(clear), clear]))
+
+  return Array.from(indexed.values(), (clear) => ({
+    clear,
+    label: SHORT_CLEAR_NAMES[clear.name] ?? clear.name
+  }))
 }
 
 export function visibleRosterColumns(

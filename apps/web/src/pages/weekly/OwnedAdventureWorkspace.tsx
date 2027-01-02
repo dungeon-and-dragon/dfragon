@@ -9,7 +9,6 @@ import {
   PlusIcon,
   Select,
   Tabs,
-  type TablePaginationState,
   type TableSort
 } from '@dfragon/ui'
 import { Link, Navigate } from '@tanstack/react-router'
@@ -60,6 +59,7 @@ import {
   matchesRosterFilter,
   visibleRosterColumns
 } from './roster-filter'
+import { hasRosterChanges } from './roster-layout'
 import { RosterFilterBar } from './RosterFilterBar'
 import './owned-adventure-notice.css'
 
@@ -290,14 +290,6 @@ function ManagementView({
         />
       )}
     </div>
-  )
-}
-
-function hasRosterChanges(preferences: ReturnType<typeof useRosterPreferences>): boolean {
-  return (
-    !preferences.pinned ||
-    preferences.columns !== undefined ||
-    preferences.groupPageSize !== DEFAULT_GROUP_PAGE_SIZE
   )
 }
 
@@ -568,18 +560,9 @@ function Roster({
   pageIndex?: number
   onPageIndexChange?: (next: number) => void
 }): React.JSX.Element | null {
-  const preferences = useRosterPreferences()
-  const { pageSize } = preferences
   const rows = orderedRosterRows(groupList)
   if (rows.length === 0) {
     return null
-  }
-
-  function handlePaginationChange(next: TablePaginationState): void {
-    onPageIndexChange?.(next.pageIndex)
-    if (next.pageSize !== pageSize) {
-      updateRosterPreferences({ pageSize: next.pageSize })
-    }
   }
 
   return (
@@ -592,12 +575,9 @@ function Roster({
       renderLayout={renderLayout}
       sorting={sorting}
       onSortingChange={onSortingChange}
-      onResetPreferences={resetRosterPreferences}
-      canResetPreferences={hasRosterChanges(preferences)}
       registerChangedGroup={registerChangedGroup}
-      pageSize={pageSize}
-      pagination={pageIndex !== undefined ? { pageIndex, pageSize } : undefined}
-      onPaginationChange={handlePaginationChange}
+      pageIndex={pageIndex}
+      onPageIndexChange={onPageIndexChange}
     />
   )
 }

@@ -48,12 +48,18 @@ export type {
   Guild
 } from './model/adventure-guild'
 export { adventureWeeklySchema } from './model/adventure-weekly'
-export type { AdventureWeekly, ClearName, WeeklyCharacter } from './model/adventure-weekly'
+export type {
+  AdventureWeekly,
+  ClearName,
+  PublicAdventureWeekly,
+  WeeklyCharacter
+} from './model/adventure-weekly'
 export { publicAdventureSchema, type PublicAdventure } from './model/adventure-guild'
 export {
   adventureAffiliationKey,
   publicAdventureByNameKey,
   requestAdventureAffiliation,
   requestPublicAdventure,
-  requestPublicAdventureByName
+  requestPublicAdventureByName,
+  requestPublicAdventureWeekly
 } from './api/public-adventure'

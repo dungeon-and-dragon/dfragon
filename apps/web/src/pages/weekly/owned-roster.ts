@@ -1,9 +1,8 @@
 import { AccountRequestError, type OwnedAdventure } from '#entities/account'
-import type { ClearName } from '#entities/adventure-guild'
 import type { AdventureRosterRow, RosterColumn } from './AdventureRosterTable'
 import { characterKey } from './api/owned-management'
 import type { AdventureGroup } from './api/useOwnedManagement'
-import { clearKey } from './roster-filter'
+import { rosterClearColumns } from './roster-filter'
 
 export const ADVENTURE_COLORS = {
   blue: 'bg-chart-1',
@@ -13,12 +12,6 @@ export const ADVENTURE_COLORS = {
   purple: 'bg-chart-7',
   gray: 'bg-chart-base'
 } satisfies Record<OwnedAdventure['color'], string>
-
-const SHORT_NAMES: Readonly<Record<string, string | undefined>> = {
-  '무너진 성자 미카엘라': '미카엘라',
-  '디레지에 레이드': '디레지에',
-  '미의 여신 베누스': '베누스'
-}
 
 export function requiresVerification(group: AdventureGroup): boolean {
   return (
@@ -76,16 +69,5 @@ export function orderedRosterRows(
 }
 
 export function rosterColumns(groups: readonly AdventureGroup[]): RosterColumn[] {
-  const indexed = new Map<string, ClearName>()
-  for (const group of groups) {
-    for (const clear of group.weekly?.clearNames ?? []) {
-      indexed.set(clearKey(clear), clear)
-    }
-  }
-
-  return Array.from(indexed.values(), (clear) => {
-    const label = SHORT_NAMES[clear.name] ?? clear.name
-
-    return { clear, label }
-  })
+  return rosterClearColumns(groups.flatMap((group) => group.weekly?.clearNames ?? []))
 }

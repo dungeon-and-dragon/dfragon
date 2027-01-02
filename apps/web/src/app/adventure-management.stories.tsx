@@ -3,7 +3,7 @@ import { defaultStringifySearch } from '@tanstack/react-router'
 import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { HttpResponse, http } from 'msw'
 import type { OwnedAdventure, OwnedCharacter } from '#entities/account'
-import type { ClearName } from '#entities/adventure-guild'
+import { type ClearName, publicAdventureSchema } from '#entities/adventure-guild'
 import { AdventureLandingPage } from '#pages/weekly'
 import { storyAdventureWeekly } from '#pages/weekly/api/adventure.fixture'
 
@@ -106,16 +106,59 @@ function managedCharacters(adventureId: string) {
   return { ...sample, characters, customOrder: true }
 }
 
-const handlers = [
-  http.get(
-    'https://img-api.neople.co.kr/df/servers/:serverId/characters/:characterId',
-    ({ params }) => {
-      const index = Number(String(params.characterId).replace('story-character-', '')) - 1
-      const number = (index % storyAdventureWeekly.characters.length) + 1
+function managementClears(clears: readonly ClearName[]) {
+  return MANAGEMENT_CLEAR_NAMES.filter((_, index) => {
+    const source = storyAdventureWeekly.clearNames[index]
 
-      return fetch(`./boards/adventure2978/${String(number).padStart(2, '0')}.png`)
+    return clears.some(({ kind, name }) => kind === source?.kind && name === source.name)
+  })
+}
+
+const portrait = http.get(
+  'https://img-api.neople.co.kr/df/servers/:serverId/characters/:characterId',
+  ({ params }) => {
+    const index = Number(String(params.characterId).replace('story-character-', '')) - 1
+    const number = (index % storyAdventureWeekly.characters.length) + 1
+
+    return fetch(`./boards/adventure2978/${String(number).padStart(2, '0')}.png`)
+  }
+)
+
+const guestHandlers = [
+  portrait,
+  http.get('/api/auth/session', () => HttpResponse.json({ account: null })),
+  http.get('/api/public/adventures/by-name/:adventureName', ({ params }) => {
+    const adventure = ADVENTURES.find((item) => item.adventureName === params.adventureName)
+    if (!adventure) {
+      return HttpResponse.json({ error: { code: 'ADVENTURE_NOT_FOUND' } }, { status: 404 })
     }
-  ),
+
+    const { adventureId, adventureName } = adventure
+
+    return HttpResponse.json({ adventureId, adventureName, hasVisibleCharacters: true })
+  }),
+  http.get('/api/public/adventures/:adventureId/weekly', ({ params }) => {
+    const adventureId = String(params.adventureId)
+    const roster = managedCharacters(adventureId)
+    const characters = roster.characters
+      .filter((row) => row.visible)
+      .map((row) => ({
+        ...publicAdventureSchema.shape.characters.element.parse(row),
+        weeklyClears: managementClears(row.weeklyClears),
+        setupWarnings: row.setupWarnings
+      }))
+
+    return HttpResponse.json({
+      adventureId,
+      adventureName: roster.adventureName,
+      clearNames: MANAGEMENT_CLEAR_NAMES,
+      characters
+    })
+  })
+]
+
+const handlers = [
+  portrait,
   http.post('/api/account/adventures/order', async ({ request }) => {
     const { adventureIds } = (await request.json()) as { adventureIds: string[] }
     adventures = adventures.toSorted(
@@ -192,13 +235,7 @@ const handlers = [
           return { ...character, weeklyClears: MANAGEMENT_CLEAR_NAMES }
         }
 
-        const weeklyClears = MANAGEMENT_CLEAR_NAMES.filter((_, index) => {
-          const source = storyAdventureWeekly.clearNames[index]
-
-          return character.weeklyClears.some(
-            ({ kind, name }) => kind === source?.kind && name === source.name
-          )
-        })
+        const weeklyClears = managementClears(character.weeklyClears)
 
         return { ...character, weeklyClears }
       })
@@ -206,6 +243,19 @@ const handlers = [
     return HttpResponse.json({ adventureName, clearNames: MANAGEMENT_CLEAR_NAMES, characters })
   })
 ]
+
+export const 모험단검색: Story = {
+  name: '모험단 검색',
+  parameters: { msw: guestHandlers },
+  render: () => <StoryRoute path="/adventures" />
+}
+
+export const 공개주간현황: Story = {
+  tags: ['ui-example-adventure-weekly'],
+  name: '공개 주간 현황',
+  parameters: { msw: guestHandlers },
+  render: () => <StoryRoute path="/adventures?adventureName=모험단1" />
+}
 
 export const 통합목록: Story = {
   name: '통합 목록',

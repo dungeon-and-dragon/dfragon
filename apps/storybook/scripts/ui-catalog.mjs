@@ -40,6 +40,8 @@ const descriptions = {
   '#shared/ui/use-top-loading#useTopLoading':
     '상단 로딩 바에 재계산, 추가 조회의 진행 상태를 연결한다.',
   '#shared/ui/LoadingLine#LoadingLine': '로딩 상태의 진행 표시를 상태 문구와 함께 쓴다.',
+  '#shared/ui/SearchPanel#SearchPanel':
+    '통합 검색, 장비 시뮬레이터, 내 모험단의 검색창과 결과 배치',
   '#shared/ui/StateMessage#StateMessage':
     '빈 상태, 오류 상태, 로딩 상태의 문구를 표시한다. 재시도와 표 스켈레톤은 화면이 맡는다.',
   '#features/adventure-search#AdventureNameForm': '모험단 이름 검색 폼',
@@ -76,6 +78,7 @@ const examples = {
   '#features/adventure-search#AdventureNameForm': ['ui-example-adventure-search'],
   '#features/adventure-search#RecentAdventureList': ['ui-example-recent-adventure-search'],
   '#widgets/verified-adventure#VerifiedAdventureGate': ['ui-example-verified-adventure'],
+  '#shared/ui/SearchPanel#SearchPanel': ['ui-example-search-panel', 'ui-example-adventure-weekly'],
   '#shared/ui/ListBox#ListBox': ['ui-example-empty', 'ui-example-error'],
   '#shared/ui/StateMessage#StateMessage': [
     'ui-example-empty',

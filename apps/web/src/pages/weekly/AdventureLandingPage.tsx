@@ -1,10 +1,25 @@
 import { getRouteApi } from '@tanstack/react-router'
+import { useAccountSession } from '#entities/account'
 import { AccountGate } from '#features/discord-login'
+import { GuestAdventureSearch } from './GuestAdventureSearch'
 import { type ManagementSelection, OwnedAdventureWorkspace } from './OwnedAdventureWorkspace'
 
 const route = getRouteApi('/adventures/')
 
 export function AdventureLandingPage(): React.JSX.Element {
+  const { account, status } = useAccountSession()
+  const { adventureId, adventureName, panel, season } = route.useSearch()
+  const navigate = route.useNavigate()
+  const requiresLogin = adventureId !== undefined || panel !== undefined || season !== undefined
+
+  function search(name: string): void {
+    navigate({ search: { adventureName: name } })
+  }
+
+  if (status === 'ready' && account === null && !requiresLogin) {
+    return <GuestAdventureSearch adventureName={adventureName} onAdventureOpen={search} />
+  }
+
   return <AccountGate>{(account) => <OwnedAdventureLanding accountId={account.id} />}</AccountGate>
 }
 
