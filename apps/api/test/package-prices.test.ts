@@ -728,3 +728,110 @@ test('각성의 서는 공개된 분석에서만 판매 종료 후에도 저장�
   failQuotes = true
   assert.equal((await get(url)).status, 503)
 })
+
+test('각성의 서 시세 이력은 정시 슬롯 시간축으로 관측값, 매물 없음, 결측을 구분해 반환한다', async (t) => {
+  let shown = false
+  let now = Date.parse('2027-01-01T02:30:00.000Z')
+  let failHistory = false
+  let entries = [
+    {
+      marketId: 'awakening-bundle',
+      kind: 'listing' as const,
+      gold: 30_000_000,
+      scheduledAt: '2027-01-01T00:00:00.000Z',
+      checkedAt: '2027-01-01T00:00:05.000Z'
+    },
+    {
+      marketId: 'awakening-bundle',
+      kind: 'sales' as const,
+      gold: null,
+      scheduledAt: '2027-01-01T00:00:00.000Z',
+      checkedAt: '2027-01-01T00:00:05.000Z'
+    },
+    {
+      marketId: 'awakening-bundle',
+      kind: 'listing' as const,
+      gold: 31_000_000,
+      scheduledAt: '2027-01-01T02:00:00.000Z',
+      checkedAt: '2027-01-01T02:00:04.000Z'
+    },
+    {
+      marketId: 'unknown-item',
+      kind: 'listing' as const,
+      gold: 1_000_000,
+      scheduledAt: '2027-01-01T00:00:00.000Z',
+      checkedAt: '2027-01-01T00:00:05.000Z'
+    }
+  ]
+
+  const readHistory = t.mock.fn(
+    async (slug: string, revision: string, query?: { from?: Date; to?: Date }) => {
+      assert.equal(slug, AWAKENING.slug)
+      assert.equal(revision, AWAKENING.revision)
+      assert.equal(query?.from?.toISOString(), '2026-12-31T15:00:00.000Z')
+      assert.equal(query?.to?.toISOString(), '2027-01-27T21:00:00.000Z')
+
+      if (failHistory) {
+        throw new Error('synthetic DB failure')
+      }
+
+      return entries
+    }
+  )
+
+  const { get } = await startApi(
+    t,
+    {
+      now: () => now,
+      fetchManifest: () => assert.fail(),
+      fetchPrices: () => assert.fail(),
+      readHistory
+    },
+    { ...sitePosts, hasPublishedAnalysis: async (key) => shown && key === AWAKENING.slug }
+  )
+
+  const url = '/blog/packages/' + AWAKENING.slug + '/history?revision=' + AWAKENING.revision
+  assert.equal((await get('/blog/packages/' + AWAKENING.slug + '/history')).status, 400)
+  assert.equal((await get(url + '&extra=1')).status, 400)
+  assert.equal((await get(url)).status, 404)
+
+  shown = true
+  assert.equal((await get(url + 'x')).status, 404)
+  assert.equal((await get('/blog/packages/forest-band/history?revision=' + revision)).status, 404)
+  assert.equal(readHistory.mock.callCount(), 0)
+
+  const response = await get(url)
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.slug, AWAKENING.slug)
+  assert.equal(body.revision, AWAKENING.revision)
+  assert.equal(body.observedFrom, '2027-01-01T00:00:00.000Z')
+  assert.equal(body.ended, false)
+  assert.deepEqual(body.scheduledAt, [
+    '2027-01-01T00:00:00.000Z',
+    '2027-01-01T01:00:00.000Z',
+    '2027-01-01T02:00:00.000Z'
+  ])
+  assert.deepEqual(Object.keys(body.items).sort(), Object.keys(AWAKENING.items).sort())
+  assert.deepEqual(body.items['awakening-bundle'], {
+    listing: [30_000_000, 'missing', 31_000_000],
+    sales: [null, 'missing', 'missing']
+  })
+  assert.deepEqual(body.items['awakening-aura'], {
+    listing: ['missing', 'missing', 'missing'],
+    sales: ['missing', 'missing', 'missing']
+  })
+
+  entries = []
+  now = Date.parse(AWAKENING.saleEndsAt)
+  const emptyResponse = await get(url)
+  assert.equal(emptyResponse.status, 200)
+  const emptyBody = await emptyResponse.json()
+  assert.equal(emptyBody.observedFrom, null)
+  assert.equal(emptyBody.ended, true)
+  assert.deepEqual(emptyBody.scheduledAt, [])
+  assert.deepEqual(emptyBody.items['awakening-bundle'], { listing: [], sales: [] })
+
+  failHistory = true
+  assert.equal((await get(url)).status, 503)
+})
