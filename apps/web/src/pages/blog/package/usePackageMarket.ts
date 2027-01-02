@@ -55,7 +55,7 @@ export function applyPackageQuotes(
       return item
     }
 
-    const value = reference + (ended ? ' 판매 종료 시세 보관' : ' 매시 00분부터 10분 간격으로 갱신')
+    const value = reference + (ended ? ' 판매 종료 시세 보관' : ' 매시 정각마다 갱신')
 
     return { label: item.label, value }
   })
