@@ -1,7 +1,7 @@
 import type { SitePostSummary } from '@dfragon/lib/site-posts'
 import { blogPostPath, listSitePosts } from '#entities/blog'
 import { isDevelopmentSite } from '#shared/config/development-site'
-import { siteUrl } from '#shared/lib/page-head'
+import { SITE_DESCRIPTION, siteUrl } from '#shared/lib/page-head'
 
 type Page = { path: string; title: string; description?: string }
 
@@ -16,6 +16,16 @@ const screens: Page[] = [
     path: '/find',
     title: '조건 검색',
     description: '직업, 세트, 무기, 명성과 점수 범위로 거른 캐릭터 목록'
+  },
+  {
+    path: '/simulator',
+    title: '장비 시뮬레이터',
+    description: '캐릭터 검색 후 장비, 강화, 마법부여 변경 전후의 점수 비교'
+  },
+  {
+    path: '/skill-code',
+    title: '스킬 비교',
+    description: '캐릭터 이름이나 스킬 트리 코드로 두 스킬 트리 비교'
   },
   {
     path: '/soul-prices',
@@ -118,7 +128,7 @@ export function llms(posts: readonly SitePostSummary[]) {
 
   return `# DFragon (디프래곤)
 
-> 던전앤파이터 캐릭터 정보, 장비 통계. 파티와 공대는 스크린샷으로 한 번에 조회.
+> ${SITE_DESCRIPTION}
 
 검색 입력 화면, 공지사항, 블로그, 도구, 캐릭터, 길드 화면은 서버가 본문을 HTML로 내므로 script를 실행하지 않아도 읽을 수 있습니다. 게임 데이터는 Neople Open API에서 받습니다.
 

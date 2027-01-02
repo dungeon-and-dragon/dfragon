@@ -41,7 +41,12 @@ export const Route = createFileRoute('/')({
       url
     }
 
-    const head = pageHead({ title: '검색', path: '/', indexed, structuredData })
+    const head = pageHead({
+      title: indexed ? '던파 캐릭터 검색, 장비 시뮬레이터' : '검색',
+      path: '/',
+      indexed,
+      structuredData
+    })
     if (indexed && !isDevelopmentSite) {
       head.meta.push({
         name: 'naver-site-verification',

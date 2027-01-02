@@ -43,7 +43,13 @@ export const Route = createFileRoute('/find')({
     })
     const structuredData = characters.length > 0 ? { '@type': 'ItemList', itemListElement } : null
 
-    return pageHead({ title: '조건 검색', path: '/find', structuredData })
+    return pageHead({
+      title: '조건 검색',
+      path: '/find',
+      description:
+        '직업, 세트, 무기를 고르고 명성과 점수 범위를 지정해 조건에 맞는 던파 캐릭터를 찾아보세요.',
+      structuredData
+    })
   },
   component: RankingsPage
 })

@@ -5,10 +5,8 @@ import { RootDocument } from '#app/RootDocument'
 import { RootLayout } from '#app/RootLayout'
 import siteCss from '#app/site.css?url'
 import { NotFoundPage } from '#pages/not-found'
-import { pageTitleMeta, siteUrl } from '#shared/lib/page-head'
+import { pageTitleMeta, SITE_DESCRIPTION, siteUrl } from '#shared/lib/page-head'
 
-const SITE_DESCRIPTION =
-  'DFragon(디프래곤). 던전앤파이터 캐릭터 정보, 장비 통계. 파티와 공대는 스크린샷으로 한 번에 조회.'
 const OG_IMAGE_URL = siteUrl('/og-image.png?v=logo')
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -20,7 +18,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: 'og:type', content: 'website' },
       { property: 'og:site_name', content: PRODUCT_NAME },
       { property: 'og:locale', content: 'ko_KR' },
-      { property: 'og:description', content: '캐릭터 정보, 통계' },
+      { property: 'og:description', content: SITE_DESCRIPTION },
       // 너무 작은 이미지는 미리보기 서비스가 무시하므로 권장 크기로 둔다.
       { property: 'og:image', content: OG_IMAGE_URL },
       { property: 'og:image:type', content: 'image/png' },

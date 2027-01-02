@@ -10,7 +10,12 @@ export const Route = createFileRoute('/professions')({
       return {}
     }
 
-    return pageHead({ title: '전문직업 계산기', path: '/professions' })
+    return pageHead({
+      title: '전문직업 계산기',
+      path: '/professions',
+      description:
+        '연금술사, 인형사, 마법부여가의 제작법별 재료와 제작 비용, 판매 순수익을 확인해 보세요.'
+    })
   },
   component: ProfessionsPage
 })
