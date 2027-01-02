@@ -205,8 +205,8 @@ async function chooseEnchant(slotName: string): Promise<void> {
   await act(async () => control(`${slotName} 마법부여 선택`).click())
 }
 
-async function chooseCrystal(slotNo: number): Promise<void> {
-  await act(async () => buttonsIn('광휘 결정')[slotNo]!.click())
+async function chooseCrystal(displayNo: number): Promise<void> {
+  await act(async () => buttonsIn('광휘 결정')[displayNo - 1]!.click())
 }
 
 function numberValue(label: string): string {
@@ -1287,6 +1287,9 @@ it('결정 11칸은 착용 그림과 조율만 보이고 조율을 바꾸면 바
   expect(control('서약 세트').textContent).toBe('야망의 용투 서약2,780')
   expect(control('서약 본체').textContent).toBe('세계를 태우는 용투 서약')
   expect(buttonNames('광휘 결정')).toEqual([
+    '',
+    '',
+    '',
     'III',
     'III',
     'III',
@@ -1294,31 +1297,74 @@ it('결정 11칸은 착용 그림과 조율만 보이고 조율을 바꾸면 바
     'III',
     'III',
     'I',
-    '',
-    '',
-    '',
     ''
   ])
-  expect(iconsIn(control('광휘 결정'))).toEqual(
-    detail
-      .oath!.crystal.toSorted((a, b) => a.slotNo! - b.slotNo!)
-      .map(({ itemId }) => iconUrl(itemId))
-  )
+  const variants = oathCrystalVariantsOf(DRAGON_OATH_SET)
+  const primeval = variants.find(({ rarity }) => rarity === '태초')!
+  const epic = variants.find(({ rarity }) => rarity === '에픽')!
+  expect(iconsIn(control('광휘 결정'))).toEqual([
+    ...Array(3).fill(iconUrl(primeval.item.itemId)),
+    ...Array(8).fill(iconUrl(epic.item.itemId))
+  ])
+  expect(control('결정 1 태초').getAttribute('aria-pressed')).toBe('true')
   expect(container.textContent).not.toContain('빈칸 채우기')
-  await chooseCrystal(6)
+  await chooseCrystal(10)
 
-  expect(pressedIn('결정 7 조율')).toBe('I')
+  expect(pressedIn('결정 10 조율')).toBe('I')
 
-  await chooseCrystal(8)
+  await chooseCrystal(1)
 
-  expect(has('결정 9 조율')).toBe(false)
+  expect(has('결정 1 조율')).toBe(false)
 
-  await chooseCrystal(7)
-  await press('결정 8 조율', 'III')
+  await chooseCrystal(11)
+  await press('결정 11 조율', 'III')
 
   await waitForScores(['1,030,000', '+30,000'])
   expect(bodies.at(-1)).toEqual({ equipment: [], oath: [{ slotNo: 7, tune: 3, variantId: null }] })
-  expect(pressedIn('결정 8 조율')).toBe('III')
+  expect(pressedIn('결정 11 조율')).toBe('III')
+  await act(async () => actionButton('변경 1').click())
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('결정 11 조율')
+})
+
+it('공유한 결정은 등급순으로 복원하고 빈칸은 마지막에 둔다', async () => {
+  const detail = characterDetailFixture('dealer')
+  const crystal = detail.oath!.crystal.filter(({ slotNo }) => slotNo !== 2)
+  const variants = oathCrystalVariantsOf(DRAGON_OATH_SET)
+  const unique = variants.find(({ rarity }) => rarity === '유니크')!
+  const legendary = variants.find(({ rarity }) => rarity === '레전더리')!
+  const savedChanges = encodeChanges({
+    ...NO_CHANGES,
+    oath: {
+      ...NO_CHANGES.oath,
+      crystals: {
+        0: { variantId: unique.id, tune: 1 },
+        1: { variantId: legendary.id, tune: 2 }
+      }
+    }
+  })
+  await render({ ...detail, oath: { ...detail.oath!, crystal } }, scoresFor, undefined, {
+    savedChanges
+  })
+
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)?.oath).toEqual([
+      { slotNo: 0, variantId: unique.id, tune: 1 },
+      { slotNo: 1, variantId: legendary.id, tune: 2 }
+    ])
+  )
+  expect(buttonsIn('광휘 결정').map((button) => button.getAttribute('aria-label'))).toEqual([
+    '결정 1 태초',
+    '결정 2 태초',
+    '결정 3 태초',
+    '결정 4 에픽',
+    '결정 5 에픽',
+    '결정 6 에픽',
+    '결정 7 에픽',
+    '결정 8 에픽',
+    '결정 9 레전더리',
+    '결정 10 유니크',
+    '결정 11 빈칸'
+  ])
 })
 
 it('서약과 진의, 아바타, 스위칭은 별도 편집기 없이 조작한다', async () => {
@@ -1440,6 +1486,8 @@ it('태초 개수를 0~3개로 바꾸고 나머지 등급과 조율을 한 번�
   expect(bodies).toEqual([{ equipment: [] }])
   await act(async () => actionButton('일괄 적용').click())
   expect(pressedIn('나머지 조율')).toBe('II')
+  expect(buttonNames('광휘 결정')).toEqual(['', ...Array(10).fill('II')])
+  expect(control('결정 1 태초').getAttribute('aria-pressed')).toBe('true')
   const variants = oathCrystalVariantsOf(DRAGON_OATH_SET)
   const legendary = variants.find(({ rarity }) => rarity === '레전더리')!
   await vi.waitFor(() =>
@@ -1464,13 +1512,13 @@ it('초기화하면 바꾼 등급, 조율, 서약 결정 조율을 모두 착용
   await choose('상의')
   await press('상의 교체', unique.item.itemName)
   await press('상의 조율', 'II')
-  await chooseCrystal(7)
-  await press('결정 8 조율', 'I')
+  await chooseCrystal(11)
+  await press('결정 11 조율', 'I')
   await waitForScores(['1,130,000', '+130,000'])
 
   await act(async () => resetButton().click())
 
-  expect(pressedIn('결정 8 조율')).toBe('0')
+  expect(pressedIn('결정 11 조율')).toBe('0')
   expect(pressedIn('상의 교체')).toBe(
     variantOf(SOUL_FAIRY_SET, 'JACKET', '에픽', '축성').item.itemName
   )
@@ -1562,10 +1610,10 @@ it('강화 입력은 편집기를 열지 않고 장비와 마법부여 버튼은
   expect(has('목걸이 교체')).toBe(false)
   expect(itemButton('상의').getAttribute('aria-expanded')).toBe('false')
   expect(has('목걸이 마법부여')).toBe(true)
-  await chooseCrystal(1)
+  await chooseCrystal(2)
   expect(editorTitle()).toBe('목걸이 마법부여')
   expect(has('목걸이 교체')).toBe(false)
-  expect(control('결정 2 등급').textContent).toBe('에픽')
+  expect(control('결정 2 등급').textContent).toBe('태초')
 })
 
 const SHADOW_SET = '3af7c961e7d8cd8b5b42c5f82af2a0ad'
@@ -1632,8 +1680,8 @@ it('서약 세트를 고르면 같은 등급의 본체와 광휘 결정으로 �
   expect(control('서약 세트').textContent).toBe('어둠에 잠긴 그림자 서약2,780')
   expect(control('서약 본체').textContent).toBe('태초의 어둠 속 그림자 서약')
   const epic = oathCrystalVariantsOf(SHADOW_OATH_SET).find(({ rarity }) => rarity === '에픽')!
-  expect(iconsIn(control('결정 1 에픽'))).toEqual([iconUrl(epic.item.itemId)])
-  expect(control('결정 1 에픽').textContent).toBe('III')
+  expect(iconsIn(control('결정 4 에픽'))).toEqual([iconUrl(epic.item.itemId)])
+  expect(control('결정 4 에픽').textContent).toBe('III')
 })
 
 it('응답에 서약 세트가 없으면 세트 포인트 합이 가장 큰 세트의 결정을 보이고 다른 세트를 요청한다', async () => {
@@ -1641,12 +1689,12 @@ it('응답에 서약 세트가 없으면 세트 포인트 합이 가장 큰 세�
   await render({ ...detail, oath: { ...detail.oath!, setInfo: null } })
   await waitForScores(UNCHANGED_SCORES)
   expect(control('서약 세트').textContent).toBe('야망의 용투 서약')
-  await chooseCrystal(8)
-  expect(control('결정 9 등급').textContent).toBe('태초')
+  await chooseCrystal(1)
+  expect(control('결정 1 등급').textContent).toBe('태초')
   await pick('서약 세트', '어둠에 잠긴 그림자 서약')
   await vi.waitFor(() => expect(bodies.at(-1)).toEqual({ equipment: [], oathSet: SHADOW_OATH_SET }))
   const epic = oathCrystalVariantsOf(SHADOW_OATH_SET).find(({ rarity }) => rarity === '에픽')!
-  expect(iconsIn(control('결정 1 에픽'))).toEqual([iconUrl(epic.item.itemId)])
+  expect(iconsIn(control('결정 4 에픽'))).toEqual([iconUrl(epic.item.itemId)])
 })
 
 it('영겁의 안개만 착용해 서약 세트를 추론할 수 없으면 세트를 고른 뒤 결정을 더할 수 있다', async () => {
@@ -1712,14 +1760,16 @@ it('결정 칸에서 등급을 바꾸면 조율을 새 결정에 맞게 자르�
   await waitForScores(UNCHANGED_SCORES)
 
   // 태초 결정은 3개까지라 이미 3개인 딜러는 하나를 내려야 다른 결정을 태초로 올릴 수 있다.
-  await chooseCrystal(8)
-  await pick('결정 9 등급', '에픽')
-  await chooseCrystal(6)
+  await chooseCrystal(1)
+  await pick('결정 1 등급', '에픽')
+  expect(control('결정 11 에픽').getAttribute('aria-pressed')).toBe('true')
+  expect(control('결정 11 등급').textContent).toBe('에픽')
+  await chooseCrystal(9)
 
-  expect(control('결정 7 등급').textContent).toBe('에픽')
-  expect(pressedIn('결정 7 조율')).toBe('I')
+  expect(control('결정 9 등급').textContent).toBe('에픽')
+  expect(pressedIn('결정 9 조율')).toBe('I')
 
-  await pick('결정 7 등급', '태초')
+  await pick('결정 9 등급', '태초')
 
   await vi.waitFor(() =>
     expect(bodies.at(-1)).toEqual({
@@ -1730,8 +1780,9 @@ it('결정 칸에서 등급을 바꾸면 조율을 새 결정에 맞게 자르�
       ]
     })
   )
-  expect(has('결정 7 조율')).toBe(false)
-  expect(iconsIn(control('결정 7 태초'))).toEqual([iconUrl(primeval.item.itemId)])
+  expect(control('결정 1 등급').textContent).toBe('태초')
+  expect(has('결정 1 조율')).toBe(false)
+  expect(iconsIn(control('결정 1 태초'))).toEqual([iconUrl(primeval.item.itemId)])
 })
 
 it('선택지에 없는 조율할 수 있는 무기는 착용 아이템을 켠 첫 버튼으로 두고, 조율 버튼으로 바꾼 조율을 요청한다', async () => {
@@ -1788,24 +1839,25 @@ it('서약 본체는 서약 카탈로그의 그림으로 선택 칸과 목록에
 it('태초가 3개면 일반 결정의 등급 선택 목록에 태초가 없다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
-  const options = await openSelect('결정 1 등급')
+  await chooseCrystal(4)
+  const options = await openSelect('결정 4 등급')
   expect(options.map((option) => option.textContent)).toEqual(['유니크', '레전더리', '에픽'])
 })
 
 it('태초 교환은 태초 3칸만 열고 두 칸의 등급과 조율을 한 번에 교환하고 되돌린다', async () => {
   await render(characterDetailFixture('dealer'))
   await waitForScores(UNCHANGED_SCORES)
-  await chooseCrystal(6)
+  await chooseCrystal(10)
   await act(async () => actionButton('태초 교환').click())
   const tiles = buttonsIn('광휘 결정')
   expect(
     tiles.filter((button) => !button.disabled).map((button) => button.getAttribute('aria-label'))
-  ).toEqual(['결정 9 태초 교환', '결정 10 태초 교환', '결정 11 태초 교환'])
+  ).toEqual(['결정 1 태초 교환', '결정 2 태초 교환', '결정 3 태초 교환'])
   expect(control('광휘 결정').textContent).not.toContain('교환')
   await act(async () => actionButton('취소').click())
   expect(buttonsIn('광휘 결정').every((button) => !button.disabled)).toBe(true)
   await act(async () => actionButton('태초 교환').click())
-  await act(async () => control('결정 10 태초 교환').click())
+  await act(async () => control('결정 2 태초 교환').click())
   const variants = oathCrystalVariantsOf(DRAGON_OATH_SET)
   const prime = variants.find(({ rarity }) => rarity === '태초')!
   const epic = variants.find(({ rarity }) => rarity === '에픽')!
@@ -1821,11 +1873,11 @@ it('태초 교환은 태초 3칸만 열고 두 칸의 등급과 조율을 한 �
       }
     ])
   )
-  expect(control('결정 10 에픽').textContent).toBe('I')
-  expect(control('결정 7 태초').textContent).toBe('')
+  expect(control('결정 11 에픽').textContent).toBe('I')
+  expect(control('결정 1 태초').getAttribute('aria-pressed')).toBe('true')
   await act(async () => actionButton('되돌리기').click())
-  expect(control('결정 7 에픽').textContent).toBe('I')
-  expect(control('결정 10 태초').textContent).toBe('')
+  expect(control('결정 10 에픽').textContent).toBe('I')
+  expect(control('결정 10 에픽').getAttribute('aria-pressed')).toBe('true')
   expect(resetButton().disabled).toBe(true)
 })
 
@@ -2178,8 +2230,8 @@ it('바꾼 값을 주소에 남기고, 그 주소로 다시 열면 같은 값으
   await choose('칭호')
   await pressSlotItem('칭호 교체', '진정한 각성을 이룬 자')
   await pick('서약 세트', '어둠에 잠긴 그림자 서약')
-  await chooseCrystal(7)
-  await press('결정 8 조율', 'III')
+  await chooseCrystal(11)
+  await press('결정 11 조율', 'III')
   await act(async () => control('진의 3단계').click())
   await act(async () => control('진의 5단계').click())
   await press('아바타 프리셋', '종결')
