@@ -3,7 +3,6 @@ import { Button, RefreshIcon } from '@dfragon/ui'
 import type { ReactNode, Ref } from 'react'
 import {
   type CharacterDetailView,
-  type CharacterIdentity,
   characterImageUrl,
   dealerCriticalRateOf,
   displayJobName,
@@ -20,7 +19,7 @@ import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { FavoriteToggle } from '#features/favorite-character'
 import { useRefreshingNow } from '#shared/lib/useRefreshingNow'
 import { formatSeoulDateTime, formatTimeAgo } from '#shared/lib/time-format'
-import { AdventureRosterControl } from './AdventureRosterControl'
+import { AdventureLink } from '#widgets/character-table'
 import { BuffStrip } from './tabs/buff/BuffStrip'
 import { buffViewOf } from './tabs/buff/buff-view'
 
@@ -45,13 +44,11 @@ const MIST_LEVEL_PREFIX = 'font-sans text-xs font-normal text-fg-subtle'
 export function CharacterSummary({
   detail,
   simulatorStats,
-  watch,
-  onCharacterChange
+  watch
 }: {
   detail: CharacterDetailView
   simulatorStats?: ReactNode
   watch?: Ref<HTMLElement> | undefined
-  onCharacterChange: (character: CharacterIdentity) => void
 }): React.JSX.Element {
   const { character } = detail
   const buff = buffViewOf(detail)
@@ -70,10 +67,12 @@ export function CharacterSummary({
       name: character.adventureName,
       tone: 'text-fg-adventure',
       link: character.adventureName != null && (
-        <AdventureRosterControl
+        <AdventureLink
           name={character.adventureName}
-          character={character}
-          onCharacterChange={onCharacterChange}
+          serverId={character.serverId}
+          characterId={character.characterId}
+          className="text-fg-adventure"
+          eager
         />
       )
     },

@@ -28,10 +28,12 @@ export function AdventureTabsForm({
 
 export function AdventureRefreshButton({
   targets,
-  onRefreshComplete
+  onRefreshComplete,
+  unavailable = false
 }: {
   targets: readonly RefreshTarget[]
   onRefreshComplete?: (characterCount: number) => void
+  unavailable?: boolean
 }): React.JSX.Element {
   const { refresh, loading, disabled, statusFailed, requestFailed } = useAdventureRefresh(
     targets,
@@ -41,7 +43,7 @@ export function AdventureRefreshButton({
   const refreshLabel = requestFailed ? '갱신 다시 시도' : label
 
   return (
-    <Button size="sm" loading={loading} disabled={disabled} onClick={refresh}>
+    <Button size="sm" loading={loading} disabled={disabled || unavailable} onClick={refresh}>
       <RefreshIcon aria-hidden="true" className="size-icon-sm" />
       {loading ? '받는 중' : refreshLabel}
     </Button>

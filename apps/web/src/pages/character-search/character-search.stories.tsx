@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { publicRefreshHandlers } from '#pages/weekly/api/adventure.handlers'
 import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { delay, HttpResponse, http } from 'msw'
-import { storyRankedCharacters } from '#entities/ranking/api/ranked-characters.fixture'
+import { storyAdventureWeekly } from '#pages/weekly/api/adventure.fixture'
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { storySearchedCharacters } from './api/character-search.fixture'
 import { characterSearchHandlers } from './api/character-search.handlers'
@@ -60,11 +61,10 @@ export const 모험단검색결과: Story = {
       http.get(`${API_BASE_URL}/public/adventures/by-name/:adventureName`, () =>
         HttpResponse.json(adventure)
       ),
-      http.get(`${API_BASE_URL}/public/adventures/31/characters`, () => {
-        const characters = storyRankedCharacters(13)
-
-        return HttpResponse.json({ ...adventure, characters })
-      })
+      ...publicRefreshHandlers,
+      http.get(`${API_BASE_URL}/public/adventures/31/weekly`, () =>
+        HttpResponse.json({ ...storyAdventureWeekly, adventureId: adventure.adventureId })
+      )
     ]
   },
   render: () => <StoryRoute path="/?adventureName=모험단1" />

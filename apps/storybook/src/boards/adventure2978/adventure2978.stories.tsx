@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { delay, HttpResponse, http } from 'msw'
+import { HttpResponse, http } from 'msw'
 import { useState } from 'react'
 import { SiteFrame } from '#app/SiteFrame'
 import { AccountSessionProvider } from '#entities/account'
@@ -15,6 +15,7 @@ import {
 import { API_BASE_URL } from '#shared/api/dfragon-api'
 import { CharacterStoryScreen } from '#testing/story-support/CharacterStoryScreen'
 import { StoryFrame } from '#testing/story-support/StoryFrame'
+import { AdventureRosterDialog, type RosterState } from '#widgets/character-table'
 import { todayGradeHandlers } from '#widgets/global-bar/api/today-grade.handlers'
 import { itemDetailHandlers } from '#widgets/item-tooltip/api/item-detail.handlers'
 import { boardParameters, boardViewport } from '../board-viewport'
@@ -84,9 +85,7 @@ function boardHandlers({ owner = false, state, list = roster }: BoardOptions) {
     : null
   const characterHandlers =
     list === roster ? defaultRosterHandlers : rosterHandlers([...list, outsideCharacter])
-  const characters = state === 'empty' ? [] : list.map(rosterEntry)
-  const publicCharacters = characters.filter((character) => character.visible)
-  const publicPath = `${API_BASE_URL}/public/adventures/${ADVENTURE_ID}/characters`
+  const hasVisibleCharacters = state !== 'empty' && list.some(({ visible }) => visible)
 
   return [
     ...characterHandlers,
@@ -95,29 +94,9 @@ function boardHandlers({ owner = false, state, list = roster }: BoardOptions) {
       HttpResponse.json({
         adventureId: ADVENTURE_ID,
         adventureName: ADVENTURE_NAME,
-        hasVisibleCharacters: publicCharacters.length > 0
+        hasVisibleCharacters
       })
     ),
-    ...(state === 'error'
-      ? [
-          http.get(
-            publicPath,
-            () => HttpResponse.json({ error: { code: 'INTERNAL_SERVER_ERROR' } }, { status: 500 }),
-            { once: true }
-          )
-        ]
-      : []),
-    http.get(publicPath, async () => {
-      if (state === 'loading') {
-        await delay('infinite')
-      }
-
-      return HttpResponse.json({
-        adventureId: ADVENTURE_ID,
-        adventureName: ADVENTURE_NAME,
-        characters: publicCharacters
-      })
-    }),
     http.get(`${API_BASE_URL}/auth/session`, () => HttpResponse.json({ account })),
     http.get(`${API_BASE_URL}/account/adventures`, () =>
       HttpResponse.json({
@@ -133,21 +112,17 @@ function boardHandlers({ owner = false, state, list = roster }: BoardOptions) {
             ]
           : []
       })
-    ),
-    http.get(`${API_BASE_URL}/account/adventures/${ADVENTURE_ID}/characters`, () =>
-      HttpResponse.json({ adventureName: ADVENTURE_NAME, characters, customOrder: true })
     )
   ]
 }
 
 function rosterEntry(character: RosterCharacter) {
-  const { guildId, guildName, level, jobId, jobGrowId } = detailFor(character).character
+  const { level, jobId, jobGrowId } = detailFor(character).character
 
   return {
     serverId: character.serverId,
     characterId: character.characterId,
     characterName: character.characterName,
-    adventureName: ADVENTURE_NAME,
     jobName: character.jobName,
     jobGrowName: character.jobGrowName,
     jobId,
@@ -155,12 +130,7 @@ function rosterEntry(character: RosterCharacter) {
     level,
     fame: character.fame,
     role: character.role,
-    score: character.score,
-    visible: character.visible,
-    guildId,
-    guildName,
-    equipmentSet: null,
-    oathSet: null
+    score: character.score
   }
 }
 
@@ -182,14 +152,31 @@ type BoardOptions = {
   list?: readonly RosterCharacter[]
 }
 
-function RosterBoard({ outside = false, list = roster }: BoardOptions): React.JSX.Element {
+function RosterBoard({
+  owner = false,
+  outside = false,
+  state,
+  list = roster
+}: BoardOptions): React.JSX.Element {
   const [active, setActive] = useState<RosterCharacter>(
     outside ? outsideCharacter : currentCharacter
   )
+  const [shown, setShown] = useState(true)
+  const [status, setStatus] = useState<RosterState['status']>(state ?? 'ready')
+  const characters = list.filter((character) => owner || character.visible).map(rosterEntry)
+
+  function retry(): void {
+    setStatus('ready')
+  }
+
+  function close(): void {
+    setShown(false)
+  }
 
   function changeCharacter(next: CharacterIdentity): void {
+    close()
     const character = list.find((item) => isSameCharacter(item, next))
-    if (character !== undefined) {
+    if (character !== undefined && !isSameCharacter(character, active)) {
       setActive(character)
       window.scrollTo(0, 0)
     }
@@ -203,8 +190,17 @@ function RosterBoard({ outside = false, list = roster }: BoardOptions): React.JS
             key={`${active.serverId}/${active.characterId}`}
             character={active}
             initialTab="equipment"
-            onCharacterChange={changeCharacter}
           />
+          {shown && (
+            <AdventureRosterDialog
+              name={ADVENTURE_NAME}
+              current={active}
+              roster={status === 'ready' ? { status, characters } : { status }}
+              retry={retry}
+              close={close}
+              select={changeCharacter}
+            />
+          )}
         </SiteFrame>
       </AccountSessionProvider>
     </StoryFrame>
@@ -218,11 +214,7 @@ function board(options: BoardOptions = {}, mobile = false): Story {
   return {
     ...(viewport !== undefined ? { globals: { ...viewport, colorMode: 'light' } } : {}),
     parameters: { msw },
-    render: () => <RosterBoard {...options} />,
-    play: async ({ canvas, userEvent }) => {
-      const trigger = await canvas.findByRole('button', { name: ADVENTURE_NAME })
-      await userEvent.click(trigger)
-    }
+    render: () => <RosterBoard {...options} />
   }
 }
 

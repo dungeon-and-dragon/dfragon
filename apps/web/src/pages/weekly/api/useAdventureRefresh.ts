@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
+import { requestPublicAdventureRefresh } from '#entities/adventure-guild'
 import { createAdventureRequest } from './adventure-access'
 import type { Owner } from './owned-management'
 
@@ -17,13 +18,32 @@ type RefreshState =
   | { phase: 'done' | 'status-failed'; acceptedAt: number }
   | Waiting
 
-export type RefreshTarget = Owner & {
-  onError: (error: unknown) => void
-  onComplete: () => Promise<number | void>
+type RefreshAccess =
+  | (Owner & { onError: (error: unknown) => void })
+  | { accountId?: never; adventureId: string }
+
+export type RefreshTarget = RefreshAccess & {
+  onComplete: (signal: AbortSignal) => Promise<number | void>
 }
 
-function stateKey({ accountId, adventureId }: Owner) {
+function stateKey({ accountId, adventureId }: RefreshAccess) {
+  if (accountId === undefined) {
+    return ['public-adventure-refresh', adventureId] as const
+  }
+
   return ['adventure-refresh', accountId, adventureId] as const
+}
+
+function requestRefresh<Schema extends z.ZodType>(
+  target: RefreshAccess,
+  schema: Schema,
+  options: { method?: 'post'; signal?: AbortSignal }
+) {
+  if (target.accountId === undefined) {
+    return requestPublicAdventureRefresh(target.adventureId, schema, options)
+  }
+
+  return createAdventureRequest(target)('/refresh', schema, options)
 }
 
 export function useAdventureRefresh(
@@ -61,8 +81,7 @@ export function useAdventureRefresh(
 
   const { mutate } = useMutation({
     mutationFn: async (target: RefreshTarget) => {
-      const request = createAdventureRequest(target)
-      await request('/refresh', refreshResponse, { method: 'post' })
+      await requestRefresh(target, refreshResponse, { method: 'post' })
     },
     onSuccess: (_, target) => watchRefresh(target, Date.now()),
     onError: (_, target) => setProgress(target, { phase: 'request-failed' })
@@ -80,11 +99,11 @@ export function useAdventureRefresh(
     }
 
     try {
-      const request = createAdventureRequest(target)
-      const status = await request('/refresh', refreshStatus, { signal })
+      const status = await requestRefresh(target, refreshStatus, { signal })
 
       if (!status.pending) {
-        const characterCount = await target.onComplete()
+        signal.throwIfAborted()
+        const characterCount = await target.onComplete(signal)
         signal.throwIfAborted()
         setProgress(target, { phase: 'done', acceptedAt })
         recordCompletion(target.adventureId, characterCount)

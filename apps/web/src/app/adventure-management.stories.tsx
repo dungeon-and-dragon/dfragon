@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { defaultStringifySearch } from '@tanstack/react-router'
+import { publicRefreshHandlers } from '#pages/weekly/api/adventure.handlers'
 import { StoryRoute } from '#testing/story-support/StoryRoute'
 import { HttpResponse, http } from 'msw'
 import type { OwnedAdventure, OwnedCharacter } from '#entities/account'
@@ -125,6 +126,7 @@ const portrait = http.get(
 )
 
 const guestHandlers = [
+  ...publicRefreshHandlers,
   portrait,
   http.get('/api/auth/session', () => HttpResponse.json({ account: null })),
   http.get('/api/public/adventures/by-name/:adventureName', ({ params }) => {

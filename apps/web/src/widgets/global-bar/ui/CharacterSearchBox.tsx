@@ -2,14 +2,7 @@ import { Select as BaseSelect } from '@base-ui/react/select'
 import { MotionChevron, CloseIcon, SearchIcon, Select } from '@dfragon/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { type NavigateOptions, type RegisteredRouter, useRouter } from '@tanstack/react-router'
-import {
-  type ChangeEvent,
-  type FormEvent,
-  type RefObject,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react'
+import { type ChangeEvent, type FormEvent, type RefObject, useRef, useState } from 'react'
 import {
   type CharacterDisplay,
   type CharacterPage,
@@ -78,7 +71,6 @@ export function CharacterSearchBox({
   size = 'medium',
   characterPage = 'detail',
   initialQuery,
-  adventureDraft,
   openInNewTab = false,
   onCharacterSearch,
   onCharacterSelect,
@@ -87,7 +79,6 @@ export function CharacterSearchBox({
   historyAnchor,
   hideEmptyHistorySections = false
 }: {
-  adventureDraft?: string | undefined
   size?: keyof typeof SIZE_CLASSES
   characterPage?: CharacterPage
   initialQuery?: CharacterSearchQuery | { adventureName: string } | undefined
@@ -113,13 +104,11 @@ export function CharacterSearchBox({
   const initialCharacter =
     initialQuery !== undefined && 'characterName' in initialQuery ? initialQuery : undefined
   const [scope, setScope] = useState(
-    initialAdventureName !== undefined || adventureDraft !== undefined
+    initialAdventureName !== undefined
       ? ADVENTURE_SEARCH_SCOPE
       : (initialCharacter?.serverId ?? ALL_CHARACTER_SERVERS)
   )
-  const [name, setName] = useState(
-    initialAdventureName ?? initialCharacter?.characterName ?? adventureDraft ?? ''
-  )
+  const [name, setName] = useState(initialAdventureName ?? initialCharacter?.characterName ?? '')
   const [previousCharacter, setPreviousCharacter] = useState(initialCharacter)
 
   if (
@@ -139,11 +128,6 @@ export function CharacterSearchBox({
   const inputRef = searchInput ?? localInput
   const popupRef = useRef<HTMLDivElement>(null)
   const recent = useSearchHistoryPopup(inputRef, popupRef)
-  useLayoutEffect(() => {
-    if (adventureDraft !== undefined) {
-      inputRef.current?.focus({ preventScroll: true })
-    }
-  }, [adventureDraft, inputRef])
 
   async function openSearch(
     options: NavigateOptions<RegisteredRouter, string, (typeof SEARCH_PATHS)[CharacterPage]>

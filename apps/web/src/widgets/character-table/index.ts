@@ -6,7 +6,6 @@ export {
 } from './ui/AdventureRosterDialog'
 export { CharacterPickerDialog, CharacterPickerTrigger } from './ui/CharacterPicker'
 export { CharacterResultsDialog } from './ui/CharacterResultsDialog'
-export { PublicAdventureRosterDialog } from './ui/PublicAdventureRosterDialog'
 export { CharacterCardContent } from './ui/CharacterCardContent'
 export { CharacterCell } from './ui/CharacterCell'
 export { CharacterComparisonTable } from './ui/CharacterComparisonTable'
