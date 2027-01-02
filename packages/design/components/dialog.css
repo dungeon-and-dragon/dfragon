@@ -1,0 +1,35 @@
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-popover);
+  background-color: var(--color-overlay);
+  transition: opacity var(--duration-state) var(--ease-standard);
+}
+
+.dialog-panel {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-popover);
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  border-radius: var(--radius-panel);
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+  box-shadow: var(--shadow-popover);
+  transition-property: opacity, transform;
+  transition-duration: var(--duration-state);
+  transition-timing-function: var(--ease-standard);
+}
+
+.dialog-backdrop:is([data-starting-style], [data-ending-style]),
+.dialog-panel:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+.dialog-panel:is([data-starting-style], [data-ending-style]) {
+  transform: translateY(8px);
+}

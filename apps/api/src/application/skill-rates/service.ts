@@ -91,7 +91,8 @@ export class SkillRatesService {
   ) {}
 
   async rates(identity: CharacterIdentity, signal: AbortSignal): Promise<SkillRates | null> {
-    const current = await this.wornCharacter(identity, signal)
+    const source = await this.loadScoreSource(identity, signal)
+    const current = await this.wornCharacter(source)
 
     if (current === null) {
       return null
@@ -118,15 +119,25 @@ export class SkillRatesService {
     gearChanges: SkillRatesGearChanges,
     signal: AbortSignal
   ): Promise<SkillRatesSimulation | null> {
-    const current = await this.wornCharacter(identity, signal)
+    const source = await this.loadScoreSource(identity, signal)
+    const current = await this.wornCharacter(source)
 
     if (current === null) {
+      if (request.legendarySwitching !== null && request.legendarySwitching !== undefined) {
+        const result = await this.buildSimulationInput(source, request, signal)
+
+        if (result.meta !== undefined) {
+          return { baseline: null, simulated: null, skills: [], meta: result.meta }
+        }
+      }
+
       return null
     }
 
-    const { source, worn, skills } = current
+    const { worn, skills } = current
     const usedChanges = usedChangesOf(skillChanges, skills)
-    const built = await this.buildSimulationInput(source, request, signal)
+    const result = await this.buildSimulationInput(source, request, signal)
+    const built = result.input === null ? null : result
     const stats = await this.bossStats(current, built, signal)
     const baseline = await this.module.calculate({
       character: worn,
@@ -144,13 +155,14 @@ export class SkillRatesService {
       signal
     )
 
-    if (baseline === null && simulated === null) {
+    const { meta } = result
+    if (baseline === null && simulated === null && meta === undefined) {
       return null
     }
 
     const jobSkills = jobSkillsOf(skills)
 
-    return { baseline, simulated, skills: jobSkills }
+    return { baseline, simulated, skills: jobSkills, ...(meta !== undefined ? { meta } : {}) }
   }
 
   async descriptions(
@@ -202,7 +214,7 @@ export class SkillRatesService {
     bossStats: ScoreExplanation | undefined,
     signal: AbortSignal
   ): Promise<SkillRates | null> {
-    if (built === null) {
+    if (built === null || built.meta?.pendingArtifacts !== undefined) {
       return null
     }
 
@@ -270,11 +282,7 @@ export class SkillRatesService {
     return withPlatinumItems(character, platinumItems, details)
   }
 
-  private async wornCharacter(
-    identity: CharacterIdentity,
-    signal: AbortSignal
-  ): Promise<WornCharacter | null> {
-    const source = await this.loadScoreSource(identity, signal)
+  private async wornCharacter(source: CharacterScoreSource): Promise<WornCharacter | null> {
     const { payloads, items } = source
     const job = skillRatesJobOf(payloads.basic)
 

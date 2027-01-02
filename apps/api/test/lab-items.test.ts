@@ -1,3 +1,8 @@
+import {
+  type SimulatorCatalog,
+  simulatorCatalogItemSchema,
+  simulatorCatalogSeed
+} from '@dfragon/lib/simulator-catalog'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type {
@@ -95,14 +100,16 @@ async function startApi(
   readItemIcon: LabItemRepository['readItemIcon'] = async () => null,
   fetchCatalog: FetchCatalog = noCatalog,
   findGameItem: FindGameItem = async () => null,
-  readMostWornItemIds: LabItemRepository['readMostWornItemIds'] = async () => []
+  readMostWornItemIds: LabItemRepository['readMostWornItemIds'] = async () => [],
+  readSimulatorCatalogItems?: NonNullable<LabItemRepository['readSimulatorCatalogItems']>
 ) {
   const labItems: LabItemRepository = {
     readAuctionOrbs: async () => [],
     readLabItemPrices: async () => rows,
     readCurrencyIcon,
     readItemIcon,
-    readMostWornItemIds
+    readMostWornItemIds,
+    ...(readSimulatorCatalogItems !== undefined ? { readSimulatorCatalogItems } : {})
   }
   const { app } = await createApiHttpApp({
     search: { searchCharacters: unusedProvider },
@@ -1022,6 +1029,7 @@ test('카드가 한 번에 읽는 상한보다 많아도 모든 카드의 명성
 })
 
 type EnchantOptionsBody = {
+  simulatorCatalog: SimulatorCatalog
   slots: {
     slotId: string
     role: string
@@ -1350,10 +1358,98 @@ test('아이템 상세를 받지 못한 카드와 옵션이 없는 항목은 선
   assert.equal(first.slots[0]!.tiers[0]!.options[0]!.id, second.slots[0]!.tiers[0]!.options[0]!.id)
 })
 
-test('실험실에 마법부여 항목이 없으면 200과 빈 slots로 답한다', async (t) => {
+test('마법부여와 운영 카탈로그가 비어 있으면 기본 엠블렘과 플래티넘을 돌려준다', async (t) => {
   const body = await requestEnchantOptions(t, [row('TITLE', 'all', '종결', '합성 칭호', 100)])
 
-  assert.deepEqual(body, { slots: [], slotItems: [] })
+  const { simulatorCatalog, ...options } = body
+  assert.deepEqual(options, { slots: [], slotItems: [] })
+  assert.ok(simulatorCatalog.emblems.붉은빛.length > 0)
+  assert.ok(simulatorCatalog.platinum.normal.length > 0)
+  assert.ok(simulatorCatalog.platinum.buff.length > 0)
+  assert.deepEqual(simulatorCatalog.artifacts, { RED: [], BLUE: [], GREEN: [] })
+})
+
+test('기본 엠블렘 하나를 숨겨도 나머지 기본 엠블렘과 전체 플래티넘을 돌려준다', async (t) => {
+  const defaults = (await requestEnchantOptions(t, [])).simulatorCatalog
+  const [red] = defaults.emblems.붉은빛
+  const entry = simulatorCatalogSeed().find(({ id }) => id === red?.id)
+  assert.ok(entry)
+  const request = await startApi(
+    t,
+    [],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async () => [{ ...entry, enabled: false }]
+  )
+
+  const response = await request('/lab/enchant-options')
+  assert.equal(response.status, 200)
+  const { simulatorCatalog } = (await response.json()) as EnchantOptionsBody
+  assert.deepEqual(simulatorCatalog.platinum, defaults.platinum)
+  assert.deepEqual(
+    simulatorCatalog.emblems,
+    Object.fromEntries(
+      Object.entries(defaults.emblems).map(([color, options]) => [
+        color,
+        options.filter(({ id }) => id !== entry.id)
+      ])
+    )
+  )
+})
+
+test('엠블렘 선택지는 같은 색에 등록한 직업, 역할, 주스탯 범위를 모두 돌려준다', async (t) => {
+  const dealer = {
+    jobId: 'a'.repeat(32),
+    jobGrowId: 'b'.repeat(32),
+    role: 'dealer',
+    mainStat: '힘'
+  }
+  const buffer = {
+    jobId: 'c'.repeat(32),
+    jobGrowId: 'd'.repeat(32),
+    role: 'buffer',
+    mainStat: '정신력'
+  }
+  const option = {
+    id: 'emblem-red',
+    itemId: 'e'.repeat(32),
+    itemName: '합성 붉은빛 엠블렘',
+    itemRarity: '유니크',
+    status: 'ready'
+  }
+  const entry = simulatorCatalogItemSchema.parse({
+    ...option,
+    kind: 'emblem',
+    enabled: true,
+    scopes: [
+      { slotColor: '붉은빛', ...dealer },
+      { slotColor: '붉은빛', ...buffer }
+    ]
+  })
+  const request = await startApi(
+    t,
+    [],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async () => [entry]
+  )
+  const response = await request('/lab/enchant-options')
+  assert.equal(response.status, 200)
+  const { simulatorCatalog } = (await response.json()) as EnchantOptionsBody
+
+  assert.deepEqual(
+    simulatorCatalog.emblems.붉은빛.filter(({ id }) => id === entry.id),
+    [
+      { ...option, ...dealer },
+      { ...option, ...buffer }
+    ]
+  )
 })
 
 type SlotItemOptionsBody = {

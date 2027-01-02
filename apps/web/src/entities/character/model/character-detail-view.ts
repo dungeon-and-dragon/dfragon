@@ -116,6 +116,38 @@ const buffSkillInfo = section({
   option: section({ level: count, maxLevel: count.optional(), desc: text, values: list(text) })
 })
 
+const crit = section({ physical: count, magical: count })
+const speed = section({ value: z.number(), normal: count, awakening: count })
+const combat = section({
+  crit,
+  cooldown: section({
+    value: z.number(),
+    reduction: count,
+    recovery: count,
+    purify: count,
+    corrupt: count
+  }),
+  speeds: z.object({ attack: speed, casting: speed, move: speed })
+})
+const damageGain = section({ solo: count, party: count })
+const efficiency = z.discriminatedUnion('role', [
+  z.object({
+    role: z.literal('dealer'),
+    mainStat: text,
+    dungeonElement: count,
+    mainStatGain: damageGain,
+    attackGain: damageGain,
+    elementDamage: count.optional(),
+    elementGains: z.array(z.number()).min(1).max(1000).nullable().catch(null).optional()
+  }),
+  z.object({
+    role: z.literal('buffer'),
+    mainStat: text,
+    buffScoreGain: count,
+    buffScoreDelta: z.int().nullable().catch(null).optional()
+  })
+])
+
 export const characterDetailViewSchema = z.object({
   character: characterIdentitySchema.extend({
     characterName: text,
@@ -175,6 +207,19 @@ export const characterDetailViewSchema = z.object({
       creature: list(z.object({ ...itemShape, ...buffItem }))
     })
   }),
+  statusAnalysis: section({
+    dungeonCrit: crit,
+    combat: combat.optional(),
+    solo: combat.optional(),
+    element: section({
+      names: z
+        .array(z.enum(['화', '수', '명', '암']))
+        .min(1)
+        .max(4),
+      value: z.number()
+    }).optional(),
+    efficiency: efficiency.nullable().catch(null)
+  }).optional(),
   status: group({
     status: list(namedStat),
     buff: list(z.object({ name: text, level: count, status: list(namedStat) }))

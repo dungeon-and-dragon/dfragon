@@ -21,6 +21,77 @@ describe('캐릭터 상세 화면 응답', () => {
     })
   })
 
+  it.each([
+    {
+      role: 'dealer',
+      mainStat: '힘',
+      dungeonElement: 436,
+      mainStatGain: { solo: 1.56, party: 0.083 },
+      attackGain: { solo: 2.93, party: 0.289 }
+    },
+    { role: 'buffer', mainStat: '정신력', buffScoreGain: 0.91 }
+  ] as const)('$role 던전 크리티컬과 효율을 보존한다', (efficiency) => {
+    const statusAnalysis = { dungeonCrit: { physical: 105.5, magical: null }, efficiency }
+    const body = characterDetailResponse(efficiency.role)
+
+    expect(characterDetailViewSchema.parse({ ...body, statusAnalysis }).statusAnalysis).toEqual(
+      statusAnalysis
+    )
+  })
+
+  it('분석이 없거나 효율만 유효하지 않아도 나머지 응답을 읽는다', () => {
+    const body = characterDetailResponse('dealer')
+    const statusAnalysis = { dungeonCrit: { physical: 0 }, efficiency: { role: 'unknown' } }
+
+    expect(characterDetailViewSchema.parse(body).statusAnalysis).toBeUndefined()
+    expect(
+      characterDetailViewSchema.parse({ ...body, statusAnalysis: null }).statusAnalysis
+    ).toBeNull()
+    expect(characterDetailViewSchema.parse({ ...body, statusAnalysis }).statusAnalysis).toEqual({
+      dungeonCrit: { physical: 0, magical: null },
+      efficiency: null
+    })
+  })
+
+  it('잘못된 속도, 솔플, 속성 분석만 비우고 유효한 전투 수치와 효율을 읽는다', () => {
+    const body = characterDetailResponse('dealer')
+    const attack = { value: 120, normal: 142, awakening: 190 }
+    const statusAnalysis = {
+      combat: {
+        crit: { physical: 105.5, magical: null },
+        speeds: { attack, casting: { value: '120' }, move: null },
+        cooldown: { value: '70' }
+      },
+      solo: 'invalid',
+      element: { names: ['미상'], value: 100 },
+      efficiency: {
+        role: 'dealer',
+        elementGains: [0, '1'],
+        elementDamage: 222.8,
+        mainStatGain: { solo: 1.56, party: 0.083 }
+      },
+      trace: []
+    }
+
+    const detail = characterDetailViewSchema.parse({ ...body, statusAnalysis })
+
+    expect(detail.statusAnalysis).toMatchObject({
+      combat: {
+        crit: { physical: 105.5, magical: null },
+        speeds: { attack, casting: null, move: null },
+        cooldown: null
+      },
+      solo: null,
+      element: null,
+      efficiency: {
+        elementGains: null,
+        elementDamage: 222.8,
+        mainStatGain: { solo: 1.56, party: 0.083 }
+      }
+    })
+    expect(detail.statusAnalysis).not.toHaveProperty('trace')
+  })
+
   it('딜러 fixture의 장비, 세트, 서약, 크리쳐, 아바타, 스킬, 버프 강화, 스탯을 읽는다', () => {
     const body = characterDetailResponse('dealer')
     const detail = characterDetailViewSchema.parse(body)

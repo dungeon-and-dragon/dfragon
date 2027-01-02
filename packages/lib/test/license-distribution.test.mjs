@@ -33,11 +33,17 @@ test('빌드는 두 배포 위치에 고지 원문의 바이트를 그대로 보
   )
 })
 
-test('runtime 의존성이 없어 고지를 하나도 수집하지 않는다', () => {
+test('시뮬레이터 카탈로그를 검증하는 Zod의 고지를 수집한다', () => {
   const notices = collectPackages([], libRoot)
 
   assert.deepEqual(
     notices.map(({ name }) => name),
-    []
+    ['zod']
   )
+  for (const notice of notices) {
+    assert.ok(
+      notice.documents.some((document) => document.text.trim().length > 0),
+      notice.name
+    )
+  }
 })

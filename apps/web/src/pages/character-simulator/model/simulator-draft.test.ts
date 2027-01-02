@@ -23,7 +23,7 @@ import {
   TITLE_FINAL_PLATINUM,
   TITLE_SEMI
 } from '#pages/character-simulator/api/enchant-options.fixture'
-import { enchantOptionsSchema } from '#pages/character-simulator/api/useEnchantOptions'
+import { enchantOptionsSchema } from '#entities/item'
 import type { CharacterDetailView } from '#entities/character'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
 import {

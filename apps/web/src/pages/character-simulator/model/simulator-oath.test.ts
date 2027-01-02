@@ -19,6 +19,7 @@ import {
 } from './simulator-draft'
 import {
   crystalChoicesOf,
+  crystalCountsOf,
   crystalDraftOf,
   crystalItemOf,
   crystalTuneLimitOf,
@@ -546,4 +547,125 @@ it('서약이 없으면 본체를 고르기 전에는 서약 세트를 골라도
     oathSet: SHADOW_SET,
     oathBody: chosen.id
   })
+})
+
+it('착용했던 태초를 다른 칸으로 옮긴 뒤 원래 칸을 태초로 되돌려도 4개가 되지 않는다', () => {
+  const origin = crystalAt(dealerOath, 8)
+  const moved = apply(
+    NO_CHANGES,
+    {
+      type: 'crystal',
+      oath: dealerOath,
+      crystal: origin,
+      draft: { variantId: crystalId(DRAGON_SET, '에픽') }
+    },
+    {
+      type: 'crystal',
+      oath: dealerOath,
+      crystal: crystalAt(dealerOath, 0),
+      draft: { variantId: crystalId(DRAGON_SET, '태초') }
+    }
+  )
+
+  expect(moved.oath.crystals[0]?.variantId).toBe(crystalId(DRAGON_SET, '태초'))
+  expect(
+    apply(moved, {
+      type: 'crystal',
+      oath: dealerOath,
+      crystal: origin,
+      draft: { variantId: origin.wornVariantId }
+    })
+  ).toEqual(moved)
+})
+
+it('광휘 밖 결정도 실제 등급으로 세고 같은 등급으로 조합하면 광휘 ID를 보내며 빈칸은 따로 채운다', () => {
+  const detail = withCrystal(characterDetailFixture('dealer'), 2, {
+    itemId: MIST_CRYSTAL_ID,
+    itemName: '희미한 안개 결정',
+    itemRarity: '유니크',
+    tune: { level: 0, setPoint: 85 }
+  })
+  const worn = detail.oath!
+  const oath = toSimulatorOath({
+    oath: { ...worn, crystal: worn.crystal.filter(({ slotNo }) => slotNo !== 5) }
+  })
+  expect(crystalCountsOf(oath, NO_CHANGES.oath)).toMatchObject({
+    primordial: 3,
+    epic: 6,
+    unique: 1,
+    empty: 1
+  })
+
+  const combined = apply(NO_CHANGES, {
+    type: 'combineCrystals',
+    oath,
+    combination: { primeval: 2, grade: '유니크', tune: 2 }
+  })
+  expect(crystalCountsOf(oath, combined.oath)).toMatchObject({
+    primordial: 2,
+    epic: 0,
+    unique: 8,
+    empty: 1
+  })
+  expect(simulationBody([], oath, combined).oath).toContainEqual({
+    slotNo: 2,
+    variantId: crystalId(DRAGON_SET, '유니크'),
+    tune: 2
+  })
+  expect(combined.oath.crystals[5]).toBeUndefined()
+
+  const filled = apply(combined, {
+    type: 'fillEmptyCrystals',
+    oath,
+    choice: { grade: '레전더리', tune: 1 }
+  })
+  expect(filled.oath.crystals).toEqual({
+    ...combined.oath.crystals,
+    5: { variantId: crystalId(DRAGON_SET, '레전더리'), tune: 1 }
+  })
+  expect(filled.oath.body).toBeNull()
+  const lowered = apply(filled, {
+    type: 'combineCrystals',
+    oath,
+    combination: { primeval: 0, grade: '에픽', tune: 3 }
+  })
+  expect(crystalCountsOf(oath, lowered.oath)).toMatchObject({ primordial: 0, epic: 11, empty: 0 })
+  const raised = apply(lowered, {
+    type: 'combineCrystals',
+    oath,
+    combination: { primeval: 3, grade: '레전더리', tune: 2 }
+  })
+  expect(crystalCountsOf(oath, raised.oath)).toMatchObject({
+    primordial: 3,
+    legendary: 8,
+    empty: 0
+  })
+  expect(
+    apply(raised, {
+      type: 'combineCrystals',
+      oath,
+      combination: { primeval: 4, grade: '에픽', tune: 0 }
+    })
+  ).toEqual(raised)
+})
+
+it('태초 교환은 현재 일반 결정의 등급과 조율을 옮기고 잘못된 교환은 두 칸 모두 유지한다', () => {
+  const oath = dealerOath
+  const legendary = crystalId(DRAGON_SET, '레전더리')
+  const original = apply(NO_CHANGES, {
+    type: 'crystal',
+    oath,
+    crystal: crystalAt(oath, 0),
+    draft: { variantId: legendary, tune: 2 }
+  })
+  const swapped = apply(original, { type: 'swapPrimeval', oath, from: 10, to: 0 })
+
+  expect(simulationBody([], oath, swapped).oath).toEqual([
+    { slotNo: 0, variantId: crystalId(DRAGON_SET, '태초'), tune: 0 },
+    { slotNo: 10, variantId: legendary, tune: 2 }
+  ])
+  expect(crystalCountsOf(oath, swapped.oath).primordial).toBe(3)
+  expect(apply(swapped, { type: 'swapPrimeval', oath, from: 0, to: 8 })).toEqual(swapped)
+  expect(apply(swapped, { type: 'swapPrimeval', oath, from: 10, to: 1 })).toEqual(swapped)
+  expect(apply(swapped, { type: 'swapPrimeval', oath, from: 0, to: 10 })).toEqual(original)
 })

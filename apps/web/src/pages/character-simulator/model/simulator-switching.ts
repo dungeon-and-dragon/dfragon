@@ -3,7 +3,8 @@ import {
   type BuffSwitchingEquipment,
   buffSwitchingOf,
   isSelectableBuffLevel,
-  isSelectableSwitchingEquipment
+  isSelectableSwitchingEquipment,
+  SWITCHING_EQUIPMENT_MAX
 } from '@dfragon/lib/buff-switching'
 import type { CharacterDetailView, EnchantRole } from '#entities/character'
 
@@ -17,8 +18,7 @@ export type SwitchingEquipmentChange = number | null
 
 export const SWITCHING_EQUIPMENT_COPY = {
   label: '짙편린',
-  inputLabel: '짙편린 부위 수',
-  count: (count: number) => `짙편린 ${count}부위`
+  inputLabel: '짙편린 부위 수'
 } as const
 
 export function toSimulatorSwitching(
@@ -68,34 +68,29 @@ export function switchingEquipmentOf(
   return change
 }
 
-export function changeSwitchingEquipment(
+export function switchingChangesAfter(
   switching: BuffSwitching,
-  change: SwitchingEquipmentChange,
+  changes: {
+    switchingEquipment: SwitchingEquipmentChange
+    legendarySwitching?: number | undefined
+  },
+  kind: 'unique' | 'legendary',
   count: number
-): SwitchingEquipmentChange {
-  if (!isSelectableSwitchingEquipment(switching, count)) {
-    return change
+) {
+  const { equipment } = switching
+  if (equipment === null || !isSelectableSwitchingEquipment(switching, count)) {
+    return changes
   }
 
-  if (count === switching.equipment?.count) {
-    return null
-  }
+  const remaining = SWITCHING_EQUIPMENT_MAX - count
+  const unique =
+    kind === 'unique'
+      ? count
+      : Math.min(switchingEquipmentOf(equipment, changes.switchingEquipment), remaining)
+  const legendary =
+    kind === 'legendary' ? count : Math.min(changes.legendarySwitching ?? 0, remaining)
+  const switchingEquipment = unique === equipment.count ? null : unique
+  const legendarySwitching = legendary > 0 ? legendary : undefined
 
-  return count
-}
-
-export function switchingTextOf(
-  switching: BuffSwitching,
-  buffLevel: BuffLevelChange,
-  switchingEquipment: SwitchingEquipmentChange
-): string {
-  const level = `${switching.skillName} ${buffLevelOf(switching, buffLevel)}레벨`
-
-  if (switching.equipment === null) {
-    return level
-  }
-
-  const count = switchingEquipmentOf(switching.equipment, switchingEquipment)
-
-  return `${level}, ${SWITCHING_EQUIPMENT_COPY.count(count)}`
+  return { switchingEquipment, legendarySwitching }
 }

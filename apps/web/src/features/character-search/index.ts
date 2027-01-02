@@ -46,3 +46,20 @@ export function characterSearchQuery(query: CharacterSearchQuery, signal?: Abort
     queryFn: () => requestSearchedCharacters(query, signal)
   }
 }
+
+export function characterNameMatches(rows: readonly SearchedCharacter[], name: string) {
+  const exact = rows.filter((row) => row.characterName === name)
+  const matches =
+    exact.length > 0 ? exact : rows.filter((row) => row.characterName.startsWith(name))
+  const [character] = matches
+
+  if (character === undefined) {
+    return { status: 'empty' } as const
+  }
+
+  if (matches.length === 1) {
+    return { status: 'single', character } as const
+  }
+
+  return { status: 'multiple', characters: matches } as const
+}

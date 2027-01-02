@@ -31,3 +31,4 @@ export {
   setupWarningRole,
   setupWarnings
 } from './setup-warnings.js'
+export { statusAnalysisSchema } from './status-analysis.js'

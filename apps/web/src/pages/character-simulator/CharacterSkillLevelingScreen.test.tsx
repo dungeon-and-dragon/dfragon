@@ -89,10 +89,10 @@ async function render(
 
   server.use(
     http.get(detailUrl, () => HttpResponse.json(detail)),
+    ...overrides,
     http.post(equipmentSimulationUrl, () =>
       HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
     ),
-    ...overrides,
     skillDescriptionsRoute(detail),
     skillRatesRoute(detail, (body) => {
       bodies.push(body)
@@ -441,6 +441,38 @@ it('장비와 스킬 보기를 오가도 바꾼 장비와 스킬이 함께 유�
   expect(bodies.at(-1)?.equipment.map(({ slotId }) => slotId)).toEqual(['WEAPON'])
 })
 
+it('공유 주소의 스킬 레벨, 개화, 강화, 서약 세트 선택지와 플래티넘 레벨은 퍼쿨 요청에만 싣는다', async () => {
+  const address = encodeChanges({
+    ...NO_CHANGES,
+    oath: { ...NO_CHANGES.oath, set: 16202 },
+    oathSetOption: '페어리 : 페어리 랜드',
+    platinumLevels: { ...NO_CHANGES.platinumLevels, title: 75 },
+    skillLevels: { 5: 11 },
+    skillUpgrades: { evolution: { 3: 0 }, enhancement: { 4: 2 } }
+  })
+  const equipmentBodies: unknown[] = []
+  const { character } = characterDetailFixture('dealer')
+  await render(address, skillLevelingResponse, [
+    http.post(simulationUrl(character), async ({ request }) => {
+      equipmentBodies.push(await request.json())
+
+      return HttpResponse.json({ baseline: null, simulated: null, fame: NO_FAME })
+    })
+  ])
+  await vi.waitFor(() =>
+    expect(bodies.at(-1)).toEqual({
+      equipment: [],
+      oathSet: 16202,
+      oathSetOption: '페어리 : 페어리 랜드',
+      platinumLevels: { title: 75 },
+      skillLevels: [{ skillId: SACRED_FIRE, level: 11 }],
+      skillEvolutions: [{ skillId: BAPTISM_FLAME, type: null }],
+      skillEnhancements: [{ skillId: BEHEADING, type: 2 }]
+    })
+  )
+  await vi.waitFor(() => expect(equipmentBodies).toEqual([{ equipment: [], oathSet: 16202 }]))
+})
+
 it('좁은 화면에서는 칸을 눌러도 레벨을 바꾸지 않고 시트를 열며, 시트의 [+], [-]로 레벨을 바꾼다', async () => {
   stubNarrowScreen()
   await render()
@@ -661,10 +693,12 @@ it('왼쪽 패널을 내려 둔 채 다른 스킬을 고르거나 보기를 바�
   expect(aside().scrollTop).toBe(300)
 
   await showView('장비')
+  expect(container.querySelector('aside')).toBeNull()
+  await showView('스킬')
   expect(aside().scrollTop).toBe(0)
 })
 
-it('좁은 화면에서는 숨긴 왼쪽 패널 대신 스킬 창 아래에 개화와 강화 목록을 둔다', async () => {
+it('좁은 화면에서는 스킬 창 아래에 개화와 강화 목록을 둔다', async () => {
   stubNarrowScreen()
   await render()
   await showView('스킬')
@@ -676,7 +710,7 @@ it('좁은 화면에서는 숨긴 왼쪽 패널 대신 스킬 창 아래에 개�
     const sections = container.querySelectorAll(`section[aria-label="${label}"]`)
 
     expect(sections, label).toHaveLength(1)
-    expect(aside().contains(sections[0]!), label).toBe(false)
+    expect(sections[0]!.closest('aside'), label).toBeNull()
     expect(
       skillWindow.compareDocumentPosition(sections[0]!) & Node.DOCUMENT_POSITION_FOLLOWING,
       label

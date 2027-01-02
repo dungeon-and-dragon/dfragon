@@ -121,3 +121,7 @@ export {
   WarningIcon
 } from './icons'
 export type { FillableIconProps, IconProps } from './icons'
+export { Dialog } from './dialog'
+export type { DialogPopupProps } from './dialog'
+export { BottomSheet } from './bottom-sheet'
+export type { BottomSheetProps } from './bottom-sheet'

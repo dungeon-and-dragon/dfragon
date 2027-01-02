@@ -1,9 +1,10 @@
+import { formatNumber, numberFormatter } from '@dfragon/lib/number-format'
 import type { SkillDescription } from '#pages/character-simulator/api/useSkillDescriptions'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 
 const VALUE_PLACEHOLDER = /\{(value\d+)\}/g
 
-const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 })
+const number = numberFormatter({ maximumFractionDigits: 3 })
 
 export type SkillDescriptionAtLevel = Readonly<{
   level: number
@@ -17,7 +18,7 @@ function valueText(value: number | string): string {
     return number.format(value)
   }
 
-  return value
+  return formatNumber(value)
 }
 
 export function skillDescriptionAt(

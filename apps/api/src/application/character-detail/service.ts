@@ -188,14 +188,20 @@ export class CharacterDetailService {
     const unscored = projectCharacterCard(projected)
     const input = toScoreEngineInput(payloads, items)
     const [result, equipmentResult] = await Promise.all([
-      this.ports.calculateScore(input, cardScoreCalculator(unscored.role), signal),
+      this.ports.calculateScore(
+        { ...input, statusAnalysis: true },
+        cardScoreCalculator(unscored.role),
+        signal
+      ),
       unscored.role === 'buffer' ? this.ports.calculateScore(input, 'equipment', signal) : null
     ])
     const score = toCalculatedScore(result, new Date())
     const card = withEquipmentScore(withCardScore(unscored, result), equipmentResult)
     // Plain JSON.stringify output with no replacer, spaces or HTML escaping, so the stored bytes match what a
     // JSON response sends.
-    const body = Buffer.from(JSON.stringify({ ...details, freshness, card }))
+    const body = Buffer.from(
+      JSON.stringify({ ...details, freshness, card, statusAnalysis: result?.statusAnalysis })
+    )
 
     // An unavailable item stays out of the stored body so the next request looks it up again.
     const missingItems = hasUnavailableItemDetail(details)

@@ -9,7 +9,7 @@ const SKILL: SkillDescription = {
   effect: '공격력 : {value1}%, 크기 : {value2}',
   levels: [
     { level: 1, cooldown: 7.5, mp: 1_200, values: { value1: 1_000, value2: '작음' } },
-    { level: 2, cooldown: null, mp: null, values: { value1: 2_000.25, value2: null } }
+    { level: 2, cooldown: null, mp: null, values: { value1: '2000.2500', value2: null } }
   ]
 }
 
@@ -27,7 +27,7 @@ it('수치 표보다 높은 레벨은 마지막 레벨의 수치를 쓰고, 값�
     level: 2,
     cooldown: null,
     mp: null,
-    effect: '공격력 : 2,000.25%, 크기 : -'
+    effect: '공격력 : 2,000.2500%, 크기 : -'
   })
 })
 

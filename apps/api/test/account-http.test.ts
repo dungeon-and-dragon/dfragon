@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import test, { type TestContext } from 'node:test'
-import { createDatabaseAccountStore, createDatabaseClient } from '@dfragon/database'
+import {
+  createDatabaseAccountStore,
+  createDatabaseClient,
+  createDatabaseSimulatorPresetStore
+} from '@dfragon/database'
+import { oathCrystalVariantsOf, oathSets } from '@dfragon/lib/equipment-variants'
 import { CatalogService } from '@dfragon/server-core/application/character-catalog/index.js'
-import { createDiscordOAuth } from '../src/infrastructure/discord/index.js'
+import { accountTokens, createDiscordOAuth } from '../src/infrastructure/discord/index.js'
 import { type ApiHttpAppOptions, createApiHttpApp } from '../src/runtime/api-app.js'
 
 const webOrigin = 'https://dfragon.example'
@@ -473,4 +478,269 @@ test('Discord OAuth, 동의, PostgreSQL 세션 갱신, 로그아웃, 탈퇴를 A
     assert.ok(!line.includes(first.callback.split('state=')[1]?.split('&')[0] ?? 'missing-state'))
     assert.ok(!line.includes(firstSession.split('=')[1] ?? 'missing-session'))
   }
+})
+
+const presetPath = '/account/simulator-presets/cain/sample'
+const weapon = {
+  reinforce: 20,
+  amplified: true,
+  enchantId: 'lab:WEAPON:dealer:0123456789abcdef',
+  variantId: null,
+  tune: 3,
+  potency: null,
+  release: null
+}
+const presetChanges = {
+  version: 1,
+  equipmentSet: null,
+  equipment: { WEAPON: weapon },
+  slotItems: { title: 'lab:title:0123456789abcdef' },
+  avatarPreset: 'best',
+  buffLevel: 20,
+  switchingEquipment: 12,
+  oath: { set: null, body: null, crystals: { 10: { variantId: null, tune: 3 } }, upgrade: null },
+  oathSetOption: null,
+  platinumLevels: { title: null, creature: null, weaponAvatar: null },
+  skillLevels: { 42: 10 },
+  skillUpgrades: { evolution: {}, enhancement: {} }
+}
+const unused = async (): Promise<never> => assert.fail('예상하지 않은 계정 작업')
+const unusedDiscord = { authorizeUrl: () => assert.fail('Discord 요청'), fetchProfile: unused }
+
+function presetApi(request: Awaited<ReturnType<typeof startApi>>['request'], cookie: string) {
+  async function checked(path: string, init: RequestInit, status: number) {
+    const result = await request(path, init)
+    assert.equal(result.headers.get('Cache-Control'), 'no-store')
+    assert.equal(result.status, status, path)
+
+    return result
+  }
+
+  return {
+    async list(accountId: string | undefined, status = 200, path = presetPath) {
+      const headers = new Headers({ Cookie: cookie })
+      if (accountId !== undefined) {
+        headers.set('X-DFragon-Account-Id', accountId)
+      }
+      const result = await checked(path, { headers }, status)
+
+      return result.json()
+    },
+    post(path: string, body: unknown, status: number, origin = webOrigin) {
+      const headers = { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }
+
+      return checked(
+        presetPath + path,
+        { method: 'POST', headers, body: JSON.stringify(body) },
+        status
+      )
+    }
+  }
+}
+
+test('프리셋은 세션과 요청 계정, Origin을 확인하고 허용한 형식과 크기만 저장한다', async (t) => {
+  const token = 'S'.repeat(43)
+  const accountId = '7'
+  const saved: unknown[] = []
+  const { request } = await startApi(t, {
+    webOrigin,
+    discord: unusedDiscord,
+    repository: {
+      refreshSession: async (hash, _now, _expiresAt, expectedId) =>
+        hash === accountTokens.hash(token) && expectedId === accountId
+          ? { id: 7n, ...profile }
+          : null,
+      saveLoginRequest: unused,
+      consumeLoginRequest: unused,
+      loginExistingAccount: unused,
+      savePendingSignup: unused,
+      findPendingSignup: unused,
+      cancelSignup: unused,
+      completeSignup: unused,
+      revokeSession: unused,
+      deleteAccount: unused
+    },
+    simulatorPresets: {
+      save: async (slot, changes, name) => {
+        saved.push({ slot, changes, name })
+      },
+      list: unused,
+      rename: unused,
+      delete: unused
+    }
+  })
+  const api = presetApi(request, `__Host-dfragon-session=${token}`)
+  const guest = presetApi(request, '')
+  const input = { accountId, changes: presetChanges }
+  await guest.list(accountId, 401)
+  await guest.post('/1', input, 401)
+  await api.list(undefined, 401)
+  await api.list('8', 401)
+  await api.list(accountId, 400, '/account/simulator-presets/unknown/sample')
+  await api.post('/1', { ...input, accountId: '8' }, 401)
+  await api.post('/1', input, 403, 'https://other.example')
+  await api.post('/1/rename', { accountId, name: '수정' }, 403, 'null')
+  await api.post('/1/delete', { accountId }, 403, '')
+  await api.post('/1', { changes: presetChanges }, 400)
+  await api.post('/1/delete', input, 400)
+  await api.post('/1/rename', { accountId }, 400)
+  for (const path of ['/0', '/4', '/01', '/1.5']) {
+    await api.post(path, input, 400)
+  }
+  await api.post('/4/rename', { accountId, name: '입력' }, 400)
+  await api.post('/0/delete', { accountId }, 400)
+  const tooLong = '가'.repeat(21)
+  await api.post('/1', { ...input, name: tooLong }, 400)
+  await api.post('/1/rename', { accountId, name: tooLong }, 400)
+  await api.post('/1', { ...input, name: ' '.repeat(16 * 1024) }, 400)
+  const skillLevels = Object.fromEntries(Array.from({ length: 2000 }, (_, key) => [key, 10]))
+  await api.post('/1', { accountId, changes: { ...presetChanges, skillLevels } }, 400)
+  const [set, otherSet] = oathSets()
+  assert.ok(set && otherSet)
+  const primeval = oathCrystalVariantsOf(set.setId).find(({ rarity }) => rarity === '태초')
+  const otherCrystal = oathCrystalVariantsOf(otherSet.setId).find(({ rarity }) => rarity === '태초')
+  assert.ok(primeval && otherCrystal)
+  const crystal = { variantId: primeval.id, tune: 0 }
+  const foreignCrystal = { variantId: otherCrystal.id, tune: 0 }
+  const oath = { ...presetChanges.oath, set: set.setId }
+  for (const patch of [
+    { version: 2 },
+    { unknown: true },
+    { equipment: { UNKNOWN: weapon } },
+    { equipment: { WEAPON: { ...weapon, unknown: true } } },
+    { equipment: { WEAPON: { ...weapon, reinforce: 100 } } },
+    { equipment: { WEAPON: { ...weapon, release: 101 } } },
+    { equipment: { WEAPON: { ...weapon, tune: -1 } } },
+    { equipment: { WEAPON: { ...weapon, amplified: 1 } } },
+    { slotItems: { ring: 'lab:title:0123456789abcdef' } },
+    { oath: { ...presetChanges.oath, crystals: { 11: { variantId: null, tune: 1 } } } },
+    { oath: { ...presetChanges.oath, crystals: { 0: { variantId: null, tune: 4 } } } },
+    { oath: { ...oath, crystals: { 0: { ...crystal, tune: 1 } } } },
+    { oath: { ...oath, crystals: { 0: crystal, 1: crystal, 2: crystal, 3: crystal } } },
+    { oath: { ...oath, crystals: { 0: foreignCrystal } } },
+    { oath: { ...presetChanges.oath, crystals: { 0: crystal, 1: foreignCrystal } } },
+    { oath: { ...presetChanges.oath, upgrade: [{ step: 2, option: 'unknown' }] } },
+    { buffLevel: 34 },
+    { switchingEquipment: 13 },
+    { switchingEquipment: null, legendarySwitching: 13 },
+    { switchingEquipment: 2, legendarySwitching: 11 },
+    { artifacts: { PURPLE: null } },
+    { buffPlatinum: { HEADGEAR: null } },
+    { avatarEmblems: [{ slotId: 'HEADGEAR', slotNo: 0, optionId: null }] },
+    { avatarEmblems: [{ slotId: 'UNKNOWN', slotNo: 1, optionId: null }] },
+    { avatarEmblems: [{ slotId: 'HEADGEAR', slotNo: 3, optionId: null }] },
+    { avatarEmblems: [{ slotId: 'JACKET', slotNo: 4, optionId: null }] },
+    { skillLevels: { 42: 1000 } },
+    { skillLevels: { ['__proto__']: 1 } },
+    { skillUpgrades: { evolution: { 42: 3 }, enhancement: {} } }
+  ]) {
+    await api.post('/1', { accountId, changes: { ...presetChanges, ...patch } }, 400)
+  }
+  const changes = {
+    ...presetChanges,
+    equipment: { WEAPON: { ...weapon, reinforce: 21 } },
+    avatarEmblems: [
+      { slotId: 'HEADGEAR', slotNo: 1, optionId: null },
+      { slotId: 'JACKET', slotNo: 3, optionId: null },
+      { slotId: 'AURORA', slotNo: 2, optionId: null }
+    ],
+    buffPlatinum: { JACKET: 'muse' },
+    artifacts: { GREEN: 'pending-green', RED: null },
+    switchingEquipment: 2,
+    legendarySwitching: 10,
+    oath: { ...oath, crystals: { 0: crystal, 1: crystal, 2: crystal } }
+  }
+  await api.post('/1', { accountId, changes, name: '  ' }, 204)
+  assert.deepEqual(saved, [
+    {
+      slot: { accountId: 7n, serverId: 'cain', characterId: 'sample', slotNo: 1 },
+      changes,
+      name: null
+    }
+  ])
+})
+
+test('PostgreSQL 프리셋을 계정별로 저장, 덮어쓰기, 별명 수정, 삭제한다', {
+  skip: testDatabasePort === undefined
+}, async (t) => {
+  const database = createDatabaseClient({
+    host: '127.0.0.1',
+    port: Number(testDatabasePort),
+    database: 'discord_accounts_test',
+    username: 'account_test',
+    password: 'synthetic'
+  })
+  const accounts: bigint[] = []
+  t.after(async () => {
+    try {
+      await database.account.deleteMany({ where: { id: { in: accounts } } })
+    } finally {
+      await database.$disconnect()
+    }
+  })
+  const { request } = await startApi(t, {
+    webOrigin,
+    discord: unusedDiscord,
+    repository: createDatabaseAccountStore(database),
+    simulatorPresets: createDatabaseSimulatorPresetStore(database)
+  })
+  async function signIn() {
+    const token = accountTokens.random()
+    const account = await database.account.create({
+      data: {
+        ...profile,
+        discordUserId: randomUUID(),
+        termsAcceptedAt: new Date(),
+        privacyAcknowledgedAt: new Date(),
+        sessions: {
+          create: { tokenHash: accountTokens.hash(token), expiresAt: new Date(Date.now() + day) }
+        }
+      }
+    })
+    accounts.push(account.id)
+
+    return { id: account.id.toString(), api: presetApi(request, `__Host-dfragon-session=${token}`) }
+  }
+  const { id: accountId, api } = await signIn()
+  const other = await signIn()
+  assert.deepEqual(await api.list(accountId), { presets: [] })
+  for (const slotNo of [3, 2, 1]) {
+    await api.post(
+      `/${slotNo}`,
+      { accountId, changes: presetChanges, name: `  별명 ${slotNo}  ` },
+      204
+    )
+  }
+  assert.deepEqual(await other.api.list(other.id), { presets: [] })
+  await other.api.list(accountId, 401)
+  await other.api.post('/2/rename', { accountId, name: '다른 계정' }, 401)
+  await other.api.post('/2/delete', { accountId }, 401)
+  await other.api.post('/2/rename', { accountId: other.id, name: '다른 계정' }, 404)
+  await other.api.post('/2/delete', { accountId: other.id }, 404)
+  await other.api.post('/2', { accountId: other.id, changes: presetChanges }, 204)
+
+  const changes = { ...presetChanges, buffLevel: 21 }
+  await api.post('/2', { accountId, changes }, 204)
+  const name = '가'.repeat(20)
+  await api.post('/1/rename', { accountId, name: ` ${name} ` }, 204)
+  await api.post('/3/rename', { accountId, name: '  ' }, 204)
+  const { presets } = await api.list(accountId)
+  const expected = [
+    { slotNo: 1, name, changes: presetChanges },
+    { slotNo: 2, name: '별명 2', changes },
+    { slotNo: 3, name: null, changes: presetChanges }
+  ]
+  for (const preset of presets) {
+    assert.equal(new Date(preset.updatedAt).toISOString(), preset.updatedAt)
+  }
+  assert.deepEqual(
+    presets,
+    expected.map((item, index) => ({ ...item, updatedAt: presets[index].updatedAt }))
+  )
+  await api.post('/2/delete', { accountId }, 204)
+  assert.deepEqual(await api.list(accountId), { presets: [presets[0], presets[2]] })
+  const { presets: otherRows } = await other.api.list(other.id)
+  assert.deepEqual(otherRows, [
+    { slotNo: 2, name: null, changes: presetChanges, updatedAt: otherRows[0].updatedAt }
+  ])
 })

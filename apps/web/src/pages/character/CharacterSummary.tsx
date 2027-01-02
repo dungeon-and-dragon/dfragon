@@ -1,4 +1,5 @@
 import { Button, RefreshIcon } from '@dfragon/ui'
+import type { ReactNode, Ref } from 'react'
 import {
   type CharacterDetailView,
   type CharacterIdentity,
@@ -34,9 +35,13 @@ const LINE = 'flex min-w-0 flex-wrap items-center gap-2'
 
 export function CharacterSummary({
   detail,
+  simulatorStats,
+  watch,
   onCharacterChange
 }: {
   detail: CharacterDetailView
+  simulatorStats?: ReactNode
+  watch?: Ref<HTMLElement> | undefined
   onCharacterChange: (character: CharacterIdentity) => void
 }): React.JSX.Element {
   const { character } = detail
@@ -79,11 +84,20 @@ export function CharacterSummary({
   ].filter((affiliation) => affiliation.name != null)
 
   return (
-    <section aria-label="캐릭터 요약" aria-busy={refreshing || undefined} className={SUMMARY}>
+    <section
+      ref={watch}
+      aria-label="캐릭터 요약"
+      aria-busy={refreshing || undefined}
+      className={
+        simulatorStats
+          ? `${SUMMARY} max-md:gap-2 max-md:px-3 max-md:[&_.portrait]:size-16`
+          : SUMMARY
+      }
+    >
       <div className="portrait portrait-lg">
         <Portrait src={characterImageUrl(character)} />
       </div>
-      <div className={IDENTITY}>
+      <div className={simulatorStats ? 'flex min-w-0 flex-col gap-2' : IDENTITY}>
         <div className="flex items-start gap-2">
           <h1 className="screen-title min-w-0 flex-1">
             {character.characterName ?? MISSING_VALUE}
@@ -108,9 +122,19 @@ export function CharacterSummary({
           </div>
         )}
       </div>
-      <div className={STATS}>
-        <FameStat fame={character.fame} />
-        <ScoreStat card={detail.card} />
+      <div
+        className={
+          simulatorStats
+            ? `${STATS} max-md:hidden [&_.stat_.inline-flex]:flex-col [&_.stat_.inline-flex]:gap-0`
+            : STATS
+        }
+      >
+        {simulatorStats ?? (
+          <>
+            <FameStat fame={character.fame} />
+            <ScoreStat card={detail.card} />
+          </>
+        )}
       </div>
       {/* 상대 시각은 서버와 브라우저가 그리는 시점이 달라 브라우저에서만 표시한다. */}
       <ClientOnly>

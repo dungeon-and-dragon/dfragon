@@ -238,6 +238,13 @@ async function openHome(): Promise<void> {
   await waitForPath('/')
 }
 
+function beforeUnloadIsBlocked(): boolean {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+
+  return event.defaultPrevented
+}
+
 async function waitForPath(pathname: string): Promise<void> {
   await vi.waitFor(() => expect(window.location.pathname).toBe(pathname))
 }
@@ -423,6 +430,21 @@ it.each([
   expect(heading.textContent).toBe(title)
   expect(article.getAttribute('aria-labelledby')).toBe(heading.id)
   expect(currentMenu()).toBeNull()
+})
+
+it('개인정보처리방침에 계정별 장비 시뮬레이터 프리셋의 저장 항목과 삭제 시점을 표시한다', async () => {
+  window.history.replaceState(null, '', '/privacy')
+  await act(async () => root.render(<WebApp host={host} />))
+
+  const heading = [...container.querySelectorAll('article h2')].find(
+    (element) => element.textContent === '장비 시뮬레이터 프리셋'
+  )
+  const facts = heading?.closest('section')?.querySelector('dl')?.textContent
+  expect(facts).toContain(
+    '캐릭터별 1~3번 슬롯에 저장한 시뮬레이터 변경 내역(장비, 서약, 아바타, 스위칭, 공유 주소에서 불러온 스킬 설정)과 별명(선택)'
+  )
+  expect(facts).toContain('로그인한 계정별')
+  expect(facts).toContain('계정을 삭제하면 저장한 프리셋도 함께 삭제합니다.')
 })
 
 it('화면 상자 아래 푸터에 Neople 로고 링크, 두 약관 화면 링크, 카카오톡 링크를 두고 지금 화면 표시는 하지 않는다', async () => {
@@ -617,7 +639,11 @@ it('장비 시뮬레이터 주소를 열면 캐릭터 요약 아래 시뮬레이
   expect([...container.querySelectorAll('main h1')].map((title) => title.textContent)).toEqual([
     '하늘'
   ])
-  expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain('초기화')
+  expect(container.querySelector('[role="tabpanel"]')?.textContent).not.toContain('초기화')
+  expect(
+    container.querySelector('[role="tablist"]')?.parentElement?.parentElement?.textContent
+  ).toContain('초기화')
+  expect(container.querySelector('[role="tabpanel"]')?.textContent).not.toContain('장비 점수')
   expect(document.title).toBe('장비 시뮬레이터 - DFragon')
   expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   expect(document.querySelector('link[rel="canonical"]')).toBeNull()
@@ -632,16 +658,28 @@ function characterTab(label: string): HTMLElement {
 }
 
 it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시 열어 초기화한 뒤 상세 탭으로 돌아간다', async () => {
-  const detail = characterDetailFixture('dealer')
+  const dealer = characterDetailFixture('dealer')
+  const detail = { ...dealer, character: { ...dealer.character, fame: 136_647 } }
   const { serverId, characterId } = detail.character
   const path = `/c/${serverId}/${characterId}`
-  server.use(...simulatorStoryHandlers.calculated(detail))
+  server.use(...simulatorStoryHandlers.calculated(detail), ...skillWindowHandlers([]))
   window.history.replaceState(null, '', `${path}?tab=status`)
   const historyLength = window.history.length
+  async function resolveExit(label: string) {
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('편집 중인 내용이 모두 사라집니다.')
+    const button = [...dialog!.querySelectorAll('button')].find(
+      (item) => item.textContent === label
+    )
+    expect(button).toBeDefined()
+    await act(async () => button!.click())
+  }
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => expect(selectedTab()).toBe('스탯'))
   expect(requested.some((url) => url.pathname.endsWith('/simulation'))).toBe(false)
+  const summary = () => container.querySelector('[aria-label="캐릭터 요약"]')!
+  const wornStats = summary().textContent
   const simulator = characterTab('장비 시뮬레이터')
   await act(async () => {
     simulator.focus()
@@ -662,6 +700,15 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   const changesSearchPattern = /^\?changes=.+/
   await vi.waitFor(() => expect(window.location.search).toMatch(changesSearchPattern))
   expect(weaponReinforce()).toBe('+11')
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(beforeUnloadIsBlocked()).toBe(true)
+  await act(async () => characterTab('스탯').click())
+  await resolveExit('취소')
+  expect(window.location.pathname).toBe(`${path}/simulator`)
+  expect(weaponReinforce()).toBe('+11')
+  await vi.waitFor(() => expect(summary().textContent).toContain('장비 점수1,744,152+3,100'))
+  expect(summary().textContent).toContain('명성139,747+3,100')
+  expect(container.querySelectorAll('[aria-label="장비 점수"]')).toHaveLength(1)
   const sharedUrl = window.location.href
   expect(
     requested.filter((url) => url.pathname.endsWith(`/characters/${serverId}/${characterId}`))
@@ -672,13 +719,15 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
 
   await vi.waitFor(() => expect(selectedTab()).toBe('장비 시뮬레이터'))
   await act(async () => characterTab('스탯').click())
+  await resolveExit('이동')
   await waitForPath(path)
   expect(window.location.search).toBe('?tab=status')
+  expect(summary().textContent).toBe(wornStats)
   await act(async () => characterTab('장비 시뮬레이터').click())
   await waitForPath(`${path}/simulator`)
   expect(window.location.href).toBe(sharedUrl)
   expect(weaponReinforce()).toBe('+11')
-  const reset = [...container.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button')].find(
+  const reset = [...container.querySelectorAll<HTMLButtonElement>('main button')].find(
     (button) => button.textContent === '초기화'
   )!
 
@@ -687,6 +736,7 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   await act(async () => reset.click())
   await vi.waitFor(() => expect(window.location.search).toBe(''))
   expect(reset.disabled).toBe(true)
+  expect(beforeUnloadIsBlocked()).toBe(false)
   expect(weaponReinforce()).toBe('+10')
   await act(async () => characterTab('스탯').click())
   await waitForPath(path)
@@ -730,15 +780,54 @@ it('장비 시뮬레이터에서 캐릭터를 갱신하면 같은 장비도 새 
         fame: { baseline: fame, simulated: fame }
       })
     }),
-    ...simulatorStoryHandlers.calculated(detail)
+    ...simulatorStoryHandlers.calculated(detail),
+    ...skillWindowHandlers([])
   )
   window.history.replaceState(null, '', `/c/${serverId}/${characterId}/simulator`)
   await act(async () => root.render(<WebApp host={host} />))
 
-  const panel = () => container.querySelector('[role="tabpanel"]')?.textContent
-  await vi.waitFor(() => expect(panel()).toContain('명성50,000'))
+  const summary = () => container.querySelector('[aria-label="캐릭터 요약"]')?.textContent
+  await vi.waitFor(() => expect(summary()).toContain('명성50,000'))
   await clickText('main button', '갱신')
-  await vi.waitFor(() => expect(panel()).toContain('명성51,000'))
+  await vi.waitFor(() => expect(summary()).toContain('명성51,000'))
+})
+
+it('갱신 후 강화할 수 없게 된 장비의 변경을 편집기와 공유 주소에서 함께 지운다', async () => {
+  const dealer = characterDetailFixture('dealer')
+  const detail = {
+    ...dealer,
+    freshness: { lastSuccessfulFetchAt: new Date(Date.now() - 120_000).toISOString() }
+  }
+  const { serverId, characterId } = detail.character
+  const equipment = detail.equipment.equipment.map((item) =>
+    item.slotId === 'WEAPON' ? { ...item, itemAvailableLevel: 110 } : item
+  )
+  server.use(
+    http.post(`${SITE_API_URL}/characters/${serverId}/${characterId}/refresh`, () =>
+      HttpResponse.json({
+        ...detail,
+        equipment: { ...detail.equipment, equipment },
+        freshness: { lastSuccessfulFetchAt: new Date().toISOString() }
+      })
+    ),
+    ...simulatorStoryHandlers.calculated(detail),
+    ...skillWindowHandlers([])
+  )
+  window.history.replaceState(null, '', `/c/${serverId}/${characterId}/simulator`)
+  await act(async () => root.render(<WebApp host={host} />))
+  const field = () => container.querySelector<HTMLInputElement>('[aria-label="무기 수치"]')
+  await vi.waitFor(() => expect(field()?.value).toBe('+10'))
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[aria-label="무기 수치 올리기"]')!.click()
+  )
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(window.location.search).has('changes')).toBe(true)
+  )
+  expect(field()?.value).toBe('+11')
+  await clickText('main button', '갱신')
+  await vi.waitFor(() => expect(field()?.disabled).toBe(true))
+  expect(field()?.value).toBe('+10')
+  await vi.waitFor(() => expect(window.location.search).toBe(''))
 })
 
 it('스킬 퍼쿨 주소를 직접 열면 스킬 퍼쿨 화면을 그린다', async () => {
@@ -3664,7 +3753,7 @@ it('소울 결정 가격은 전용 주소에서만 보이고 첫 화면을 다�
   expect(requestedPaths('/items/soul-prices')).toHaveLength(1)
 })
 
-it('시뮬레이터 검색 전에는 본문 중앙보다 위에 모험단 선택이 없는 검색창 하나만 둔다', async () => {
+it('시뮬레이터 첫 화면은 통합 검색처럼 로고를 표시하고 캐릭터만 검색한다', async () => {
   window.history.replaceState(null, '', '/simulator')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -3677,6 +3766,9 @@ it('시뮬레이터 검색 전에는 본문 중앙보다 위에 모험단 선택
   expect(main.querySelectorAll('h1, h2, h3, table')).toHaveLength(0)
   const panel = mainSearchBox().closest('main > .site-panel.site-panel-fill')
   expect(panel?.classList.contains('site-empty-search')).toBe(true)
+  expect(panel?.querySelector('img[alt="DFragon"]')?.getAttribute('src')).toBe(
+    '/icons/dfragon-logo.svg'
+  )
   expect(mainSearchBox().querySelector('[aria-label="검색 대상"]')?.textContent).toBe('전체')
   expect(panel?.textContent).not.toContain('시뮬레이션할 캐릭터 검색')
   expect(panel?.querySelector('.state, :scope > .border-t')).toBeNull()
@@ -3688,8 +3780,24 @@ it('시뮬레이터 검색 전에는 본문 중앙보다 위에 모험단 선택
   expect(searchRequests()).toEqual([])
 })
 
-it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 검색 주소에 남아 검색창 아래에 카드를 보이고 각 캐릭터의 시뮬레이터 주소로 연결한다', async () => {
+it('시뮬레이터에서 서버와 이름으로 한 명을 찾으면 바로 그 캐릭터의 시뮬레이터를 연다', async () => {
   serveCharacterSearch([candidateRow('시뮬', 'cain', 'simulator-1', 1000)])
+  window.history.replaceState(null, '', '/simulator')
+  await act(async () => root.render(<WebApp host={host} />))
+
+  await chooseScope('카인')
+  await searchName(' 시뮬 ', mainSearchBox())
+
+  await waitForPath('/c/cain/simulator-1/simulator')
+  expect(searchRequests()[0]?.searchParams.get('serverId')).toBe('cain')
+  expect(searchRequests()[0]?.searchParams.get('characterName')).toBe('시뮬')
+})
+
+it('시뮬레이터에서 후보가 여러 명이면 검색 조건을 유지하고 각 캐릭터의 시뮬레이터로 연결한다', async () => {
+  serveCharacterSearch([
+    candidateRow('시뮬가', 'cain', 'simulator-1', 1000),
+    candidateRow('시뮬나', 'cain', 'simulator-2', 2000)
+  ])
   window.history.replaceState(null, '', '/simulator')
   await act(async () => root.render(<WebApp host={host} />))
 
@@ -3705,15 +3813,16 @@ it('시뮬레이터 검색 화면에서 이름을 제출하면 시뮬레이터 �
   })
   await vi.waitFor(() =>
     expect(searchResultCards()).toEqual([
-      ['/c/cain/simulator-1/simulator', '시뮬카인크루세이더(남)명성1,000점수-']
+      ['/c/cain/simulator-1/simulator', '시뮬가카인크루세이더(남)명성1,000점수-'],
+      ['/c/cain/simulator-2/simulator', '시뮬나카인크루세이더(남)명성2,000점수-']
     ])
   )
   const box = mainSearchBox()
   const panel = box.closest('.site-panel')
   expect(panel?.querySelector('.state')).toBeNull()
   expect(container.querySelector('main .site-panel-fill')).toBeNull()
-  expect(document.activeElement === input).toBe(true)
-  expect(input.value).toBe('시뮬')
+  expect(box.contains(document.activeElement)).toBe(false)
+  expect(box.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('시뮬')
   expect(box.querySelector('button[aria-label="검색 대상"]')?.textContent).toBe('카인')
   const list = container.querySelector('main section[aria-label="시뮬"]')!
   expect(box.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)

@@ -1,3 +1,8 @@
+import {
+  type SimulatorCatalogItemInput,
+  simulatorCatalogItemSchema,
+  simulatorCatalogSeed
+} from '@dfragon/lib/simulator-catalog'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
@@ -5854,4 +5859,608 @@ test('공유 예산에서 공대 12명 상세와 마부 6명 갱신이 모두 �
   for (const id of [...raid, ...characters.map((character) => character.characterId)]) {
     assert.equal(ids.get(id), 11)
   }
+})
+
+const CATALOG_ENGINE = 'dnfscore-native 0.24.0'
+
+function managedCatalog(...entries: SimulatorCatalogItemInput[]) {
+  return {
+    ...labItemsOf([]),
+    readSimulatorCatalogItems: async () => entries
+  }
+}
+
+test('카탈로그의 아티팩트로 바꾸고 다른 색을 해제하면 전체 배열, 아이템 상세와 명성이 함께 바뀐다', async (t) => {
+  const item = { itemId: 'b'.repeat(32), itemName: '합성 붉은 아티팩트', itemRarity: '레전더리' }
+  const entry = simulatorCatalogItemSchema.parse({
+    id: 'red',
+    kind: 'artifact',
+    ...item,
+    enabled: true,
+    status: 'ready',
+    scopes: [{ slotColor: 'RED' }]
+  })
+  const detail = { ...item, fame: 110 }
+  const { original, details, path } = fixture('dealer-blade', undefined, { [item.itemId]: detail })
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+  const origin = await listen(t, { details, labItems: managedCatalog(entry), ...engine.options })
+
+  const response = await simulate(origin, path, {
+    equipment: [],
+    artifacts: { RED: 'red', BLUE: null }
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.simulated.value, 1802)
+  assert.deepEqual(response.body.fame, {
+    baseline: WORN_FAME,
+    simulated: WORN_FAME + 110 - 65 - 65
+  })
+  const { input } = engine.requests[0]!
+  const [red, blue, green] = (original.creature.creature as Item).artifact as Item[]
+  assert.deepEqual(input.simulation?.creature, {
+    ...(original.creature.creature as Item),
+    artifact: [{ slotColor: 'RED', ...item }, green]
+  })
+  assert.deepEqual(input.items[item.itemId], detail)
+  for (const old of [red, blue]) {
+    const id = String(old?.itemId)
+    assert.deepEqual(input.items[id], original.items[id])
+  }
+
+  const wrongColor = await simulate(origin, path, { equipment: [], artifacts: { BLUE: 'red' } })
+  assert.deepEqual(wrongColor, { status: 400, body: { error: { code: INVALID_REQUEST } } })
+})
+
+test('수치 미정 아티팩트를 선택하면 점수 엔진에 원본만 보내고 예상 점수와 명성을 비운다', async (t) => {
+  const pending = simulatorCatalogItemSchema.parse({
+    id: 'pending-green',
+    kind: 'artifact',
+    itemId: null,
+    itemName: null,
+    itemRarity: '레전더리',
+    enabled: true,
+    status: 'pending',
+    scopes: [{ slotColor: 'GREEN' }]
+  })
+  const { details, path } = fixture('dealer-blade')
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+  const origin = await listen(t, { details, labItems: managedCatalog(pending), ...engine.options })
+  const response = await simulate(origin, path, {
+    equipment: [],
+    artifacts: { GREEN: pending.id, RED: null },
+    legendarySwitching: 3
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.baseline.value, 1741)
+  assert.equal(response.body.simulated, null)
+  assert.deepEqual(response.body.fame, { baseline: WORN_FAME, simulated: null })
+  assert.deepEqual(response.body.meta, {
+    pendingArtifacts: ['GREEN'],
+    legendarySwitching: { count: 3, status: 'pending' }
+  })
+  assert.equal(engine.requests[0]!.input.simulation, undefined)
+})
+
+test('아티팩트만 운영 목록에 저장했을 때도 기본 엠블렘과 플래티넘을 조회하고 기본 엠블렘을 계산한다', async (t) => {
+  const artifact = simulatorCatalogItemSchema.parse({
+    id: 'pending-green',
+    kind: 'artifact',
+    itemId: null,
+    itemName: null,
+    itemRarity: '레전더리',
+    enabled: true,
+    status: 'pending',
+    scopes: [{ slotColor: 'GREEN' }]
+  })
+  const entry = simulatorCatalogSeed().find(
+    ({ kind, scopes }) =>
+      kind === 'emblem' && scopes.some(({ slotColor }) => slotColor === '붉은빛')
+  )
+  assert.ok(entry?.itemId && entry.itemName)
+  const { id, itemId, itemName, itemRarity } = entry
+  const item = { itemId, itemName, itemRarity }
+  const { details, path, payloads } = fixture('dealer-blade', undefined, { [itemId]: item })
+  const headgear = itemOf(avatarOf(payloads), 'HEADGEAR')
+  headgear.emblems = []
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+  const origin = await listen(t, { details, labItems: managedCatalog(artifact), ...engine.options })
+
+  const options = await fetch(new URL('/lab/enchant-options', origin))
+  assert.equal(options.status, 200)
+  const { simulatorCatalog } = await options.json()
+  assert.ok(simulatorCatalog.emblems.붉은빛.some((option: Item) => option.id === id))
+  assert.ok(simulatorCatalog.platinum.normal.length > 0)
+  assert.ok(simulatorCatalog.platinum.buff.length > 0)
+  assert.equal(simulatorCatalog.artifacts.GREEN[0]?.id, artifact.id)
+
+  const response = await simulate(origin, path, {
+    equipment: [],
+    avatarEmblems: [{ slotId: 'HEADGEAR', slotNo: 1, optionId: id }]
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.body.simulated?.value, 1802)
+  assert.deepEqual(engine.requests[0]!.input.simulation?.avatar, [
+    { ...headgear, emblems: [{ slotNo: 1, slotColor: '붉은빛', ...item }] }
+  ])
+})
+
+test('유니크와 레전더리 스위칭 합계가 12 이하면 유니크 변경만 계산하고 초과하면 거절한다', async (t) => {
+  const { details, path, payloads } = fixture('dealer-blade')
+  const registered = (payloads.buff_equipment.skill as Item).buff as Item
+  const [equipment] = registered.equipment as Item[]
+  registered.equipment = [{ ...equipment, slotId: 'WEAPON', itemName: '짙은 심연의 편린 무기' }]
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+  const origin = await listen(t, { details, ...engine.options })
+
+  const worn = await simulate(origin, path, { equipment: [], legendarySwitching: 11 })
+  assert.equal(worn.status, 200)
+  assert.equal(worn.body.simulated.value, worn.body.baseline.value)
+  assert.deepEqual(worn.body.meta, { legendarySwitching: { count: 11, status: 'pending' } })
+  assert.equal(engine.requests[0]!.input.simulation, undefined)
+
+  const changed = await simulate(origin, path, {
+    equipment: [],
+    switchingEquipment: 2,
+    legendarySwitching: 10
+  })
+  assert.equal(changed.status, 200)
+  assert.deepEqual(engine.requests[1]!.input.simulation, {
+    equipment: [],
+    buff: { switchingEquipment: 2 }
+  })
+
+  for (const request of [
+    { legendarySwitching: 12 },
+    { switchingEquipment: 3, legendarySwitching: 10 }
+  ]) {
+    const response = await simulate(origin, path, { equipment: [], ...request })
+    assert.deepEqual(response, { status: 400, body: { error: { code: INVALID_REQUEST } } })
+  }
+  assert.equal(engine.requests.length, 2)
+})
+
+test('버퍼와 버프 강화 스킬을 배우지 않은 딜러는 레전더리 스위칭 수를 바꿀 수 없다', async (t) => {
+  const buffer = fixture('buffer-muse')
+  const dealer = fixture('dealer-blade')
+  buffSkillInfo(dealer.payloads).skillId = 'not-learned'
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+
+  for (const { details, path } of [buffer, dealer]) {
+    const origin = await listen(t, { details, ...engine.options })
+    const response = await simulate(origin, path, { equipment: [], legendarySwitching: 0 })
+    assert.deepEqual(response, { status: 400, body: { error: { code: INVALID_REQUEST } } })
+  }
+  assert.equal(engine.requests.length, 0)
+})
+
+test('주스탯 제한 엠블렘의 주스탯을 모르면 점수를 비우고 레전더리 스위칭 상태를 유지한다', async (t) => {
+  const entry = simulatorCatalogItemSchema.parse({
+    id: 'emblem-red',
+    kind: 'emblem',
+    itemId: 'b'.repeat(32),
+    itemName: '합성 붉은빛 엠블렘',
+    itemRarity: '유니크',
+    enabled: true,
+    status: 'ready',
+    scopes: [{ slotColor: '붉은빛', mainStat: '힘' }]
+  })
+  const { details, path, payloads } = fixture('dealer-blade')
+  for (const part of payloads.equipment.equipment as Item[]) {
+    part.amplificationName = null
+  }
+  const engine = scoring(() => null)
+  const origin = await listen(t, { details, labItems: managedCatalog(entry), ...engine.options })
+  const avatarEmblems = [{ slotId: 'HEADGEAR', slotNo: 1, optionId: entry.id }]
+
+  const response = await simulate(origin, path, {
+    equipment: [],
+    avatarEmblems,
+    legendarySwitching: 1
+  })
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: {
+      baseline: null,
+      simulated: null,
+      fame: NO_FAME,
+      meta: { legendarySwitching: { count: 1, status: 'pending' } }
+    }
+  })
+  assert.equal(engine.requests.length, 1)
+  assert.equal(engine.requests[0]!.input.simulation, undefined)
+})
+
+test('다색에만 주스탯 제한이 있는 엠블렘을 붉은빛 소켓에 넣으면 주스탯 조회 없이 계산한다', async (t) => {
+  const emblem = { itemId: 'b'.repeat(32), itemName: '합성 엠블렘', itemRarity: '유니크' }
+  const entry = simulatorCatalogItemSchema.parse({
+    id: 'red-or-multicolor',
+    kind: 'emblem',
+    ...emblem,
+    enabled: true,
+    status: 'ready',
+    scopes: [{ slotColor: '붉은빛' }, { slotColor: '다색', mainStat: '힘' }]
+  })
+  const { details, path, payloads } = fixture('dealer-blade', undefined, {
+    [emblem.itemId]: emblem
+  })
+  for (const part of payloads.equipment.equipment as Item[]) {
+    part.amplificationName = null
+  }
+  const reply = versionedEngine(CATALOG_ENGINE)
+  const engine = scoring((request) =>
+    request.input.simulation === undefined ? null : reply(request)
+  )
+  const origin = await listen(t, { details, labItems: managedCatalog(entry), ...engine.options })
+
+  const response = await simulate(origin, path, {
+    equipment: [],
+    avatarEmblems: [{ slotId: 'HEADGEAR', slotNo: 1, optionId: entry.id }]
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.simulated?.value, 1802)
+  assert.equal(engine.requests.length, 1)
+  const [headgear] = engine.requests[0]!.input.simulation!.avatar!
+  assert.deepEqual(
+    (headgear!.emblems as Item[]).find(({ slotNo }) => slotNo === 1),
+    {
+      slotNo: 1,
+      slotColor: '붉은빛',
+      ...emblem
+    }
+  )
+})
+
+test('카탈로그에서 고른 아이템 상세가 없어도 레전더리 스위칭 상태를 유지한다', async (t) => {
+  const entry = simulatorCatalogItemSchema.parse({
+    id: 'red',
+    kind: 'artifact',
+    itemId: 'b'.repeat(32),
+    itemName: '합성 붉은 아티팩트',
+    itemRarity: '유니크',
+    enabled: true,
+    status: 'ready',
+    scopes: [{ slotColor: 'RED' }]
+  })
+  const { details, path } = fixture('dealer-blade')
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+  const origin = await listen(t, { details, labItems: managedCatalog(entry), ...engine.options })
+
+  const response = await simulate(origin, path, {
+    equipment: [],
+    artifacts: { RED: entry.id },
+    legendarySwitching: 0
+  })
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: {
+      baseline: null,
+      simulated: null,
+      fame: NO_FAME,
+      meta: { legendarySwitching: { count: 0, status: 'pending' } }
+    }
+  })
+  assert.equal(engine.requests.length, 0)
+})
+
+test('끝 스펙 적용 후 일반 소켓을 해제하고 일반 플래티넘과 버프 강화 플래티넘을 따로 바꾼다', async (t) => {
+  const item = {
+    itemId: 'b'.repeat(32),
+    itemName: '합성 플래티넘 엠블렘',
+    itemRarity: '유니크'
+  }
+  const { payloads, details, path } = fixture('buffer-muse', undefined, {
+    ...emblemDetails,
+    [item.itemId]: item
+  })
+  const buff = (payloads.buff_avatar.skill as Item).buff as Item
+  const registered = itemOf(buff.avatar as Item[], 'JACKET')
+  const originalEmblems = registered.emblems as Item[]
+  const wornPants = itemOf(avatarOf(payloads), 'PANTS')
+  const [, ...spiritEmblems] = wornPants.emblems as Item[]
+  assert.equal(spiritEmblems.length, 2)
+  buff.avatar = [registered]
+  const { jobId, jobGrowId } = payloads.basic
+  const scope = { jobId, jobGrowId, role: 'buffer' }
+  const catalogItem = simulatorCatalogItemSchema.parse({
+    id: 'muse',
+    kind: 'platinum',
+    ...item,
+    enabled: true,
+    status: 'ready',
+    scopes: [
+      { ...scope, usage: 'normal' },
+      { ...scope, usage: 'buff' }
+    ]
+  })
+  const otherJob = simulatorCatalogItemSchema.parse({
+    ...catalogItem,
+    id: 'other',
+    scopes: [{ ...scope, jobGrowId: 'c'.repeat(32), usage: 'buff' }]
+  })
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+  const origin = await listen(t, {
+    details,
+    labItems: managedCatalog(catalogItem, otherJob),
+    ...engine.options
+  })
+  const response = await simulate(origin, path, {
+    equipment: [],
+    avatarPreset: 'best',
+    avatarEmblems: [
+      { slotId: 'HEADGEAR', slotNo: 1, optionId: null },
+      { slotId: 'JACKET', slotNo: 1, optionId: catalogItem.id }
+    ],
+    buffPlatinum: { JACKET: null, PANTS: catalogItem.id }
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.simulated?.value, 1802)
+  const { input } = engine.requests[0]!
+  const wornAvatar = bySlot(input.simulation!.avatar!)
+  assert.equal(
+    (wornAvatar.HEADGEAR!.emblems as Item[]).some(({ slotNo }) => slotNo === 1),
+    false
+  )
+  const platinum = { slotNo: 1, slotColor: '플래티넘', ...item }
+  assert.deepEqual(
+    (wornAvatar.JACKET!.emblems as Item[]).find(({ slotNo }) => slotNo === 1),
+    platinum
+  )
+  const buffAvatar = bySlot(input.simulation!.buff!.avatar!)
+  assert.deepEqual(buffAvatar.JACKET, { ...registered, emblems: originalEmblems.slice(1) })
+  assert.deepEqual(buffAvatar.PANTS, { ...wornPants, emblems: [platinum, ...spiritEmblems] })
+  assert.deepEqual(input.items[item.itemId], item)
+  assert.ok(Object.hasOwn(input.items, String(originalEmblems[0]?.itemId)))
+
+  const foreign = await simulate(origin, path, {
+    equipment: [],
+    buffPlatinum: { JACKET: otherJob.id }
+  })
+  assert.deepEqual(foreign, { status: 400, body: { error: { code: INVALID_REQUEST } } })
+})
+
+test('버프 강화에 하의를 처음 등록하면 착용 하의에서 해제한 2번 엠블렘은 되살아나지 않는다', async (t) => {
+  const item = {
+    itemId: 'b'.repeat(32),
+    itemName: '합성 버프 강화 플래티넘 엠블렘',
+    itemRarity: '유니크'
+  }
+  const entry = simulatorCatalogItemSchema.parse({
+    id: 'buff-platinum',
+    kind: 'platinum',
+    ...item,
+    enabled: true,
+    status: 'ready',
+    scopes: [{ usage: 'buff' }]
+  })
+  const { payloads, details, path } = fixture('buffer-muse', undefined, { [item.itemId]: item })
+  const buff = (payloads.buff_avatar.skill as Item).buff as Item
+  buff.avatar = (buff.avatar as Item[]).filter(({ slotId }) => slotId !== 'PANTS')
+  const pants = itemOf(avatarOf(payloads), 'PANTS')
+  const emblems = pants.emblems as Item[]
+  assert.ok(emblems.some(({ slotNo, itemId }) => slotNo === 2 && itemId != null))
+  const third = emblems.find(({ slotNo }) => slotNo === 3)
+  assert.ok(third)
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+  const origin = await listen(t, { details, labItems: managedCatalog(entry), ...engine.options })
+
+  const response = await simulate(origin, path, {
+    equipment: [],
+    avatarEmblems: [{ slotId: 'PANTS', slotNo: 2, optionId: null }],
+    buffPlatinum: { PANTS: entry.id }
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.simulated?.value, 1802)
+  const { avatar, buff: simulatedBuff } = engine.requests[0]!.input.simulation!
+  assert.deepEqual(
+    bySlot(avatar!).PANTS?.emblems,
+    emblems.filter(({ slotNo }) => slotNo !== 2)
+  )
+  assert.deepEqual(bySlot(simulatedBuff!.avatar!).PANTS, {
+    ...pants,
+    emblems: [{ slotNo: 1, slotColor: '플래티넘', ...item }, third]
+  })
+})
+
+test('카탈로그 엠블렘을 같은 색의 빈 소켓에 넣고 다른 색이나 비활성 항목은 거절한다', async (t) => {
+  const emblem = { itemId: 'b'.repeat(32), itemName: '합성 붉은빛 엠블렘', itemRarity: '유니크' }
+  const item = simulatorCatalogItemSchema.parse({
+    id: 'emblem-red',
+    kind: 'emblem',
+    ...emblem,
+    enabled: true,
+    status: 'ready',
+    scopes: [{ slotColor: '붉은빛' }]
+  })
+  const hidden = { ...item, id: 'hidden', enabled: false }
+  const { details, path, payloads } = fixture('dealer-blade', undefined, {
+    [emblem.itemId]: emblem
+  })
+  const headgear = itemOf(payloads.avatar.avatar as Item[], 'HEADGEAR')
+  headgear.emblems = []
+  const engine = scoring(versionedEngine(CATALOG_ENGINE))
+  const origin = await listen(t, {
+    details,
+    labItems: managedCatalog(item, hidden),
+    ...engine.options
+  })
+  const avatarEmblems = [{ slotId: 'HEADGEAR', slotNo: 1, optionId: item.id }]
+  const valid = await simulate(origin, path, { equipment: [], avatarEmblems })
+
+  assert.equal(valid.status, 200)
+  assert.deepEqual(engine.requests[0]!.input.simulation?.avatar, [
+    { ...headgear, emblems: [{ slotNo: 1, slotColor: '붉은빛', ...emblem }] }
+  ])
+  for (const change of [
+    { ...avatarEmblems[0], slotId: 'FACE' },
+    { ...avatarEmblems[0], slotId: 'UNKNOWN' },
+    { ...avatarEmblems[0], slotNo: 3 },
+    { ...avatarEmblems[0], optionId: hidden.id }
+  ]) {
+    const invalid = await simulate(origin, path, { equipment: [], avatarEmblems: [change] })
+    assert.equal(invalid.status, 400)
+  }
+  assert.equal(engine.requests.length, 1)
+})
+
+test('0.24.0 이전 엔진의 아티팩트와 버프 강화 아바타 계산 결과를 사용하지 않는다', async (t) => {
+  const { details, path } = fixture('buffer-muse')
+  const engine = scoring(versionedEngine('dnfscore-native 0.23.0'))
+  const origin = await listen(t, { details, ...engine.options })
+
+  for (const change of [{ artifacts: { RED: null } }, { buffPlatinum: { JACKET: null } }]) {
+    const response = await simulate(origin, path, { equipment: [], ...change })
+    assert.deepEqual(scoresOf(response), { status: 200, body: { baseline: null, simulated: null } })
+  }
+})
+
+test('실제 0.24.0 엔진에서 크리쳐 아티팩트와 버프 강화 플래티넘을 해제하면 점수가 내려간다', {
+  skip: !realEngineSupports({ artifacts: true, buffAvatar: true }),
+  timeout: 60_000
+}, async (t) => {
+  const { details, path } = fixture('buffer-muse')
+  const origin = await listen(t, { details, scoreLibraryPath: REAL_SCORE_LIBRARY_PATH })
+  for (const change of [{ artifacts: { RED: null } }, { buffPlatinum: { JACKET: null } }]) {
+    const response = await simulate(origin, path, { equipment: [], ...change })
+    assert.equal(response.status, 200)
+    assert.ok(response.body.simulated?.value > 0)
+    assert.ok(response.body.simulated.value < response.body.baseline.value)
+  }
+})
+
+test('해방 무기 개방률의 양 끝과 태초 레거시 완료 무기를 엔진 입력에 반영한다', async (t) => {
+  for (const release of [0, 100]) {
+    const { engine, response } = await weaponSimulation(t, wornPendingRelease, { release })
+    assert.equal(response.status, 200)
+    const weapon = bySlot(engine.requests[0]!.input.simulation!.equipment).WEAPON
+    assert.deepEqual(weapon?.weaponRelease, { value: release })
+    assert.equal(weapon?.itemId, release === 0 ? BEAMSWORD_PENDING : BEAMSWORD_RELEASE)
+  }
+
+  const { engine, response } = await weaponSimulation(t, wornWeapon({}), {
+    variantId: GREATSWORD_TUNED,
+    tune: null,
+    release: null
+  })
+  assert.equal(response.status, 200)
+  const completed = bySlot(engine.requests[0]!.input.simulation!.equipment).WEAPON
+  assert.equal(completed?.itemId, GREATSWORD_TUNED)
+  assert.equal(completed?.itemName, '검은 질병의 특형 - 호위무신의 운검')
+  assert.deepEqual(completed?.tune, [{ level: 0 }])
+  assert.equal(completed?.weaponRelease, undefined)
+})
+
+test('카탈로그 응답에 공개한 항목만 보이고 운영 목록의 모든 항목을 숨겨도 기본값으로 되돌아가지 않는다', async (t) => {
+  const ready = simulatorCatalogItemSchema.parse({
+    id: 'red',
+    kind: 'artifact',
+    itemId: 'a'.repeat(32),
+    itemName: '합성 붉은 아티팩트',
+    itemRarity: '유니크',
+    status: 'ready',
+    enabled: true,
+    scopes: [{ slotColor: 'RED' }]
+  })
+  const pending = simulatorCatalogItemSchema.parse({
+    ...ready,
+    id: 'pending',
+    itemId: null,
+    itemName: null,
+    itemRarity: '레전더리',
+    status: 'pending',
+    scopes: [{ slotColor: 'BLUE' }]
+  })
+  const disabled = { ...ready, id: 'disabled', enabled: false }
+  const hiddenSeed = simulatorCatalogSeed().map((entry) => ({ ...entry, enabled: false }))
+  const entries = [ready, pending, disabled, ...hiddenSeed]
+  const origin = await listen(t, { labItems: managedCatalog(...entries) })
+  const options = await fetch(new URL('/lab/enchant-options', origin))
+  assert.equal(options.status, 200)
+  const { slots, slotItems, simulatorCatalog } = await options.json()
+
+  assert.deepEqual(slots, [])
+  assert.deepEqual(slotItems, [])
+  assert.deepEqual(simulatorCatalog.artifacts, {
+    RED: [
+      {
+        id: ready.id,
+        itemId: ready.itemId,
+        itemName: ready.itemName,
+        itemRarity: ready.itemRarity,
+        status: 'ready'
+      }
+    ],
+    BLUE: [
+      { id: pending.id, itemId: null, itemName: null, itemRarity: '레전더리', status: 'pending' }
+    ],
+    GREEN: []
+  })
+  assert.deepEqual(simulatorCatalog.platinum, { normal: [], buff: [] })
+  assert.ok(
+    Object.values(simulatorCatalog.emblems).every(
+      (items) => Array.isArray(items) && items.length === 0
+    )
+  )
+
+  const hiddenOrigin = await listen(t, { labItems: managedCatalog(disabled, ...hiddenSeed) })
+  const hidden = await fetch(new URL('/lab/enchant-options', hiddenOrigin))
+  const body = await hidden.json()
+  assert.deepEqual(body.simulatorCatalog.artifacts, { RED: [], BLUE: [], GREEN: [] })
+  assert.deepEqual(body.simulatorCatalog.platinum, { normal: [], buff: [] })
+  assert.ok(
+    Object.values(body.simulatorCatalog.emblems).every(
+      (items) => Array.isArray(items) && items.length === 0
+    )
+  )
+})
+
+test('같은 색상에 주스탯 제한 없는 범위가 함께 있으면 주스탯 조회 없이 엠블렘을 적용한다', async (t) => {
+  const emblem = {
+    itemId: 'e'.repeat(32),
+    itemName: '찬란한 붉은빛 엠블렘[공용]',
+    itemRarity: '유니크'
+  }
+  const item = simulatorCatalogItemSchema.parse({
+    id: 'emblem-red-mixed',
+    kind: 'emblem',
+    ...emblem,
+    status: 'ready',
+    enabled: true,
+    scopes: [{ slotColor: '붉은빛' }, { slotColor: '붉은빛', mainStat: '힘' }]
+  })
+  const { details, path, payloads } = fixture('dealer-blade', undefined, {
+    [emblem.itemId]: emblem
+  })
+  const headgear = itemOf(payloads.avatar.avatar as Item[], 'HEADGEAR')
+  headgear.emblems = []
+  const baseEngine = versionedEngine(CATALOG_ENGINE)
+  const engine = scoring((request) => {
+    if (request.input.simulation === undefined) {
+      return null
+    }
+
+    return baseEngine(request)
+  })
+  const origin = await listen(t, {
+    details,
+    labItems: managedCatalog(item),
+    ...engine.options
+  })
+
+  const response = await simulate(origin, path, {
+    equipment: [],
+    avatarEmblems: [{ slotId: 'HEADGEAR', slotNo: 1, optionId: item.id }]
+  })
+
+  assert.equal(response.status, 200)
+  assert.equal(response.body.simulated?.value, 1802)
+  assert.deepEqual(engine.requests[0]!.input.simulation?.avatar, [
+    { ...headgear, emblems: [{ slotNo: 1, slotColor: '붉은빛', ...emblem }] }
+  ])
 })

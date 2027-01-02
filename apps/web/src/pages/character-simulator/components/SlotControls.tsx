@@ -14,9 +14,10 @@ import {
 import { ItemTooltip } from '#widgets/item-tooltip'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
 import { useConversionPrices } from '#pages/character-simulator/api/useConversionPrices'
-import type { LabEnchantCard } from '#pages/character-simulator/api/useEnchantOptions'
+import type { LabEnchantCard } from '#entities/item'
 import {
   blackFangConversionOf,
+  EMPTY_SLOT_NAME,
   FULL_POTENCY,
   type SimulatorSlot,
   type SimulatorSlotItem,
@@ -31,12 +32,10 @@ const CURRENT = 'current'
 const SIGNED: Intl.NumberFormatOptions = { signDisplay: 'always' }
 const CONTROL_LINE = 'flex h-control-sm items-center'
 
-// icon이 있으면 Neople 아이템 그림 대신 그 그림을 쓴다(서약 본체).
 type ItemFace = Readonly<{
   itemId: string | null
   name: string | null
   rarity: ItemView['rarity']
-  icon?: string | null
 }>
 
 // 하나는 늘 켜져 있는 목록이라 켜진 버튼을 다시 눌러 꺼지는 변화는 버린다.
@@ -80,7 +79,7 @@ function ItemChoiceChip({
   onChoose: (value: string) => void
   priceRow?: React.ReactNode
 }): React.JSX.Element {
-  const icon = <ItemIcon itemId={item.itemId} src={item.icon} rarity={item.rarity} />
+  const icon = <ItemIcon itemId={item.itemId} rarity={item.rarity} />
   const described =
     item.itemId !== null ? (
       <ItemTooltip itemId={item.itemId}>
@@ -159,7 +158,7 @@ export function ItemControl({
   )
 }
 
-function ConversionPriceRow({ name }: { name: string }): React.JSX.Element {
+export function ConversionPriceRow({ name }: { name: string }): React.JSX.Element {
   const result = useConversionPrices()
   const conversion =
     result.status === 'success'
@@ -223,10 +222,12 @@ export function PotencyControl({
 
 export function ReleaseControl({
   slotLabel,
+  inline = false,
   draft,
   onChange
 }: {
   slotLabel: string
+  inline?: boolean
   draft: SlotDraft
   onChange: (draft: Partial<SlotDraft>) => void
 }): React.JSX.Element {
@@ -235,23 +236,31 @@ export function ReleaseControl({
   }
 
   return (
-    <div className="self-start">
-      <NumberField
-        aria-label={`${slotLabel} 해방`}
-        value={draft.release ?? WEAPON_RELEASE_MAX}
-        onValueChange={changeRelease}
-        min={0}
-        max={WEAPON_RELEASE_MAX}
-      />
+    <div
+      className={inline ? 'flex shrink-0 items-center gap-2 text-xs text-fg-muted' : 'self-start'}
+    >
+      {inline && <span>개방률</span>}
+      <div className={inline ? 'w-[96px]' : undefined}>
+        <NumberField
+          aria-label={`${slotLabel} ${inline ? '개방률' : '해방'}`}
+          value={draft.release ?? WEAPON_RELEASE_MAX}
+          onValueChange={changeRelease}
+          min={0}
+          max={WEAPON_RELEASE_MAX}
+        />
+      </div>
+      {inline && <span className="num">%</span>}
     </div>
   )
 }
 
 export function SlotItemControl({
+  asSelect = false,
   slotItem,
   chosen,
   onChange
 }: {
+  asSelect?: boolean
   slotItem: SimulatorSlotItem
   chosen: string | null
   onChange: (slotItem: SimulatorSlotItem, id: string | null) => void
@@ -269,14 +278,21 @@ export function SlotItemControl({
     onChange(slotItem, id)
   }
 
-  return (
-    <div className="chip-list" role="group" aria-label={label}>
-      {slotItem.wornChoiceId === null && (
-        <>
-          <span className="chip-list-label">현재</span>
-          <ItemChoiceChip value={CURRENT} item={worn} chosen={value} onChoose={changeItem} />
-        </>
-      )}
+  const selected = slotItem.choices.find((choice) => choice.id === chosen) ?? worn
+  const options = (
+    <>
+      {slotItem.wornChoiceId === null &&
+        (asSelect ? (
+          <Select.Item value={CURRENT} aria-label={worn.name ?? EMPTY_SLOT_NAME}>
+            <ItemIcon itemId={worn.itemId} rarity={worn.rarity} size="sm" />
+            <Select.ItemText>{worn.name ?? EMPTY_SLOT_NAME}</Select.ItemText>
+          </Select.Item>
+        ) : (
+          <>
+            <span className="chip-list-label">현재</span>
+            <ItemChoiceChip value={CURRENT} item={worn} chosen={value} onChoose={changeItem} />
+          </>
+        ))}
       {slotItem.choicesStatus === 'error' && (
         <p className="m-0 pt-2 text-xs text-fg-subtle">
           {`${slotItem.slotName} 목록을 불러오지 못했습니다.`}
@@ -289,37 +305,74 @@ export function SlotItemControl({
           return null
         }
 
+        if (asSelect) {
+          return (
+            <Select.Group key={tier}>
+              <Select.GroupLabel>{tier}</Select.GroupLabel>
+              {choices.map((choice) => (
+                <Select.Item key={choice.id} value={choice.id} aria-label={choice.name}>
+                  <Select.ItemText>
+                    <span className="flex items-center gap-2">
+                      <SlotItemContent choice={choice} />
+                    </span>
+                  </Select.ItemText>
+                </Select.Item>
+              ))}
+            </Select.Group>
+          )
+        }
+
         return (
           <Fragment key={tier}>
             <span className="chip-list-label">{tier}</span>
             {choices.map((choice) => (
-              <SlotItemChoiceChip
+              <ChoiceChip
                 key={choice.id}
-                choice={choice}
+                value={choice.id}
                 chosen={value}
                 onChoose={changeItem}
-              />
+                ariaLabel={choice.name}
+              >
+                <SlotItemContent choice={choice} />
+              </ChoiceChip>
             ))}
           </Fragment>
         )
       })}
+    </>
+  )
+  function select(next: string | null) {
+    if (next !== null) {
+      changeItem(next)
+    }
+  }
+
+  if (asSelect) {
+    return (
+      <Select.Root value={value} onValueChange={select}>
+        <Select.Trigger size="sm" aria-label={`${slotItem.slotName} 장비 선택`}>
+          <span className="flex min-w-0 items-center gap-2">
+            <ItemIcon itemId={selected.itemId} rarity={selected.rarity} size="sm" />
+            <span className="truncate">{selected.name}</span>
+          </span>
+        </Select.Trigger>
+        <Select.Popup aria-label={label}>{options}</Select.Popup>
+      </Select.Root>
+    )
+  }
+
+  return (
+    <div className="chip-list" role="group" aria-label={label}>
+      {options}
     </div>
   )
 }
 
-function SlotItemChoiceChip({
-  choice,
-  chosen,
-  onChoose
-}: {
-  choice: SlotItemChoice
-  chosen: string
-  onChoose: (value: string) => void
-}): React.JSX.Element {
+function SlotItemContent({ choice }: { choice: SlotItemChoice }) {
   const { itemId, name, rarity, cards } = choice
 
   return (
-    <ChoiceChip value={choice.id} chosen={chosen} onChoose={onChoose} ariaLabel={name}>
+    <>
       <ItemTooltip itemId={itemId}>
         <span className="flex shrink-0">
           <ItemIcon itemId={itemId} rarity={rarity} />
@@ -331,19 +384,21 @@ function SlotItemChoiceChip({
           <ItemPriceRow key={card.itemName} name={card.itemName} price={card} />
         ))}
       </span>
-    </ChoiceChip>
+    </>
   )
 }
 
 export function ReinforceControl({
+  selectKind = false,
   slot,
   slotLabel,
   draft,
   onChange
 }: {
-  slot: SimulatorSlot
+  selectKind?: boolean
+  slot: Pick<SimulatorSlot, 'reinforceEditable' | 'reinforceLimit'>
   slotLabel: string
-  draft: SlotDraft
+  draft: Pick<SlotDraft, 'amplified' | 'reinforce'>
   onChange: (draft: Partial<SlotDraft>) => void
 }): React.JSX.Element {
   const disabled = !slot.reinforceEditable
@@ -358,8 +413,29 @@ export function ReinforceControl({
     onChange({ amplified })
   }
 
+  const kind = draft.amplified ? '증폭' : '강화'
+  function changeKind(value: string | null) {
+    if (value !== null) {
+      changeAmplified(value === '증폭')
+    }
+  }
+
   return (
-    <div className={`${CONTROL_LINE} gap-3`}>
+    <div className={`${CONTROL_LINE} gap-2`}>
+      {selectKind && (
+        <Select.Root value={kind} disabled={disabled} onValueChange={changeKind}>
+          <Select.Trigger aria-label={`${slotLabel} 강화 방식`} size="xs">
+            {kind}
+          </Select.Trigger>
+          <Select.Popup>
+            {['강화', '증폭'].map((option) => (
+              <Select.Item key={option} value={option}>
+                <Select.ItemText>{option}</Select.ItemText>
+              </Select.Item>
+            ))}
+          </Select.Popup>
+        </Select.Root>
+      )}
       {/* 숫자 칸은 놓인 자리의 글자색을 따르므로 강화, 증폭 색은 감싼 요소가 정한다. */}
       <div className={tone}>
         <NumberField
@@ -372,15 +448,17 @@ export function ReinforceControl({
           format={SIGNED}
         />
       </div>
-      <label className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap text-fg-muted">
-        <Switch
-          aria-label={`${slotLabel} 증폭`}
-          checked={draft.amplified}
-          disabled={disabled}
-          onCheckedChange={changeAmplified}
-        />
-        증폭
-      </label>
+      {!selectKind && (
+        <label className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap text-fg-muted">
+          <Switch
+            aria-label={`${slotLabel} 증폭`}
+            checked={draft.amplified}
+            disabled={disabled}
+            onCheckedChange={changeAmplified}
+          />
+          증폭
+        </label>
+      )}
     </div>
   )
 }
@@ -543,81 +621,6 @@ export function TextChoiceControl({
           {option.name}
         </ChoiceChip>
       ))}
-    </div>
-  )
-}
-
-/**
- * 서약 본체와 결정처럼 아이콘과 이름으로 고르는 선택이다. 착용 아이템이 선택지에 없으면 착용 중 항목을 첫 항목으로 두고,
- * 선택지가 없으면 착용 아이템을 고정해 보인다.
- */
-export function OathItemControl({
-  label,
-  worn,
-  wornListed,
-  choices,
-  value,
-  iconOf = () => null,
-  onChange
-}: {
-  label: string
-  worn: ItemView
-  wornListed: boolean
-  choices: readonly Readonly<{
-    id: string
-    itemId: string
-    name: string
-    rarity: ItemView['rarity']
-  }>[]
-  value: string | null
-  iconOf?: (item: ItemView) => string | null
-  onChange: (id: string | null) => void
-}): React.JSX.Element {
-  const chosen = value ?? CURRENT
-  const wornIcon = iconOf(worn)
-  const wornFace: ItemFace = {
-    itemId: worn.itemId,
-    name: worn.itemName,
-    rarity: worn.rarity,
-    icon: wornIcon
-  }
-
-  if (choices.length === 0) {
-    return (
-      <div className={`${CONTROL_LINE} min-w-0 gap-3`}>
-        <ItemIcon itemId={worn.itemId} src={wornIcon} rarity={worn.rarity} />
-        <ItemName name={worn.itemName} rarity={worn.rarity} weight="normal" />
-      </div>
-    )
-  }
-
-  function changeItem(next: string): void {
-    const id = next === CURRENT ? null : next
-    onChange(id)
-  }
-
-  return (
-    <div className="chip-list" role="group" aria-label={label}>
-      {!wornListed && (
-        <ItemChoiceChip value={CURRENT} item={wornFace} chosen={chosen} onChoose={changeItem} />
-      )}
-      {choices.map((choice) => {
-        const icon = iconOf({
-          itemId: choice.itemId,
-          itemName: choice.name,
-          rarity: choice.rarity
-        })
-
-        return (
-          <ItemChoiceChip
-            key={choice.id}
-            value={choice.id}
-            item={{ ...choice, icon }}
-            chosen={chosen}
-            onChoose={changeItem}
-          />
-        )
-      })}
     </div>
   )
 }

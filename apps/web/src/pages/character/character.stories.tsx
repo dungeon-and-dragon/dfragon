@@ -65,6 +65,17 @@ function tabStory(
 
 export const 장비: Story = { ...tabStory('equipment'), tags: ['ui-example-equipment'] }
 
+const BUFF_BUTTON_NAME = /^광적인 믿음 \d+ \/ \d+$/
+
+export const 버프강화: Story = {
+  ...장비,
+  tags: ['ui-example-character-buff'],
+  play: async ({ canvas, userEvent }) => {
+    const button = await canvas.findByRole('button', { name: BUFF_BUTTON_NAME })
+    await userEvent.click(button)
+  }
+}
+
 export const 서약: Story = tabStory('oath')
 
 function partialOathDetail(): CharacterDetailView {

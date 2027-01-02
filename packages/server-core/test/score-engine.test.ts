@@ -454,3 +454,76 @@ test('module을 닫으면 worker를 끝내고 기다리던 점수를 비운 뒤 
   assert.equal(spawned.length, 1)
   assert.deepEqual(reports, [])
 })
+
+test('점수를 건너뛰어도 스탯 분석은 읽고 엔진의 추적 정보는 버린다', async () => {
+  const { engine, workers, reports } = scoreEngine()
+  const crit = { physical: 100, magical: null }
+  const combat = {
+    crit,
+    cooldown: { value: 20, reduction: 20, recovery: null, purify: null, corrupt: null },
+    speeds: { attack: { value: 75, normal: null, awakening: null }, casting: null, move: null }
+  }
+  const analysis = {
+    dungeonCrit: crit,
+    efficiency: null,
+    combat,
+    solo: null,
+    element: { names: ['화', '명'], value: 250 }
+  }
+  const pending = engine.calculate(
+    { ...input, statusAnalysis: true },
+    'equipment',
+    new AbortController().signal
+  )
+  workers[0]!.reply(
+    JSON.stringify({
+      ...skippedResult,
+      statusAnalysis: { ...analysis, trace: ['제외'], combat: { ...combat, trace: ['제외'] } }
+    })
+  )
+
+  assert.deepEqual(await pending, { ...skippedResult, statusAnalysis: analysis })
+  assert.deepEqual(reports, [])
+})
+
+for (const [issue, attack, element] of [
+  ['속도 형식 오류', '75', null],
+  ['빈 속성', 75, { names: [], value: 250 }],
+  ['알 수 없는 속성', 75, { names: ['불'], value: 250 }],
+  ['속성 중복', 75, { names: ['암', '암'], value: 250 }]
+] as const) {
+  test(`스탯 분석에 ${issue}가 있어도 장비 점수는 유지한다`, async () => {
+    const { engine, workers, reports } = scoreEngine()
+    const crit = { physical: 100, magical: null }
+    const pending = engine.calculate(
+      { ...input, statusAnalysis: true },
+      'equipment',
+      new AbortController().signal
+    )
+    workers[0]!.reply(
+      JSON.stringify({
+        ...engineResult,
+        statusAnalysis: {
+          dungeonCrit: crit,
+          efficiency: null,
+          combat: {
+            crit,
+            cooldown: null,
+            speeds: {
+              attack: { value: attack, normal: null, awakening: null },
+              casting: null,
+              move: null
+            }
+          },
+          solo: null,
+          element
+        }
+      })
+    )
+
+    const result = await pending
+    assert.equal(result?.score, engineResult.score)
+    assert.equal(result?.statusAnalysis, undefined)
+    assert.deepEqual(reports, [])
+  })
+}

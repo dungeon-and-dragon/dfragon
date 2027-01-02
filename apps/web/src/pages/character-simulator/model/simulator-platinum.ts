@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   PLATINUM_CATEGORIES,
   type PlatinumCategory,
@@ -157,5 +158,5 @@ export function platinumRequestOf(
 }
 
 export function platinumLevelText(level: number): string {
-  return `${level}Lv`
+  return `${formatNumber(level)}Lv`
 }

@@ -19,9 +19,6 @@ const UPGRADE_STEP_PREFIX = /^<[^>]+>\s*-\s*/
 // 엔진은 서약 포인트가 아닌 선택지를 모두 같은 값으로 계산해, 새로 올리는 단계는 1~4단계는 최종 데미지, 5~9단계는 이동속도로 둔다.
 const DEFAULT_KINDS: ReadonlySet<OathUpgradeKind> = new Set(['Damage', 'Speed'])
 
-// 5~9단계 선택지는 어느 것을 골라도 퍼쿨이 같아 1~4단계의 선택지만 고르게 한다.
-const SELECTABLE_KINDS: ReadonlySet<OathUpgradeKind> = new Set(['Damage', 'Cooltime', 'Oathpoint'])
-
 export type OathUpgradeStepView = Readonly<{
   step: number
   name: string
@@ -52,10 +49,10 @@ function titleOf(stepName: string): string {
 function selectableOptionsOf(
   options: ReturnType<typeof oathUpgradeSteps>[number]['options']
 ): OathUpgradeStepView['options'] {
-  return options.flatMap(({ option, kind }) => {
+  return options.flatMap(({ option }) => {
     const choice = oathUpgradeChoiceOf(option)
 
-    if (!SELECTABLE_KINDS.has(kind) || choice === null) {
+    if (choice === null) {
       return []
     }
 
@@ -177,6 +174,9 @@ export function changeUpgradeUnlock(
   step: number,
   unlocked: boolean
 ): OathUpgradeChanges {
+  if (!upgrade.steps.some((view) => view.step === step)) {
+    return changes
+  }
   const current = upgradeOf(upgrade, changes)
 
   if (!unlocked) {
@@ -196,6 +196,9 @@ export function changeUpgradeOption(
   step: number,
   option: string
 ): OathUpgradeChanges {
+  if (findOathUpgradeOption(step, option) === null) {
+    return changes
+  }
   const next = upgradeOf(upgrade, changes).map((selection) =>
     selection.step === step ? { step, option } : selection
   )

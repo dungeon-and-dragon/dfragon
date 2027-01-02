@@ -1,5 +1,6 @@
 import {
   type DatabaseClient,
+  listSimulatorCatalogItems,
   type LabCurrencyIcon,
   type LabItemPriceRow,
   readLabCandidateIcon,
@@ -14,6 +15,10 @@ import type { LabItemRepository } from '#application/lab-items/repository.js'
 
 export class DatabaseLabItemRepository implements LabItemRepository {
   constructor(private readonly client: DatabaseClient) {}
+
+  readSimulatorCatalogItems() {
+    return listSimulatorCatalogItems(this.client)
+  }
 
   readAuctionOrbs() {
     return readAuctionOrbs(this.client)

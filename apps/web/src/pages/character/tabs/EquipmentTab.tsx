@@ -9,8 +9,7 @@ import {
   toEquipmentView,
   toOathView
 } from '#entities/character'
-import { BuffStrip } from './buff/BuffStrip'
-import { buffViewOf } from './buff/buff-view'
+import { BuffStrip, buffViewOf } from '#widgets/character-page-header'
 import type { CharacterTabProps } from './character-tab-props'
 import { EquipmentTable } from './equipment/EquipmentTable'
 import { itemClasses, itemTableClasses } from './equipment/item-classes'

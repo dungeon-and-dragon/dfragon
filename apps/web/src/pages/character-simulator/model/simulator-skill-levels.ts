@@ -1,3 +1,4 @@
+import { formatNumber } from '@dfragon/lib/number-format'
 import {
   type LeveledSkill,
   originalSkillLevelsOf,
@@ -14,7 +15,7 @@ import {
   skillWindowOf,
   spSpentOf
 } from '#entities/catalog'
-import type { SimulationQueryResult } from '#pages/character-simulator/api/simulation-query'
+import type { SimulationQueryResult } from '#entities/character-detail'
 import type {
   JobSkill,
   SkillRatesSimulation
@@ -206,7 +207,7 @@ export function skillLevelDetailOf(
       return []
     }
 
-    return [`${name} Lv ${level}`]
+    return [`${name} Lv ${formatNumber(level)}`]
   })
 
   const prerequisites = required.length > 0 ? required.join(', ') : null

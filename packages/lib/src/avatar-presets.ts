@@ -212,3 +212,26 @@ export function findAvatarPreset(
 export function avatarPresetNeedsMainStat(job: AvatarPresetJob, role: AvatarPresetRole): boolean {
   return branchesOf(job, role).length > 1
 }
+
+export function avatarPresetSockets(
+  slotId: unknown,
+  itemRarity: unknown
+): readonly PresetSocketTable[] {
+  if (slotId === 'SKIN') {
+    return presetTable.skin.sockets
+  }
+
+  const part = AVATAR_PRESET_PARTS.find((part) => part === slotId)
+  if (part === undefined) {
+    return []
+  }
+
+  const { sockets } = presetTable.parts[part]
+  if (itemRarity === AVATAR_PRESET_RARITY || (part !== 'JACKET' && part !== 'PANTS')) {
+    return sockets
+  }
+
+  return sockets
+    .filter(({ slotColor }) => slotColor !== PLATINUM_COLOR)
+    .map(({ slotColor }, index) => ({ slotNo: index + 1, slotColor }))
+}

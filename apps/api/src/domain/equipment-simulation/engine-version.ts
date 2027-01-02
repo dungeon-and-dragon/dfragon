@@ -19,6 +19,7 @@ const ADDED_SLOT_ENGINE_VERSION: EngineVersion = [0, 16, 0]
 const ADDED_OATH_ENGINE_VERSION: EngineVersion = [0, 17, 0]
 // 0.17.4까지는 착용 무기와 종류가 다른 무기로 바꾸면 교체를 건너뛴다.
 const WEAPON_TYPE_ENGINE_VERSION: EngineVersion = [0, 18, 0]
+const CATALOG_SIMULATION_ENGINE_VERSION: EngineVersion = [0, 24, 0]
 const ENGINE_VERSION_PATTERN = /(\d+)\.(\d+)\.(\d+)/
 
 export interface SimulationFeatures {
@@ -49,6 +50,8 @@ export interface SimulationFeatures {
   readonly avatar: boolean
   /** 원본 응답에 서약 세트가 없는 캐릭터의 서약 변경 */
   readonly oathWithoutSetInfo: boolean
+  readonly artifacts?: boolean
+  readonly buffAvatar?: boolean
 }
 
 function versionOf(engine: string): number[] | null {
@@ -126,6 +129,10 @@ function minimumVersions(features: SimulationFeatures): EngineVersion[] {
 
   if (features.addedOath) {
     minimums.push(ADDED_OATH_ENGINE_VERSION)
+  }
+
+  if (features.artifacts || features.buffAvatar) {
+    minimums.push(CATALOG_SIMULATION_ENGINE_VERSION)
   }
 
   return minimums
