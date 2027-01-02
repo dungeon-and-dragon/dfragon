@@ -528,13 +528,15 @@ export function crystalCombinationDraft(
   changes: OathChanges
 ): CrystalCombination {
   const { primordial } = crystalCountsOf(oath, changes)
-  const firstGrade = oath.crystals
-    .map((crystal) => crystalItemOf(crystal, changes).rarity)
-    .map((rarity) => (rarity !== null ? NORMAL_GRADE_BY_RARITY[rarity] : undefined))
-    .find((candidate) => candidate !== undefined)
-  const grade = firstGrade ?? MAX_CRYSTAL_COMBINATION.grade
+  for (const crystal of oath.crystals) {
+    const { rarity } = crystalItemOf(crystal, changes)
+    const grade = rarity && NORMAL_GRADE_BY_RARITY[rarity]
+    if (grade) {
+      return { grade, tune: crystalDraftOf(crystal, changes).tune, primeval: primordial }
+    }
+  }
 
-  return { ...MAX_CRYSTAL_COMBINATION, grade, primeval: primordial }
+  return { ...MAX_CRYSTAL_COMBINATION, primeval: primordial }
 }
 
 function isEmptyCrystal(crystal: SimulatorOathCrystal, changes: OathChanges): boolean {

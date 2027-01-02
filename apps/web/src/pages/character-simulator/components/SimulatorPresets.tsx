@@ -1,5 +1,5 @@
 import { formatNumber } from '@dfragon/lib/number-format'
-import { Button, Tabs, TextField, TextFieldInput } from '@dfragon/ui'
+import { Button, ConfirmPopover, Popover, Tabs, TextField, TextFieldInput } from '@dfragon/ui'
 import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ChangeEvent, type KeyboardEvent, useEffect, useState } from 'react'
 import { useAccountSession } from '#entities/account'
@@ -24,7 +24,8 @@ type Props = {
   narrow: boolean
   simulation: EquipmentSimulationResult
   wornLevel: number | null
-  onLoad: (changes: SimulatorChanges) => boolean
+  dirty: boolean
+  onLoad: (changes: SimulatorChanges) => void
 }
 
 type Store = NonNullable<ReturnType<typeof simulatorPresetStore>>
@@ -48,23 +49,10 @@ export function SimulatorPresets(props: Props) {
     )
   }
 
-  return (
-    <PresetMenu
-      {...props}
-      key={hashKey(store.listQuery.queryKey)}
-      store={store}
-      member={session.account !== null}
-    />
-  )
+  return <PresetMenu {...props} key={hashKey(store.listQuery.queryKey)} store={store} />
 }
 
-function PresetMenu({
-  store,
-  member,
-  changes,
-  onLoad,
-  ...comparison
-}: Props & { store: Store; member: boolean }) {
+function PresetMenu({ store, dirty, changes, onLoad, ...comparison }: Props & { store: Store }) {
   const [open, setOpen] = useState(false)
   const [checking, setChecking] = useState(false)
   const list = useQuery({ ...store.listQuery, retryOnMount: false })
@@ -102,32 +90,25 @@ function PresetMenu({
   const retry = () => refetch()
 
   function load(saved: SimulatorChanges) {
-    if (onLoad(saved)) {
-      setOpen(false)
-    }
+    onLoad(saved)
+    setOpen(false)
   }
 
   return (
     <>
       <Button size="sm" variant="primary" aria-haspopup="dialog" onClick={show}>
         프리셋
-        {list.isSuccess && (
-          <span className="num rounded-control bg-canvas px-1 text-xs text-fg">
-            {formatNumber(presets.length)}
-          </span>
-        )}
       </Button>
       {open && (
         <SimulatorWindow title="프리셋" narrow={comparison.narrow} onOpenChange={setOpen}>
           <Tabs.Root defaultValue="list">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 pb-3">
               <Tabs.List aria-label="프리셋">
                 <Tabs.Tab value="list">저장 목록</Tabs.Tab>
                 <Tabs.Tab value="compare" disabled={checking || !list.isSuccess || !presets.length}>
                   비교
                 </Tabs.Tab>
               </Tabs.List>
-              {member && <span className="text-xs text-fg-muted">로그인, 계정 저장</span>}
             </div>
             {!checking && list.isError && (
               <div className="flex items-center justify-between py-3">
@@ -152,27 +133,36 @@ function PresetMenu({
             {!checking && list.isSuccess && (
               <>
                 <Tabs.Panel value="list" keepMounted>
-                  {PRESET_SLOTS.map((slot) => {
-                    const preset = presets.find((saved) => saved.slotNo === slot)
+                  <div className="flex flex-col gap-2">
+                    {PRESET_SLOTS.map((slot) => {
+                      const preset = presets.find((saved) => saved.slotNo === slot)
 
-                    return (
-                      <PresetSlot
-                        key={`${slot}-${!!preset}`}
-                        slot={slot}
-                        preset={preset}
-                        store={store}
-                        context={comparison.context}
-                        detail={comparison.detail}
-                        changes={changes}
-                        load={load}
-                        pending={edit.isPending && !edit.variables.rename}
-                        change={edit.mutate}
-                      />
-                    )
-                  })}
+                      return (
+                        <PresetSlot
+                          key={`${slot}-${!!preset}`}
+                          slot={slot}
+                          preset={preset}
+                          store={store}
+                          context={comparison.context}
+                          detail={comparison.detail}
+                          changes={changes}
+                          load={load}
+                          dirty={dirty}
+                          pending={edit.isPending && !edit.variables.rename}
+                          change={edit.mutate}
+                        />
+                      )
+                    })}
+                  </div>
                 </Tabs.Panel>
                 <Tabs.Panel value="compare">
-                  <PresetComparison {...comparison} store={store} presets={presets} />
+                  <PresetComparison
+                    {...comparison}
+                    changes={changes}
+                    dirty={dirty}
+                    store={store}
+                    presets={presets}
+                  />
                 </Tabs.Panel>
               </>
             )}
@@ -191,9 +181,10 @@ function PresetSlot({
   detail,
   changes,
   load,
+  dirty,
   pending,
   change
-}: Pick<Props, 'changes' | 'detail' | 'context'> & {
+}: Pick<Props, 'changes' | 'detail' | 'context' | 'dirty'> & {
   slot: Slot
   preset: SimulatorPreset | undefined
   store: Store
@@ -271,7 +262,7 @@ function PresetSlot({
     <div
       role="group"
       aria-label={label}
-      className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b border-line py-4 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-4"
+      className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-control border border-line bg-canvas px-3 py-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
     >
       <strong className="num grid size-8 place-items-center rounded-control bg-inset">
         {formatNumber(slot)}
@@ -280,7 +271,7 @@ function PresetSlot({
         <TextField size="sm" disabled={pending}>
           <TextFieldInput
             aria-label={`${label} 별명`}
-            placeholder={label}
+            placeholder={preset ? label : '새 슬롯'}
             value={name}
             onChange={changeName}
             onBlur={rename}
@@ -292,19 +283,55 @@ function PresetSlot({
       <div className="flex flex-wrap items-center gap-2 max-md:col-start-2">
         {preset ? (
           <>
-            <Button size="sm" variant="primary" onClick={restore}>
-              불러오기
-            </Button>
-            <Button size="sm" disabled={pending} onClick={save}>
-              덮어쓰기
-            </Button>
-            <Button size="sm" variant="ghost" disabled={pending} onClick={remove}>
-              삭제
-            </Button>
+            {dirty ? (
+              <ConfirmPopover
+                title="편집 중인 내용이 모두 사라집니다. 프리셋을 불러올까요?"
+                confirmLabel="불러오기"
+                onConfirm={restore}
+              >
+                <Popover.Trigger
+                  render={
+                    <Button size="sm" variant="primary">
+                      불러오기
+                    </Button>
+                  }
+                />
+              </ConfirmPopover>
+            ) : (
+              <Button size="sm" variant="primary" onClick={restore}>
+                불러오기
+              </Button>
+            )}
+            <ConfirmPopover
+              title={`${savedName || label}에 현재 편집 내용을 덮어쓸까요?`}
+              confirmLabel="덮어쓰기"
+              onConfirm={save}
+            >
+              <Popover.Trigger
+                render={
+                  <Button size="sm" disabled={pending}>
+                    덮어쓰기
+                  </Button>
+                }
+              />
+            </ConfirmPopover>
+            <ConfirmPopover
+              title={`${savedName || label} 프리셋을 삭제할까요?`}
+              confirmLabel="삭제"
+              onConfirm={remove}
+            >
+              <Popover.Trigger
+                render={
+                  <Button size="sm" variant="ghost" disabled={pending}>
+                    삭제
+                  </Button>
+                }
+              />
+            </ConfirmPopover>
           </>
         ) : (
           <Button size="sm" variant="primary" disabled={pending} onClick={save}>
-            저장
+            현재 세팅 저장
           </Button>
         )}
       </div>

@@ -125,7 +125,7 @@ function tuneSteps({ rows }: BulkTarget, changes: SimulatorChanges): BulkStep[] 
   })
 }
 
-function reinforceSlotsOf(
+export function reinforceSlotsOf(
   rows: readonly SimulatorRow[],
   changes: SimulatorChanges
 ): SimulatorSlot[] {

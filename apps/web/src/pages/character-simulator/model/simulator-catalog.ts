@@ -29,7 +29,7 @@ type CatalogDetail = Pick<
   'character' | 'avatar' | 'buff' | 'creature' | 'statusAnalysis'
 >
 
-type CatalogChoice = Readonly<{
+export type CatalogChoice = Readonly<{
   wornItemId: string | null
   wornItemName: string | null
   options: readonly CatalogOption[]
@@ -50,24 +50,28 @@ export type SimulatorCatalogView = Readonly<{
 }>
 
 export type SimulatorCatalogAction =
-  | ({ type: 'avatarEmblem'; catalog: SimulatorCatalogView } & AvatarEmblemChange)
+  | ({
+      type: 'avatarEmblem'
+      catalog: SimulatorCatalogView
+      optionId: string | null | undefined
+    } & SocketKey)
   | {
       type: 'emblemColor'
       catalog: SimulatorCatalogView
       color: AvatarEmblemColor
-      optionId: string | null
+      optionId: string | null | undefined
     }
   | {
       type: 'buffPlatinum'
       catalog: SimulatorCatalogView
       slotId: PlatinumAvatarSlot
-      optionId: string | null
+      optionId: string | null | undefined
     }
   | {
       type: 'artifact'
       catalog: SimulatorCatalogView
       color: ArtifactSlotColor
-      optionId: string | null
+      optionId: string | null | undefined
     }
 
 function jobOptions(options: readonly JobCatalogOption[], job: SimulatorCatalogJobScope) {
@@ -178,9 +182,12 @@ function sameSocket(a: SocketKey, b: SocketKey): boolean {
   return a.slotId === b.slotId && a.slotNo === b.slotNo
 }
 
-function acceptedOption(choice: CatalogChoice | undefined, optionId: string | null): boolean {
+function acceptedOption(
+  choice: CatalogChoice | undefined,
+  optionId: string | null | undefined
+): boolean {
   return (
-    choice !== undefined && (optionId === null || choice.options.some(({ id }) => id === optionId))
+    choice !== undefined && (optionId == null || choice.options.some(({ id }) => id === optionId))
   )
 }
 
@@ -202,7 +209,7 @@ function changesChoice(choice: CatalogChoice | undefined, optionId: string | nul
 function updateChoice<Key extends string>(
   changes: Partial<Record<Key, string | null>> | undefined,
   key: Key,
-  optionId: string | null,
+  optionId: string | null | undefined,
   choice: CatalogChoice | undefined
 ) {
   if (!acceptedOption(choice, optionId)) {
@@ -210,7 +217,7 @@ function updateChoice<Key extends string>(
   }
 
   const { [key]: _previous, ...others } = changes ?? {}
-  if (changesChoice(choice, optionId)) {
+  if (optionId !== undefined && changesChoice(choice, optionId)) {
     return { ...others, [key]: optionId }
   }
 
@@ -235,7 +242,7 @@ export function editSimulatorCatalog(
         (change) => !sockets.some((socket) => sameSocket(socket, change))
       )
       const edited = sockets.flatMap((socket) =>
-        changesChoice(socket, optionId)
+        optionId !== undefined && changesChoice(socket, optionId)
           ? [{ slotId: socket.slotId, slotNo: socket.slotNo, optionId }]
           : []
       )

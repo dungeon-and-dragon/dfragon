@@ -1,10 +1,14 @@
 import { BottomSheet, Button, ChipGroup, CloseIcon, IconButton } from '@dfragon/ui'
 import { type ReactNode, use, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { type CharacterDetailView, ServerBadge } from '#entities/character'
+import { type CharacterDetailView } from '#entities/character'
 import type { EquipmentSimulationResult } from '#entities/character-detail'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
-import { SimulatorSlotsContext, useScrolledPast } from '#widgets/character-page-header'
+import {
+  SimulatorSlotsContext,
+  SimulatorSummaryBar,
+  useScrolledPast
+} from '#widgets/character-page-header'
 import { ItemTooltipRoleProvider } from '#widgets/item-tooltip'
 import { useConversionPrices } from '#pages/character-simulator/api/useConversionPrices'
 import { type BulkChange, bulkStatusOf } from '#pages/character-simulator/model/simulator-bulk'
@@ -12,6 +16,8 @@ import { simulatorDiffOf } from '#pages/character-simulator/model/simulator-diff
 import {
   blackFangConversionOf,
   draftOf,
+  type EnchantChoicesStatus,
+  hasEquipmentItem,
   type SlotDraft,
   type SimulatorChanges,
   type SimulatorRow
@@ -27,23 +33,29 @@ import {
   type SimulatorPlatinums
 } from '#pages/character-simulator/model/simulator-platinum'
 import type { SimulatorSetPoints } from '#pages/character-simulator/model/simulator-set-points'
-import type { RestoreContext } from '#pages/character-simulator/model/simulator-share'
+import {
+  type RestoreContext,
+  simulatorCatalogFor
+} from '#pages/character-simulator/model/simulator-share'
 import {
   type SimulatorTarget,
   targetTitleOf
 } from '#pages/character-simulator/model/simulator-target'
 import { BulkEditor } from './BulkEditor'
 import { OathComposer } from './OathComposer'
-import { SecondaryControls } from './SecondaryControls'
+import { ArtifactEditor, AvatarEmblemEditor } from './AvatarEmblemEditor'
+import { SecondaryControls, Switching, UpgradeTrack } from './SecondaryControls'
 import { InlineEquipment } from './InlineEquipment'
 import { SimulationResults } from './SimulationResults'
-import { SimulatorActions } from './SimulatorActions'
+import { SimulatorActions, SimulatorWindow } from './SimulatorActions'
 import { SimulatorPresets } from './SimulatorPresets'
+import { EnchantPicker } from './EnchantPicker'
 import { EnchantControl } from './SlotControls'
 import { SlotEditor, type SlotEditorActions } from './SlotEditor'
 
 type EditorProps = {
   detail: CharacterDetailView
+  catalogStatus: EnchantChoicesStatus
   context: RestoreContext
   rows: readonly SimulatorRow[]
   targets: readonly SimulatorTarget[]
@@ -56,7 +68,7 @@ type EditorProps = {
 
 const SECTIONS = [
   { label: '장비', value: 'equipment' },
-  { label: '서약', value: 'oath' },
+  { label: '서약, 진의', value: 'oath' },
   { label: '아바타, 스위칭', value: 'etc' }
 ]
 
@@ -64,13 +76,13 @@ export function EquipmentSimulator({
   history,
   dirty,
   simulation,
-  confirmPresetLoad,
+  exit,
   ...editorProps
 }: EditorProps & {
   history: SimulatorHistory
   dirty: boolean
   simulation: EquipmentSimulationResult
-  confirmPresetLoad: () => boolean
+  exit: { proceed: () => void; reset: () => void } | null
 }) {
   const { detail, context, rows, narrow, edit } = editorProps
   const { changes, previous } = history
@@ -99,14 +111,8 @@ export function EquipmentSimulator({
       (section) => section?.skillInfo?.option?.level != null
     )?.skillInfo?.option?.level ??
     null
-  function loadPreset(saved: SimulatorChanges): boolean {
-    if (!confirmPresetLoad()) {
-      return false
-    }
-
+  function loadPreset(saved: SimulatorChanges) {
     edit({ type: 'loadPreset', changes: saved, context })
-
-    return true
   }
   const toolbar = (
     <SimulatorActions
@@ -125,25 +131,26 @@ export function EquipmentSimulator({
           narrow={narrow}
           simulation={simulation}
           wornLevel={wornLevel}
+          dirty={dirty}
           onLoad={loadPreset}
         />
       }
     />
   )
-  const results = (
-    <SimulationResults
-      detail={detail}
-      simulation={simulation}
-      buffLevel={changes.buffLevel}
-      wornLevel={wornLevel}
-    />
-  )
+  const resultProps = { detail, simulation, buffLevel: changes.buffLevel, wornLevel }
+  const results = <SimulationResults {...resultProps} />
+  const compactResults = <SimulationResults {...resultProps} compact />
   const mobileResults = (
-    <div className="flex w-full justify-around gap-2 [&_.stat]:items-center [&_.stat]:gap-0 [&_.stat-value]:text-sm [&_.stat_.inline-flex]:flex-col [&_.stat_.inline-flex]:items-center [&_.stat_.inline-flex]:gap-0">
-      {results}
+    <div className="flex w-full items-start justify-around gap-2 [&_.stat]:items-center [&_.stat_.inline-flex]:flex-col [&_.stat_.inline-flex]:items-center [&_.stat_.inline-flex]:gap-0">
+      {compactResults}
     </div>
   )
-  const { character } = detail
+
+  function dismissExit(open: boolean) {
+    if (!open) {
+      exit?.reset()
+    }
+  }
 
   return (
     <div className="site-panels max-md:pb-[calc(2*var(--spacing-16)+env(safe-area-inset-bottom))]">
@@ -162,23 +169,42 @@ export function EquipmentSimulator({
           {toolbar}
         </>
       )}
-      {!narrow && (slots?.scrolled ?? scrolled) && (
-        <div className="site-simulator-summary fixed inset-x-0 top-(--site-sticky-top,0px) z-sticky">
-          <div className="site-panel flex items-center gap-4 border-b border-line px-4 py-2 whitespace-nowrap [&_.stat]:flex-row [&_.stat]:items-center [&_.stat-value]:text-sm">
-            <ServerBadge serverId={character.serverId} />
-            <strong className="me-auto min-w-0 truncate">{character.characterName}</strong>
-            {results}
-            <Button size="sm" variant="ghost" disabled={!undo} onClick={undo}>
-              되돌리기
+      {!narrow && (
+        <SimulatorSummaryBar
+          shown={slots?.scrolled ?? scrolled}
+          detail={detail}
+          simulation={simulation}
+          compact={
+            <>
+              <div className="flex items-start gap-4 [&_.stat]:items-center [&_.stat_.inline-flex]:flex-col [&_.stat_.inline-flex]:items-center [&_.stat_.inline-flex]:gap-0">
+                {compactResults}
+              </div>
+              <Button size="sm" variant="ghost" disabled={!undo} onClick={undo}>
+                되돌리기
+              </Button>
+            </>
+          }
+        />
+      )}
+      {exit && (
+        <SimulatorWindow title="페이지 이동" narrow={narrow} onOpenChange={dismissExit}>
+          <p className="m-0 text-sm text-fg-muted">편집 중인 내용이 모두 사라집니다. 이동할까요?</p>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" onClick={exit.reset}>
+              취소
+            </Button>
+            <Button size="sm" variant="primary" onClick={exit.proceed}>
+              이동
             </Button>
           </div>
-        </div>
+        </SimulatorWindow>
       )}
       <EquipmentEditor
         {...editorProps}
         changes={changes}
         diff={diff}
         mobileResults={mobileResults}
+        undo={undo}
       />
     </div>
   )
@@ -186,6 +212,7 @@ export function EquipmentSimulator({
 
 export function EquipmentEditor({
   detail,
+  catalogStatus,
   context,
   rows,
   targets,
@@ -197,13 +224,16 @@ export function EquipmentEditor({
   setPoints,
   diff = simulatorDiffOf(context, changes),
   mobileResults,
+  undo,
   skillOptions
 }: EditorProps & {
   changes: SimulatorChanges
   diff?: ReturnType<typeof simulatorDiffOf>
   mobileResults?: ReactNode
+  undo?: (() => void) | undefined
   skillOptions?: { oathOption: SimulatorOathOption | null; platinums: SimulatorPlatinums }
 }) {
+  const redesigned = skillOptions === undefined
   const platinums = skillOptions?.platinums ?? NO_PLATINUMS
   const editorStart = useRef<HTMLDivElement>(null)
   const [section, setSection] = useState('equipment')
@@ -213,9 +243,20 @@ export function EquipmentEditor({
       'slotId' in entry ? [entry.slotId] : []
     )
   )
+  const catalog = redesigned ? simulatorCatalogFor(context, changes) : undefined
+  const catalogProps = { detail, catalog, catalogStatus, changes, edit }
   const selected = targets.find((target) => target.key === panel?.key)
   const bulkOpen = panel?.key === 'bulk'
   const title = selected ? targetTitleOf(selected) : '일괄 변경'
+  const equipmentSlot = selected?.kind === 'equipment' ? selected.slot : null
+  let panelTitle = title
+  if (redesigned && equipmentSlot && !narrow) {
+    const category = panel?.enchant ? '마법부여' : '장비'
+    panelTitle = `${title} ${category}`
+  }
+  const sections = redesigned
+    ? SECTIONS
+    : SECTIONS.map((item) => (item.value === 'oath' ? { ...item, label: '서약' } : item))
   const slotsInOrder = [
     ...targets.filter((target) => target.kind === 'equipment'),
     ...targets.filter((target) => target.kind === 'slotItem')
@@ -267,59 +308,99 @@ export function EquipmentEditor({
     }
   }
 
-  const controls = bulkOpen ? (
-    <BulkEditor actions={bulkActions} />
-  ) : (
-    selected && (
-      <ItemTooltipRoleProvider role={detail.card?.role}>
-        {!narrow && panel?.enchant && selected.kind === 'equipment' ? (
+  function editPicker(value: string) {
+    if (selected) {
+      select(selected.key, value === 'enchant')
+    }
+  }
+
+  function panelControls() {
+    if (bulkOpen) {
+      return <BulkEditor actions={bulkActions} redesigned={redesigned} />
+    }
+
+    if (!selected) {
+      return null
+    }
+
+    if (equipmentSlot && panel?.enchant) {
+      const draft = draftOf(equipmentSlot, changes)
+      if (redesigned) {
+        return <EnchantPicker slot={equipmentSlot} draft={draft} onChange={changeEnchant} />
+      }
+
+      if (!narrow) {
+        return (
           <div className="p-3">
             <EnchantControl
-              slot={selected.slot}
+              slot={equipmentSlot}
               slotLabel={title}
-              draft={draftOf(selected.slot, changes)}
+              draft={draft}
               onChange={changeEnchant}
             />
           </div>
-        ) : (
-          <SlotEditor
-            key={selected.key}
-            inline={!narrow}
-            target={selected}
-            platinums={platinums}
-            changes={changes}
-            actions={actions}
-          />
-        )}
-      </ItemTooltipRoleProvider>
+        )
+      }
+    }
+
+    return (
+      <SlotEditor
+        key={selected.key}
+        inline={!narrow}
+        redesigned={redesigned && selected.kind === 'equipment'}
+        target={selected}
+        platinums={platinums}
+        changes={changes}
+        actions={actions}
+      />
     )
-  )
+  }
+
+  const controls = panelControls()
+
   const editor = !narrow && controls && (
-    <aside aria-label={title} className="max-h-[55dvh] overflow-auto border-b border-line bg-inset">
-      <div className="section-title sticky top-0 z-10 justify-between bg-inset">
-        <h2>{title}</h2>
+    <aside
+      aria-label={panelTitle}
+      className={
+        redesigned
+          ? 'border-b border-line bg-inset'
+          : 'max-h-[55dvh] overflow-auto border-b border-line bg-inset'
+      }
+    >
+      <div
+        className={
+          redesigned
+            ? 'section-title justify-between bg-inset'
+            : 'section-title sticky top-0 z-10 justify-between bg-inset'
+        }
+      >
+        <h3>{panelTitle}</h3>
         <IconButton aria-label="닫기" size="sm" icon={<CloseIcon />} onClick={close} />
       </div>
       {controls}
     </aside>
   )
-  const list = { targets, changes, selectedKey: selected?.key, onSelect: select }
+  const list = { targets, changes, selectedKey: panel?.key, onSelect: select }
 
   return (
     <div ref={editorStart} className="site-panels min-w-0 scroll-mt-(--summary-height)">
       {(!narrow || section === 'equipment') && (
-        <InlineEquipment
-          {...list}
-          platinums={platinums}
-          rows={rows}
-          changed={changed}
-          narrow={narrow}
-          setPoint={setPoints.equipment}
-          editor={editor}
-          bulkEditor={bulkOpen && editor}
-          onChange={actions.onChange}
-          bulkActions={bulkActions}
-        />
+        <ItemTooltipRoleProvider role={detail.card?.role}>
+          <InlineEquipment
+            {...list}
+            platinums={platinums}
+            rows={rows}
+            changed={changed}
+            narrow={narrow}
+            setPoint={setPoints.equipment}
+            editor={editor}
+            bulkEditor={bulkOpen && editor}
+            redesigned={redesigned}
+            enchantSelected={panel?.enchant ?? false}
+            actions={actions}
+            bulkActions={bulkActions}
+          />
+        </ItemTooltipRoleProvider>
       )}
       {(!narrow || section !== 'equipment') && (
         <div className="grid items-start gap-(--site-panel-gap) md:grid-cols-2">
@@ -332,32 +413,67 @@ export function EquipmentEditor({
               onSetChange={actions.onOathSetChange}
               oathOption={skillOptions?.oathOption ?? null}
               onOptionChange={actions.onOathSetOptionChange}
+              upgradeTrack={
+                redesigned && (
+                  <UpgradeTrack
+                    inOath
+                    upgrade={oath.upgrade}
+                    upgradeOptionsShown
+                    changes={changes}
+                    actions={actions}
+                  />
+                )
+              }
             />
           )}
-          {(!narrow || section === 'etc') && (
-            <SecondaryControls
-              upgrade={oath.upgrade}
-              upgradeOptionsShown
-              weaponAvatar={platinums.weaponAvatar}
-              avatarPresetAvailable={context.avatarPresetAvailable}
-              switching={context.switching}
-              changes={changes}
-              actions={actions}
-            />
-          )}
+          {(!narrow || section === 'etc') &&
+            (redesigned ? (
+              <div className="flex min-w-0 flex-col gap-(--site-panel-gap)">
+                <AvatarEmblemEditor
+                  {...catalogProps}
+                  presetAvailable={context.avatarPresetAvailable}
+                />
+                {context.switching && (
+                  <Switching
+                    detail={detail}
+                    switching={context.switching}
+                    changes={changes}
+                    actions={actions}
+                  />
+                )}
+                <ArtifactEditor {...catalogProps} />
+              </div>
+            ) : (
+              <SecondaryControls
+                upgrade={oath.upgrade}
+                upgradeOptionsShown
+                weaponAvatar={platinums.weaponAvatar}
+                avatarPresetAvailable={context.avatarPresetAvailable}
+                switching={context.switching}
+                changes={changes}
+                actions={actions}
+              />
+            ))}
         </div>
       )}
       {narrow && (
         <>
           <div className="fixed inset-x-0 bottom-0 z-sticky grid justify-items-center gap-2 border-t border-line bg-canvas px-3 pt-2 pb-[calc(var(--spacing-2)+env(safe-area-inset-bottom))] shadow-panel">
-            <SegmentedChips>
-              <ChipGroup
-                aria-label="편집 구역"
-                items={SECTIONS}
-                value={section}
-                onValueChange={changeSection}
-              />
-            </SegmentedChips>
+            <div className="flex w-full items-center justify-between gap-2 [&_.chip]:px-2">
+              <SegmentedChips>
+                <ChipGroup
+                  aria-label="편집 구역"
+                  items={sections}
+                  value={section}
+                  onValueChange={changeSection}
+                />
+              </SegmentedChips>
+              {redesigned && (
+                <Button size="sm" variant="ghost" disabled={!undo} onClick={undo}>
+                  되돌리기
+                </Button>
+              )}
+            </div>
             {mobileResults}
           </div>
           <BottomSheet
@@ -365,9 +481,41 @@ export function EquipmentEditor({
             title={title}
             bodyPadding="none"
             onOpenChange={changeOpen}
-            footer={mobileResults}
+            footer={
+              redesigned ? (
+                <div className="flex w-full items-center justify-between gap-2">
+                  <div className="min-w-0 grow">{mobileResults}</div>
+                  {undo && (
+                    <Button size="sm" variant="ghost" onClick={undo}>
+                      되돌리기
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                mobileResults
+              )
+            }
           >
-            {index >= 0 && (
+            {redesigned && equipmentSlot && selected && (
+              <div className="flex justify-center border-b border-line px-4 py-2">
+                <SegmentedChips>
+                  <ChipGroup
+                    aria-label="편집 항목"
+                    items={[
+                      { label: '장비', value: 'item' },
+                      {
+                        label: '마법부여',
+                        value: 'enchant',
+                        disabled: !hasEquipmentItem(equipmentSlot, draftOf(equipmentSlot, changes))
+                      }
+                    ]}
+                    value={panel?.enchant ? 'enchant' : 'item'}
+                    onValueChange={editPicker}
+                  />
+                </SegmentedChips>
+              </div>
+            )}
+            {!redesigned && index >= 0 && (
               <div className="flex justify-between px-4">
                 <Button size="sm" disabled={index === 0} onClick={previousSlot}>
                   이전 부위
@@ -377,7 +525,7 @@ export function EquipmentEditor({
                 </Button>
               </div>
             )}
-            {controls}
+            <ItemTooltipRoleProvider role={detail.card?.role}>{controls}</ItemTooltipRoleProvider>
           </BottomSheet>
         </>
       )}

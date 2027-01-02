@@ -1,6 +1,8 @@
 import type { BuffSwitching } from '@dfragon/lib/buff-switching'
 import type { PlatinumCategory } from '@dfragon/lib/platinum-items'
+import { ChipGroup } from '@dfragon/ui'
 import { useState } from 'react'
+import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import type { AvatarPresetChange } from '#pages/character-simulator/model/simulator-avatar'
 import {
   closestWeaponOf,
@@ -13,13 +15,14 @@ import {
   type SlotDraft,
   selectableEquipmentSetsOf,
   slotItemChoiceOf,
-  type WeaponTypeChoice,
+  weaponTypeOf,
   tuneLimitOf,
   variantChoiceOf
 } from '#pages/character-simulator/model/simulator-draft'
 import type { SimulatorOathUpgrade } from '#pages/character-simulator/model/simulator-oath-upgrade'
 import type { SimulatorPlatinums } from '#pages/character-simulator/model/simulator-platinum'
 import type { SimulatorTarget } from '#pages/character-simulator/model/simulator-target'
+import { EquipmentPicker } from './EquipmentPicker'
 import { Field, Fields } from './EditorFields'
 import { PlatinumLevelSelect } from './PlatinumLevelSelect'
 import {
@@ -55,12 +58,14 @@ export type SlotEditorActions = Readonly<{
 export function SlotEditor({
   target,
   inline = false,
+  redesigned = false,
   platinums,
   changes,
   actions
 }: {
   target: SimulatorTarget
   inline?: boolean
+  redesigned?: boolean
   platinums: SimulatorPlatinums
   changes: SimulatorChanges
   actions: SlotEditorActions
@@ -77,12 +82,24 @@ export function SlotEditor({
     case 'equipment':
       if (target.slot.weaponTypes.length > 0) {
         return (
-          <WeaponEditor inline={inline} slot={target.slot} changes={changes} actions={actions} />
+          <WeaponEditor
+            redesigned={redesigned}
+            inline={inline}
+            slot={target.slot}
+            changes={changes}
+            actions={actions}
+          />
         )
       }
 
       return (
-        <EquipmentEditor inline={inline} slot={target.slot} changes={changes} actions={actions} />
+        <EquipmentEditor
+          redesigned={redesigned}
+          inline={inline}
+          slot={target.slot}
+          changes={changes}
+          actions={actions}
+        />
       )
     case 'slotItem':
       return (
@@ -130,11 +147,13 @@ function EquipmentSetEditor({
 
 function EquipmentEditor({
   inline,
+  redesigned,
   slot,
   changes,
   actions
 }: {
   inline: boolean
+  redesigned: boolean
   slot: SimulatorSlot
   changes: SimulatorChanges
   actions: SlotEditorActions
@@ -146,6 +165,21 @@ function EquipmentEditor({
 
   function changeSlot(next: Partial<SlotDraft>): void {
     actions.onChange(slot, next)
+  }
+
+  if (redesigned) {
+    return (
+      <>
+        <EquipmentPicker slot={slot} draft={draft} narrow={!inline} onChange={changeSlot} />
+        {!inline && choice?.exalted === true && (
+          <Fields>
+            <Field label="정밀도">
+              <PotencyControl slotLabel={slotLabel} draft={draft} onChange={changeSlot} />
+            </Field>
+          </Fields>
+        )}
+      </>
+    )
   }
 
   return (
@@ -213,20 +247,15 @@ function ReinforceFields({
   )
 }
 
-function weaponTypeOf(
-  weaponTypes: readonly WeaponTypeChoice[],
-  variantId: string | null
-): WeaponTypeChoice | undefined {
-  return weaponTypes.find(({ variants }) => variants.some(({ id }) => id === variantId))
-}
-
 function WeaponEditor({
   inline,
+  redesigned,
   slot,
   changes,
   actions
 }: {
   inline: boolean
+  redesigned: boolean
   slot: SimulatorSlot
   changes: SimulatorChanges
   actions: SlotEditorActions
@@ -287,6 +316,32 @@ function WeaponEditor({
     if (closest !== undefined) {
       changeSlot({ variantId: closest.id })
     }
+  }
+
+  if (redesigned) {
+    return (
+      <>
+        {slot.weaponTypes.length > 1 && (
+          <div className="flex items-center gap-3 overflow-x-auto px-4 pt-4 [&_.chip-group]:flex-nowrap">
+            <span className="shrink-0 text-xs font-medium text-fg-subtle">무기 종류</span>
+            <SegmentedChips>
+              <ChipGroup
+                aria-label="무기 종류"
+                items={typeOptions.map(({ id, name }) => ({ value: id, label: name }))}
+                value={shownType.type}
+                onValueChange={changeWeaponType}
+              />
+            </SegmentedChips>
+          </div>
+        )}
+        <EquipmentPicker
+          slot={{ ...slot, variants: shownType.variants }}
+          draft={draft}
+          narrow={!inline}
+          onChange={changeSlot}
+        />
+      </>
+    )
   }
 
   return (

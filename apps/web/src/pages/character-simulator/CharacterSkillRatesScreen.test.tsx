@@ -589,6 +589,19 @@ it('묵언의 진의는 해금한 1~9단계의 선택지를 보이고, 고른 �
   await vi.waitFor(() => expect(bodies).toEqual([changed]))
 })
 
+it('스킬 퍼쿨에서 진의 선택지를 바꿔도 적용 전 태초 개수와 나머지 등급을 유지한다', async () => {
+  await render(skillRatesResponse())
+  await vi.waitFor(() => expect(selectOf('첫 번째 진의 선택지')).not.toBeNull())
+  await act(async () =>
+    container.querySelector<HTMLElement>('[aria-label="태초 개수 내리기"]')!.click()
+  )
+  await pick('나머지 등급', '레전더리')
+  await pick('첫 번째 진의 선택지', '최종 데미지')
+  expect(selectOf('첫 번째 진의 선택지')?.textContent).toBe('최종 데미지')
+  expect(container.querySelector<HTMLInputElement>('[aria-label="태초 개수"]')?.value).toBe('2')
+  expect(selectOf('나머지 등급')?.textContent).toBe('레전더리')
+})
+
 it('진의 해금을 풀면 그 단계의 선택지를 감춘다', async () => {
   await render(skillRatesResponse())
   await vi.waitFor(() => expect(selectOf('첫 번째 진의 선택지')).not.toBeNull())
@@ -790,8 +803,8 @@ it('장비 시뮬레이터 화면에는 플래티넘 레벨과 레어 무기 아
   expect(chipsIn(TITLE_LEVELS)).toEqual([])
   expect(title()?.textContent).not.toContain('Lv')
 
-  const avatar = container.querySelector('[aria-label="아바타"]')
-  expect(avatar?.textContent).toContain('현재 착용 아바타')
+  const avatar = container.querySelector('[aria-label="아바타 프리셋"]')
+  expect(avatar?.textContent).toContain('현재 착용')
   expect(container.querySelector(`[aria-label="${WEAPON_AVATAR_LEVELS}"]`)).toBeNull()
 })
 

@@ -37,6 +37,7 @@ type Props = {
   edit: (action: SimulatorHistoryAction) => void
   onSetChange: (setId: number) => void
   oathOption: SimulatorOathOption | null
+  upgradeTrack?: ReactNode
   onOptionChange: (name: string) => void
 }
 
@@ -54,12 +55,14 @@ function OathSelect<Value extends string | number>({
   value,
   options,
   children,
-  onChange
+  onChange,
+  size = 'sm'
 }: {
   label: string
   value: Value | null
   options: readonly { id: Value; text: ReactNode }[]
   children: ReactNode
+  size?: 'xs' | 'sm'
   onChange: (next: Value) => void
 }) {
   function choose(next: Value | null) {
@@ -70,7 +73,7 @@ function OathSelect<Value extends string | number>({
 
   return (
     <Select.Root value={value} onValueChange={choose} disabled={!options.length}>
-      <Select.Trigger aria-label={label}>
+      <Select.Trigger aria-label={label} size={size}>
         <span className="flex min-w-0 items-center gap-2">{children}</span>
       </Select.Trigger>
       <Select.Popup>
@@ -91,6 +94,7 @@ function OathFields({
   onSetChange,
   oathOption,
   onOptionChange,
+  upgradeTrack,
   edit
 }: Props) {
   const { body, setId } = oath
@@ -127,10 +131,14 @@ function OathFields({
     }
   }
 
+  const field = upgradeTrack
+    ? 'grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3 text-xs text-fg-muted [&_.select]:w-full [&_.select]:justify-between'
+    : FIELD
+
   return (
     <div className="flex flex-col gap-3 p-4">
-      <div className={FIELD}>
-        세트
+      <div className={field}>
+        <span>세트</span>
         <OathSelect label="서약 세트" value={setId} options={setOptions} onChange={onSetChange}>
           <SetText name={oathSetNameOf(oath) ?? '비어 있음'} setPoint={setPoint} />
         </OathSelect>
@@ -143,8 +151,8 @@ function OathFields({
           onChange={onOptionChange}
         />
       )}
-      <div className={FIELD}>
-        본체
+      <div className={field}>
+        <span>본체</span>
         <OathSelect label="서약 본체" value={bodyId} options={options} onChange={changeBody}>
           {options.find(({ id }) => id === bodyId)?.text ?? item?.itemName ?? '미착용'}
         </OathSelect>
@@ -160,12 +168,14 @@ function CrystalEditor({
   edit,
   onSwap,
   swapping,
-  canSwap
+  canSwap,
+  segmented
 }: Pick<Props, 'oath' | 'edit'> & {
   crystal: SimulatorOathCrystal
   changes: OathChanges
   swapping: boolean
   canSwap: boolean
+  segmented: boolean
   onSwap: () => void
 }) {
   const label = `결정 ${formatNumber(crystal.slotNo + 1)}`
@@ -181,7 +191,7 @@ function CrystalEditor({
   const changeTune = (tune: number) => edit({ type: 'crystal', oath, crystal, draft: { tune } })
 
   return (
-    <div className={`${FIELD} border-t border-line p-3`}>
+    <div className={`${FIELD} border-t border-line ${segmented ? 'px-4 py-3 text-xs' : 'p-3'}`}>
       <strong className="num">{label}</strong>
       {swapping ? (
         <>
@@ -193,6 +203,7 @@ function CrystalEditor({
       ) : (
         <>
           <OathSelect
+            size={segmented ? 'xs' : 'sm'}
             label={`${label} 등급`}
             value={variantId}
             options={options}
@@ -203,6 +214,7 @@ function CrystalEditor({
           </OathSelect>
           {maxTune > 0 && (
             <TuneSelect
+              segmented={segmented}
               includeZero
               label={`${label} 조율`}
               tune={tune}
@@ -222,18 +234,40 @@ function CrystalEditor({
 }
 
 export function OathComposer(props: Props) {
-  const { oath, changes, edit } = props
+  const { oath, changes, edit, upgradeTrack } = props
   const heading = useId()
   const [slot, setSlot] = useState(0)
   const [swapSource, setSwapSource] = useState<OathChanges | null>(null)
-  const [combination, setCombination] = useState<CrystalCombination>(() =>
-    crystalCombinationDraft(oath, changes.oath)
-  )
+  const [pending, setPending] = useState<{
+    source: OathChanges['crystals']
+    combination: CrystalCombination
+  } | null>(null)
+  const current = crystalCombinationDraft(oath, changes.oath)
+  const initial = upgradeTrack ? current : { ...current, tune: MAX_CRYSTAL_COMBINATION.tune }
+  const hasPending = pending?.source === changes.oath.crystals
+  const combination = hasPending ? pending.combination : initial
+  const setCombination = (next: CrystalCombination) =>
+    setPending({ source: changes.oath.crystals, combination: next })
   const { crystals, body, setId } = oath
   const { empty, primordial } = crystalCountsOf(oath, changes.oath)
   const count = crystals.length - empty
   const primevalMax = Math.min(count, PRIMEVAL_OATH_CRYSTAL_LIMIT)
   const primeval = Math.min(combination.primeval, primevalMax)
+  const pendingDiffers =
+    primeval !== primordial ||
+    crystals.some((crystal) => {
+      const { itemId, rarity } = crystalItemOf(crystal, changes.oath)
+      if (!itemId || rarity === 'primordial') {
+        return false
+      }
+      const { variantId, tune } = crystalDraftOf(crystal, changes.oath)
+
+      return (
+        tune !== combination.tune ||
+        crystal.choices.find(({ id }) => id === variantId)?.grade !== combination.grade
+      )
+    })
+  const highlightApply = upgradeTrack ? pendingDiffers : hasPending
   const active = crystals[slot]
   const ready = setId !== null && body !== null && (!body.empty || changes.oath.body !== null)
   const swapping = swapSource === changes.oath
@@ -256,7 +290,7 @@ export function OathComposer(props: Props) {
 
   return (
     <section
-      className="site-panel min-w-0 [&_.chip-group]:flex-nowrap [&_.chip-group]:gap-1 [&_.chip]:h-control-xs [&_.chip]:min-w-control-sm [&_.chip]:justify-center [&_.chip]:px-2 [&_.chip]:text-xs"
+      className={`site-panel min-w-0 [&_.chip-group]:flex-nowrap [&_.chip-group]:gap-1 [&_.chip]:h-control-xs ${upgradeTrack ? '[&_.chip]:min-w-[28px]' : '[&_.chip]:min-w-control-sm'} [&_.chip]:justify-center [&_.chip]:px-2 [&_.chip]:text-xs`}
       aria-labelledby={heading}
     >
       <div className="section-title gap-2">
@@ -277,15 +311,15 @@ export function OathComposer(props: Props) {
         </Button>
       </div>
       <OathFields {...props} />
-      <div className="flex flex-col gap-3 bg-inset px-4 py-3">
+      <div className="flex flex-col gap-3 border-y border-line bg-inset px-4 py-3">
         <div className={FIELD}>
-          <strong>광휘 결정</strong>
+          <strong className="text-xs">광휘 결정</strong>
           <span className="num text-xs text-fg-muted">
             {formatNumber(count)} / {formatNumber(crystals.length)}
           </span>
         </div>
         <div className={FIELD}>
-          태초
+          <span className="text-xs text-fg-muted">태초</span>
           <NumberField
             aria-label="태초 개수"
             min={0}
@@ -295,10 +329,11 @@ export function OathComposer(props: Props) {
             onValueChange={changePrimeval}
           />
         </div>
-        <div className={FIELD}>
-          나머지
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-fg-muted">나머지</span>
           <OathSelect
             label="나머지 등급"
+            size="xs"
             options={NORMAL_GRADES.map((grade) => ({ id: grade, text: grade }))}
             value={combination.grade}
             onChange={changeGrade}
@@ -307,14 +342,22 @@ export function OathComposer(props: Props) {
           </OathSelect>
           <TuneSelect
             includeZero
+            segmented={!!upgradeTrack}
             label="나머지 조율"
             tune={combination.tune}
             maxTune={MAX_CRYSTAL_COMBINATION.tune}
             onChange={changeTune}
           />
-          <Button size="sm" disabled={!ready || !count} onClick={apply}>
-            일괄 적용
-          </Button>
+          <div className="ms-auto">
+            <Button
+              size="sm"
+              variant={highlightApply ? 'primary' : 'secondary'}
+              disabled={!ready || !count}
+              onClick={apply}
+            >
+              일괄 적용
+            </Button>
+          </div>
         </div>
       </div>
       <div
@@ -350,11 +393,13 @@ export function OathComposer(props: Props) {
               onClick={choose}
             >
               {itemId !== null ? (
-                <ItemIcon itemId={itemId} rarity={rarity} />
+                <ItemIcon itemId={itemId} rarity={rarity} size={upgradeTrack ? 'sm' : 'md'} />
               ) : (
                 <strong className="text-xs">빈칸</strong>
               )}
-              {tune > 0 && <span className="text-xs">{tuneNumeral(tune)}</span>}
+              {tune > 0 && (
+                <span className={upgradeTrack ? 'text-2xs' : 'text-xs'}>{tuneNumeral(tune)}</span>
+              )}
             </button>
           )
         })}
@@ -367,9 +412,11 @@ export function OathComposer(props: Props) {
           edit={edit}
           swapping={swapping}
           onSwap={toggleSwap}
+          segmented={!!upgradeTrack}
           canSwap={primordial === PRIMEVAL_OATH_CRYSTAL_LIMIT}
         />
       )}
+      {upgradeTrack}
     </section>
   )
 }

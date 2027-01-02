@@ -133,6 +133,17 @@ function tabStory(
 
 export const 장비: Story = { ...tabStory('equipment'), tags: ['ui-example-equipment'] }
 
+const BUFF_BUTTON_NAME = /^버프 강화 /
+
+export const 버프강화: Story = {
+  ...장비,
+  tags: ['ui-example-character-buff'],
+  play: async ({ canvas, userEvent }) => {
+    const button = await canvas.findByRole('button', { name: BUFF_BUTTON_NAME })
+    await userEvent.click(button)
+  }
+}
+
 function partialOathDetail(): CharacterDetailView {
   const detail = storyCharacterDetail('dealer')
   const { oath } = detail
