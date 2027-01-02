@@ -4,6 +4,7 @@ import {
   reorderColumnIds
 } from '#shared/ui/table-column-layout'
 import {
+  DEFAULT_ROSTER_PREFERENCES,
   type RosterColumns,
   updateRosterPreferences,
   useRosterPreferences
@@ -48,6 +49,14 @@ function columnSize(id: string, compact: boolean, characterMin: number, characte
       return { size, minSize: 48, maxSize: 160 }
     }
   }
+}
+
+export function hasRosterChanges(preferences: ReturnType<typeof useRosterPreferences>): boolean {
+  return (
+    !preferences.pinned ||
+    preferences.columns !== undefined ||
+    preferences.groupPageSize !== DEFAULT_ROSTER_PREFERENCES.groupPageSize
+  )
 }
 
 export function useRosterLayout(

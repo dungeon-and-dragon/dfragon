@@ -48,7 +48,7 @@ function sampleChallenge() {
 export const 로그인필요: Story = {
   name: '로그인 필요',
   parameters: { msw: guestHandlers },
-  render: () => <StoryRoute path="/adventures" />
+  render: () => <StoryRoute path="/adventures?adventureId=%2231%22&panel=settings" />
 }
 
 export const 모험단연동: Story = {

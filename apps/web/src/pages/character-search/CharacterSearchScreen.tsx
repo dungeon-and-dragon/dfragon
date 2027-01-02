@@ -1,11 +1,11 @@
 import { useHydrated, useLocation } from '@tanstack/react-router'
 import type { CharacterPage, CharacterSearchQuery } from '#entities/character'
+import { SearchPanel } from '#shared/ui/SearchPanel'
 import { TitleBox, TitleStat } from '#shared/ui/TitleBox'
 import { searchScopeOptions } from '#shared/config/server-options'
 import { CharacterSearchBox } from '#widgets/global-bar'
 import { AdventureSearchResult } from './AdventureSearchResult'
 import { CharacterSearchResult } from './CharacterSearchResult'
-import { SearchPanel } from './SearchPanel'
 import { WorldBossRankings } from './WorldBossRankings'
 
 declare module '@tanstack/react-router' {

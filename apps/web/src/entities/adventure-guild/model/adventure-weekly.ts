@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { characterSetsShape, storedCharacterSchema } from '#entities/ranking/@x/adventure-guild'
 import { clearKind } from '#entities/character/@x/adventure-guild'
+import { publicAdventureSchema } from './adventure-guild'
 
 const clearNameSchema = z.object({ kind: clearKind, name: z.string() })
 
@@ -21,18 +22,25 @@ const setupWarnings = z
   .catch([])
   .transform((items) => items.filter((item) => item !== null))
 
+const weeklyCharacterShape = { weeklyClears: z.array(clearNameSchema), setupWarnings }
+
 export const adventureWeeklySchema = z.object({
   adventureName: z.string(),
   clearNames: z.array(clearNameSchema),
   characters: z.array(
     storedCharacterSchema.extend({
       ...characterSetsShape,
-      weeklyClears: z.array(clearNameSchema),
-      setupWarnings
+      ...weeklyCharacterShape
     })
   )
 })
 
+export const publicAdventureWeeklySchema = publicAdventureSchema.extend({
+  clearNames: z.array(clearNameSchema),
+  characters: z.array(publicAdventureSchema.shape.characters.element.extend(weeklyCharacterShape))
+})
+
 export type ClearName = z.infer<typeof clearNameSchema>
 export type AdventureWeekly = z.infer<typeof adventureWeeklySchema>
+export type PublicAdventureWeekly = z.infer<typeof publicAdventureWeeklySchema>
 export type WeeklyCharacter = AdventureWeekly['characters'][number]

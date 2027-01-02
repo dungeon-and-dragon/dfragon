@@ -9,6 +9,7 @@ import type {
 } from '#application/adventure-guild/repository.js'
 import { readPublicAdventureActivity } from './adventure-activity.js'
 import { DatabaseAdventureGuildRepository } from './adventure-guild.js'
+import { readPublicAdventureWeeklyClears } from './adventure-weekly.js'
 import { DatabaseTimelineSyncRequestRepository } from './character-timeline.js'
 
 export function createAdventureSettingsRepository(
@@ -19,6 +20,11 @@ export function createAdventureSettingsRepository(
 
   return {
     ...store,
+    publicWeekly: (adventureId) =>
+      client.$transaction(
+        (transaction) => readPublicAdventureWeeklyClears(transaction, adventureId, new Date()),
+        { isolationLevel: 'RepeatableRead' }
+      ),
     publicActivity: (adventureId, seasonId) =>
       client.$transaction(
         (transaction) =>

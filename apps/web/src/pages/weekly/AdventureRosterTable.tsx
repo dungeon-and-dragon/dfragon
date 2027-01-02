@@ -19,7 +19,9 @@ import type { ClearName, WeeklyCharacter } from '#entities/adventure-guild'
 import {
   DEFAULT_ROSTER_PREFERENCES,
   ROSTER_PAGE_SIZES,
-  updateRosterPreferences
+  resetRosterPreferences,
+  updateRosterPreferences,
+  useRosterPreferences
 } from '#shared/ui/table-preferences'
 import { ColumnResizeHandle, TableColumnSettings } from '#shared/ui/TableColumnSettings'
 import {
@@ -45,7 +47,7 @@ import {
   toRosterColumnFilters,
   visibleRosterColumns
 } from './roster-filter'
-import { useRosterLayout } from './roster-layout'
+import { hasRosterChanges, useRosterLayout } from './roster-layout'
 import { RosterFilterBar } from './RosterFilterBar'
 import { SetupWarnings } from './SetupWarnings'
 
@@ -64,8 +66,8 @@ export type AdventureRosterRow = Pick<
 > & {
   adventureId: string
   adventureName: string
-  adventureColor: string
-  visibility: CharacterVisibility
+  adventureColor?: string
+  visibility?: CharacterVisibility
   weeklyClears: readonly ClearName[] | null
 }
 export type RosterColumn = { clear: ClearName; label: string }
@@ -91,40 +93,34 @@ export function AdventureRosterTable({
   columns,
   visibleColumnsByAdventure,
   showAdventure = false,
+  checkingVisibility = false,
   filter,
   renderLayout,
   sorting,
   onSortingChange,
   registerChangedGroup,
-  onResetPreferences,
-  canResetPreferences = false,
-  pageSize,
-  pagination: controlledPagination,
-  onPaginationChange
+  pageIndex,
+  onPageIndexChange
 }: {
   rows: readonly AdventureRosterRow[]
   columns: readonly RosterColumn[]
   visibleColumnsByAdventure?: ReadonlyMap<string, readonly RosterColumn[]>
   showAdventure?: boolean
+  checkingVisibility?: boolean
   filter?: RosterFilterState
   renderLayout?: RosterLayout
   sorting?: readonly TableSort[]
   onSortingChange?: (sorting: TableSort[]) => void
   registerChangedGroup?: () => () => void
-  onResetPreferences?: () => void
-  canResetPreferences?: boolean
-  pageSize?: number
-  pagination?: TablePaginationState
-  onPaginationChange?: (next: TablePaginationState) => void
+  pageIndex?: number
+  onPageIndexChange?: (pageIndex: number) => void
 }): React.JSX.Element {
+  const preferences = useRosterPreferences()
   const [localFilter, setLocalFilter] = useState<RosterFilterState>(EMPTY_ROSTER_FILTER)
-  const [localPagination, setLocalPagination] = useState<TablePaginationState>({
-    pageIndex: 0,
-    pageSize: DEFAULT_ROSTER_PAGE_SIZE
-  })
-  const activePagination = controlledPagination ?? {
-    ...localPagination,
-    pageSize: pageSize ?? localPagination.pageSize
+  const [localPageIndex, setLocalPageIndex] = useState(0)
+  const activePagination = {
+    pageIndex: pageIndex ?? localPageIndex,
+    pageSize: preferences.pageSize
   }
   const activeFilter = filter ?? localFilter
   const { frameWidth, onMeasure } = useTableScroll()
@@ -149,20 +145,21 @@ export function AdventureRosterTable({
   }
 
   function updatePagination(next: TablePaginationState): void {
-    if (onPaginationChange !== undefined) {
-      onPaginationChange(next)
+    if (pageIndex === undefined) {
+      setLocalPageIndex(next.pageIndex)
+    } else {
+      onPageIndexChange?.(next.pageIndex)
     }
 
-    if (controlledPagination === undefined) {
-      setLocalPagination(next)
+    if (next.pageSize !== preferences.pageSize) {
+      updateRosterPreferences({ pageSize: next.pageSize })
     }
   }
 
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey)
-
-    if (controlledPagination === undefined && localPagination.pageIndex !== 0) {
-      setLocalPagination({ ...localPagination, pageIndex: 0 })
+    if (pageIndex === undefined && localPageIndex !== 0) {
+      setLocalPageIndex(0)
     }
   }
 
@@ -340,6 +337,10 @@ export function AdventureRosterTable({
     return registerChangedGroup?.()
   }, [hasLocalChanges, registerChangedGroup])
 
+  if (checkingVisibility) {
+    return <StateMessage kind="pending">모험단 조회 중</StateMessage>
+  }
+
   const tableStyle = { '--roster-min-width': `${table.totalWidth}px` } as CSSProperties
   const resizedVisibleColumn = table.visibleColumns.some(
     ({ id }) => layout.columnSizing[id] !== undefined
@@ -358,7 +359,7 @@ export function AdventureRosterTable({
     setLocalFilter(EMPTY_ROSTER_FILTER)
     resetToFirstPage()
     table.reset()
-    onResetPreferences?.()
+    resetRosterPreferences()
   }
 
   function handlePageChange(page: number): void {
@@ -477,7 +478,7 @@ export function AdventureRosterTable({
         columnSettings={columnSettings}
         sorting={table.sorting}
         showSortInPopover={showFame || showScore}
-        canReset={canResetPreferences || table.pagination.pageIndex !== 0}
+        canReset={hasRosterChanges(preferences) || table.pagination.pageIndex !== 0}
         onSortingChange={changeSorting}
         onReset={handleReset}
       />
@@ -637,11 +638,13 @@ export function AdventureRosterLabel({
   color
 }: {
   name: string
-  color: string
+  color?: string
 }): React.JSX.Element {
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
-      <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${color}`} />
+      {color !== undefined && (
+        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${color}`} />
+      )}
       <span className="truncate">{name}</span>
     </span>
   )

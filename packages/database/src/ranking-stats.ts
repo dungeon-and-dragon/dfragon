@@ -113,24 +113,32 @@ export async function readManagedAdventureSetCharacters(
 }
 
 export type StoredWeeklyCharacter = RankedStoredCharacter & { setupWarnings: unknown }
+type WeeklyRow = RankedRow & { setupWarnings: unknown }
 
 export async function readAdventureWeeklyCharacters(
   client: DatabaseTransaction,
-  adventure: bigint | string
+  adventure: bigint | string,
+  { publicOnly = false }: { publicOnly?: boolean } = {}
 ): Promise<StoredWeeklyCharacter[]> {
   const columns = Prisma.sql`${setColumns}, (
     SELECT w.warnings FROM character_setup_warnings w
     WHERE w.server_id = c.server_id AND w.character_id = c.character_id
   ) AS "setupWarnings"`
   const scope = adventureIdCondition(adventure)
-  const adventureFilter = Prisma.sql`${scope} AND ${activeSettledAdventureCharacter}`
-  const rows = await readStoredCharacterRows<RankedRow & { setupWarnings: unknown }>(
-    client,
-    Prisma.sql`WHERE ${adventureFilter} ORDER BY c.max_fame DESC NULLS LAST, c.server_id, c.character_id`,
-    columns,
-    Prisma.empty,
-    'best'
-  )
+  const rows = publicOnly
+    ? await readStoredCharacters<WeeklyRow>(
+        client,
+        Prisma.sql`${scope} AND ${publicAdventureCharacter}`,
+        columns
+      )
+    : await readStoredCharacterRows<WeeklyRow>(
+        client,
+        Prisma.sql`WHERE ${scope} AND ${activeSettledAdventureCharacter}
+          ORDER BY c.max_fame DESC NULLS LAST, c.server_id, c.character_id`,
+        columns,
+        Prisma.empty,
+        'best'
+      )
 
   return rows.map(({ setupWarnings, ...row }) => ({ ...toRankedCharacter(row), setupWarnings }))
 }

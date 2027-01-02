@@ -7,7 +7,7 @@ import {
 import type { AdventureGroup, OwnedAdventureActions } from './api/useOwnedManagement'
 import { requiresVerification } from './owned-roster'
 
-export function rosterRowKey(row: VisibilityChange): string {
+export function rosterRowKey(row: Omit<VisibilityChange, 'visibility'>): string {
   return `${row.adventureId}/${characterKey(row)}`
 }
 

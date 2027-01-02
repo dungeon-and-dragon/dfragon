@@ -36,6 +36,10 @@ export class AdventureSettingsService {
     return this.repository.publicCharacters(adventureId)
   }
 
+  publicWeekly(adventureId: bigint) {
+    return this.repository.publicWeekly(adventureId)
+  }
+
   async publicActivity(adventureId: bigint, seasonId: number | undefined) {
     const activity = await this.repository.publicActivity(adventureId, seasonId)
     if (activity === undefined) {
