@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   type SimulatorCatalogItemInput,
+  simulatorArtifactDefaults,
   simulatorCatalogSeed
 } from '@dfragon/lib/simulator-catalog'
 import { createOpsHttpApp } from '../src/runtime/ops-app.js'
@@ -36,6 +37,10 @@ async function start(t: test.TestContext) {
     simulatorCatalog: {
       list: async () => [...items.values()],
       save: async (item) => {
+        const saved = items.get(item.id)
+        if (saved?.kind === 'artifact' && saved.itemRarity === '레어') {
+          return null
+        }
         items.set(item.id, item)
 
         return item.id
@@ -61,8 +66,23 @@ async function start(t: test.TestContext) {
       body: JSON.stringify(body)
     })
 
-  return { url, post }
+  return { url, post, items }
 }
+
+test('레어 아티팩트는 운영 목록에서 제외하고 추가, 수정과 다른 등급으로 덮어쓰기를 거부한다', async (t) => {
+  const { url, post, items } = await start(t)
+  const rare = simulatorArtifactDefaults().find((item) => item.itemRarity === '레어')
+  assert.ok(rare)
+  items.set(rare.id, rare)
+  const emblem = { ...simulatorCatalogSeed()[0]!, itemRarity: '레어' }
+  assert.equal((await post(emblem)).status, 200)
+  assert.deepEqual(await (await fetch(url)).json(), { items: [emblem] })
+
+  assert.equal((await post({ ...artifact, itemRarity: '레어' })).status, 400)
+  assert.equal((await post({ ...rare, enabled: false })).status, 400)
+  assert.equal((await post({ ...rare, itemRarity: '유니크' })).status, 400)
+  assert.deepEqual([...items.values()], [rare, emblem])
+})
 
 test('수치 미정 아티팩트를 추가하고 상세를 채우면서 색상과 공개 상태를 바꾼다', async (t) => {
   const { url, post } = await start(t)
