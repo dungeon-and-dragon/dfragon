@@ -2379,6 +2379,7 @@ it('목록을 기다리거나 조회에 실패해도 착용한 플래티넘과 �
     expect(control('상의 플래티넘 엠블렘').textContent).toBe('배틀액스 마스터리')
     expect(control('버프강화 하의 플래티넘').textContent).toBe('버프 스킬')
     expect(control('버프강화 상의 플래티넘').textContent).toBe('빈칸')
+    expect(control('아티팩트 레드 선택').textContent).toBe('타오르는 황혼의 공명')
     expect(control('아티팩트 블루 선택').textContent).toBe('기민한 적룡의 날개')
     expect(control('아티팩트 블루 선택').querySelector(`.${rarityTextClasses.rare}`)).not.toBeNull()
     expect(control('아티팩트 블루 선택').matches(':disabled, [aria-disabled="true"]')).toBe(true)
@@ -2389,6 +2390,58 @@ it('목록을 기다리거나 조회에 실패해도 착용한 플래티넘과 �
   checkEquipped('목록 불러오는 중')
   await act(async () => response.resolve(new HttpResponse(null, { status: 500 })))
   await vi.waitFor(() => checkEquipped('목록 조회 실패'))
+})
+
+it('아티팩트는 접두사와 중복 착용 항목 없이 등급 색으로 구분하고 원래 장비로 돌아갈 수 있다', async () => {
+  const item = { status: 'ready', itemRarity: '유니크' }
+  const worn = { ...item, id: 'standard', itemId: 'a'.repeat(32), itemName: '타오르는 황혼의 공명' }
+  const rare = {
+    ...item,
+    id: 'rare',
+    itemId: 'b'.repeat(32),
+    itemName: '[PC방] [이벤트] 합성 발톱',
+    itemRarity: '레어'
+  }
+  server.use(
+    http.get(ENCHANT_OPTIONS_URL, ({ request }) => {
+      const includeRare = new URL(request.url).searchParams.get('includeRareArtifacts') === 'true'
+
+      return HttpResponse.json({
+        ...enchantOptionsFixture,
+        simulatorCatalog: {
+          emblems: { 붉은빛: [], 노란빛: [], 녹색빛: [], 푸른빛: [], 다색: [] },
+          platinum: { normal: [], buff: [] },
+          artifacts: { RED: includeRare ? [worn, rare] : [worn], BLUE: [], GREEN: [] }
+        }
+      })
+    })
+  )
+  await render(characterDetailFixture('dealer'))
+  await waitForScores(UNCHANGED_SCORES)
+
+  const label = '아티팩트 레드 선택'
+  const options = await openSelect(label)
+  expect(options.map((option) => option.textContent)).toEqual([
+    '미착용',
+    '타오르는 황혼의 공명',
+    '합성 발톱'
+  ])
+  expect(options.map(iconsIn)).toEqual([
+    [],
+    [iconUrl('5d87be5ea086559ac4cebbf3419be5ec')],
+    [iconUrl(rare.itemId)]
+  ])
+  expect(options[1]?.querySelector(`b.${rarityTextClasses.unique}`)?.textContent).toBe(
+    '타오르는 황혼의 공명'
+  )
+  expect(options[2]?.querySelector(`b.${rarityTextClasses.rare}`)?.textContent).toBe('합성 발톱')
+  await act(async () => options[2]!.click())
+  await vi.waitFor(() => expect(bodies.at(-1)?.artifacts).toEqual({ RED: 'rare' }))
+  expect(control(label).textContent).toBe('합성 발톱')
+  await pick(label, '타오르는 황혼의 공명')
+  await waitForScores(UNCHANGED_SCORES)
+  expect(resetButton().disabled).toBe(true)
+  expect(control(label).textContent).toBe('타오르는 황혼의 공명')
 })
 
 it('노란빛 일괄 적용 후 목가슴 한 칸만 비우면 나머지 소켓은 그대로 요청한다', async () => {

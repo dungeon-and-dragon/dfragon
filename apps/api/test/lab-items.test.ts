@@ -1367,7 +1367,7 @@ test('아이템 상세를 받지 못한 카드와 옵션이 없는 항목은 선
   assert.equal(first.slots[0]!.tiers[0]!.options[0]!.id, second.slots[0]!.tiers[0]!.options[0]!.id)
 })
 
-test('마법부여와 운영 카탈로그가 비어 있으면 기본 엠블렘과 플래티넘을 돌려준다', async (t) => {
+test('기본 카탈로그는 엠블렘과 플래티넘을 제공하고 레어 아티팩트는 요청한 웹에만 보낸다', async (t) => {
   const body = await requestEnchantOptions(t, [row('TITLE', 'all', '종결', '합성 칭호', 100)])
 
   const { simulatorCatalog, ...options } = body
@@ -1375,7 +1375,15 @@ test('마법부여와 운영 카탈로그가 비어 있으면 기본 엠블렘�
   assert.ok(simulatorCatalog.emblems.붉은빛.length > 0)
   assert.ok(simulatorCatalog.platinum.normal.length > 0)
   assert.ok(simulatorCatalog.platinum.buff.length > 0)
-  assert.deepEqual(simulatorCatalog.artifacts, { RED: [], BLUE: [], GREEN: [] })
+  const request = await startApi(t, [])
+  const response = await request('/lab/enchant-options?includeRareArtifacts=true')
+  const { simulatorCatalog: current } = (await response.json()) as EnchantOptionsBody
+  for (const color of ['RED', 'BLUE', 'GREEN'] as const) {
+    const legacy = simulatorCatalog.artifacts[color]
+    assert.ok(legacy.some((option) => option.itemRarity === '유니크'))
+    assert.ok(legacy.every((option) => option.itemRarity !== '레어'))
+    assert.ok(current.artifacts[color].some((option) => option.itemRarity === '레어'))
+  }
 })
 
 test('기본 엠블렘 하나를 숨겨도 나머지 기본 엠블렘과 전체 플래티넘을 돌려준다', async (t) => {

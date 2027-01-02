@@ -89,7 +89,12 @@ it('운영 화면에서 아티팩트 상태와 색상을 바꾸고 초기 항목
     await visible('추가할 초기 항목이 없습니다.')
     click('플래티넘')
     await visible('플래티넘 엠블렘[')
-    expect(api.simulatorCatalog.filter(({ kind }) => kind === 'artifact')).toHaveLength(1)
+    const artifacts = api.simulatorCatalog.filter(({ kind }) => kind === 'artifact')
+    expect(artifacts.filter(({ itemName }) => itemName === '합성 아티팩트')).toMatchObject([
+      { itemId: 'a'.repeat(32), enabled: false, status: 'ready', scopes: [{ slotColor: 'RED' }] }
+    ])
+    expect(artifacts.some(({ itemRarity }) => itemRarity === '레어')).toBe(true)
+    expect(new Set(artifacts.map(({ id }) => id)).size).toBe(artifacts.length)
   } finally {
     act(() => root.unmount())
     cache.clear()
