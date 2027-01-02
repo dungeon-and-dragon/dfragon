@@ -1,3 +1,4 @@
+import { simulatorCatalogItemSchema } from '@dfragon/lib/simulator-catalog'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -617,7 +618,8 @@ async function bossOrigin(
   t: TestContext,
   scoring: ReturnType<typeof bossScoring>,
   data: unknown = BOSS_DAMAGE,
-  version = '1'
+  version = '1',
+  labItems?: ApiHttpAppOptions['labItems']
 ) {
   const { original, details } = dealer()
   const neople = neopleSkills(new Set(), { [FIRST_SKILL]: { type: 'active', requiredLevel: 15 } })
@@ -628,6 +630,7 @@ async function bossOrigin(
   const origin = await listen(t, {
     ...scoring.options,
     details,
+    labItems,
     skillRates: { fetchSkillDetail: neople.fetchSkillDetail, moduleDirectory: directory }
   })
 
@@ -1704,4 +1707,123 @@ test('스킬 ID로 설명을 받을 때 고른 스킬만 조회하고 같은 직
   assert.deepEqual(await unknown.json(), { skills: [] })
   assert.deepEqual(neople.requested, [learned, FIRST_SKILL])
   assert.deepEqual(calculator.inputs, [])
+})
+
+test('스킬 퍼쿨에서도 수치 미정 아티팩트 선택 시 기준 표와 미정 항목만 반환한다', async (t) => {
+  const item = simulatorCatalogItemSchema.parse({
+    id: 'pending-blue',
+    kind: 'artifact',
+    itemId: null,
+    itemName: null,
+    itemRarity: '레전더리',
+    status: 'pending',
+    enabled: true,
+    scopes: [{ slotColor: 'BLUE' }]
+  })
+  const scoring = bossScoring()
+  const { origin, moduleInputs } = await bossOrigin(t, scoring, BOSS_DAMAGE, '1', {
+    readSimulatorCatalogItems: async () => [item],
+    readAuctionOrbs: async () => [],
+    readLabItemPrices: async () => [],
+    readCurrencyIcon: async () => null,
+    readItemIcon: async () => null,
+    readMostWornItemIds: async () => []
+  })
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    artifacts: { BLUE: item.id },
+    legendarySwitching: 4
+  })
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: {
+      skillRates: {
+        baseline: { ...RATES, bossDamage: BOSS_DAMAGE },
+        simulated: null,
+        skills: jobSkills([FIRST_SKILL])
+      },
+      meta: { pendingArtifacts: ['BLUE'], legendarySwitching: { count: 4, status: 'pending' } }
+    }
+  })
+  assert.deepEqual(
+    moduleInputs.map(({ bossStats }) => bossStats),
+    [WORN_BOSS_STATS]
+  )
+  assert.equal(scoring.requests[0]?.input.simulation, undefined)
+})
+
+test('스킬 퍼쿨에서 아티팩트 상세를 받지 못해도 레전더리 스위칭 상태를 유지한다', async (t) => {
+  const item = simulatorCatalogItemSchema.parse({
+    id: 'red-artifact',
+    kind: 'artifact',
+    itemId: 'b'.repeat(32),
+    itemName: '합성 붉은 아티팩트',
+    itemRarity: '레전더리',
+    status: 'ready',
+    enabled: true,
+    scopes: [{ slotColor: 'RED' }]
+  })
+  const scoring = bossScoring()
+  const { origin, moduleInputs } = await bossOrigin(t, scoring, BOSS_DAMAGE, '1', {
+    readSimulatorCatalogItems: async () => [item],
+    readAuctionOrbs: async () => [],
+    readLabItemPrices: async () => [],
+    readCurrencyIcon: async () => null,
+    readItemIcon: async () => null,
+    readMostWornItemIds: async () => []
+  })
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    artifacts: { RED: item.id },
+    legendarySwitching: 4
+  })
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: {
+      skillRates: {
+        baseline: { ...RATES, bossDamage: BOSS_DAMAGE },
+        simulated: null,
+        skills: jobSkills([FIRST_SKILL])
+      },
+      meta: { legendarySwitching: { count: 4, status: 'pending' } }
+    }
+  })
+  assert.equal(moduleInputs.length, 1)
+  assert.equal(scoring.requests[0]?.input.simulation, undefined)
+})
+
+test('스킬 퍼쿨에서 스킬 상세 조회가 실패해도 레전더리 스위칭 상태를 유지한다', async (t) => {
+  const { details } = dealer()
+  const calculator = skillModule([FIRST_SKILL])
+  const origin = await listen(t, {
+    details,
+    skillRates: {
+      fetchSkillDetail: async () => {
+        throw new Error('skill detail unavailable')
+      },
+      module: calculator.module
+    }
+  })
+
+  const response = await skillRates(origin, 'first', {
+    equipment: [],
+    legendarySwitching: 4
+  })
+
+  assert.deepEqual(response, {
+    status: 200,
+    body: {
+      skillRates: {
+        baseline: null,
+        simulated: null,
+        skills: []
+      },
+      meta: { legendarySwitching: { count: 4, status: 'pending' } }
+    }
+  })
+  assert.equal(calculator.inputs.length, 0)
 })
