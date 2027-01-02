@@ -1,7 +1,9 @@
 import {
+  isRareArtifact,
   type SimulatorCatalogItemInput,
   simulatorCatalogItemSchema,
-  simulatorCatalogSeed
+  simulatorCatalogSeed,
+  withSimulatorArtifactDefaults
 } from '@dfragon/lib/simulator-catalog'
 import { isRecord } from '@dfragon/lib/utils/shape-check'
 import { DEFAULT_STATS_SETTINGS } from '@dfragon/lib/stats-settings'
@@ -400,7 +402,12 @@ export class FakeOpsApi {
     }
 
     if (path === 'simulator-catalog' && method === 'GET') {
-      return json(200, { items: this.simulatorCatalog })
+      const items = withSimulatorArtifactDefaults(this.simulatorCatalog)
+      if (url.searchParams.get('includeRareArtifacts') !== 'true') {
+        return json(200, { items: items.filter((item) => !isRareArtifact(item)) })
+      }
+
+      return json(200, { items })
     }
 
     if (path === 'simulator-catalog' && method === 'POST') {

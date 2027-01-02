@@ -8,7 +8,7 @@ import {
 } from '../dist/index.js'
 import { migratedDatabase, port } from './adoption-database.mjs'
 
-test('레어 아티팩트와 기존 항목을 함께 읽고 같은 ID로 레어 항목을 덮어쓰지 않는다', {
+test('레어 아티팩트를 숨김으로 저장하고 같은 ID로 다시 표시해도 다른 항목은 유지한다', {
   skip: port === undefined
 }, async (t) => {
   const client = await migratedDatabase(t, 'simulator_catalog_rare')
@@ -17,18 +17,12 @@ test('레어 아티팩트와 기존 항목을 함께 읽고 같은 ID로 레어 
   const unique = defaults.find((item) => item.itemRarity === '유니크')
   assert.ok(rare && unique)
   const hidden = { ...rare, enabled: false }
-  await seedSimulatorCatalogItems(client, [hidden, unique])
-  const replacement = {
-    ...unique,
-    id: rare.id,
-    scopes: [{ ...unique.scopes[0], slotColor: 'GREEN' }]
-  }
-  assert.equal(await saveSimulatorCatalogItem(client, replacement), null)
-  const edited = { ...unique, enabled: false }
-  assert.equal(await saveSimulatorCatalogItem(client, edited), unique.id)
+  assert.equal(await saveSimulatorCatalogItem(client, unique), unique.id)
+  assert.equal(await saveSimulatorCatalogItem(client, hidden), rare.id)
+  assert.deepEqual(new Set(await listSimulatorCatalogItems(client)), new Set([hidden, unique]))
 
-  const rows = await listSimulatorCatalogItems(client)
-  assert.deepEqual(new Set(rows), new Set([hidden, edited]))
+  assert.equal(await saveSimulatorCatalogItem(client, rare), rare.id)
+  assert.deepEqual(new Set(await listSimulatorCatalogItems(client)), new Set([rare, unique]))
 })
 
 test('초기 카탈로그 재적재는 기존 항목과 적용 범위를 보존하고 새 항목만 넣는다', {
