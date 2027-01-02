@@ -3,6 +3,7 @@ import {
   reserveGoldExchangeRate,
   saveGoldExchangeRate,
   savePackageQuotes,
+  savePackageQuotesWithHistory,
   type DatabaseClient
 } from '@dfragon/database'
 import { createGoldExchangeRateJob } from '#application/gold-exchange-rates/index.js'
@@ -71,9 +72,13 @@ export function createWorkerJobs(
   const notifications = new NotificationService(new DatabaseNotificationRepository(client), sender)
 
   const jobs: JobDefinition[] = [
-    createPackagePriceJob(market, (slug, revision, quotes) =>
-      savePackageQuotes(client, slug, revision, quotes)
-    ),
+    createPackagePriceJob(market, (slug, revision, quotes, scheduledAt) => {
+      if (scheduledAt === null) {
+        return savePackageQuotes(client, slug, revision, quotes)
+      }
+
+      return savePackageQuotesWithHistory(client, slug, revision, scheduledAt, quotes)
+    }),
     createGoldExchangeRateJob({
       readListings: readGoldSaleListings,
       reserve: (slug, scheduledAt, trigger) =>

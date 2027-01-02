@@ -15,11 +15,15 @@ export const AWAKENING = {
   }
 } as const
 
-export const PACKAGE_INTERVAL_MS = 10 * 60 * 1000
+export const PACKAGE_INTERVAL_MS = 60 * 60 * 1000
 
 export type PackageQuote = {
   marketId: string
   kind: 'listing' | 'sales'
   gold: number | null
   checkedAt: string
+}
+
+export type PackageQuoteHistoryEntry = PackageQuote & {
+  scheduledAt: string
 }
