@@ -1,20 +1,55 @@
 import { AWAKENING, PACKAGE_INTERVAL_MS, type PackageQuote } from '@dfragon/lib/package-analysis'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatSeoulFullDateTime } from '#shared/lib/time-format'
-import { packageSnapshotQuery } from '#pages/blog/api/package-prices'
+import {
+  type PackageMarketHistory,
+  packageHistoryQuery,
+  packageSnapshotQuery
+} from '#pages/blog/api/package-prices'
 import { AWAKENING_2027_PACKAGE, FOREST_BAND_PACKAGE } from './packages-data'
 import type { PackageBlogSpec } from './package-types'
 
 const end = Date.parse(AWAKENING.saleEndsAt)
 const COLLECTION_DELAY_MS = 30_000
+const SHORT_RETRY_MS = 15_000
+const SHORT_RETRY_WINDOW_MS = 5 * 60_000
 const MAX_TIMEOUT_MS = 2_147_483_647
 const MINUTE_MS = 60_000
+
+export function nextPackageMarketRefetchMs(
+  now: number,
+  latestSlotMs: number | null,
+  ended: boolean
+): number | false {
+  if (ended || now >= end) {
+    return false
+  }
+
+  const currentSlot = now - (now % PACKAGE_INTERVAL_MS)
+  const elapsedInSlot = now - currentSlot
+
+  if (
+    elapsedInSlot >= COLLECTION_DELAY_MS &&
+    elapsedInSlot < SHORT_RETRY_WINDOW_MS &&
+    (latestSlotMs === null || latestSlotMs < currentSlot)
+  ) {
+    return SHORT_RETRY_MS
+  }
+
+  const target =
+    elapsedInSlot < COLLECTION_DELAY_MS
+      ? currentSlot + COLLECTION_DELAY_MS
+      : currentSlot + PACKAGE_INTERVAL_MS + COLLECTION_DELAY_MS
+
+  return Math.max(1_000, Math.min(target, end) - now)
+}
 
 export function applyPackageQuotes(
   quotes: readonly PackageQuote[],
   ended: boolean,
-  rate = AWAKENING_2027_PACKAGE.rate
+  rate = AWAKENING_2027_PACKAGE.rate,
+  history?: PackageMarketHistory
 ): PackageBlogSpec {
   const spec = AWAKENING_2027_PACKAGE
   const listings = new Map<string, number | null>()
@@ -64,6 +99,7 @@ export function applyPackageQuotes(
     ...spec,
     rate,
     fetchedAt,
+    history,
     statusLabel,
     statusTone,
     marketReference,
@@ -75,15 +111,42 @@ export function applyPackageQuotes(
 export function usePackageMarket(analysisKey: string, initiallyEnded: boolean) {
   const scheduled = analysisKey === AWAKENING.slug
   const [ended, setEnded] = useState(initiallyEnded)
-  const { data, refetch } = useQuery({
+
+  const snapshotQuery = useQuery({
     ...packageSnapshotQuery,
     enabled: scheduled,
-    refetchInterval: ended
-      ? false
-      : () => PACKAGE_INTERVAL_MS - ((Date.now() - COLLECTION_DELAY_MS) % PACKAGE_INTERVAL_MS),
+    refetchInterval: (query) => {
+      const latestQuoteMs = query.state.data?.quotes.reduce<number | null>((max, item) => {
+        const at = Date.parse(item.checkedAt)
+
+        if (max === null || at > max) {
+          return at
+        }
+
+        return max
+      }, null)
+
+      return nextPackageMarketRefetchMs(Date.now(), latestQuoteMs ?? null, ended)
+    },
     refetchOnWindowFocus: !ended,
     refetchOnReconnect: !ended
   })
+
+  const historyQuery = useQuery({
+    ...packageHistoryQuery,
+    enabled: scheduled,
+    refetchInterval: (query) => {
+      const lastSlot = query.state.data?.scheduledAt.at(-1)
+      const latestSlotMs = lastSlot ? Date.parse(lastSlot) : null
+
+      return nextPackageMarketRefetchMs(Date.now(), latestSlotMs, ended)
+    },
+    refetchOnWindowFocus: !ended,
+    refetchOnReconnect: !ended
+  })
+
+  const refetchSnapshot = snapshotQuery.refetch
+  const refetchHistory = historyQuery.refetch
 
   useEffect(() => {
     if (!scheduled || ended) {
@@ -97,7 +160,8 @@ export function usePackageMarket(analysisKey: string, initiallyEnded: boolean) {
 
       if (remaining <= 0) {
         setEnded(true)
-        refetch()
+        refetchSnapshot()
+        refetchHistory()
 
         return
       }
@@ -108,13 +172,18 @@ export function usePackageMarket(analysisKey: string, initiallyEnded: boolean) {
     check()
 
     return () => window.clearTimeout(timer)
-  }, [scheduled, ended, refetch])
+  }, [scheduled, ended, refetchSnapshot, refetchHistory])
 
   return useMemo(
     () =>
       scheduled
-        ? applyPackageQuotes(data?.quotes ?? [], ended, data?.goldRate?.wonPerMillionGold)
+        ? applyPackageQuotes(
+            snapshotQuery.data?.quotes ?? [],
+            ended,
+            snapshotQuery.data?.goldRate?.wonPerMillionGold,
+            historyQuery.data
+          )
         : FOREST_BAND_PACKAGE,
-    [scheduled, data, ended]
+    [scheduled, snapshotQuery.data, historyQuery.data, ended]
   )
 }

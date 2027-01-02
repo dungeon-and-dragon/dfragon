@@ -110,3 +110,34 @@ export const packageSnapshotQuery = queryOptions({
   staleTime: 30_000,
   retry: false
 })
+
+const historyValueSchema = z.union([z.number().positive(), z.null(), z.literal('missing')])
+
+const historySeriesSchema = z.object({
+  listing: z.array(historyValueSchema),
+  sales: z.array(historyValueSchema)
+})
+
+const historySchema = z.object({
+  slug: z.literal(AWAKENING.slug),
+  revision: z.literal(AWAKENING.revision),
+  observedFrom: checkedAt.nullable(),
+  ended: z.boolean(),
+  scheduledAt: z.array(checkedAt),
+  items: z.record(z.string(), historySeriesSchema)
+})
+
+export type PackageHistoryValue = z.infer<typeof historyValueSchema>
+export type PackageMarketHistory = z.infer<typeof historySchema>
+
+export const packageHistoryQuery = queryOptions({
+  queryKey: ['blog', 'package-history', AWAKENING.slug, AWAKENING.revision],
+  queryFn: ({ signal }) =>
+    request('/blog/packages/' + AWAKENING.slug + '/history', historySchema, {
+      searchParams: { revision: AWAKENING.revision },
+      signal,
+      timeout: typeof window === 'undefined' ? SSR_SNAPSHOT_TIMEOUT_MS : undefined
+    }),
+  staleTime: 30_000,
+  retry: false
+})

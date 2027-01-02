@@ -37,6 +37,7 @@ import type {
   PackageMarketSpec,
   PackageTraitBadge
 } from './package-types'
+import { PackageMarketSection } from './PackageMarketSection'
 import { SettingsAccordion, StandardChargeEditor, StandardChargePanel } from './StandardChargePanel'
 import {
   MAX_GOLD_RATE,
@@ -518,17 +519,32 @@ function MarketSection({
     columns
   })
 
+  const manualTable = (
+    <div className="pkg27-table" data-layout="market">
+      <TableScroll>
+        <DataTable table={table} wrap aria-labelledby="market" />
+      </TableScroll>
+    </div>
+  )
+
+  if (editable) {
+    return (
+      <PackageMarketSection
+        spec={spec}
+        mobile={mobile}
+        manualCount={manualPrices.size}
+        manualTable={manualTable}
+      />
+    )
+  }
+
   return (
     <>
       <div className="pkg27-toolbar">
         <span className="text-xs text-fg-subtle">{spec.marketReference}</span>
         <span className="text-xs text-fg-subtle">단위 골드</span>
       </div>
-      <div className="pkg27-table" data-layout="market">
-        <TableScroll>
-          <DataTable table={table} wrap aria-labelledby="market" />
-        </TableScroll>
-      </div>
+      {manualTable}
     </>
   )
 }
