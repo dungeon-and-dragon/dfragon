@@ -1,7 +1,7 @@
 import { type BuffSwitching, selectableBuffLevels } from '@dfragon/lib/buff-switching'
 import { oathUpgradeSteps } from '@dfragon/lib/equipment-variants'
 import { formatNumber } from '@dfragon/lib/number-format'
-import { Button, ChipGroup, NumberField, StatusChip } from '@dfragon/ui'
+import { ArrowRightIcon, Button, ChipGroup, NumberField, StatusChip } from '@dfragon/ui'
 import { type ReactNode, useId } from 'react'
 import { buffSkillIconOf, SkillSprite, useSkillWindowCatalog } from '#entities/catalog'
 import { type CharacterDetailView, rarityTextClasses } from '#entities/character'
@@ -163,6 +163,7 @@ function SwitchingField({
   min,
   max,
   value,
+  paired = false,
   onChange
 }: {
   label: ReactNode
@@ -170,17 +171,30 @@ function SwitchingField({
   min: number
   max: number
   value: number
+  paired?: boolean
   onChange: (value: number) => void
 }) {
   const maximize = () => onChange(max)
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="me-auto text-xs">{label}</div>
-      <NumberField aria-label={name} min={min} max={max} value={value} onValueChange={onChange} />
-      <Button size="sm" aria-label={`${name} 최대`} disabled={value === max} onClick={maximize}>
-        최대
-      </Button>
+    <div
+      className={
+        paired
+          ? 'flex min-w-0 flex-col gap-2 max-[375px]:flex-row max-[375px]:items-center max-[375px]:justify-between'
+          : 'flex items-center justify-between gap-2'
+      }
+    >
+      <div className={paired ? 'flex min-h-control-xs items-center text-xs' : 'text-xs'}>
+        {label}
+      </div>
+      <div
+        className={paired ? 'flex items-center gap-1 min-[390px]:gap-2' : 'flex items-center gap-2'}
+      >
+        <NumberField aria-label={name} min={min} max={max} value={value} onValueChange={onChange} />
+        <Button size="sm" aria-label={`${name} 최대`} disabled={value === max} onClick={maximize}>
+          최대
+        </Button>
+      </div>
     </div>
   )
 }
@@ -213,6 +227,10 @@ export function Switching({
   const legendary = changes.legendarySwitching ?? 0
   const unique = equipment ? switchingEquipmentOf(equipment, changes.switchingEquipment) : 0
   const view = detail ? buffViewOf(detail) : null
+  const registered = view?.switching?.filter(({ grade }) => grade !== 'empty').length
+  const countChanged =
+    changes.switchingEquipment !== null || changes.legendarySwitching !== undefined
+  const total = countChanged || registered === undefined ? unique + legendary : registered
 
   const legendaryBadge = (
     <span className="flex flex-wrap items-center gap-1">
@@ -225,6 +243,7 @@ export function Switching({
   const switchFields = equipment && (
     <>
       <SwitchingField
+        paired={!!detail}
         label={
           detail ? (
             <strong className={rarityTextClasses.unique}>유니크</strong>
@@ -239,6 +258,7 @@ export function Switching({
         onChange={changeCount}
       />
       <SwitchingField
+        paired={!!detail}
         label={detail ? legendaryBadge : legacyLabel}
         name="레전더리 짙편린 부위 수"
         min={0}
@@ -263,45 +283,45 @@ export function Switching({
           <span className="text-xs text-fg-muted">{switching.skillName}</span>
         )}
       </div>
-      <div className={view ? 'flex flex-col gap-4 p-4' : 'flex flex-col gap-3 p-4'}>
-        {view && (
-          <>
-            <BuffSkillLevels leveling={view.leveling} inline />
-            {view.switching && (
-              <div className="border-t border-line pt-3">
-                <SwitchingBars
-                  inline
-                  switching={view.switching}
-                  counts={{
-                    unique: view.switching.filter(({ grade }) => grade === 'unique').length,
-                    legendary: view.switching.filter(({ grade }) => grade === 'legendary').length,
-                    empty: view.switching.filter(({ grade }) => grade === 'empty').length
-                  }}
-                />
+      <div className="flex flex-col gap-3 p-4">
+        {view && <BuffSkillLevels leveling={view.leveling} inline />}
+        <SwitchingField
+          label={detail ? '버프 레벨' : '버프 강화'}
+          name="스위칭 레벨"
+          min={Math.min(...levels)}
+          max={Math.max(...levels)}
+          value={current}
+          onChange={changeLevel}
+        />
+        {detail && equipment ? (
+          <section
+            aria-label={SWITCHING_EQUIPMENT_COPY.label}
+            className="flex flex-col gap-3 rounded-control border border-line bg-surface p-3"
+          >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <strong className="font-semibold">{SWITCHING_EQUIPMENT_COPY.label}</strong>
+              <output className="num flex items-center gap-1 text-fg-muted">
+                {registered !== undefined && registered !== total && (
+                  <>
+                    {formatNumber(registered)}
+                    <span className="sr-only">에서 </span>
+                    <ArrowRightIcon className="size-icon-sm" />
+                  </>
+                )}
+                <strong className="font-semibold text-signal">{formatNumber(total)}</strong>
+                {' / '}
+                {formatNumber(equipment.max)}부위
+              </output>
+            </div>
+            <div className="grid grid-cols-2 gap-2 min-[420px]:gap-4 max-[375px]:grid-cols-1">
+              {switchFields}
+            </div>
+            {view?.switching && (
+              <div className="flex flex-col gap-3 border-t border-line pt-3">
+                <SwitchingBars inline switching={view.switching} />
               </div>
             )}
-          </>
-        )}
-        <div className={view ? 'border-t border-line pt-3' : undefined}>
-          <SwitchingField
-            label={detail ? '버프 레벨' : '버프 강화'}
-            name="스위칭 레벨"
-            min={Math.min(...levels)}
-            max={Math.max(...levels)}
-            value={current}
-            onChange={changeLevel}
-          />
-        </div>
-        {detail && equipment ? (
-          <div className="flex flex-col gap-2 rounded-control border border-line bg-inset p-3">
-            <div className="flex items-center justify-between text-xs">
-              <strong>짙편린</strong>
-              <span className="num text-fg-muted">
-                {formatNumber(unique + legendary)} / {formatNumber(equipment.max)}
-              </span>
-            </div>
-            {switchFields}
-          </div>
+          </section>
         ) : (
           switchFields
         )}
