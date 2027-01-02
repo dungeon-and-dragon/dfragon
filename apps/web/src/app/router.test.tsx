@@ -897,7 +897,15 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   server.use(...simulatorStoryHandlers.calculated(detail), ...skillWindowHandlers([]))
   window.history.replaceState(null, '', `${path}?tab=status`)
   const historyLength = window.history.length
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  async function resolveExit(label: string) {
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('편집 중인 내용이 모두 사라집니다.')
+    const button = [...dialog!.querySelectorAll('button')].find(
+      (item) => item.textContent === label
+    )
+    expect(button).toBeDefined()
+    await act(async () => button!.click())
+  }
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => expect(selectedTab()).toBe('스탯'))
@@ -924,10 +932,10 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   const changesSearchPattern = /^\?changes=.+/
   await vi.waitFor(() => expect(window.location.search).toMatch(changesSearchPattern))
   expect(weaponReinforce()).toBe('+11')
-  expect(confirm).not.toHaveBeenCalled()
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
   expect(beforeUnloadIsBlocked()).toBe(true)
   await act(async () => characterTab('스탯').click())
-  expect(confirm).toHaveBeenCalledOnce()
+  await resolveExit('취소')
   expect(window.location.pathname).toBe(`${path}/simulator`)
   expect(weaponReinforce()).toBe('+11')
   await vi.waitFor(() => expect(summary().textContent).toContain('장비 점수1,744,152+3,100'))
@@ -942,8 +950,8 @@ it('장비 시뮬레이터 탭에서 장비를 바꾸고 공유 주소를 다시
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => expect(selectedTab()).toBe('장비 시뮬레이터'))
-  confirm.mockReturnValueOnce(true)
   await act(async () => characterTab('스탯').click())
+  await resolveExit('이동')
   await waitForPath(path)
   expect(window.location.search).toBe('?tab=status')
   expect(summary().textContent).toBe(wornStats)

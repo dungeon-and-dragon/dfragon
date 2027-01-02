@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { skillWindowHandlers } from '#entities/catalog/api/skill-window.handlers'
 import { AccountSessionProvider } from '#entities/account'
 import { oathCatalogHandlers } from '#entities/catalog/api/oath-catalog.handlers'
 import { characterDetailFixture } from '#entities/character/api/character-detail.fixture'
@@ -46,6 +47,7 @@ beforeEach(() => {
   accountId = null
   requests = []
   server.use(
+    ...skillWindowHandlers([]),
     http.get('*/api/auth/session', () =>
       HttpResponse.json({
         account: accountId
@@ -159,16 +161,21 @@ async function rename(number: number, value: string) {
 }
 
 function count() {
-  return [...container.querySelectorAll('button')].find((b) => b.textContent.startsWith('프리셋'))
-    ?.textContent
+  return [...dialog().querySelectorAll('button')].filter((b) => b.textContent === '불러오기').length
 }
 
 async function open(number: number) {
-  const title = `프리셋${number}`
-  await expect.poll(count).toBe(title)
-  await click(container, title)
+  await click(container, '프리셋')
   expect(dialog().textContent).toContain('저장 목록')
-  await expect.poll(() => slot(1)).not.toBeNull()
+  await expect.poll(count).toBe(number)
+}
+
+async function confirmAction(number: number, name: string) {
+  await click(slot(number), name)
+  const confirmation = document.querySelector('[role="alertdialog"]')
+  if (confirmation) {
+    await click(confirmation, name)
+  }
 }
 
 function row(label: string) {
@@ -192,8 +199,9 @@ it('프리셋 창을 닫고 시작해 1~3번 저장, 별명 수정, 새로고침
   expect(dialog().textContent).not.toMatch(/로그인|브라우저/)
   expect(button(dialog(), '비교').getAttribute('aria-disabled')).toBe('true')
   for (const number of [1, 2, 3]) {
-    await click(slot(number), '저장')
-    await expect.poll(count).toBe(`프리셋${number}`)
+    expect(input(number).placeholder).toBe('새 슬롯')
+    await click(slot(number), '현재 세팅 저장')
+    await expect.poll(count).toBe(number)
     expect(slot(number).textContent).toContain('불러오기')
   }
   await rename(1, '가'.repeat(21))
@@ -208,7 +216,7 @@ it('프리셋 창을 닫고 시작해 1~3번 저장, 별명 수정, 새로고침
   await click(dialog(), '닫기')
   await click(container, '스위칭 레벨 내리기')
   await open(3)
-  await click(slot(1), '불러오기')
+  await confirmAction(1, '불러오기')
   expect(dialog()).toBeNull()
   const level = () => container.querySelector<HTMLInputElement>('[aria-label="스위칭 레벨"]')!.value
   expect(level()).toBe('17')
@@ -216,9 +224,9 @@ it('프리셋 창을 닫고 시작해 1~3번 저장, 별명 수정, 새로고침
   await click(container, '되돌리기')
   expect(level()).toBe('15')
   await open(3)
-  await click(slot(2), '덮어쓰기')
-  await click(slot(3), '삭제')
-  await expect.poll(count).toBe('프리셋2')
+  await confirmAction(2, '덮어쓰기')
+  await confirmAction(3, '삭제')
+  await expect.poll(count).toBe(2)
   await render(2)
   await open(2)
   expect(input(1).value).toBe('')
@@ -230,8 +238,6 @@ it('프리셋 창을 닫고 시작해 1~3번 저장, 별명 수정, 새로고침
 
 it('프리셋 불러오기를 취소하면 편집 상태와 저장 목록이 남고 확인하면 저장한 레벨이 적용된다', async () => {
   localStorage.setItem(storageKey, JSON.stringify([saved(1, 19)]))
-  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
-  vi.stubGlobal('confirm', confirm)
   await render()
   const level = () => container.querySelector<HTMLInputElement>('[aria-label="스위칭 레벨"]')?.value
   await click(container, '스위칭 레벨 올리기')
@@ -239,12 +245,13 @@ it('프리셋 불러오기를 취소하면 편집 상태와 저장 목록이 남
 
   await open(1)
   await click(slot(1), '불러오기')
-  expect(confirm).toHaveBeenCalledOnce()
+  const warning = document.querySelector('[role="alertdialog"]')!
+  expect(warning.textContent).toContain('편집 중인 내용이 모두 사라집니다.')
+  await click(warning, '취소')
   expect(level()).toBe('17')
   expect(dialog()).not.toBeNull()
 
-  await click(slot(1), '불러오기')
-  expect(confirm).toHaveBeenCalledTimes(2)
+  await confirmAction(1, '불러오기')
   expect(level()).toBe('19')
   expect(dialog()).toBeNull()
 })
@@ -260,7 +267,9 @@ it('비교를 열 때 같은 계산을 공유하고 기준 열에 맞춰 증감�
     .toEqual(['1,000,000', '1,000,200+200', '1,000,300+300', '1,000,200+200'])
   expect(row('명성')).toEqual(['50,000', '50,020+20', '50,030+30', '50,020+20'])
   expect(requests.toSorted()).toEqual([16, 18, 19])
-  expect(row('무기')).toEqual(['강화 +10', '강화 +10', '강화 +10', '강화 +10'])
+  expect(dialog().querySelector('tbody')?.textContent).not.toContain('무기')
+  await act(async () => dialog().querySelector<HTMLElement>('[aria-label="차이만 보기"]')!.click())
+  expect(row('무기')).toEqual(Array(4).fill('낫 태초 디거시 개방률 100% (강화 +10)'))
   expect(row('태초 결정')).toEqual(['3개', '3개', '3개', '3개'])
   await click(dialog(), '1 기준')
   expect(row('장비 점수')).toEqual(['1,000,000-200', '1,000,200', '1,000,300+100', '1,000,200'])
@@ -279,6 +288,19 @@ it('비교를 열 때 같은 계산을 공유하고 기준 열에 맞춰 증감�
   await click(dialog(), '비교')
   await expect.poll(() => row('명성')[1]).toBe('50,020+20')
   expect(requests.toSorted()).toEqual([16, 16, 18, 18, 19, 19])
+})
+
+it('편집한 버프 레벨과 저장 슬롯을 비교할 때 현재 계산을 다시 요청하지 않는다', async () => {
+  localStorage.setItem(storageKey, JSON.stringify([saved(1, 18)]))
+  await render()
+  await click(container, '스위칭 레벨 올리기')
+  await expect.poll(() => container.textContent).toContain('1,000,100')
+  await open(1)
+  await click(dialog(), '비교')
+  await expect.poll(() => row('장비 점수')).toEqual(['1,000,000', '1,000,100+100', '1,000,200+200'])
+  await click(dialog(), '현재 편집 중 기준')
+  expect(row('버프 강화')).toEqual(['Lv. 16-1', 'Lv. 17', 'Lv. 18+1'])
+  expect(requests).toEqual([16, 17, 18])
 })
 
 it('모바일 시트에서 착용 중과 선택한 슬롯만 비교한다', async () => {
@@ -300,6 +322,37 @@ it('모바일 시트에서 착용 중과 선택한 슬롯만 비교한다', asyn
   await expect.poll(() => row('명성')).toEqual(['50,000', '50,030+30'])
   expect(dialog().querySelector('thead')?.textContent).toContain('프리셋 3')
   expect(dialog().querySelector('thead')?.textContent).not.toContain('프리셋 1')
+})
+
+it('디거시 개방률만 낮춘 프리셋도 차이만 보기에서 착용 수치와 비교한다', async () => {
+  await render()
+  for (let i = 0; i < 19; i++) {
+    await click(container, '무기 개방률 내리기')
+  }
+  await open(0)
+  await click(slot(1), '현재 세팅 저장')
+  await expect.poll(count).toBe(1)
+  await render(1)
+  await open(1)
+  await click(dialog(), '비교')
+  expect(row('무기')).toEqual([
+    '낫 태초 디거시 개방률 100% (강화 +10)',
+    '낫 태초 디거시 개방률 81% (강화 +10)'
+  ])
+})
+
+it('목록 조회가 실패해도 비교표에 실제 착용한 아티팩트 등급을 표시한다', async () => {
+  server.use(enchantOptionsHandlers.failure)
+  const preset = saved(1, 18)
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify([{ ...preset, changes: { ...preset.changes, artifacts: { BLUE: null } } }])
+  )
+  await render()
+  await open(1)
+  await click(dialog(), '비교')
+  await act(async () => dialog().querySelector<HTMLElement>('[aria-label="차이만 보기"]')!.click())
+  expect(row('아티팩트')).toEqual(Array(2).fill('레드 유니크, 블루 레어, 그린 유니크'))
 })
 
 it('프리셋 비교의 풀조율 부위 수는 조율 완료 태초 레거시 무기를 포함한다', async () => {
@@ -330,6 +383,7 @@ it('프리셋 비교의 풀조율 부위 수는 조율 완료 태초 레거시 �
   await open(1)
   await click(dialog(), '비교')
   const [worn, completed] = row('풀조율')
+  expect(row('무기')[1]).toBe('낫 태초 레거시 조율 완료 (강화 +10)')
   expect(Number.parseInt(completed, 10)).toBe(Number.parseInt(worn, 10) + 1)
 })
 
@@ -357,8 +411,8 @@ it('로그인 저장과 별명 수정을 계정에 반영하고 새로고침 뒤
   await click(container, '스위칭 레벨 올리기')
   await open(0)
   await rename(2, '첫 이름')
-  await click(slot(2), '저장')
-  await expect.poll(count).toBe('프리셋1')
+  await click(slot(2), '현재 세팅 저장')
+  await expect.poll(count).toBe(1)
   await rename(2, '  수정한 이름  ')
   await expect
     .poll(() => writes)
@@ -388,7 +442,7 @@ it('계정마다 목록을 분리하고 같은 계산을 공유하며 일부 계
   await render()
   await open(2)
   expect(input(1).value).toBe('11')
-  expect(dialog().textContent).toContain('로그인, 계정 저장')
+  expect(dialog().textContent).not.toContain('로그인, 계정 저장')
   await click(dialog(), '비교')
   await expect.poll(() => row('장비 점수')[1]).toBe('1,000,200+200')
   await expect.poll(() => dialog().textContent).toContain('계산 실패')
@@ -426,10 +480,10 @@ it('계정 목록 조회와 저장 실패 시 브라우저로 대체하지 않�
   expect(slot(1)).toBeNull()
   server.use(http.get(path, () => HttpResponse.json({ presets: [] })))
   await click(dialog(), '다시 시도')
-  await expect.poll(count).toBe('프리셋0')
-  await click(slot(1), '저장')
+  await expect.poll(count).toBe(0)
+  await click(slot(1), '현재 세팅 저장')
   await expect.poll(() => dialog().textContent).toContain('프리셋 변경 실패')
-  expect(count()).toBe('프리셋0')
+  expect(count()).toBe(0)
   expect(localStorage.getItem(storageKey)).toBe(local)
   await click(dialog(), '닫기')
   await click(container, '스위칭 레벨 올리기')
@@ -504,12 +558,13 @@ it('계정 목록을 다시 확인하는 동안 빈 슬롯 저장을 막고 다�
   const pending = Promise.withResolvers<Response>()
   server.use(http.get(path, () => HttpResponse.json({ presets: [] })))
   await render()
-  await expect.poll(count).toBe('프리셋0')
+  await open(0)
+  await click(dialog(), '닫기')
   server.use(http.get(path, () => pending.promise))
-  await click(container, '프리셋0')
+  await click(container, '프리셋')
   expect(slot(1)).toBeNull()
   await act(async () => pending.resolve(HttpResponse.json({ presets: [saved(1, 18, '다른 탭')] })))
-  await expect.poll(count).toBe('프리셋1')
+  await expect.poll(count).toBe(1)
   expect(input(1).value).toBe('다른 탭')
   expect(slot(1).textContent).toContain('덮어쓰기')
 
@@ -524,8 +579,8 @@ it('계정 목록을 다시 확인하는 동안 빈 슬롯 저장을 막고 다�
       return new HttpResponse(null, { status: 204 })
     })
   )
-  await click(slot(2), '저장')
-  await expect.poll(count).toBe('프리셋2')
+  await click(slot(2), '현재 세팅 저장')
+  await expect.poll(count).toBe(2)
   expect(input(2).value).toBe('방금 저장')
   expect(write).not.toHaveBeenCalled()
 })
@@ -535,8 +590,8 @@ it('로컬 저장 변경과 삭제를 열린 창에 반영하고 변경 알림�
   await open(0)
   const other = JSON.stringify([saved(1, 18, '다른 탭')])
   localStorage.setItem(storageKey, other)
-  await click(slot(1), '저장')
-  await expect.poll(count).toBe('프리셋1')
+  await click(slot(1), '현재 세팅 저장')
+  await expect.poll(count).toBe(1)
   expect(localStorage.getItem(storageKey)).toBe(other)
   expect(input(1).value).toBe('다른 탭')
   localStorage.setItem(storageKey, JSON.stringify([saved(1, 19, '새 별명'), saved(2, 17)]))
@@ -545,14 +600,14 @@ it('로컬 저장 변경과 삭제를 열린 창에 반영하고 변경 알림�
       new StorageEvent('storage', { key: storageKey, storageArea: localStorage })
     )
   })
-  await expect.poll(count).toBe('프리셋2')
+  await expect.poll(count).toBe(2)
   expect(input(1).value).toBe('새 별명')
   expect(slot(2).textContent).toContain('불러오기')
   localStorage.clear()
   await act(async () => {
     window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: localStorage }))
   })
-  await expect.poll(count).toBe('프리셋0')
+  await expect.poll(count).toBe(0)
   expect(input(1).value).toBe('')
   expect(slot(1).textContent).not.toContain('덮어쓰기')
 })
@@ -614,8 +669,8 @@ it('별명은 보조 평면 문자도 한 글자로 세고 20자를 넘는 부�
   expect(input(1).hasAttribute('maxlength')).toBe(false)
   await rename(1, name + '나')
   expect(input(1).value).toBe(name)
-  await click(slot(1), '저장')
-  await expect.poll(count).toBe('프리셋1')
+  await click(slot(1), '현재 세팅 저장')
+  await expect.poll(count).toBe(1)
   await render(1)
   await open(1)
   expect(input(1).value).toBe(name)
