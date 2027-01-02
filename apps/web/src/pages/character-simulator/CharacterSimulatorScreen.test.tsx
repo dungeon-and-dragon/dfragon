@@ -646,12 +646,20 @@ it('칭호 선택지는 등급별로 묶고 항목마다 실험실 아이템 이
       ({ textContent }) => textContent
     )
   ).toEqual(['종결', '준종결', '배럭'])
-  expect(slotItemOption('칭호 교체', '군자의 사계').textContent).toBe(
-    '군자의 사계군자의 사계26,970,000'
-  )
+  expect(slotItemOption('칭호 교체', '군자의 사계').textContent).toBe('군자의 사계26,970,000')
   expect(slotItemOption('칭호 교체', '진정한 각성을 이룬 자').textContent).toBe(
-    `진정한 각성을 이룬 자진정한 각성을 이룬 자${MISSING_VALUE}`
+    `진정한 각성을 이룬 자${MISSING_VALUE}`
   )
+})
+
+it('크리쳐 매물이 없으면 마지막 거래가를 알 이름과 함께 표시한다', async () => {
+  await render(characterDetailFixture('dealer'))
+  await waitForScores(UNCHANGED_SCORES)
+  await choose('크리쳐')
+  const option = slotItemOption('크리쳐 교체', '운명을 담는 재단사')
+  expect(option.textContent).toContain('운명을 담는 재단사 알')
+  expect(option.textContent).toContain('최근 거래')
+  expect(option.textContent).toContain('26,699,999')
 })
 
 it('착용 아이템이 속한 선택지를 다시 누르면 칭호를 바꾸지 않은 상태로 돌아간다', async () => {
