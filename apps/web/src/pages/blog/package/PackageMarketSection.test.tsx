@@ -411,9 +411,10 @@ it('모바일 컴팩트 표에서 BottomSheet를 열고 닫으며 PC 고정 상�
   const dialog = document.querySelector('[role="dialog"]')
   expect(dialog).not.toBeNull()
   expect(dialog?.textContent).toContain('2027 각성의 서 칭호 상자')
-  expect(dialog?.textContent).toContain('최근 거래가 대비')
+  expect(dialog?.querySelector('.pkg27-market-facts')?.textContent).toContain('최근 거래가 대비')
+  expect(dialog?.querySelector('.pkg27-market-facts')?.textContent).toContain('기간 최저500만')
   await clickButton(dialog!, '24시간')
-  expect(dialog?.textContent).toContain('기간 최저')
+  expect(dialog?.querySelector('.pkg27-market-facts')?.textContent).toContain('기간 최저510만')
 
   const closeButton = dialog?.querySelector<HTMLButtonElement>('button[aria-label="닫기"]')
   expect(closeButton).not.toBeNull()
