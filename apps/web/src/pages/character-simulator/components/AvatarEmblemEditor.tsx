@@ -330,7 +330,7 @@ export function AvatarEmblemEditor({
       <div className="flex flex-col gap-3 p-4 [&_.select]:w-full [&_.select]:justify-between">
         <CatalogStatus status={catalogStatus} />
         {groups.length > 0 && (
-          <div className="grid gap-2 rounded-control border border-line bg-inset p-3 text-xs sm:grid-cols-2">
+          <div className="grid gap-2 rounded-control border border-line bg-surface p-3 text-xs sm:grid-cols-2">
             {groups.map(({ color, entries }) => {
               const grouped = Map.groupBy(entries, (socket) =>
                 choiceName(socket, effectiveChoice(socket, socketValue(socket)), '빈칸')

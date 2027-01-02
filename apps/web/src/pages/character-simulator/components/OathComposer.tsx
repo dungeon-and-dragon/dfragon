@@ -316,7 +316,7 @@ export function OathComposer(props: Props) {
         </Button>
       </div>
       <OathFields {...props} />
-      <div className="flex flex-col gap-3 border-y border-line bg-inset px-4 py-3">
+      <div className="flex flex-col gap-3 border-y border-line bg-surface px-4 py-3">
         <div className={FIELD}>
           <strong className="text-xs">광휘 결정</strong>
           <span className="num text-xs text-fg-muted">
