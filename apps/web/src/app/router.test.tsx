@@ -3912,7 +3912,9 @@ it.each(['/', '/?utm_source=share'])(
     window.history.replaceState(null, '', path)
     await act(async () => root.render(<WebApp host={host} />))
 
-    await vi.waitFor(() => expect(document.title).toBe('검색 - DFragon 디프래곤'))
+    await vi.waitFor(() =>
+      expect(document.title).toBe('던파 캐릭터 검색, 장비 시뮬레이터 - DFragon 디프래곤')
+    )
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
       'https://dfragon.com/'
     )
@@ -4141,7 +4143,10 @@ it('시뮬레이터 첫 화면은 통합 검색처럼 로고를 표시하고 캐
   await act(async () => root.render(<WebApp host={host} />))
 
   await vi.waitFor(() => expect(document.title).toBe('장비 시뮬레이터 - DFragon 디프래곤'))
-  expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
+  expect(document.querySelector('meta[name="robots"]')).toBeNull()
+  expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(
+    'https://dfragon.com/simulator'
+  )
   expect(container.querySelector('header form[role="search"]')).toBeNull()
   expect(currentMenu()).toBe('장비 시뮬레이터')
   const main = container.querySelector('main')!
@@ -4200,6 +4205,8 @@ it('시뮬레이터에서 후보가 여러 명이면 검색 조건을 유지하�
       ['/c/cain/simulator-2/simulator', '시뮬나카인크루세이더(남)명성2,000점수-']
     ])
   )
+  expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
+  expect(document.querySelector('link[rel="canonical"]')).toBeNull()
   const box = mainSearchBox()
   const panel = box.closest('.site-panel')
   expect(panel?.querySelector('.state')).toBeNull()
