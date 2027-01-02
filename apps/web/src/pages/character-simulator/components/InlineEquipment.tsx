@@ -165,9 +165,12 @@ function EquipmentRow({
   const pickItem = () => onSelect(key)
   const changeSlot = (patch: Partial<SlotDraft>) => actions.onChange(slot, patch)
   const changeTune = (tune: WeaponTuneStage) => changeSlot(tuneStagePatch(slot, draft, tune))
-  const primaryOptions = primary.length > 0 ? primary : options
+  const hasPrimary = primary.length > 0
+  const primaryOptions = hasPrimary ? primary : options
   const enchant = redesigned ? (
-    <span className="text-xs">{primaryOptions.map(({ label }) => label).join(', ') || '—'}</span>
+    <span className={hasPrimary ? 'text-xs text-game-enchant' : 'text-xs'}>
+      {primaryOptions.map(({ label }) => label).join(', ') || '—'}
+    </span>
   ) : (
     <EnchantText options={narrow ? primaryOptions : options} />
   )
