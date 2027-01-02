@@ -1,6 +1,6 @@
 import {
   simulatorCatalogOf,
-  simulatorCatalogSeed,
+  simulatorArtifactDefaults,
   type SimulatorCatalog
 } from '@dfragon/lib/simulator-catalog'
 import { enchantOptionsSchema } from '#entities/item'
@@ -308,7 +308,7 @@ function withCatalog(detail: Detail) {
   const { artifacts } = enchantOptionsSchema.parse({
     slots: [],
     slotItems: [],
-    simulatorCatalog: simulatorCatalogOf(simulatorCatalogSeed())
+    simulatorCatalog: simulatorCatalogOf(simulatorArtifactDefaults())
   }).simulatorCatalog
   const legendary = {
     id: 'story-legendary',

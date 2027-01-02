@@ -88,7 +88,7 @@ const simulatorCatalogSchema = z.object({
   platinum: z.record(z.enum(PLATINUM_USAGES), z.array(scopedCatalogOptionSchema)),
   artifacts: z.record(
     z.enum(ARTIFACT_SLOT_COLORS),
-    z.array(catalogOptionSchema.extend({ itemRarity: z.enum(ARTIFACT_RARITIES) }))
+    z.array(catalogOptionSchema.extend({ itemRarity: z.enum([...ARTIFACT_RARITIES, '레어']) }))
   )
 })
 

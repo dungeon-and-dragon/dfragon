@@ -6,7 +6,7 @@ import observedPresets from './avatar-presets.json' with { type: 'json' }
 
 export const SIMULATOR_CATALOG_KINDS = ['emblem', 'platinum', 'artifact'] as const
 export const ARTIFACT_SLOT_COLORS = ['RED', 'BLUE', 'GREEN'] as const
-export const ARTIFACT_RARITIES = ['유니크', '레어', '레전더리'] as const
+export const ARTIFACT_RARITIES = ['유니크', '레전더리'] as const
 export const PLATINUM_USAGES = ['normal', 'buff'] as const
 export const SIMULATOR_CATALOG_STATUSES = ['ready', 'pending'] as const
 export const PLATINUM_AVATAR_SLOTS = ['JACKET', 'PANTS'] as const
@@ -178,7 +178,7 @@ export function simulatorCatalogSeed(): SimulatorCatalogItemInput[] {
   const scopes = new Map<string, Set<string>>()
 
   function add(
-    kind: SimulatorCatalogKind,
+    kind: 'emblem' | 'platinum',
     item: Pick<CatalogOption, 'itemId' | 'itemName' | 'itemRarity'>,
     scope: SimulatorCatalogScopeInput
   ) {
@@ -227,9 +227,18 @@ export function simulatorCatalogSeed(): SimulatorCatalogItemInput[] {
     }
   }
 
-  for (const [slotColor, itemRarity, itemName, itemId] of SIMULATOR_ARTIFACTS) {
-    add('artifact', { itemId, itemName, itemRarity }, { ...unrestricted, slotColor })
-  }
-
   return [...entries.values()]
+}
+
+export function simulatorArtifactDefaults(): SimulatorCatalogItemInput[] {
+  return SIMULATOR_ARTIFACTS.map(([slotColor, itemRarity, itemName, itemId]) => ({
+    id: `artifact:${itemId}`,
+    kind: 'artifact',
+    itemId,
+    itemName,
+    itemRarity,
+    enabled: true,
+    status: 'ready',
+    scopes: [{ ...unrestricted, slotColor }]
+  }))
 }
