@@ -349,11 +349,11 @@ it('같은 효과의 칭호에 매물이 없으면 가장 최근에 거래된 �
   const cards = options.slotItems[0]!.tiers[0]!.options.find(({ id }) => id === TITLE_FINAL)!.cards
   Object.assign(cards[0]!, {
     unitPrice: null,
-    lastSale: { soldDate: '2026-12-28', unitPrice: 100 }
+    lastSale: { soldAt: '2026-12-30T11:00:01', unitPrice: 100 }
   })
   Object.assign(cards[1]!, {
     unitPrice: null,
-    lastSale: { soldDate: '2026-12-30', unitPrice: 500 }
+    lastSale: { soldAt: '2026-12-30T11:00:02', unitPrice: 500 }
   })
   const [title] = slotItemsIn(
     toSimulatorRows(characterDetailFixture('dealer'), {

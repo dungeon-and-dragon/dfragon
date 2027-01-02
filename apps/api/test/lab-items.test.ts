@@ -1913,7 +1913,7 @@ test('시뮬레이터는 세 부위만 최근 거래를 조회하고 실험실�
   const card = slotItems[0]?.tiers[0]?.options[0]?.cards[0]
   assert.equal(card?.itemId, 'title-worn')
   assert.equal(card?.unitPrice, null)
-  assert.deepEqual(card?.lastSale, { unitPrice: 700, soldDate: '2026-12-09' })
+  assert.deepEqual(card?.lastSale, { unitPrice: 700, soldAt: '2026-12-09T00:01:34' })
   assert.deepEqual(calls.sort(), [
     ['title-auction', '1'],
     ['title-variant', '1']
@@ -1990,7 +1990,7 @@ test('경매 ID가 없는 칭호는 착용 ID와 레벨별 ID의 거래 중 가�
   const { slotItems } = (await response.json()) as LabEnchantOptionsResponse
   assert.deepEqual(slotItems[0]?.tiers[0]?.options[0]?.cards[0]?.lastSale, {
     unitPrice: 500,
-    soldDate: '2026-12-30'
+    soldAt: '2026-12-30T13:00'
   })
   assert.equal(new Set(calls).size, calls.length)
 })
