@@ -1,5 +1,5 @@
 import { ChipGroup } from '@dfragon/ui'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { SegmentedChips } from '#shared/ui/SegmentedChips'
 import {
   BULK_ENCHANT_TIERS,
@@ -62,10 +62,12 @@ function BulkChips<Value extends string>({
 
 export function BulkEditor({
   actions,
-  redesigned = false
+  redesigned = false,
+  closeButton
 }: {
   actions: BulkActions
   redesigned?: boolean
+  closeButton?: ReactNode
 }): React.JSX.Element {
   const row = redesigned ? 'flex flex-wrap items-center gap-3' : 'flex min-w-0 flex-col gap-2'
   const label = redesigned ? 'w-[72px] text-xs font-medium text-fg-subtle' : 'label'
@@ -83,6 +85,7 @@ export function BulkEditor({
           actions={actions}
           segmented={redesigned}
         />
+        {closeButton && <div className="ms-auto shrink-0">{closeButton}</div>}
       </div>
       <div className={row}>
         <span className={label}>마법부여</span>
