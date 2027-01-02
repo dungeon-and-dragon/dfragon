@@ -390,11 +390,13 @@ const WHOLE_GOLD = /^\d+$/
 function SalePriceField({
   entry,
   value,
-  onChange
+  onChange,
+  onFocus
 }: {
   entry: PackageMarketSpec
   value: number | undefined
   onChange: (marketId: string, gold: number | undefined) => void
+  onFocus?: () => void
 }) {
   const [invalidDraft, setInvalidDraft] = useState<string | null>(null)
 
@@ -423,6 +425,7 @@ function SalePriceField({
         max={MAX_SALE_PRICE_GOLD}
         step={1}
         onValueChange={handleChange}
+        onFocus={onFocus}
         onBlur={handleBlur}
       />
     </TextField>
@@ -519,12 +522,16 @@ function MarketSection({
     columns
   })
 
-  const manualTable = (
-    <div className="pkg27-table" data-layout="market">
-      <TableScroll>
-        <DataTable table={table} wrap aria-labelledby="market" />
-      </TableScroll>
-    </div>
+  const renderSalePriceField = useCallback(
+    (entry: PackageMarketSpec, onFocus: () => void) => (
+      <SalePriceField
+        entry={entry}
+        value={manualPrices.get(entry.marketId)}
+        onChange={onPriceChange}
+        onFocus={onFocus}
+      />
+    ),
+    [manualPrices, onPriceChange]
   )
 
   if (editable) {
@@ -533,7 +540,7 @@ function MarketSection({
         spec={spec}
         mobile={mobile}
         manualCount={manualPrices.size}
-        manualTable={manualTable}
+        renderSalePriceField={renderSalePriceField}
       />
     )
   }
@@ -544,7 +551,11 @@ function MarketSection({
         <span className="text-xs text-fg-subtle">{spec.marketReference}</span>
         <span className="text-xs text-fg-subtle">단위 골드</span>
       </div>
-      {manualTable}
+      <div className="pkg27-table" data-layout="market">
+        <TableScroll>
+          <DataTable table={table} wrap aria-labelledby="market" />
+        </TableScroll>
+      </div>
     </>
   )
 }

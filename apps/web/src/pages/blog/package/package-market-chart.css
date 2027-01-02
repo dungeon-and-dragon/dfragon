@@ -14,39 +14,45 @@
   gap: var(--spacing-2);
 }
 
-.pkg27-market-card {
-  display: grid;
-  border: 1px solid var(--color-line);
+.pkg27-market-fixed-dock {
+  position: fixed;
+  top: 96px;
+  right: calc(var(--site-outer-margin, 0px) + var(--spacing-4));
+  z-index: var(--z-index-popover);
+  width: 440px;
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-panel);
   background: var(--color-canvas);
+  box-shadow: var(--shadow-popover);
   overflow: hidden;
-  margin-bottom: var(--spacing-4);
 }
 
-.pkg27-market-card-trigger {
+@media (width <= 1360px) {
+  .pkg27-market-fixed-dock {
+    width: 420px;
+  }
+}
+
+.pkg27-market-dock-head {
   display: flex;
-  width: 100%;
-  min-height: var(--height-row);
-  padding: var(--spacing-3) var(--spacing-4);
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--spacing-3);
-  border: 0;
+  gap: var(--spacing-2);
+  min-height: 68px;
+  padding: var(--spacing-3) var(--spacing-4);
   background: var(--color-canvas);
-  color: var(--color-fg);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--duration-hover) var(--ease-standard);
-}
-
-.pkg27-market-card-trigger:hover {
-  background: var(--color-surface);
 }
 
 .pkg27-market-card-title {
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.pkg27-market-dock-title-stack {
+  display: grid;
+  gap: var(--spacing-1);
   min-width: 0;
 }
 
@@ -65,15 +71,27 @@
   color: var(--color-fg);
 }
 
-.pkg27-market-toggle-label {
+.pkg27-market-dock-actions {
   display: inline-flex;
   align-items: center;
-  gap: var(--spacing-1);
+  gap: var(--spacing-2);
   flex-shrink: 0;
+}
+
+.pkg27-market-dock-close {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
   color: var(--color-fg-muted);
+  padding: var(--spacing-1) var(--spacing-2);
   font-size: var(--text-xs);
   line-height: var(--text-xs--line-height);
-  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.pkg27-market-dock-close:hover {
+  color: var(--color-fg);
+  border-color: var(--color-line-strong);
 }
 
 .pkg27-market-chart-body {

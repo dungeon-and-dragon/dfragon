@@ -2,14 +2,12 @@ import { formatNumber } from '@dfragon/lib/number-format'
 import {
   BottomSheet,
   ChipGroup,
-  Collapsible,
   DataTable,
-  MotionChevron,
   StatusChip,
   TableScroll,
   useDataTable
 } from '@dfragon/ui'
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ItemIcon, itemRarityOfGrade } from '#entities/character'
 import { goldText } from '#shared/lib/gold-text'
 import { MISSING_VALUE } from '#shared/lib/missing-value'
@@ -27,11 +25,14 @@ import {
 import type { PackageBlogSpec, PackageMarketSpec } from './package-types'
 import './package-market-chart.css'
 
-type MarketViewMode = 'market' | 'manual'
+type MarketViewMode = 'manual' | 'market'
 
 const SPARKLINE_WIDTH = 64
 const SPARKLINE_HEIGHT = 22
 const SPARKLINE_PAD = 2
+const OPEN_DELAY_MS = 120
+const CLOSE_DELAY_MS = 240
+const SALE_PRICE_LABEL = '판매 희망가 (골드)'
 
 type ComparisonRow =
   | {
@@ -39,6 +40,7 @@ type ComparisonRow =
       readonly key: string
       readonly entry: PackageMarketSpec
       readonly current: number | null
+      readonly sold: number | null
       readonly delta24h: PriceDelta | null
       readonly delta7d: PriceDelta | null
       readonly sparkline: readonly (number | null)[]
@@ -48,6 +50,7 @@ type ComparisonRow =
       readonly kind: 'route'
       readonly key: string
       readonly current: number | null
+      readonly sold: null
       readonly delta24h: PriceDelta | null
       readonly delta7d: PriceDelta | null
       readonly sparkline: readonly (number | null)[]
@@ -235,7 +238,7 @@ function MarketChartBody({
   selectedItem,
   itemMetrics,
   routeMetrics,
-  chartHeight = 220
+  chartHeight = 210
 }: DetailPanelProps) {
   const isRoute = selectedKey === ROUTE_SUMMARY_KEY
   const scheduledAt = spec.history?.scheduledAt ?? []
@@ -308,29 +311,71 @@ export type PackageMarketSectionProps = Readonly<{
   spec: PackageBlogSpec
   mobile: boolean
   manualCount: number
-  manualTable: ReactNode
+  renderSalePriceField: (entry: PackageMarketSpec, onFocus: () => void) => ReactNode
 }>
 
 export function PackageMarketSection({
   spec,
   mobile,
   manualCount,
-  manualTable
+  renderSalePriceField
 }: PackageMarketSectionProps) {
-  const [mode, setMode] = useState<MarketViewMode>('market')
+  const ended = spec.statusLabel === '판매 종료'
+  const [mode, setMode] = useState<MarketViewMode>(() => (ended ? 'market' : 'manual'))
   const [period, setPeriod] = useState<MarketHistoryPeriod>('7d')
-  const [chartOpen, setChartOpen] = useState(true)
   const [selectedKey, setSelectedKey] = useState<string>(
     () => spec.market[0]?.marketId ?? ROUTE_SUMMARY_KEY
   )
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null)
+  const [pinnedKey, setPinnedKey] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
 
-  const ended = spec.statusLabel === '판매 종료'
+  const openTimerRef = useRef<number | null>(null)
+  const closeTimerRef = useRef<number | null>(null)
+  const dockOpenRef = useRef(false)
+
+  const activeDockKey = pinnedKey ?? hoveredKey
+
+  useEffect(() => {
+    dockOpenRef.current = activeDockKey !== null
+  }, [activeDockKey])
+
+  const clearTimers = useCallback(() => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => () => clearTimers(), [clearTimers])
+
+  useEffect(() => {
+    if (activeDockKey === null) {
+      return
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        clearTimers()
+        setPinnedKey(null)
+        setHoveredKey(null)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [activeDockKey, clearTimers])
 
   const modeItems = useMemo<{ value: MarketViewMode; label: string }[]>(
     () => [
-      { value: 'market', label: '시세 보기' },
-      { value: 'manual', label: manualCount > 0 ? `판매 희망가 (${manualCount})` : '판매 희망가' }
+      { value: 'manual', label: manualCount > 0 ? `판매 희망가 (${manualCount})` : '판매 희망가' },
+      { value: 'market', label: '시세 보기' }
     ],
     [manualCount]
   )
@@ -353,11 +398,12 @@ export function PackageMarketSection({
     [spec, period]
   )
 
-  const selectedItem = spec.market.find((entry) => entry.marketId === selectedKey)
+  const effectiveKey = activeDockKey ?? selectedKey
+  const selectedItem = spec.market.find((entry) => entry.marketId === effectiveKey)
   const selectedItemMetrics =
-    selectedKey === ROUTE_SUMMARY_KEY ? null : (itemMetricsMap.get(selectedKey) ?? null)
+    effectiveKey === ROUTE_SUMMARY_KEY ? null : (itemMetricsMap.get(effectiveKey) ?? null)
 
-  const isRouteSelected = selectedKey === ROUTE_SUMMARY_KEY
+  const isRouteSelected = effectiveKey === ROUTE_SUMMARY_KEY
   const headerTitle = isRouteSelected ? '10개 순회수 골드' : (selectedItem?.label ?? '')
   const headerValue = formatHeaderValue(
     isRouteSelected,
@@ -367,6 +413,87 @@ export function PackageMarketSection({
   const headerDelta = isRouteSelected
     ? routeMetrics.delta1h
     : (selectedItemMetrics?.delta1h ?? null)
+
+  const handleRowHoverEnter = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (mobile) {
+        return
+      }
+
+      const key = event.currentTarget.dataset.rowKey
+
+      if (!key) {
+        return
+      }
+
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current)
+        closeTimerRef.current = null
+      }
+
+      if (pinnedKey !== null) {
+        return
+      }
+
+      if (dockOpenRef.current) {
+        setHoveredKey(key)
+        setSelectedKey(key)
+
+        return
+      }
+
+      if (openTimerRef.current !== null) {
+        window.clearTimeout(openTimerRef.current)
+      }
+
+      openTimerRef.current = window.setTimeout(() => {
+        openTimerRef.current = null
+        setHoveredKey(key)
+        setSelectedKey(key)
+      }, OPEN_DELAY_MS)
+    },
+    [mobile, pinnedKey]
+  )
+
+  const handleRowHoverLeave = useCallback(() => {
+    if (mobile) {
+      return
+    }
+
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+
+    if (pinnedKey !== null) {
+      return
+    }
+
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null
+      setHoveredKey(null)
+    }, CLOSE_DELAY_MS)
+  }, [mobile, pinnedKey])
+
+  const handleDockMouseEnter = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }, [])
+
+  const handleDockClose = useCallback(() => {
+    clearTimers()
+    setPinnedKey(null)
+    setHoveredKey(null)
+  }, [clearTimers])
+
+  const handleManualFocus = useCallback(() => {
+    if (pinnedKey === null) {
+      clearTimers()
+      setHoveredKey(null)
+    }
+  }, [clearTimers, pinnedKey])
 
   const handleSelectRow = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -380,15 +507,22 @@ export function PackageMarketSection({
 
       if (mobile) {
         setSheetOpen(true)
+
+        return
       }
+
+      clearTimers()
+      setPinnedKey((current) => (current === key ? null : key))
+      setHoveredKey(key)
     },
-    [mobile]
+    [clearTimers, mobile]
   )
 
   const rows = useMemo<readonly ComparisonRow[]>(() => {
     const itemRows: ComparisonRow[] = spec.market.map((entry) => {
       const metrics = itemMetricsMap.get(entry.marketId)
       const current = metrics?.currentListing ?? null
+      const sold = metrics?.currentSales ?? entry.sold
       const delta24h = metrics?.delta24h ?? null
       const delta7d = metrics?.delta7d ?? null
       const sparkline = metrics?.sparkline ?? []
@@ -399,6 +533,7 @@ export function PackageMarketSection({
         key: entry.marketId,
         entry,
         current,
+        sold,
         delta24h,
         delta7d,
         sparkline,
@@ -406,19 +541,24 @@ export function PackageMarketSection({
       }
     })
 
+    if (mode === 'manual') {
+      return itemRows
+    }
+
     return [
       ...itemRows,
       {
         kind: 'route',
         key: ROUTE_SUMMARY_KEY,
         current: routeMetrics.bestNetGold,
+        sold: null,
         delta24h: routeMetrics.delta24h,
         delta7d: routeMetrics.delta7d,
         sparkline: routeMetrics.sparkline,
         range: routeMetrics.range
       }
     ]
-  }, [spec.market, itemMetricsMap, routeMetrics])
+  }, [spec.market, itemMetricsMap, mode, routeMetrics])
 
   const columns = useMemo(
     () => [
@@ -426,7 +566,7 @@ export function PackageMarketSection({
         id: 'item',
         header: <th scope="col">구성품</th>,
         cell: (row: ComparisonRow) => {
-          const selected = selectedKey === row.key
+          const pressed = effectiveKey === row.key && activeDockKey !== null
 
           if (row.kind === 'route') {
             return (
@@ -435,8 +575,10 @@ export function PackageMarketSection({
                   type="button"
                   className="pkg27-market-row-btn focus-ring-inset"
                   data-row-key={row.key}
-                  aria-pressed={selected}
+                  aria-pressed={pressed}
                   onClick={handleSelectRow}
+                  onMouseEnter={handleRowHoverEnter}
+                  onMouseLeave={handleRowHoverLeave}
                 >
                   <span className="pkg27-item-name">10개 순회수 골드</span>
                 </button>
@@ -450,8 +592,10 @@ export function PackageMarketSection({
                 type="button"
                 className="pkg27-market-row-btn focus-ring-inset"
                 data-row-key={row.key}
-                aria-pressed={selected}
+                aria-pressed={pressed}
                 onClick={handleSelectRow}
+                onMouseEnter={handleRowHoverEnter}
+                onMouseLeave={handleRowHoverLeave}
               >
                 {row.entry.item.iconUrl && (
                   <ItemIcon
@@ -483,6 +627,38 @@ export function PackageMarketSection({
                 {row.kind === 'route' ? '미확인' : '매물 없음'}
               </span>
             )}
+          </td>
+        )
+      },
+      {
+        id: 'sold',
+        header: (
+          <th scope="col" className="table-num">
+            최근 거래가
+          </th>
+        ),
+        cell: (row: ComparisonRow) => (
+          <td className="table-num num">
+            {row.sold !== null ? (
+              goldText(Math.round(row.sold))
+            ) : (
+              <span className="pkg27-unconfirmed">미확인</span>
+            )}
+          </td>
+        )
+      },
+      {
+        id: 'salePrice',
+        header: (
+          <th scope="col" className="table-num">
+            {SALE_PRICE_LABEL}
+          </th>
+        ),
+        cell: (row: ComparisonRow) => (
+          <td className="pkg27-sale-price">
+            {row.kind === 'item'
+              ? renderSalePriceField(row.entry, handleManualFocus)
+              : MISSING_VALUE}
           </td>
         )
       },
@@ -531,15 +707,27 @@ export function PackageMarketSection({
         )
       }
     ],
-    [selectedKey, handleSelectRow]
+    [
+      activeDockKey,
+      effectiveKey,
+      handleManualFocus,
+      handleRowHoverEnter,
+      handleRowHoverLeave,
+      handleSelectRow,
+      renderSalePriceField
+    ]
   )
 
   const table = useDataTable({
     data: rows,
     getRowId: (row) => row.key,
     columnVisibility: {
-      delta7d: !mobile,
-      range: !mobile
+      sold: mode === 'manual',
+      salePrice: mode === 'manual',
+      delta24h: mode === 'market',
+      delta7d: mode === 'market' && !mobile,
+      sparkline: mode === 'market',
+      range: mode === 'market' && !mobile
     },
     columns
   })
@@ -552,93 +740,97 @@ export function PackageMarketSection({
           <span className="text-xs text-fg-subtle">단위 골드</span>
           {ended && <StatusChip tone="neutral">보관 시세</StatusChip>}
         </div>
-        <ChipGroup
-          items={modeItems}
-          value={mode}
-          aria-label="시세 표시 모드"
-          onValueChange={setMode}
-        />
+        {!ended && (
+          <ChipGroup
+            items={modeItems}
+            value={mode}
+            aria-label="시세 표시 모드"
+            onValueChange={setMode}
+          />
+        )}
       </div>
 
-      {mode === 'manual' ? (
-        manualTable
-      ) : (
-        <>
-          {!mobile && (
-            <Collapsible.Root
-              className="pkg27-market-card"
-              open={chartOpen}
-              onOpenChange={setChartOpen}
-            >
-              <Collapsible.Trigger className="pkg27-market-card-trigger focus-ring-inset">
-                <div className="pkg27-market-card-title">
-                  {selectedItem?.item.iconUrl && (
-                    <ItemIcon
-                      itemId={null}
-                      src={selectedItem.item.iconUrl}
-                      size="md"
-                      rarity={itemRarityOfGrade(selectedItem.item.rarity ?? null)}
-                    />
-                  )}
-                  <div className="pkg27-market-card-price">
-                    <strong className="text-sm font-semibold text-fg">{headerTitle}</strong>
-                    <span className="pkg27-market-card-value num">{headerValue}</span>
-                    <DeltaText delta={headerDelta} showDiff />
-                  </div>
-                </div>
-                <span className="pkg27-market-toggle-label">
-                  {chartOpen ? '차트 접기' : '차트 펼치기'}
-                  <MotionChevron variant="tree" />
-                </span>
-              </Collapsible.Trigger>
+      <div className="pkg27-table pkg27-market-table" data-layout="market-comparison">
+        <TableScroll>
+          <DataTable table={table} wrap aria-labelledby="market" />
+        </TableScroll>
+      </div>
 
-              <Collapsible.Panel keepMounted inert={!chartOpen}>
-                <div className="pkg27-market-chart-body">
-                  <MarketChartBody
-                    spec={spec}
-                    selectedKey={selectedKey}
-                    period={period}
-                    onPeriodChange={setPeriod}
-                    selectedItem={selectedItem}
-                    itemMetrics={selectedItemMetrics}
-                    routeMetrics={routeMetrics}
-                  />
-                </div>
-              </Collapsible.Panel>
-            </Collapsible.Root>
-          )}
-
-          <div className="pkg27-table pkg27-market-table" data-layout="market-comparison">
-            <TableScroll>
-              <DataTable table={table} wrap aria-labelledby="market" />
-            </TableScroll>
-          </div>
-
-          {mobile && (
-            <BottomSheet
-              title={headerTitle || '시세 상세'}
-              open={sheetOpen}
-              onOpenChange={setSheetOpen}
-            >
-              <div className="pkg27-mobile-sheet-body">
+      {!mobile && activeDockKey !== null && (
+        <aside
+          className="pkg27-market-fixed-dock"
+          aria-label="구성품 시세 차트"
+          onMouseEnter={handleDockMouseEnter}
+          onMouseLeave={handleRowHoverLeave}
+        >
+          <div className="pkg27-market-dock-head">
+            <div className="pkg27-market-card-title">
+              {selectedItem?.item.iconUrl && (
+                <ItemIcon
+                  itemId={null}
+                  src={selectedItem.item.iconUrl}
+                  size="md"
+                  rarity={itemRarityOfGrade(selectedItem.item.rarity ?? null)}
+                />
+              )}
+              <div className="pkg27-market-dock-title-stack">
+                <strong className="text-sm font-semibold text-fg">{headerTitle}</strong>
                 <div className="pkg27-market-card-price">
                   <span className="pkg27-market-card-value num">{headerValue}</span>
                   <DeltaText delta={headerDelta} showDiff />
                 </div>
-                <MarketChartBody
-                  spec={spec}
-                  selectedKey={selectedKey}
-                  period={period}
-                  onPeriodChange={setPeriod}
-                  selectedItem={selectedItem}
-                  itemMetrics={selectedItemMetrics}
-                  routeMetrics={routeMetrics}
-                  chartHeight={200}
-                />
               </div>
-            </BottomSheet>
-          )}
-        </>
+            </div>
+            <div className="pkg27-market-dock-actions">
+              {pinnedKey !== null && <StatusChip tone="signal">고정됨</StatusChip>}
+              <button
+                type="button"
+                className="pkg27-market-dock-close focus-ring-inset"
+                aria-label="차트 닫기"
+                onClick={handleDockClose}
+              >
+                닫기
+              </button>
+            </div>
+          </div>
+
+          <div className="pkg27-market-chart-body">
+            <MarketChartBody
+              spec={spec}
+              selectedKey={effectiveKey}
+              period={period}
+              onPeriodChange={setPeriod}
+              selectedItem={selectedItem}
+              itemMetrics={selectedItemMetrics}
+              routeMetrics={routeMetrics}
+            />
+          </div>
+        </aside>
+      )}
+
+      {mobile && (
+        <BottomSheet
+          title={headerTitle || '시세 상세'}
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+        >
+          <div className="pkg27-mobile-sheet-body">
+            <div className="pkg27-market-card-price">
+              <span className="pkg27-market-card-value num">{headerValue}</span>
+              <DeltaText delta={headerDelta} showDiff />
+            </div>
+            <MarketChartBody
+              spec={spec}
+              selectedKey={selectedKey}
+              period={period}
+              onPeriodChange={setPeriod}
+              selectedItem={selectedItem}
+              itemMetrics={selectedItemMetrics}
+              routeMetrics={routeMetrics}
+              chartHeight={200}
+            />
+          </div>
+        </BottomSheet>
       )}
     </>
   )
