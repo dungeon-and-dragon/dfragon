@@ -1105,3 +1105,34 @@ model GoldExchangeRate {
   @@id([slug, scheduledAt])
   @@map("gold_exchange_rates")
 }
+
+model SimulatorCatalogItem {
+  id         String                  @id
+  kind       String
+  itemId     String?                 @map("item_id")
+  itemName   String?                 @map("item_name")
+  itemRarity String                  @map("item_rarity")
+  enabled    Boolean                 @default(true)
+  status     String                  @default("ready")
+  createdAt  DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  scopes     SimulatorCatalogScope[]
+
+  @@index([kind, enabled])
+  @@map("simulator_catalog_items")
+}
+
+model SimulatorCatalogScope {
+  id        Int                  @id @default(autoincrement())
+  catalogId String               @map("catalog_id")
+  slotColor String?              @map("slot_color")
+  usage     String?
+  jobId     String?              @map("job_id")
+  jobGrowId String?              @map("job_grow_id")
+  role      String?
+  mainStat  String?              @map("main_stat")
+  item      SimulatorCatalogItem @relation(fields: [catalogId], references: [id], onDelete: Cascade)
+
+  @@index([catalogId])
+  @@map("simulator_catalog_scopes")
+}
